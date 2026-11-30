@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Project
+
+A Flutter music player for Linux and Android.
+
 ## Conventions
 
 - Use Conventional Commits.

@@ -1,19 +1,10 @@
-# template
+# nazuna
 
-Where minds unite, dreams take flight
+A music player for Linux and Android.
 
-## Features
+## Name
 
-- Feature 1
-- Feature 2
-- Feature 3
-
-## Usage
-
-```bash
-git clone https://github.com/uigleki/template.git
-cd template
-```
+Named after 及川なずな from 打ち上げ花火、下から見るか？横から見るか？
 
 ## License
 
