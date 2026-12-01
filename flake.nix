@@ -37,6 +37,7 @@
 
             packages = with pkgs; [
               # keep-sorted start
+              flutter
               nixd
               # keep-sorted end
             ];
