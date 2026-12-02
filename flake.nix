@@ -60,6 +60,10 @@
                 types = [ "text" ];
               };
               convco.enable = true;
+              dart-format = {
+                enable = true;
+                package = pkgs.flutter;
+              };
               deadnix.enable = true;
               keep-sorted.enable = true;
               nil = {
