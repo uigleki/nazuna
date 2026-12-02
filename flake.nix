@@ -15,12 +15,10 @@
         flake-compat.follows = "";
       };
     };
-
-    systems.url = "github:nix-systems/default";
   };
 
   outputs =
-    inputs@{ flake-parts, systems, ... }:
+    inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [ inputs.git-hooks.flakeModule ];
 
@@ -29,15 +27,39 @@
           config,
           lib,
           pkgs,
+          system,
           ...
         }:
+        let
+          androidComposition = pkgs.androidenv.composeAndroidPackages {
+            buildToolsVersions = [ "36.0.0" ];
+            includeCmake = false;
+            includeNDK = true;
+            ndkVersions = [ "28.2.13676358" ];
+            platformVersions = [ "36" ];
+            toolsVersion = null;
+          };
+        in
         {
+          _module.args.pkgs = import inputs.nixpkgs {
+            inherit system;
+
+            config = {
+              allowUnfree = true;
+              android_sdk.accept_license = true;
+            };
+          };
+
           devShells.default = pkgs.mkShell {
             inputsFrom = [ config.pre-commit.devShell ];
 
+            env.ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
+
             packages = with pkgs; [
               # keep-sorted start
+              androidComposition.androidsdk
               flutter
+              jdk17
               nixd
               # keep-sorted end
             ];
@@ -95,6 +117,7 @@
           };
         };
 
-      systems = import systems;
+      # Google ships Android's Linux build tools and NDK for x86_64 alone.
+      systems = [ "x86_64-linux" ];
     };
 }
