@@ -81,7 +81,6 @@
                 entry = "${lib.getExe pkgs.betterleaks} dir --redact --no-banner --verbose";
                 types = [ "text" ];
               };
-              convco.enable = true;
               dart-format = {
                 enable = true;
                 package = pkgs.flutter;
