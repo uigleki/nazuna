@@ -75,6 +75,30 @@ void main() {
     expect(Tags().gain, 1);
   });
 
+  /// Rewrites a fixture's bytes into a file of its own.
+  String altered(String name, List<int> Function(List<int>) change) {
+    final directory = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final file = File('${directory.path}/$name')
+      ..writeAsBytesSync(
+        change(File('test/fixtures/$name').readAsBytesSync().toList()),
+      );
+    return file.path;
+  }
+
+  test('a damaged picture leaves the other tags', () {
+    final path = altered('song.flac', (bytes) {
+      var at = 4;
+      while (bytes[at] & 0x7F != 6) {
+        at += 4 + (bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]);
+      }
+      return bytes..setRange(at + 8, at + 12, [0x7F, 0xFF, 0xFF, 0xFF]);
+    });
+    final tags = readTags(path, withPicture: true);
+    expect(tags.first('TITLE'), '夜明けの歌');
+    expect(tags.picture, isNull);
+  });
+
   test('survives truncated files', () {
     final directory = Directory.systemTemp.createTempSync('nazuna');
     addTearDown(() => directory.deleteSync(recursive: true));

@@ -395,7 +395,9 @@ void _readPictureBlock(Uint8List b, Tags tags) {
   if (b.length < 32) return;
   final type = _be(b, 0, 4);
   var at = 8 + _be(b, 4, 4);
+  if (at + 4 > b.length) return;
   at += 4 + _be(b, at, 4) + 16;
+  if (at + 4 > b.length) return;
   final size = _be(b, at, 4);
   at += 4;
   // Pictures above 16 MiB overflow the block size, so trust what is there.
