@@ -1,0 +1,446 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/settings.dart';
+import 'app_scope.dart';
+import 'frozen.dart';
+import 'home.dart';
+import 'player_sheet.dart';
+import 'sheet_layout.dart';
+import 'song_actions.dart';
+import 'theme.dart';
+
+class NazunaApp extends StatelessWidget {
+  const NazunaApp({super.key, required this.app});
+
+  final App app;
+
+  @override
+  Widget build(BuildContext context) => AppScope(
+    app: app,
+    child: ListenableBuilder(
+      listenable: app.artwork,
+      builder: (context, _) {
+        final seed = app.artwork.current?.seed;
+        return MaterialApp(
+          title: 'Nazuna',
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(seed, Brightness.light),
+          darkTheme: appTheme(seed, Brightness.dark),
+          themeAnimationDuration: const Duration(milliseconds: 500),
+          home: Shell(app: app),
+        );
+      },
+    ),
+  );
+}
+
+/// The library with the player above it.
+class Shell extends StatefulWidget {
+  const Shell({super.key, required this.app});
+
+  final App app;
+
+  @override
+  State<Shell> createState() => ShellState();
+}
+
+class ShellState extends State<Shell>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  late final sheet = SheetController(this);
+  final _home = HomeController();
+  final _navigator = GlobalKey<NavigatorState>();
+  late final _pages = _PageWatcher(_onPages);
+  StreamSubscription<String>? _problems;
+  final _keys = FocusNode(debugLabel: 'shortcuts');
+  bool _peeking = false;
+
+  App get _app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    sheet.addListener(_syncBack);
+    FocusManager.instance.addListener(_keepFocus);
+    _problems = _app.player.problems.listen((title) {
+      if (mounted) showMessage(context, 'Could not play "$title"');
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    sheet.calm = MediaQuery.disableAnimationsOf(context);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_keepFocus);
+    _keys.dispose();
+    _problems?.cancel();
+    sheet.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _app.library.rescanSoon();
+      _syncBack();
+    } else {
+      _app.player.flush();
+    }
+  }
+
+  // --- Back ----------------------------------------------------------------
+
+  bool get _canGoBack => sheet.isOpen || _pages.depth > 1;
+
+  /// Android only previews leaving the app when nothing here wants back.
+  void _syncBack() => SystemNavigator.setFrameworkHandlesBack(_canGoBack);
+
+  void _onPages() {
+    _syncBack();
+    if (_pages.depth <= 1 && _home.page.value != null) {
+      // Pages may change while the tree builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_pages.depth <= 1) _home.page.value = null;
+      });
+    }
+  }
+
+  bool _back() {
+    if (sheet.isOpen) {
+      sheet.collapse();
+      return true;
+    }
+    if (_pages.depth > 1) {
+      _navigator.currentState!.maybePop();
+      return true;
+    }
+    return false;
+  }
+
+  bool get _ownsBack =>
+      sheet.isOpen && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (!_ownsBack) return false;
+    _peeking = true;
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    if (_peeking && !sheet.calm) sheet.peekBack(backEvent.progress);
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    _peeking = false;
+    sheet.collapse();
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    _peeking = false;
+    sheet.expand();
+  }
+
+  // --- Pages ---------------------------------------------------------------
+
+  void _open(Widget page) {
+    sheet.collapse();
+    _navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  void _goTo(Section section) {
+    sheet.collapse();
+    _navigator.currentState!.popUntil((route) => route.isFirst);
+    _home.section.value = section;
+  }
+
+  void _search() {
+    _goTo(Section.songs);
+    _home.focus.requestFocus();
+    _home.text.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _home.text.text.length,
+    );
+  }
+
+  void _panel(PlayerPanel panel) {
+    final showing = sheet.isOpen && sheet.panel == panel;
+    sheet
+      ..panel = showing ? PlayerPanel.none : panel
+      ..expand();
+  }
+
+  // --- Keyboard ------------------------------------------------------------
+
+  /// Focus leaves this subtree when its holder is hidden or removed, and the
+  /// shortcuts would go with it.
+  void _keepFocus() {
+    if (!mounted || _keys.hasFocus) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) _keys.requestFocus();
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final player = _app.player;
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    final typing =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+
+    if (key == LogicalKeyboardKey.escape) {
+      if (typing) {
+        _home.text.text.isEmpty
+            ? FocusManager.instance.primaryFocus?.unfocus()
+            : _home.clear();
+        return KeyEventResult.handled;
+      }
+      return _back() ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    if (keyboard.isAltPressed || keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+
+    VoidCallback? action;
+    if (keyboard.isControlPressed) {
+      final sections = _app.settings.visibleSections;
+      final digit = const [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+      ].indexOf(key);
+      if (digit >= 0 && digit < sections.length) {
+        action = () => _goTo(sections[digit]);
+      } else if (key == LogicalKeyboardKey.keyF) {
+        action = _search;
+      } else if (!typing) {
+        action = switch (key) {
+          LogicalKeyboardKey.arrowRight => player.next,
+          LogicalKeyboardKey.arrowLeft => player.previous,
+          LogicalKeyboardKey.arrowUp => () => player.setVolume(
+            player.volume + 0.05,
+          ),
+          LogicalKeyboardKey.arrowDown => () => player.setVolume(
+            player.volume - 0.05,
+          ),
+          _ => null,
+        };
+      }
+    } else if (!typing) {
+      void seek(int seconds) =>
+          player.seek(player.position + Duration(seconds: seconds));
+      final song = player.song;
+      action = switch (key) {
+        LogicalKeyboardKey.space => player.toggle,
+        LogicalKeyboardKey.arrowRight => () => seek(5),
+        LogicalKeyboardKey.arrowLeft => () => seek(-5),
+        LogicalKeyboardKey.slash => _search,
+        LogicalKeyboardKey.keyM => player.toggleMute,
+        LogicalKeyboardKey.keyS => () => player.shuffle = !player.queue.shuffle,
+        LogicalKeyboardKey.keyR => player.cycleRepeat,
+        LogicalKeyboardKey.keyF when song != null =>
+          () => _app.collections.toggleFavorite(song),
+        LogicalKeyboardKey.keyP when song != null =>
+          () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
+        LogicalKeyboardKey.keyL when song != null => () => _panel(
+          PlayerPanel.lyrics,
+        ),
+        LogicalKeyboardKey.keyQ when song != null => () => _panel(
+          PlayerPanel.queue,
+        ),
+        _ => null,
+      };
+    }
+    if (action == null) return KeyEventResult.ignored;
+    final repeats =
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown;
+    if (event is KeyDownEvent || repeats) action();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = isDesktop(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final navigator = NavigatorPopHandler(
+      onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+      child: Navigator(
+        key: _navigator,
+        observers: [_pages],
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: (_) => HomePage(home: _home)),
+      ),
+    );
+    return PageOpener(
+      open: _open,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && !_back()) SystemNavigator.pop();
+        },
+        child: Focus(
+          focusNode: _keys,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            // Shows through as the page dims behind the player.
+            backgroundColor: Colors.black,
+            body: ListenableBuilder(
+              listenable: sheet.open,
+              // Light status bar icons once the dark player is under them.
+              builder: (context, child) => AnnotatedRegion(
+                value:
+                    (dark || sheet.open.value > 0.9
+                            ? SystemUiOverlayStyle.light
+                            : SystemUiOverlayStyle.dark)
+                        .copyWith(
+                          statusBarColor: Colors.transparent,
+                          systemNavigationBarColor: Colors.transparent,
+                        ),
+                child: child!,
+              ),
+              child: Stack(
+                children: [
+                  _Behind(
+                    sheet: sheet,
+                    child: Row(
+                      children: [
+                        if (desktop)
+                          Sidebar(
+                            home: _home,
+                            onSection: _goTo,
+                            onOpen: (id, page) {
+                              _navigator.currentState!.popUntil(
+                                (route) => route.isFirst,
+                              );
+                              _open(page);
+                              _home.page.value = id;
+                            },
+                          ),
+                        Expanded(child: navigator),
+                      ],
+                    ),
+                  ),
+                  ListenableBuilder(
+                    listenable: _app.player,
+                    builder: (context, child) => _app.player.song == null
+                        ? const SizedBox.shrink()
+                        : child!,
+                    child: PlayerSheet(controller: sheet),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The library, stepping back as the player comes up over it.
+class _Behind extends StatelessWidget {
+  const _Behind({required this.sheet, required this.child});
+
+  final SheetController sheet;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return AnimatedBuilder(
+      animation: sheet.open,
+      child: RepaintBoundary(child: child),
+      builder: (context, child) {
+        final p = sheet.open.value.clamp(0.0, 1.0);
+        final covered = p >= 1;
+        final scale = sheet.calm ? 1.0 : 1 - 0.05 * p;
+        final center = Offset(media.size.width / 2, media.size.height * 0.4);
+        final layout = SheetLayout(
+          size: media.size,
+          top: media.viewPadding.top,
+          bottom: media.viewPadding.bottom,
+          open: p,
+          panel: 0,
+        );
+        // Where the sheet is in this scaled page, within its round corners.
+        Offset inside(Offset at) => center + (at - center) / scale;
+        final hidden = Rect.fromPoints(
+          inside(layout.sheet.topLeft.translate(1, 32)),
+          inside(Offset(layout.sheet.right - 1, media.size.height * 2)),
+        );
+        return Visibility.maintain(
+          visible: !covered,
+          child: ExcludeFocus(
+            excluding: sheet.isOpen,
+            child: ExcludeSemantics(
+              excluding: sheet.isOpen,
+              child: IgnorePointer(
+                ignoring: sheet.isOpen,
+                child: Transform(
+                  transform: Matrix4.identity()
+                    ..translateByDouble(center.dx, center.dy, 0, 1)
+                    ..scaleByDouble(scale, scale, 1, 1)
+                    ..translateByDouble(-center.dx, -center.dy, 0, 1),
+                  child: Frozen(
+                    frozen: p > 0 && p < 1,
+                    opacity: 1 - 0.55 * p,
+                    hidden: p > 0 && !sheet.calm ? hidden : null,
+                    child: child!,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PageWatcher extends NavigatorObserver {
+  _PageWatcher(this.onChange);
+
+  final VoidCallback onChange;
+  int depth = 0;
+
+  void _add(int by) {
+    depth += by;
+    onChange();
+  }
+
+  @override
+  void didPush(Route<Object?> route, Route<Object?>? previousRoute) {
+    if (route is PageRoute) _add(1);
+  }
+
+  @override
+  void didPop(Route<Object?> route, Route<Object?>? previousRoute) {
+    if (route is PageRoute) _add(-1);
+  }
+
+  @override
+  void didRemove(Route<Object?> route, Route<Object?>? previousRoute) {
+    if (route is PageRoute) _add(-1);
+  }
+}

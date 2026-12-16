@@ -1,0 +1,466 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/settings.dart';
+import '../library/library.dart';
+import '../library/song.dart';
+import '../platform/platform.dart';
+import 'app_scope.dart';
+import 'covers.dart';
+import 'pages.dart';
+import 'song_actions.dart';
+import 'song_list.dart';
+import 'theme.dart';
+
+/// The body of one section, scrolled independently of the others.
+class SectionView extends StatefulWidget {
+  const SectionView({
+    super.key,
+    required this.section,
+    required this.query,
+    required this.bottom,
+  });
+
+  final Section section;
+  final ValueNotifier<String> query;
+
+  /// Space to leave for what floats above the list.
+  final double bottom;
+
+  @override
+  State<SectionView> createState() => _SectionViewState();
+}
+
+class _SectionViewState extends State<SectionView>
+    with AutomaticKeepAliveClientMixin {
+  final _scroll = ScrollController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final app = context.app;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        app.library,
+        app.settings,
+        widget.query,
+        if (widget.section == Section.playlists) app.collections,
+      ]),
+      builder: (context, _) {
+        final library = app.library;
+        if (widget.section != Section.playlists) {
+          if (!library.ready && library.songs.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (library.songs.isEmpty) return EmptyLibrary(app: app);
+        }
+        return Scrollbar(
+          controller: _scroll,
+          interactive: true,
+          thickness: 6,
+          radius: const Radius.circular(3),
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              ..._slivers(context, app),
+              SliverPadding(padding: EdgeInsets.only(bottom: widget.bottom)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _slivers(BuildContext context, App app) {
+    final library = app.library;
+    final open = PageOpener.of(context);
+    switch (widget.section) {
+      case Section.songs:
+        final query = widget.query.value;
+        final songs = query.trim().isEmpty
+            ? sortSongs(library.songs, app.settings.sort)
+            : searchSongs(library.songs, query);
+        if (songs.isEmpty) {
+          return [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No matches',
+                text: 'Nothing in your library matches "$query".',
+              ),
+            ),
+          ];
+        }
+        return [SongSliver(songs: songs, isLibrary: query.trim().isEmpty)];
+      case Section.artists:
+        return [
+          _GroupSliver(
+            groups: library.artists,
+            round: true,
+            onTap: (g) => open(GroupPage.artist(g.name)),
+          ),
+        ];
+      case Section.albums:
+        return [
+          _AlbumGrid(
+            groups: library.albums,
+            onTap: (g) => open(GroupPage.album(g.songs.first.albumKey)),
+          ),
+        ];
+      case Section.folders:
+        return [
+          _GroupSliver(
+            groups: library.folders,
+            icon: Icons.folder_rounded,
+            onTap: (g) => open(GroupPage.folder(g.songs.first.folder)),
+          ),
+        ];
+      case Section.playlists:
+        return _playlists(context, app);
+    }
+  }
+
+  List<Widget> _playlists(BuildContext context, App app) {
+    final collections = app.collections;
+    final colors = Theme.of(context).colorScheme;
+    final open = PageOpener.of(context);
+    final favorites = resolveAll(app.library, collections.favorites);
+    Widget icon(IconData icon) => Container(
+      width: 50,
+      height: 50,
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, color: colors.onPrimaryContainer),
+    );
+    return [
+      SliverList.list(
+        children: [
+          _GroupRow(
+            leading: icon(Icons.favorite_rounded),
+            title: 'Favorites',
+            subtitle: _count(favorites.length),
+            onTap: () => open(const GroupPage.favorites()),
+          ),
+          _GroupRow(
+            leading: icon(Icons.add_rounded),
+            title: 'New playlist',
+            onTap: () async {
+              final name = await askName(context, title: 'New playlist');
+              if (name == null) return;
+              open(GroupPage.playlist(collections.createPlaylist(name).id));
+            },
+          ),
+        ],
+      ),
+      SliverReorderableList(
+        itemCount: collections.playlists.length,
+        onReorderItem: collections.movePlaylist,
+        itemBuilder: (context, i) {
+          final playlist = collections.playlists[i];
+          final songs = resolveAll(app.library, playlist.songs);
+          return Material(
+            key: ValueKey(playlist.id),
+            type: MaterialType.transparency,
+            child: _GroupRow(
+              leading: CoverBox(
+                songs.firstOrNull?.$2,
+                covers: app.covers,
+                size: 50,
+              ),
+              title: playlist.name,
+              subtitle: _count(songs.length),
+              onTap: () => open(GroupPage.playlist(playlist.id)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PlaylistMenu(id: playlist.id),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.fromLTRB(4, 12, 14, 12),
+                      child: Icon(
+                        Icons.drag_handle_rounded,
+                        semanticLabel: 'Reorder',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+  }
+
+  static String _count(int n) => n == 1 ? '1 song' : '$n songs';
+}
+
+final _sorted = Expando<Map<SongSort, List<Song>>>();
+
+/// Sorted copies are kept for as long as the library list itself.
+List<Song> sortSongs(List<Song> songs, SongSort sort) {
+  if (sort == SongSort.title) return songs;
+  return (_sorted[songs] ??= {})[sort] ??= switch (sort) {
+    SongSort.artist => () {
+      final keys = {
+        for (final artist in {for (final s in songs) s.artist})
+          artist: sortKeyOf(artist),
+      };
+      return _stable(
+        songs,
+        (a, b) => keys[a.artist]!.compareTo(keys[b.artist]!),
+      );
+    }(),
+    _ => _stable(songs, (a, b) => b.added.compareTo(a.added)),
+  };
+}
+
+/// Keeps title order among equals.
+List<Song> _stable(List<Song> songs, int Function(Song, Song) compare) {
+  final at = {for (final (i, s) in songs.indexed) s: i};
+  return List.of(songs)..sort((a, b) {
+    final order = compare(a, b);
+    return order != 0 ? order : at[a]! - at[b]!;
+  });
+}
+
+class _GroupSliver extends StatelessWidget {
+  const _GroupSliver({
+    required this.groups,
+    required this.onTap,
+    this.round = false,
+    this.icon,
+  });
+
+  final List<SongGroup> groups;
+  final void Function(SongGroup) onTap;
+  final bool round;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SliverFixedExtentList.builder(
+      itemExtent: SongRow.height,
+      itemCount: groups.length,
+      itemBuilder: (context, i) {
+        final group = groups[i];
+        return _GroupRow(
+          leading: icon == null
+              ? CoverBox(
+                  group.face,
+                  covers: context.app.covers,
+                  size: 50,
+                  radius: round ? 25 : 10,
+                )
+              : Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: colors.onSecondaryContainer),
+                ),
+          title: group.name,
+          subtitle: group.subtitle,
+          locale: songLocale(group.face),
+          onTap: () => onTap(group),
+        );
+      },
+    );
+  }
+}
+
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({
+    required this.leading,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.locale,
+    this.trailing,
+  });
+
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final Locale? locale;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: SongRow.height,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Row(
+            children: [
+              leading,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      locale: locale,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _AlbumGrid extends StatelessWidget {
+  const _AlbumGrid({required this.groups, required this.onTap});
+
+  final List<SongGroup> groups;
+  final void Function(SongGroup) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 16.0;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: gap),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.crossAxisExtent;
+          final columns = (width / 190).ceil().clamp(2, 12);
+          final side = (width - gap * (columns - 1)) / columns;
+          return SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: 8,
+              mainAxisExtent: side + 56,
+            ),
+            itemCount: groups.length,
+            itemBuilder: (context, i) {
+              final group = groups[i];
+              final locale = songLocale(group.face);
+              return InkWell(
+                onTap: () => onTap(group),
+                borderRadius: BorderRadius.circular(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CoverBox(
+                      group.face,
+                      covers: context.app.covers,
+                      size: side,
+                      radius: 18,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      group.name,
+                      locale: locale,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      group.subtitle,
+                      locale: locale,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class EmptyLibrary extends StatelessWidget {
+  const EmptyLibrary({super.key, required this.app});
+
+  final App app;
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = app.platform;
+    if (app.library.error is NoPermission && platform is AndroidPlatform) {
+      return EmptyState(
+        icon: Icons.library_music_rounded,
+        title: 'Your music, in one place',
+        text: 'Nazuna needs permission to find the music on this device.',
+        action: FilledButton(
+          onPressed: platform.askPermission,
+          child: const Text('Allow access'),
+        ),
+      );
+    }
+    if (platform is LinuxPlatform) {
+      return EmptyState(
+        icon: Icons.library_music_rounded,
+        title: 'No music yet',
+        text:
+            'Songs in ${platform.folders.join(', ')} show up here by '
+            'themselves.',
+        action: FilledButton(
+          onPressed: () async {
+            final folder = await platform.pickFolder();
+            if (folder == null) return;
+            app.settings.setFolders([...platform.folders, folder]);
+            app.library.rescanSoon();
+          },
+          child: const Text('Add a folder'),
+        ),
+      );
+    }
+    return const EmptyState(
+      icon: Icons.library_music_rounded,
+      title: 'No music yet',
+      text: 'Songs copied to this device show up here by themselves.',
+    );
+  }
+}

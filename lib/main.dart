@@ -1,0 +1,92 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
+
+import 'data/collections.dart';
+import 'data/settings.dart';
+import 'data/store.dart';
+import 'library/library.dart';
+import 'platform/media_session.dart';
+import 'platform/platform.dart';
+import 'playback/engine.dart';
+import 'playback/mpris.dart';
+import 'playback/player.dart';
+import 'ui/app_scope.dart';
+import 'ui/covers.dart';
+import 'ui/shell.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final dirs = await AppPlatform.dirs();
+  JsonFile data(String name) => JsonFile(p.join(dirs.data, name));
+
+  final settings = Settings(data('settings.json'));
+  final collections = Collections(data('collections.json'));
+  await Future.wait([settings.load(), collections.load()]);
+
+  final platform = AppPlatform.current(settings);
+  final library = Library(
+    JsonFile(p.join(dirs.cache, 'library.json')),
+    platform,
+  );
+  final engine = await MpvEngine.create();
+  final player = PlayerController(
+    engine: engine,
+    library: library,
+    settings: settings,
+    queueFile: data('queue.json'),
+    positionFile: data('position.json'),
+  );
+  final covers = Covers(dirs.cache);
+
+  if (platform is LinuxPlatform) {
+    platform
+      ..keepsPlayingWhenClosed = (() => player.playing && !settings.quitOnClose)
+      ..beforeQuit = player.flush;
+    player.addListener(() {
+      // Without a window, the end of the queue is the end of the program.
+      if (platform.hidden && player.finished) platform.quit();
+    });
+    final mpris = Mpris(
+      player,
+      raise: platform.raise,
+      quit: platform.quit,
+      coverFile: () async {
+        final song = player.song;
+        return song == null ? null : covers.export(song);
+      },
+    );
+    unawaited(mpris.start());
+  } else {
+    AndroidMediaSession(engine.player, player, collections).start();
+  }
+
+  unawaited(() async {
+    // The cached library is enough to restore the queue, without waiting for
+    // the scan.
+    final cached = Completer<void>();
+    void onReady() {
+      if (library.ready && !cached.isCompleted) cached.complete();
+    }
+
+    library.addListener(onReady);
+    unawaited(library.start());
+    await cached.future;
+    library.removeListener(onReady);
+    await player.restore();
+  }());
+
+  runApp(
+    NazunaApp(
+      app: App(
+        settings: settings,
+        collections: collections,
+        library: library,
+        player: player,
+        covers: covers,
+        platform: platform,
+      ),
+    ),
+  );
+}

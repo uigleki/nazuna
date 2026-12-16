@@ -1,0 +1,212 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/store.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/playback/player.dart';
+import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/ui/covers.dart';
+import 'package:nazuna/ui/motion.dart';
+import 'package:nazuna/ui/shell.dart';
+
+import 'support.dart';
+
+void main() {
+  late Directory temp;
+  late App app;
+  late FakeEngine engine;
+
+  Future<SpringValue> start(WidgetTester tester, Size size) async {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      temp = Directory.systemTemp.createTempSync('nazuna');
+      final music = Directory('${temp.path}/music')..createSync();
+      for (final name in ['song.flac', 'song.mp3']) {
+        File('test/fixtures/$name').copySync('${music.path}/$name');
+      }
+      JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
+      final settings = Settings(file('settings'));
+      final platform = FolderPlatform(settings, music.path);
+      final library = Library(file('library'), platform);
+      await library.start();
+      engine = FakeEngine();
+      app = App(
+        settings: settings,
+        collections: Collections(file('collections')),
+        library: library,
+        player: PlayerController(
+          engine: engine,
+          library: library,
+          settings: settings,
+          queueFile: file('queue'),
+          positionFile: file('position'),
+        ),
+        covers: Covers(temp.path),
+        platform: platform,
+      );
+    });
+    await tester.pumpWidget(NazunaApp(app: app));
+    await app.player.playSongs(app.library.songs);
+    await tester.pump(const Duration(seconds: 1));
+    return tester.state<ShellState>(find.byType(Shell)).sheet.open;
+  }
+
+  Future<void> stop(WidgetTester tester) async {
+    await app.player.pause();
+    await tester.pumpWidget(const SizedBox());
+    app.player.dispose();
+    app.library.dispose();
+    await tester.pump(const Duration(seconds: 5));
+    temp.deleteSync(recursive: true);
+  }
+
+  Future<void> frames(WidgetTester tester, int count) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+  }
+
+  testWidgets('a grab halfway through opening carries on from there', (
+    tester,
+  ) async {
+    final open = await start(tester, const Size(412, 892));
+    await tester.tapAt(const Offset(150, 850));
+    await frames(tester, 14);
+    final caught = open.value;
+    expect(caught, inExclusiveRange(0.2, 0.9));
+    expect(open.velocity, greaterThan(0));
+
+    final finger = await tester.startGesture(const Offset(200, 600));
+    await frames(tester, 10);
+    expect(open.value, closeTo(caught, 0.02), reason: 'held still');
+
+    // Past the distance that tells a drag from a tap.
+    await finger.moveBy(const Offset(0, kTouchSlop + 1));
+    final from = open.value;
+    await finger.moveBy(const Offset(0, 82));
+    await tester.pump();
+    final travel = 892 - 64 - 10;
+    expect(open.value, closeTo(from - 82 / travel, 0.001), reason: '1:1');
+    await finger.cancel();
+    await stop(tester);
+  });
+
+  testWidgets('reversing mid-flight keeps position and velocity', (
+    tester,
+  ) async {
+    final open = await start(tester, const Size(412, 892));
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await frames(tester, 12);
+    final (value, velocity) = (open.value, open.velocity);
+    expect(velocity, greaterThan(1));
+    shell.sheet.collapse();
+    expect(open.value, value);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(open.velocity, closeTo(velocity, velocity * 0.25));
+    expect(open.value, greaterThan(value), reason: 'still carried upward');
+    await tester.pump(const Duration(seconds: 2));
+    await frames(tester, 5);
+    expect(open.value, 0);
+    await stop(tester);
+  });
+
+  testWidgets('a release carries the speed of the finger', (tester) async {
+    final open = await start(tester, const Size(412, 892));
+    await tester.flingFrom(const Offset(150, 850), const Offset(0, -120), 2000);
+    expect(open.velocity, closeTo(2000 / (892 - 74), 0.5));
+    expect(open.target, 1);
+    await tester.pump(const Duration(seconds: 2));
+    await stop(tester);
+  });
+
+  testWidgets('the back gesture previews, cancels, and collapses', (
+    tester,
+  ) async {
+    final open = await start(tester, const Size(412, 892));
+    Future<void> back(String method, [double? progress]) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/backgesture',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(
+              method,
+              progress == null
+                  ? null
+                  : {
+                      'touchOffset': [5.0, 400.0],
+                      'progress': progress,
+                      'swipeEdge': 0,
+                    },
+            ),
+          ),
+          (_) {},
+        );
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await frames(tester, 250);
+    expect(open.value, 1);
+
+    await back('startBackGesture', 0);
+    await back('updateBackGestureProgress', 0.6);
+    await frames(tester, 60);
+    expect(open.value, inExclusiveRange(0.5, 1));
+    await back('cancelBackGesture');
+    await frames(tester, 250);
+    expect(open.value, 1);
+
+    await back('startBackGesture', 0);
+    await back('updateBackGestureProgress', 0.6);
+    await back('commitBackGesture');
+    await frames(tester, 250);
+    expect(open.value, 0);
+    await stop(tester);
+  });
+
+  testWidgets('reduced motion opens without a spring', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final open = await start(tester, const Size(412, 892));
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await frames(tester, 40);
+    expect(open.value, 1);
+    expect(open.velocity, 0);
+    await stop(tester);
+  });
+
+  for (final (name, size) in const [
+    ('phone', Size(412, 892)),
+    ('small phone', Size(320, 568)),
+    ('landscape phone', Size(800, 360)),
+    ('small window', Size(760, 560)),
+    ('desktop', Size(1920, 1080)),
+  ]) {
+    testWidgets('fits a $name', (tester) async {
+      await start(tester, size);
+      final shell = tester.state<ShellState>(find.byType(Shell));
+      for (final text in ['Artists', 'Albums', 'Folders', 'Playlists']) {
+        final tab = find.text(text).first;
+        await tester.ensureVisible(tab);
+        await tester.tap(tab, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      shell.sheet.expand();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Queue').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Queue').hitTestable());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await stop(tester);
+    });
+  }
+}

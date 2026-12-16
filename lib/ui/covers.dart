@@ -1,0 +1,452 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../library/song.dart';
+import '../library/tags.dart';
+import '../playback/player.dart';
+
+/// Reads covers out of music files, keeping small ones on disk.
+class Covers {
+  Covers(String cache) : _thumbs = p.join(cache, 'thumbs');
+
+  final String _thumbs;
+
+  /// Physical pixels of the covers in lists.
+  static const thumbSize = 168;
+
+  /// Bounds how many large covers are in memory at once.
+  static final _slots = _Semaphore(3);
+
+  static Future<Uint8List?> read(Song song) {
+    final path = song.path;
+    return Isolate.run(() {
+      try {
+        return readTags(path, withPicture: true).picture;
+      } on FileSystemException {
+        return null;
+      } on RangeError {
+        return null;
+      }
+    });
+  }
+
+  ImageProvider thumb(Song song) => _CoverImage(song, thumbSize, this);
+
+  /// The cover at up to [size] physical pixels.
+  ImageProvider sized(Song song, int size) => _CoverImage(song, size, this);
+
+  static Future<ui.Image> decode(Uint8List bytes, int size) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (width, height) {
+        final short = width < height ? width : height;
+        if (short <= size) return const ui.TargetImageSize();
+        return ui.TargetImageSize(
+          width: width * size ~/ short,
+          height: height * size ~/ short,
+        );
+      },
+    );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Future<ui.Image> _load(Song song, int size) async {
+    final small = size <= thumbSize;
+    final file = File(p.join(_thumbs, '${song.id}.png'));
+    if (small) {
+      try {
+        return await decode(await file.readAsBytes(), size);
+      } on Exception {
+        // Not made yet, or damaged.
+      }
+    }
+    return _slots.run(() async {
+      final bytes = await read(song);
+      if (bytes == null) throw StateError('No cover');
+      final image = await decode(bytes, size);
+      if (small) unawaited(_save(image.clone(), file));
+      return image;
+    });
+  }
+
+  Future<void> _save(ui.Image image, File file) async {
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final part = File('${file.path}.${identityHashCode(image)}');
+      await part.create(recursive: true);
+      await part.writeAsBytes(data!.buffer.asUint8List());
+      await part.rename(file.path);
+    } on FileSystemException {
+      // The cache is only a shortcut.
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Writes the cover where other programs can read it, for MPRIS.
+  Future<String?> export(Song song) async {
+    final directory = Directory(p.join(p.dirname(_thumbs), 'now-playing'));
+    final file = File(p.join(directory.path, song.id));
+    try {
+      if (file.existsSync()) return file.path;
+      final bytes = await read(song);
+      if (bytes == null) return null;
+      if (directory.existsSync()) await directory.delete(recursive: true);
+      await directory.create(recursive: true);
+      await file.writeAsBytes(bytes);
+      return file.path;
+    } on FileSystemException {
+      return null;
+    }
+  }
+}
+
+class _Semaphore {
+  _Semaphore(this._free);
+
+  int _free;
+  final _waiting = <Completer<void>>[];
+
+  Future<T> run<T>(Future<T> Function() action) async {
+    if (_free == 0) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    } else {
+      _free--;
+    }
+    try {
+      return await action();
+    } finally {
+      // The latest request first: it is the one on screen.
+      _waiting.isEmpty ? _free++ : _waiting.removeLast().complete();
+    }
+  }
+}
+
+@immutable
+class _CoverImage extends ImageProvider<_CoverImage> {
+  const _CoverImage(this.song, this.size, this.covers);
+
+  final Song song;
+  final int size;
+  final Covers covers;
+
+  @override
+  Future<_CoverImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _CoverImage key,
+    ImageDecoderCallback decode,
+  ) => OneFrameImageStreamCompleter(
+    covers._load(song, size).then((image) => ImageInfo(image: image)),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CoverImage &&
+      other.song.signature == song.signature &&
+      other.size == size;
+
+  @override
+  int get hashCode => Object.hash(song.signature, size);
+}
+
+/// Colors for a song without a cover, always the same for the same song.
+(Color, Color) placeholderColors(Song song) {
+  final hue = (song.id.hashCode & 0xFFFF) % 360.0;
+  return (
+    HSLColor.fromAHSL(1, hue, 0.32, 0.52).toColor(),
+    HSLColor.fromAHSL(1, (hue + 46) % 360, 0.38, 0.28).toColor(),
+  );
+}
+
+/// A cover in a list or grid.
+class CoverBox extends StatelessWidget {
+  const CoverBox(
+    this.song, {
+    super.key,
+    required this.covers,
+    required this.size,
+    this.radius = 10,
+  });
+
+  final Song? song;
+  final Covers covers;
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = this.song;
+    final (a, b) = song == null
+        ? (Colors.grey.shade600, Colors.grey.shade800)
+        : placeholderColors(song);
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [a, b],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.music_note_rounded,
+          color: Colors.white70,
+          size: size * 0.42,
+        ),
+      ),
+    );
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Container(
+          width: size,
+          height: size,
+          // White covers would have no edge on a light page.
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.1),
+            ),
+          ),
+          child: song == null || !song.hasCover
+              ? placeholder
+              : Image(
+                  image: pixels <= Covers.thumbSize
+                      ? covers.thumb(song)
+                      : covers.sized(song, pixels),
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => placeholder,
+                  frameBuilder: (context, child, frame, sync) => sync
+                      ? child
+                      : AnimatedOpacity(
+                          opacity: frame == null ? 0 : 1,
+                          duration: const Duration(milliseconds: 180),
+                          child: child,
+                        ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Everything the player draws from one cover.
+class Artwork {
+  const Artwork(this.song, this.image, this.blurred, this.seed);
+
+  final Song song;
+  final ui.Image image;
+
+  /// Tiny and soft, to be stretched over the whole background.
+  final ui.Image blurred;
+
+  /// Null when the cover has no color to speak of.
+  final Color? seed;
+}
+
+/// Keeps the artwork of the current song and its neighbors ready.
+class ArtworkController extends ChangeNotifier {
+  ArtworkController(this._covers, this._player) {
+    _player.addListener(_update);
+    _update();
+  }
+
+  static const _pixels = 1080;
+
+  final Covers _covers;
+  final PlayerController _player;
+  final _ready = <String, Artwork>{};
+  final _loading = <String>{};
+
+  Artwork? _current;
+
+  /// The artwork of the current song, or of the last one until it is ready.
+  Artwork? get current => _current;
+
+  Artwork? of(Song? song) => song == null ? null : _ready[song.signature];
+
+  void _update() {
+    final queue = _player.queue;
+    final wanted = {
+      queue.current?.song,
+      queue.following?.song,
+      queue.preceding?.song,
+    }.nonNulls.toList();
+    final signatures = {for (final s in wanted) s.signature};
+    _ready.removeWhere((key, _) => !signatures.contains(key));
+    for (final song in wanted) {
+      if (_ready.containsKey(song.signature)) continue;
+      if (_loading.add(song.signature)) unawaited(_load(song));
+    }
+    _settle();
+  }
+
+  void _settle() {
+    final song = _player.song;
+    final next = song == null ? null : _ready[song.signature] ?? _current;
+    if (identical(next, _current)) return;
+    _current = next;
+    notifyListeners();
+  }
+
+  Future<void> _load(Song song) async {
+    ui.Image? image;
+    if (song.hasCover) {
+      try {
+        image = await _covers._load(song, _pixels);
+      } on Object {
+        // Shown as a song without a cover.
+      }
+    }
+    final (a, b) = placeholderColors(song);
+    final seed = image == null ? a : await _seed(image);
+    image ??= await _placeholder(a, b);
+    final artwork = Artwork(song, image, await _blur(image), seed);
+    _loading.remove(song.signature);
+    _ready[song.signature] = artwork;
+    _update();
+    notifyListeners();
+  }
+
+  static Future<ui.Image> _draw(int size, void Function(Canvas) paint) {
+    final recorder = ui.PictureRecorder();
+    paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    return picture.toImage(size, size).whenComplete(picture.dispose);
+  }
+
+  static Future<ui.Image> _placeholder(Color a, Color b) => _draw(640, (
+    canvas,
+  ) {
+    final middle = Color.lerp(a, b, 0.5)!;
+    // Impeller on OpenGL misplaces gradient shaders in offscreen pictures.
+    canvas.drawVertices(
+      ui.Vertices(
+        VertexMode.triangleStrip,
+        const [Offset.zero, Offset(640, 0), Offset(0, 640), Offset(640, 640)],
+        colors: [a, middle, middle, b],
+      ),
+      BlendMode.dst,
+      Paint(),
+    );
+    const icon = Icons.music_note_rounded;
+    final glyph = TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: 250,
+          color: Colors.white70,
+        ),
+      ),
+    )..layout();
+    glyph.paint(canvas, Offset(320 - glyph.width / 2, 320 - glyph.height / 2));
+    glyph.dispose();
+  });
+
+  static Future<ui.Image> _blur(ui.Image image) => _draw(64, (canvas) {
+    const rect = Rect.fromLTWH(0, 0, 64, 64);
+    canvas.saveLayer(
+      rect,
+      Paint()
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: 5,
+          sigmaY: 5,
+          tileMode: TileMode.mirror,
+        ),
+    );
+    paintCover(canvas, rect, image);
+    canvas.restore();
+  });
+
+  static void paintCover(Canvas canvas, Rect rect, ui.Image image) {
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    final side = size.shortestSide;
+    canvas.drawImageRect(
+      image,
+      Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: side,
+        height: side,
+      ),
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  static Future<Color?> _seed(ui.Image image) async {
+    final small = await _draw(
+      24,
+      (c) => paintCover(c, const Rect.fromLTWH(0, 0, 24, 24), image),
+    );
+    final data = await small.toByteData();
+    small.dispose();
+    return data == null ? null : seedOf(data);
+  }
+
+  @override
+  void dispose() {
+    _player.removeListener(_update);
+    super.dispose();
+  }
+}
+
+/// Finds the hue that colors most of an RGBA image.
+@visibleForTesting
+Color? seedOf(ByteData pixels) {
+  const bins = 24;
+  final weight = List.filled(bins, 0.0);
+  final saturation = List.filled(bins, 0.0);
+  final hue = List.filled(bins, 0.0);
+  for (var i = 0; i + 3 < pixels.lengthInBytes; i += 4) {
+    final color = HSVColor.fromColor(
+      Color.fromARGB(
+        255,
+        pixels.getUint8(i),
+        pixels.getUint8(i + 1),
+        pixels.getUint8(i + 2),
+      ),
+    );
+    final chroma = color.saturation * color.value;
+    if (chroma < 0.08) continue;
+    final bin = (color.hue / 360 * bins).floor() % bins;
+    weight[bin] += chroma;
+    saturation[bin] += color.saturation * chroma;
+    hue[bin] += color.hue * chroma;
+  }
+  var best = 0;
+  for (var i = 1; i < bins; i++) {
+    if (weight[i] > weight[best]) best = i;
+  }
+  final total = weight[best];
+  if (total < 2) return null;
+  return HSLColor.fromAHSL(
+    1,
+    hue[best] / total,
+    (saturation[best] / total).clamp(0.25, 0.8),
+    0.5,
+  ).toColor();
+}

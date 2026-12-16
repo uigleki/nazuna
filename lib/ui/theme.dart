@@ -1,0 +1,61 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../library/song.dart';
+
+ThemeData appTheme(Color? seed, Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: seed ?? const Color(0xFF7A7590),
+    brightness: brightness,
+    dynamicSchemeVariant: seed == null
+        ? DynamicSchemeVariant.neutral
+        : DynamicSchemeVariant.tonalSpot,
+  );
+  return ThemeData(
+    colorScheme: scheme,
+    // The desktop's own interface font, instead of a Roboto that may not be
+    // installed.
+    fontFamily: Platform.isLinux ? 'sans-serif' : null,
+    splashFactory: InkSparkle.splashFactory,
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+    popupMenuTheme: PopupMenuThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+  );
+}
+
+/// The theme of everything on the player, which is dark in both themes.
+ThemeData playerTheme(Color? seed) => appTheme(seed, Brightness.dark);
+
+const onPlayer = Color(0xFFF5F5F7);
+const onPlayerDim = Color(0xB3F5F5F7);
+
+/// The locale that makes CJK text use the glyphs of the song's language.
+Locale? songLocale(Song song) {
+  for (final tag in song.languages) {
+    final code = languageCode(tag);
+    if (code == null) continue;
+    final traditional = RegExp(
+      'hant|tw|hk|yue',
+      caseSensitive: false,
+    ).hasMatch(tag);
+    return switch (code) {
+      'zh' => Locale('zh', traditional ? 'TW' : 'CN'),
+      _ => Locale(code),
+    };
+  }
+  return null;
+}
+
+String formatDuration(Duration d) {
+  final seconds = (d.inSeconds % 60).toString().padLeft(2, '0');
+  final minutes = d.inMinutes % 60;
+  return d.inHours > 0
+      ? '${d.inHours}:${minutes.toString().padLeft(2, '0')}:$seconds'
+      : '$minutes:$seconds';
+}
