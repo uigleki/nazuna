@@ -30,6 +30,17 @@ class Tags {
     if (type == 3) _pictureIsFront = true;
   }
 
+  /// Takes from [other] only what is missing here.
+  void fill(Tags other) {
+    for (final MapEntry(:key, :value) in other.fields.entries) {
+      fields.putIfAbsent(key, () => value);
+    }
+    if (picture == null && other.picture != null) {
+      picture = other.picture;
+      _pictureIsFront = other._pictureIsFront;
+    }
+  }
+
   String? first(String key) => fields[key]?.first;
   List<String> all(String key) => fields[key] ?? const [];
 
@@ -112,12 +123,16 @@ String _ascii(List<int> b, int at, int count) =>
 
 void _readAny(_Reader r, Tags tags, bool withPicture) {
   var start = 0;
-  // Some files carry an ID3v2 tag in front of another format.
+  // Some files carry an ID3v2 tag in front of another format, whose own tags
+  // then say the same again.
+  final id3 = Tags();
   while (true) {
     final head = r.at(start, 10);
     if (head.length < 10 || _ascii(head, 0, 3) != 'ID3') break;
     final size = _syncsafe(head, 6) + 10 + (head[5] & 0x10 != 0 ? 10 : 0);
-    _readId3(r.at(start, size), tags, withPicture);
+    final tag = Tags();
+    _readId3(r.at(start, size), tag, withPicture);
+    id3.fill(tag);
     start += size;
   }
   tags.audioStart = start;
@@ -131,8 +146,10 @@ void _readAny(_Reader r, Tags tags, bool withPicture) {
   } else if (_ascii(head, 0, 4) == 'RIFF' && _ascii(head, 8, 4) == 'WAVE') {
     _readWav(r, tags, withPicture);
   } else {
+    tags.fill(id3);
     _readMpeg(r, start, tags);
   }
+  tags.fill(id3);
 }
 
 String _audioId(_Reader r, Tags tags) {
@@ -642,9 +659,7 @@ void _readWav(_Reader r, Tags tags, bool withPicture) {
     }
     at += size + size % 2;
   }
-  for (final MapEntry(:key, :value) in info.fields.entries) {
-    tags.fields.putIfAbsent(key, () => value);
-  }
+  tags.fill(info);
 }
 
 // --- MPEG audio and ADTS -------------------------------------------------

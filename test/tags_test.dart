@@ -99,6 +99,29 @@ void main() {
     expect(tags.picture, isNull);
   });
 
+  test('an ID3 tag in front of FLAC only adds what is missing', () {
+    List<int> frame(String id, String text) => [
+      ...id.codeUnits, 0, 0, 0, text.length + 1, 0, 0, 3, ...text.codeUnits, //
+    ];
+    final frames = [...frame('TPE1', 'Other'), ...frame('TCOM', 'x')];
+    final year = frame('TDRC', '1999');
+    final path = altered(
+      'song.flac',
+      (bytes) => [
+        ...'ID3'.codeUnits, 4, 0, 0, 0, 0, 0, frames.length + year.length, //
+        ...frames, ...year, ...bytes,
+      ],
+    );
+    final tags = readTags(path);
+    final plain = readTags('test/fixtures/song.flac');
+    expect(tags.all('ARTIST'), plain.all('ARTIST'));
+    expect(
+      tags.all('DATE'),
+      plain.all('DATE').isEmpty ? ['1999'] : plain.all('DATE'),
+    );
+    expect(tags.audioId, plain.audioId);
+  });
+
   test('survives truncated files', () {
     final directory = Directory.systemTemp.createTempSync('nazuna');
     addTearDown(() => directory.deleteSync(recursive: true));
