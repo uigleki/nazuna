@@ -1,5 +1,6 @@
 // Plays through the motions that must never drop a frame, and prints how long
 // the frames took. Run with `flutter run --profile -t tool/frame_probe.dart`.
+import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
 
@@ -104,11 +105,17 @@ Future<void> _drag(Offset from, Offset to, int ms) async {
 
 Future<void> _measure(String name, Future<void> Function() run) async {
   await _wait(1200);
-  _frames.clear();
+  final began = Timeline.now;
   await run();
+  final ended = Timeline.now;
   // Timings arrive in batches of up to a second.
   await _wait(1200);
-  final frames = List.of(_frames);
+  int start(FrameTiming f) => f.timestampInMicroseconds(FramePhase.buildStart);
+  final frames = [
+    for (final f in _frames)
+      if (start(f) >= began && start(f) < ended) f,
+  ];
+  _frames.clear();
   String row(String label, Duration Function(FrameTiming) of) {
     final ms = [for (final f in frames) of(f).inMicroseconds / 1000]..sort();
     if (ms.isEmpty) return '$label: no frames';
@@ -119,15 +126,20 @@ Future<void> _measure(String name, Future<void> Function() run) async {
         'max ${at(1)}  within 8.3 ms: ${good.toStringAsFixed(1)}%';
   }
 
-  final gaps = <double>[
+  // Longer gaps are rests between motions.
+  final gaps = [
     for (var i = 1; i < frames.length; i++)
-      (frames[i].timestampInMicroseconds(FramePhase.vsyncStart) -
-              frames[i - 1].timestampInMicroseconds(FramePhase.vsyncStart)) /
-          1000,
+      (start(frames[i]) - start(frames[i - 1])) / 1000,
   ].where((g) => g < 100).toList();
-  final missed = gaps.where((g) => g > 12.5).length;
+  final late = gaps.where((g) => g > 12.5).length;
+  final rate = gaps.isEmpty
+      ? 0
+      : 1000 * gaps.length / gaps.reduce((a, b) => a + b);
   stdout
-    ..writeln('$name: ${frames.length} frames, $missed late')
+    ..writeln(
+      '$name: ${frames.length} frames, $late late, '
+      '${rate.toStringAsFixed(0)} fps while moving',
+    )
     ..writeln(row('build ', (f) => f.buildDuration))
     ..writeln(row('raster', (f) => f.rasterDuration));
 }
