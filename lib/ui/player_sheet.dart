@@ -88,7 +88,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   final _time = ValueNotifier(0.0);
   Duration _lastDrift = Duration.zero;
 
-  ui.FragmentShader? _shader;
+  _Backdrop? _backdrop;
   Artwork? _from;
   Artwork? _to;
   PlayerPanel _shown = PlayerPanel.none;
@@ -99,8 +99,9 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   void initState() {
     super.initState();
-    ui.FragmentProgram.fromAsset('shaders/backdrop.frag').then((program) {
-      if (mounted) setState(() => _shader = program.fragmentShader());
+    _Backdrop.load().then((backdrop) {
+      if (!mounted) return backdrop.dispose();
+      setState(() => _backdrop = backdrop);
     });
     _to = _app.artwork.current;
     _app.artwork.addListener(_onArtwork);
@@ -283,6 +284,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _mix.dispose();
     _drift.dispose();
     _time.dispose();
+    _backdrop?.dispose();
     super.dispose();
   }
 
@@ -496,6 +498,62 @@ class _Faded extends StatelessWidget {
   }
 }
 
+/// The drifting colors behind the player. They are so soft that a tiny picture
+/// holds all of them, and filling the window from it takes a fraction of the
+/// time.
+class _Backdrop {
+  _Backdrop._(this._colors, this._fill);
+
+  static Future<_Backdrop> load() async {
+    final [colors, fill] = await Future.wait([
+      ui.FragmentProgram.fromAsset('shaders/backdrop.frag'),
+      ui.FragmentProgram.fromAsset('shaders/backdrop_fill.frag'),
+    ]);
+    return _Backdrop._(colors.fragmentShader(), fill.fragmentShader());
+  }
+
+  static const _pixels = 160;
+
+  final ui.FragmentShader _colors;
+  final ui.FragmentShader _fill;
+  ui.Image? _picture;
+
+  ui.FragmentShader draw({
+    required Size size,
+    required double time,
+    required ui.Image from,
+    required ui.Image to,
+    required double mix,
+  }) {
+    const area = Rect.fromLTWH(0, 0, _pixels * 1.0, _pixels * 1.0);
+    _colors
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, area.width)
+      ..setFloat(3, area.height)
+      ..setFloat(4, time)
+      ..setFloat(5, mix)
+      ..setImageSampler(0, from, filterQuality: FilterQuality.medium)
+      ..setImageSampler(1, to, filterQuality: FilterQuality.medium);
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder, area).drawPaint(Paint()..shader = _colors);
+    final recording = recorder.endRecording();
+    _picture?.dispose();
+    final picture = _picture = recording.toImageSync(_pixels, _pixels);
+    recording.dispose();
+    return _fill
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setImageSampler(0, picture, filterQuality: FilterQuality.low);
+  }
+
+  void dispose() {
+    _picture?.dispose();
+    _colors.dispose();
+    _fill.dispose();
+  }
+}
+
 /// Draws the background and the covers, which change on every frame, without
 /// building or laying out widgets.
 class _SheetPainter extends CustomPainter {
@@ -538,21 +596,25 @@ class _SheetPainter extends CustomPainter {
 
   void _paintBackdrop(Canvas canvas, RRect shape) {
     final to = state._to;
-    final shader = state._shader;
-    if (to == null || shader == null) {
-      canvas.drawRRect(shape, Paint()..color = const Color(0xFF26242A));
-      return;
+    final backdrop = state._backdrop;
+    final paint = Paint();
+    if (to == null || backdrop == null) {
+      paint.color = const Color(0xFF26242A);
+    } else {
+      paint.shader = backdrop.draw(
+        size: shape.outerRect.size,
+        // Starts away from zero, where the picture would be undistorted.
+        time: state._time.value + 20,
+        from: (state._from ?? to).blurred,
+        to: to.blurred,
+        mix: Curves.easeInOut.transform(state._mix.value),
+      );
     }
-    final from = state._from ?? to;
-    shader
-      ..setFloat(0, shape.width)
-      ..setFloat(1, shape.height)
-      // Starts away from zero, where the picture would be undistorted.
-      ..setFloat(2, state._time.value + 20)
-      ..setFloat(3, Curves.easeInOut.transform(state._mix.value))
-      ..setImageSampler(0, from.blurred, filterQuality: FilterQuality.medium)
-      ..setImageSampler(1, to.blurred, filterQuality: FilterQuality.medium);
-    canvas.drawRRect(shape, Paint()..shader = shader);
+    canvas
+      ..save()
+      ..clipRRect(shape)
+      ..drawPaint(paint)
+      ..restore();
   }
 
   void _paintCovers(Canvas canvas) {
