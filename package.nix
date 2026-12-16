@@ -1,0 +1,90 @@
+{
+  lib,
+  alsa-lib,
+  copyDesktopItems,
+  fetchurl,
+  flutter,
+  libpulseaudio,
+  makeDesktopItem,
+  pipewire,
+}:
+
+let
+  # The build hook of mpv_audio_kit downloads this file, which the sandbox
+  # blocks. The release and hash are in its lib/src/internals/libmpv_release.dart
+  # and hook/build.dart.
+  libmpv = fetchurl {
+    url = "https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/libmpv_linux-x86_64.so";
+    sha256 = "566156c41224a8616996092008540c731d040e7be755a8e631de63a730c14b51";
+  };
+in
+flutter.buildFlutterApplication {
+  pname = "nazuna";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      # keep-sorted start
+      ./analysis_options.yaml
+      ./assets/icon.svg
+      ./lib
+      ./linux
+      ./pubspec.lock
+      ./pubspec.yaml
+      ./shaders
+      # keep-sorted end
+    ];
+  };
+
+  autoPubspecLock = ./pubspec.lock;
+
+  postPatch = ''
+    cat >> pubspec.yaml <<EOF
+
+    hooks:
+      user_defines:
+        mpv_audio_kit:
+          libmpv: ${libmpv}
+    EOF
+  '';
+
+  nativeBuildInputs = [ copyDesktopItems ];
+
+  # libmpv opens its audio outputs with dlopen.
+  extraWrapProgramArgs = "--prefix LD_LIBRARY_PATH : ${
+    lib.makeLibraryPath [
+      alsa-lib
+      libpulseaudio
+      pipewire
+    ]
+  }";
+
+  postInstall = ''
+    install -Dm644 assets/icon.svg \
+      $out/share/icons/hicolor/scalable/apps/dev.nazuna.nazuna.svg
+  '';
+
+  desktopItems = [
+    (makeDesktopItem {
+      name = "dev.nazuna.nazuna";
+      desktopName = "Nazuna";
+      genericName = "Music Player";
+      exec = "nazuna";
+      icon = "dev.nazuna.nazuna";
+      categories = [
+        "AudioVideo"
+        "Audio"
+        "Player"
+      ];
+      startupWMClass = "dev.nazuna.nazuna";
+    })
+  ];
+
+  meta = {
+    description = "Music player for Linux and Android";
+    license = lib.licenses.agpl3Only;
+    mainProgram = "nazuna";
+    platforms = [ "x86_64-linux" ];
+  };
+}

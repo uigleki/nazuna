@@ -50,10 +50,22 @@
             };
           };
 
+          packages.default = pkgs.callPackage ./package.nix { };
+
           devShells.default = pkgs.mkShell {
             inputsFrom = [ config.pre-commit.devShell ];
 
-            env.ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
+            env = {
+              ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
+              # libmpv opens its audio outputs with dlopen, and CMake drops the
+              # path of libwayland-client when it installs the bundle.
+              LD_LIBRARY_PATH = lib.makeLibraryPath [
+                pkgs.alsa-lib
+                pkgs.libpulseaudio
+                pkgs.pipewire
+                pkgs.wayland
+              ];
+            };
 
             packages = with pkgs; [
               # keep-sorted start
