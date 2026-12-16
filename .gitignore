@@ -1,2 +1,11 @@
 # for statix, which skips git's global excludes
 .direnv/
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.idea/
+*.iml
+build/
+result
+result-*

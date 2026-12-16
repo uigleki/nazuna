@@ -1,0 +1,29 @@
+name: nazuna
+description: A music player for Linux and Android.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.8
+  dbus: ^0.8.1
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  lpinyin: ^2.0.3
+  material_ui: ^1.1.0
+  mpv_audio_kit: ^0.8.3
+  path: ^1.9.1
+  unorm_dart: ^0.3.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/backdrop.frag
