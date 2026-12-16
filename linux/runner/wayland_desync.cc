@@ -1,0 +1,52 @@
+// Flutter presents to a synchronized Wayland subsurface, whose buffers are only
+// released when GTK commits the window. During a resize GTK waits for the
+// renderer, which may itself be waiting for a buffer, and both hang forever.
+// A desynchronized subsurface has its buffers released without GTK.
+//
+// The engine offers no access to the subsurface, but this definition of
+// wl_proxy_marshal(), which it sends requests with, takes precedence over the
+// one in libwayland-client.
+
+#include <wayland-client.h>
+
+#include <cstdarg>
+#include <cstring>
+
+extern "C" __attribute__((visibility("default"))) void
+wl_proxy_marshal(struct wl_proxy* proxy, uint32_t opcode, ...) {
+  const struct wl_interface* interface = wl_proxy_get_interface(proxy);
+  if (opcode == WL_SUBSURFACE_SET_SYNC &&
+      strcmp(interface->name, wl_subsurface_interface.name) == 0) {
+    opcode = WL_SUBSURFACE_SET_DESYNC;
+  }
+
+  // The protocol allows at most 20 arguments.
+  union wl_argument arguments[20];
+  int count = 0;
+  va_list list;
+  va_start(list, opcode);
+  for (const char* type = interface->methods[opcode].signature; *type != '\0';
+       type++) {
+    switch (*type) {
+      case 'i':
+      case 'f':
+      case 'h':
+        arguments[count++].i = va_arg(list, int32_t);
+        break;
+      case 'u':
+        arguments[count++].u = va_arg(list, uint32_t);
+        break;
+      case 's':
+      case 'o':
+      case 'n':
+      case 'a':
+        arguments[count++].s = static_cast<const char*>(va_arg(list, void*));
+        break;
+      default:
+        // A version number or the mark of a nullable argument.
+        break;
+    }
+  }
+  va_end(list);
+  wl_proxy_marshal_array(proxy, opcode, arguments);
+}
