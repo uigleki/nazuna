@@ -1,0 +1,199 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/store.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/library/scanner.dart';
+import 'package:nazuna/library/search.dart';
+import 'package:nazuna/library/song.dart';
+
+import 'support.dart';
+
+void main() {
+  late Directory temp;
+  setUp(() => temp = Directory.systemTemp.createTempSync('nazuna'));
+  tearDown(() => temp.deleteSync(recursive: true));
+
+  void copy(String fixture, String to) {
+    final target = File('${temp.path}/$to')..parent.createSync(recursive: true);
+    File('test/fixtures/$fixture').copySync(target.path);
+  }
+
+  Library library() => Library(
+    JsonFile('${temp.path}/cache/library.json'),
+    FolderSource('${temp.path}/music'),
+  );
+
+  Future<void> until(bool Function() done) async {
+    final clock = Stopwatch()..start();
+    while (!done() && clock.elapsed < const Duration(seconds: 10)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(done(), isTrue);
+  }
+
+  test('follows symlinks without looping or listing a file twice', () {
+    copy('song.flac', 'store/library/one.flac');
+    copy('song.mp3', 'store/library/deep/two.mp3');
+    copy('cover.png', 'store/library/cover.png');
+    Directory('${temp.path}/music').createSync();
+    Link('${temp.path}/music/a').createSync('${temp.path}/store/library');
+    Link('${temp.path}/music/b').createSync('${temp.path}/store/library/deep');
+    Link('${temp.path}/store/library/loop').createSync('${temp.path}/music');
+    Link('${temp.path}/music/broken').createSync('/nowhere');
+    final result = scanSync(ScanRequest(roots: ['${temp.path}/music']));
+    expect(result.songs.map((s) => s.path.substring(temp.path.length)), [
+      '/music/a/deep/two.mp3',
+      '/music/a/one.flac',
+    ]);
+  });
+
+  test('leaves files unchanged', () {
+    copy('song.flac', 'music/one.flac');
+    final file = File('${temp.path}/music/one.flac');
+    final before = (file.readAsBytesSync(), file.lastModifiedSync());
+    scanSync(ScanRequest(roots: ['${temp.path}/music']));
+    expect(file.readAsBytesSync(), before.$1);
+    expect(file.lastModifiedSync(), before.$2);
+  });
+
+  test('notices added, renamed, relinked, and removed files', () async {
+    copy('song.flac', 'v1/one.flac');
+    copy('song.mp3', 'v2/one.flac');
+    Directory('${temp.path}/music').createSync();
+    final link = Link('${temp.path}/music/a')..createSync('${temp.path}/v1');
+    final lib = library();
+    addTearDown(lib.dispose);
+    await lib.start();
+    expect(lib.songs, hasLength(1));
+    final id = lib.songs.single.id;
+
+    copy('song.ogg', 'music/new.ogg');
+    await until(() => lib.songs.length == 2);
+
+    File('${temp.path}/music/new.ogg').renameSync('${temp.path}/music/x.ogg');
+    await until(() => lib.byPath('${temp.path}/music/x.ogg') != null);
+
+    link
+      ..deleteSync()
+      ..createSync('${temp.path}/v2');
+    await until(() => lib.byPath('${temp.path}/music/a/one.flac')?.id != id);
+
+    copy('song.opus', 'v2/later.opus');
+    await until(() => lib.songs.length == 3);
+
+    File('${temp.path}/music/x.ogg').deleteSync();
+    await until(() => lib.songs.length == 2);
+  });
+
+  test('starts from the cache', () async {
+    copy('song.flac', 'music/one.flac');
+    final first = library();
+    await first.start();
+    first.dispose();
+    await until(() => File('${temp.path}/cache/library.json').existsSync());
+    final again = library();
+    addTearDown(again.dispose);
+    await again.start();
+    expect(again.songs.single.toJson(), first.songs.single.toJson());
+  });
+
+  test('favorites and playlists survive a rename and a retag', () async {
+    copy('song.flac', 'music/one.flac');
+    copy('song.mp3', 'music/two.mp3');
+    final lib = library();
+    addTearDown(lib.dispose);
+    await lib.start();
+    final file = JsonFile('${temp.path}/collections.json');
+    final collections = Collections(file);
+    for (final song in lib.songs) {
+      collections.toggleFavorite(song);
+    }
+    collections.createPlaylist('Mix', lib.songs);
+    await file.settled;
+
+    Directory('${temp.path}/music/moved').createSync();
+    File('${temp.path}/music/one.flac')
+        .renameSync('${temp.path}/music/moved/renamed.flac');
+    // The same audio with other tags.
+    File('${temp.path}/music/two.mp3').deleteSync();
+    copy('song-v23.mp3', 'music/three.mp3');
+    await lib.scanNow();
+
+    final loaded = Collections(JsonFile('${temp.path}/collections.json'));
+    await loaded.load();
+    expect(lib.songs, hasLength(2));
+    expect(lib.songs.every(loaded.isFavorite), isTrue);
+    expect(
+      loaded.playlists.single.songs.map(lib.resolve).nonNulls.toSet(),
+      lib.songs.toSet(),
+    );
+  });
+
+  test('undo brings playlists back', () {
+    final collections = Collections(JsonFile('${temp.path}/c.json'));
+    final a = collections.createPlaylist('A');
+    collections.createPlaylist('B');
+    final undoMove = collections.movePlaylist(0, 1);
+    expect(collections.playlists.map((p) => p.name), ['B', 'A']);
+    undoMove();
+    expect(collections.playlists.map((p) => p.name), ['A', 'B']);
+    final undo = collections.deletePlaylist(a.id);
+    expect(collections.playlists, hasLength(1));
+    undo();
+    expect(collections.playlists.first.name, 'A');
+  });
+
+  group('search', () {
+    Song tagged(String title, {String artist = '', bool chinese = true}) =>
+        Song(
+          id: title,
+          path: '/$title',
+          signature: '',
+          title: title,
+          artist: artist,
+          artists: [artist],
+          album: '',
+          albumArtist: '',
+          genres: const [],
+          languages: const [],
+          track: 0,
+          disc: 0,
+          date: '',
+          duration: Duration.zero,
+          gain: 1,
+          hasCover: false,
+          search: searchKey([title, artist], chinese: chinese),
+          sortKey: sortKeyOf(title, chinese: chinese),
+          added: 0,
+        );
+
+    final songs = [
+      tagged('夜、萤火虫和你', artist: 'AniFace'),
+      tagged('Café Del Mar'),
+      tagged('ＬＩＦＥ'),
+      tagged('ﾀﾞｰｸ'),
+      tagged('所念皆星河', artist: 'CMJ'),
+      tagged('夜に駆ける', chinese: false),
+    ];
+    List<String> find(String q) =>
+        searchSongs(songs, q).map((s) => s.title).toList();
+
+    test('ignores case, width, and accents', () {
+      expect(find('cafe del'), ['Café Del Mar']);
+      expect(find('CAFÉ'), ['Café Del Mar']);
+      expect(find('life'), ['ＬＩＦＥ']);
+      expect(find('ｌｉｆｅ'), ['ＬＩＦＥ']);
+      expect(find('ダーク'), ['ﾀﾞｰｸ']);
+      expect(find('ターク'), isEmpty);
+    });
+
+    test('finds Chinese by pinyin and by initials', () {
+      expect(find('yinghuochong'), ['夜、萤火虫和你']);
+      expect(find('snjxh'), ['所念皆星河']);
+      expect(find('xinghe cmj'), ['所念皆星河']);
+      expect(find('夜'), hasLength(2));
+    });
+  });
+}

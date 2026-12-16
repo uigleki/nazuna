@@ -1,0 +1,481 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../data/collections.dart';
+import '../data/settings.dart';
+import '../data/store.dart';
+import '../library/library.dart';
+import '../library/song.dart';
+import 'engine.dart';
+import 'queue.dart';
+
+/// Joins the queue, the engine, and the saved session.
+class PlayerController extends ChangeNotifier {
+  PlayerController({
+    required AudioEngine engine,
+    required this.library,
+    required this.settings,
+    required this._queueFile,
+    required this._positionFile,
+    PlayQueue? queue,
+  }) : _engine = engine,
+       queue = queue ?? PlayQueue() {
+    _subscriptions = [
+      engine.advanced.listen(_onAdvanced),
+      engine.ended.listen((_) => _onEnded()),
+      engine.failed.listen((_) => _onFailed()),
+      engine.positions.listen(_onPosition),
+    ];
+    engine.playing.addListener(_onPlaying);
+    library.addListener(_onLibrary);
+    engine.setVolume(settings.volume);
+  }
+
+  final AudioEngine _engine;
+  final Library library;
+  final Settings settings;
+  final PlayQueue queue;
+  final JsonFile _queueFile;
+  final JsonFile _positionFile;
+  late final List<StreamSubscription<Object?>> _subscriptions;
+
+  late final _saveQueue = Debouncer(const Duration(milliseconds: 500), () {
+    return _queueFile.write({
+      'songs': [for (final e in queue.items) SongRef.of(e.song).toJson()],
+      'natural': queue.naturalOrder,
+      'index': queue.index,
+      'shuffle': queue.shuffle,
+      'repeat': queue.repeat.name,
+      'library': queue.isLibrary,
+    });
+  });
+  Timer? _positionSaver;
+
+  int _token = 0;
+
+  /// The entry behind each token still in the engine.
+  final _loaded = <int, QueueEntry>{};
+  QueueEntry? _queuedNext;
+  bool _restoring = false;
+  int _failures = 0;
+
+  Duration _anchor = Duration.zero;
+  final _sinceAnchor = Stopwatch();
+
+  Timer? _sleep;
+  DateTime? _sleepAt;
+  bool _finishSong = false;
+  bool _stopAfterCurrent = false;
+
+  /// Emits when playback jumps, for what follows the position on its own
+  /// clock.
+  Stream<Duration> get jumps => _jumps.stream;
+  final _jumps = StreamController<Duration>.broadcast();
+
+  /// Emits a message for a song that could not be played.
+  Stream<String> get problems => _problems.stream;
+  final _problems = StreamController<String>.broadcast();
+
+  Song? get song => queue.current?.song;
+  bool get playing => _engine.playing.value;
+
+  /// Whether playback ran to the end of the queue and stopped there.
+  bool get finished => _finished;
+  bool _finished = false;
+
+  Duration get duration => song?.duration ?? Duration.zero;
+  double get volume => settings.volume;
+
+  /// Read every frame, so it runs on between the engine's reports.
+  Duration get position {
+    final at = _anchor + _sinceAnchor.elapsed;
+    final end = duration;
+    return end > Duration.zero && at > end ? end : at;
+  }
+
+  // --- Transport ---------------------------------------------------------
+
+  Future<void> playSongs(
+    List<Song> songs, {
+    int start = 0,
+    bool? shuffle,
+    bool isLibrary = false,
+  }) async {
+    if (songs.isEmpty) return;
+    queue.setAll(songs, start: start, shuffle: shuffle, isLibrary: isLibrary);
+    await _load(play: true);
+  }
+
+  /// Plays all of [songs] in random order, from a random one.
+  Future<void> shuffleSongs(List<Song> songs, {bool isLibrary = false}) {
+    if (songs.isEmpty) return Future.value();
+    final start = DateTime.now().microsecondsSinceEpoch % songs.length;
+    return playSongs(songs, start: start, shuffle: true, isLibrary: isLibrary);
+  }
+
+  Future<void> _load({
+    required bool play,
+    Duration position = Duration.zero,
+  }) async {
+    final entry = queue.current;
+    if (entry == null) return;
+    _stopAfterCurrent = false;
+    _loaded.clear();
+    _queuedNext = null;
+    _setAnchor(position, running: false);
+    _jumps.add(position);
+    _queueChanged();
+    final item = _item(entry);
+    await _engine.load(item, position: position, play: play);
+    await _syncNext();
+  }
+
+  EngineItem _item(QueueEntry entry) {
+    final token = ++_token;
+    _loaded[token] = entry;
+    final song = entry.song;
+    return EngineItem(token: token, path: song.path, gain: song.gain);
+  }
+
+  Future<void> _syncNext() async {
+    final next = _stopAfterCurrent ? null : queue.upcoming;
+    if (next != null && identical(next, _queuedNext)) return;
+    _queuedNext = next;
+    await _engine.setNext(next == null ? null : _item(next));
+  }
+
+  void _queueChanged() {
+    notifyListeners();
+    if (!_restoring) _saveQueue();
+  }
+
+  Future<void> toggle() => playing ? pause() : play();
+
+  Future<void> play() async {
+    if (queue.current == null) {
+      return shuffleSongs(library.songs, isLibrary: true);
+    }
+    if (_loaded.isEmpty) return _load(play: true);
+    await _engine.play();
+  }
+
+  Future<void> pause() => _engine.pause();
+
+  Future<void> next() async {
+    if (!queue.skipToNext()) return;
+    await _load(play: playing);
+  }
+
+  /// Starts the song over, or goes back when it has only just started.
+  Future<void> previous() async {
+    if (position > const Duration(seconds: 3) || !queue.skipToPrevious()) {
+      return seek(Duration.zero);
+    }
+    await _load(play: playing);
+  }
+
+  /// Goes back whatever the position, for a gesture that shows the previous
+  /// cover.
+  Future<void> back() async {
+    if (queue.skipToPrevious()) await _load(play: playing);
+  }
+
+  Future<void> jumpTo(int index) async {
+    queue.jump(index);
+    await _load(play: true);
+  }
+
+  Future<void> seek(Duration to) async {
+    final end = duration;
+    if (to < Duration.zero) to = Duration.zero;
+    if (end > Duration.zero && to > end) to = end;
+    if (_loaded.isEmpty) return _load(play: false, position: to);
+    _setAnchor(to, running: playing);
+    _jumps.add(to);
+    notifyListeners();
+    await _engine.seek(to);
+    _savePosition();
+  }
+
+  void setVolume(double volume) {
+    settings.volume = volume.clamp(0, 1);
+    _engine.setVolume(settings.volume);
+    notifyListeners();
+  }
+
+  double _unmuted = 1;
+
+  void toggleMute() {
+    if (volume > 0) {
+      _unmuted = volume;
+      setVolume(0);
+    } else {
+      setVolume(_unmuted);
+    }
+  }
+
+  // --- Queue -------------------------------------------------------------
+
+  set shuffle(bool value) {
+    queue.shuffle = value;
+    _queueChanged();
+    _syncNext();
+  }
+
+  set repeat(RepeatMode value) {
+    queue.repeat = value;
+    _queueChanged();
+    _syncNext();
+  }
+
+  void cycleRepeat() =>
+      repeat = RepeatMode.values[(queue.repeat.index + 1) % 3];
+
+  Future<void> _edited(bool wasEmpty) async {
+    _queueChanged();
+    wasEmpty ? await _load(play: false) : await _syncNext();
+  }
+
+  Future<void> playNext(List<Song> songs) {
+    final wasEmpty = queue.items.isEmpty;
+    queue.playNext(songs);
+    return _edited(wasEmpty);
+  }
+
+  Future<void> addToQueue(List<Song> songs) {
+    final wasEmpty = queue.items.isEmpty;
+    queue.add(songs);
+    return _edited(wasEmpty);
+  }
+
+  /// Returns a function that undoes the removal.
+  VoidCallback removeFromQueue(int index) {
+    final entry = queue.items[index];
+    final wasCurrent = index == queue.index;
+    final wasPlaying = playing;
+    queue.removeAt(index);
+    _queueChanged();
+    if (queue.items.isEmpty) {
+      _stop();
+    } else {
+      wasCurrent ? _load(play: wasPlaying) : _syncNext();
+    }
+    return () {
+      final wasEmpty = queue.items.isEmpty;
+      queue.putBack(entry, index);
+      _edited(wasEmpty);
+    };
+  }
+
+  void moveInQueue(int from, int to) {
+    queue.move(from, to);
+    _queueChanged();
+    _syncNext();
+  }
+
+  void _stop() {
+    _loaded.clear();
+    _queuedNext = null;
+    _setAnchor(Duration.zero, running: false);
+    _engine.stop();
+  }
+
+  // --- Engine events -----------------------------------------------------
+
+  void _onAdvanced(int token) {
+    final entry = _loaded[token];
+    if (entry == null) return;
+    _failures = 0;
+    _loaded.removeWhere((t, _) => t < token);
+    _queuedNext = null;
+    queue.advance();
+    // The queue may have changed while the engine was already moving on.
+    if (!identical(queue.current, entry)) {
+      final at = queue.items.indexOf(entry);
+      if (at >= 0) queue.jump(at);
+    }
+    _setAnchor(Duration.zero, running: playing);
+    _jumps.add(Duration.zero);
+    _queueChanged();
+    _savePosition();
+    _syncNext();
+  }
+
+  Future<void> _onEnded() async {
+    if (_loaded.isEmpty) return;
+    if (_stopAfterCurrent) {
+      _clearSleep();
+      queue.advance();
+    } else if (queue.upcoming != null) {
+      // The next song was queued too late for the engine to see it.
+      queue.advance();
+      return _load(play: true);
+    }
+    _finished = true;
+    await _load(play: false);
+  }
+
+  Future<void> _onFailed() async {
+    final failed = song;
+    if (failed == null || _loaded.isEmpty) return;
+    _problems.add(failed.title);
+    // Give up once the whole queue failed, such as when a disk is gone.
+    if (++_failures >= queue.items.length || !queue.skipToNext()) {
+      _failures = 0;
+      await _engine.pause();
+      _loaded.clear();
+      _queuedNext = null;
+      notifyListeners();
+      return;
+    }
+    await _load(play: true);
+  }
+
+  void _onPlaying() {
+    if (playing) _finished = false;
+    _setAnchor(position, running: playing);
+    _positionSaver?.cancel();
+    _positionSaver = playing
+        ? Timer.periodic(const Duration(seconds: 5), (_) => _savePosition())
+        : null;
+    _savePosition();
+    notifyListeners();
+  }
+
+  void _onPosition(Duration at) {
+    if (_loaded.isEmpty) return;
+    if (at > Duration.zero) _failures = 0;
+    // Small differences are reporting jitter, which would make lyrics and the
+    // progress bar tremble.
+    final drift = (at - position).inMilliseconds.abs();
+    if (drift > 60) _setAnchor(at, running: playing);
+  }
+
+  void _setAnchor(Duration at, {required bool running}) {
+    _anchor = at;
+    _sinceAnchor.reset();
+    running ? _sinceAnchor.start() : _sinceAnchor.stop();
+  }
+
+  void _onLibrary() {
+    if (_restoring || !library.ready || library.scanning) return;
+    final before = queue.items.length;
+    queue.sync((s) => library.resolve(SongRef.of(s)), library.songs);
+    if (queue.items.length != before) _queueChanged();
+    if (_loaded.isNotEmpty) _syncNext();
+  }
+
+  // --- Sleep timer -------------------------------------------------------
+
+  DateTime? get sleepAt => _sleepAt;
+  bool get sleepFinishesSong => _finishSong;
+
+  /// Whether playback stops when the current song ends.
+  bool get stopsAfterCurrent => _stopAfterCurrent;
+
+  /// Stops after [delay], or when the song playing then ends.
+  void sleepIn(Duration delay, {required bool finishSong}) {
+    _clearSleep();
+    _finishSong = finishSong;
+    _sleepAt = DateTime.now().add(delay);
+    _sleep = Timer(delay, _fallAsleep);
+    notifyListeners();
+  }
+
+  void cancelSleep() {
+    _clearSleep();
+    _syncNext();
+    notifyListeners();
+  }
+
+  void _clearSleep() {
+    _sleep?.cancel();
+    _sleep = null;
+    _sleepAt = null;
+    _stopAfterCurrent = false;
+  }
+
+  Future<void> _fallAsleep() async {
+    _sleepAt = null;
+    if (!playing) return notifyListeners();
+    if (_finishSong) {
+      _stopAfterCurrent = true;
+      notifyListeners();
+      return _syncNext();
+    }
+    notifyListeners();
+    const steps = 40;
+    for (var i = steps; i > 0 && playing; i--) {
+      await _engine.setVolume(settings.volume * i / steps);
+      await Future<void>.delayed(const Duration(milliseconds: 75));
+    }
+    await _engine.pause();
+    await _engine.setVolume(settings.volume);
+  }
+
+  // --- Session -----------------------------------------------------------
+
+  Future<void> restore() async {
+    final saved = await _queueFile.read();
+    final at = await _positionFile.read();
+    if (saved is! Map || queue.items.isNotEmpty) return;
+    _restoring = true;
+    final refs = (saved['songs'] as List).map(SongRef.fromJson).toList();
+    final natural = (saved['natural'] as List).cast<int>();
+    final songs = <Song>[];
+    final kept = <int, int>{};
+    for (final (i, ref) in refs.indexed) {
+      final song = library.resolve(ref);
+      if (song == null) continue;
+      kept[i] = songs.length;
+      songs.add(song);
+    }
+    final saved0 = saved['index'] as int;
+    // When the current song is gone, continue with the one after it.
+    final index = kept.entries.where((e) => e.key < saved0).length;
+    queue
+      ..repeat =
+          RepeatMode.values.asNameMap()[saved['repeat']] ?? RepeatMode.off
+      ..restore(
+        songs,
+        [for (final i in natural) ?kept[i]],
+        index,
+        shuffle: saved['shuffle'] == true,
+        isLibrary: saved['library'] == true,
+      );
+    var position = Duration.zero;
+    if (at is Map && kept.containsKey(saved0) && at['id'] == song?.id) {
+      position = Duration(milliseconds: at['ms'] as int);
+    }
+    if (song != null) await _load(play: false, position: position);
+    _restoring = false;
+    _onLibrary();
+  }
+
+  void _savePosition() {
+    final song = this.song;
+    if (song == null || _restoring) return;
+    _positionFile.write({'id': song.id, 'ms': position.inMilliseconds});
+  }
+
+  /// Saves whatever is pending, before the app may go away.
+  Future<void> flush() async {
+    _savePosition();
+    await _saveQueue.flush();
+    await _positionFile.settled;
+    await _queueFile.settled;
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    _engine.playing.removeListener(_onPlaying);
+    library.removeListener(_onLibrary);
+    _sleep?.cancel();
+    _positionSaver?.cancel();
+    super.dispose();
+  }
+}

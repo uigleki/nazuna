@@ -1,0 +1,119 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/library/scanner.dart';
+import 'package:nazuna/library/song.dart';
+import 'package:nazuna/platform/platform.dart';
+import 'package:nazuna/playback/engine.dart';
+
+class FolderSource implements MusicSource {
+  FolderSource(this.root);
+  final String root;
+
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) async =>
+      ScanRequest(roots: [root], known: known);
+
+  @override
+  Stream<void> get changes => const Stream.empty();
+}
+
+class FolderPlatform extends LinuxPlatform {
+  FolderPlatform(super.settings, this.root);
+  final String root;
+
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) async =>
+      ScanRequest(roots: [root], known: known);
+}
+
+/// Keeps what it is told, and lets a test end the song.
+class FakeEngine implements AudioEngine {
+  final _advanced = StreamController<int>.broadcast(sync: true);
+  final _ended = StreamController<void>.broadcast(sync: true);
+  final _failed = StreamController<String>.broadcast(sync: true);
+  final _playing = ValueNotifier(false);
+  EngineItem? current;
+  EngineItem? next;
+  Duration loadedAt = Duration.zero;
+  double volume = 1;
+
+  /// Ends the current song the way the real engine does.
+  void finish() {
+    final item = next;
+    if (item == null) {
+      _playing.value = false;
+      _ended.add(null);
+    } else {
+      current = item;
+      next = null;
+      _advanced.add(item.token);
+    }
+  }
+
+  void fail() => _failed.add('broken');
+
+  @override
+  Stream<int> get advanced => _advanced.stream;
+  @override
+  Stream<void> get ended => _ended.stream;
+  @override
+  Stream<String> get failed => _failed.stream;
+  @override
+  ValueListenable<bool> get playing => _playing;
+  @override
+  Duration get position => Duration.zero;
+  @override
+  Stream<Duration> get positions => const Stream.empty();
+
+  @override
+  Future<void> load(
+    EngineItem item, {
+    Duration position = Duration.zero,
+    required bool play,
+  }) async {
+    current = item;
+    next = null;
+    loadedAt = position;
+    _playing.value = play;
+  }
+
+  @override
+  Future<void> setNext(EngineItem? item) async => next = item;
+  @override
+  Future<void> play() async => _playing.value = true;
+  @override
+  Future<void> pause() async => _playing.value = false;
+  @override
+  Future<void> seek(Duration position) async {}
+  @override
+  Future<void> setVolume(double volume) async => this.volume = volume;
+  @override
+  Future<void> stop() async => _playing.value = false;
+  @override
+  Future<void> dispose() async {}
+}
+
+Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
+    Song(
+      id: name,
+      path: '/music/$name.flac',
+      signature: name,
+      title: name,
+      artist: '',
+      artists: const [],
+      album: '',
+      albumArtist: '',
+      genres: const [],
+      languages: const [],
+      track: 0,
+      disc: 0,
+      date: '',
+      duration: duration,
+      gain: 1,
+      hasCover: false,
+      search: name,
+      sortKey: name,
+      added: 0,
+    );

@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+
+/// One file handed to the engine. [token] identifies the queue entry, so the
+/// same file can appear twice.
+class EngineItem {
+  const EngineItem({required this.token, required this.path, this.gain = 1});
+
+  final int token;
+  final String path;
+
+  /// Linear ReplayGain factor, already limited so that peaks don't clip.
+  final double gain;
+}
+
+/// Plays one item and, gaplessly, the one queued behind it. The queue itself
+/// belongs to the caller.
+abstract interface class AudioEngine {
+  /// Emits the token of an item that started by following the previous one.
+  Stream<int> get advanced;
+
+  /// Emits when the current item finished and nothing was queued behind it.
+  Stream<void> get ended;
+
+  /// Emits when the current item could not be played.
+  Stream<String> get failed;
+
+  /// Whether the engine intends to play, including changes it made itself,
+  /// such as pausing for a phone call.
+  ValueListenable<bool> get playing;
+
+  Duration get position;
+
+  /// Emits after a seek or any other jump in [position].
+  Stream<Duration> get positions;
+
+  Future<void> load(
+    EngineItem item, {
+    Duration position = Duration.zero,
+    required bool play,
+  });
+  Future<void> setNext(EngineItem? item);
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seek(Duration position);
+
+  /// [volume] runs from 0 to 1.
+  Future<void> setVolume(double volume);
+  Future<void> stop();
+  Future<void> dispose();
+}
+
+class MpvEngine implements AudioEngine {
+  MpvEngine._(this.player) {
+    _subscriptions = [
+      player.stream.hook.listen(_onHook),
+      player.stream.playlist.listen(_onPlaylist),
+      player.stream.playWhenReady.listen((v) => _playing.value = v),
+      player.stream.completed.listen((v) {
+        if (v) _ended.add(null);
+      }),
+      player.stream.position.listen((p) => _positions.add(p)),
+      player.stream.error.listen((e) {
+        if (e is EndFileError) _failed.add(e.message);
+      }),
+    ];
+  }
+
+  static Future<MpvEngine> create() async {
+    MpvAudioKit.ensureInitialized();
+    final player = Player(
+      configuration: const PlayerConfiguration(autoPlay: false),
+    );
+    await player.setAudioClientName('Nazuna');
+    await player.setAudioMediaRole(true);
+    await player.setGapless(Gapless.weak);
+    await player.setPrefetchPlaylist(true);
+    await player.registerHook(Hook.load, timeout: const Duration(seconds: 2));
+    return MpvEngine._(player);
+  }
+
+  final Player player;
+  late final List<StreamSubscription<Object?>> _subscriptions;
+  final _advanced = StreamController<int>.broadcast();
+  final _ended = StreamController<void>.broadcast();
+  final _failed = StreamController<String>.broadcast();
+  final _positions = StreamController<Duration>.broadcast();
+  final _playing = ValueNotifier(false);
+  int? _current;
+  Future<void> _last = Future.value();
+
+  /// mpv's playlist has no transactions, so edits must not interleave.
+  Future<void> _serial(Future<void> Function() action) =>
+      _last = _last.catchError((_) {}).then((_) => action());
+
+  final _gains = <String, double>{};
+
+  Media _media(EngineItem item, [Duration? start]) {
+    _gains[item.path] = item.gain;
+    return Media(
+      Uri.file(item.path).toString(),
+      start: start == Duration.zero ? null : start,
+      extras: {'token': item.token},
+    );
+  }
+
+  /// mpv's own ReplayGain acts on its output buffer, so the next song's gain
+  /// would already change the last quarter second of this one. When this hook
+  /// runs, the previous song is fully filtered, so a new chain starts exactly
+  /// at the seam.
+  Future<void> _onHook(MpvHookEvent event) async {
+    try {
+      // The kit's copy of the playlist may lag behind a song just opened.
+      final path = await player.getRawProperty('path') ?? '';
+      final gain =
+          _gains[path.startsWith('file:')
+              ? Uri.parse(path).toFilePath()
+              : path] ??
+          1.0;
+      await player.setAudioEffects([
+        if (gain != 1.0)
+          AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
+      ]);
+    } finally {
+      await player.continueHook(event.id);
+    }
+  }
+
+  static int? _tokenAt(Playlist playlist) =>
+      playlist.index < 0 || playlist.index >= playlist.items.length
+      ? null
+      : playlist.items[playlist.index].extras?['token'] as int?;
+
+  void _onPlaylist(Playlist playlist) {
+    final token = _tokenAt(playlist);
+    // Tokens only grow, so a smaller one is a late report of a list that was
+    // since replaced.
+    if (token == null || token <= (_current ?? 0)) return;
+    _current = token;
+    _advanced.add(token);
+  }
+
+  @override
+  Stream<int> get advanced => _advanced.stream;
+  @override
+  Stream<void> get ended => _ended.stream;
+  @override
+  Stream<String> get failed => _failed.stream;
+  @override
+  ValueListenable<bool> get playing => _playing;
+  @override
+  Duration get position => player.state.playback.position;
+  @override
+  Stream<Duration> get positions => _positions.stream;
+
+  @override
+  Future<void> load(
+    EngineItem item, {
+    Duration position = Duration.zero,
+    required bool play,
+  }) => _serial(() {
+    _current = item.token;
+    return player.open(_media(item, position), play: play);
+  });
+
+  @override
+  Future<void> setNext(EngineItem? item) => _serial(() async {
+    // One command, because mpv may move on to the next song between two.
+    // The kit's own method also forgets the media of a song just opened.
+    await player.sendRawCommand(['playlist-clear']);
+    if (item != null) await player.add(_media(item));
+  });
+
+  @override
+  Future<void> play() => _serial(player.play);
+  @override
+  Future<void> pause() => _serial(player.pause);
+  @override
+  Future<void> seek(Duration position) =>
+      _serial(() => player.seek(position, exact: true));
+  @override
+  Future<void> setVolume(double volume) => player.setVolume(volume * 100);
+  @override
+  Future<void> stop() => _serial(player.stop);
+
+  @override
+  Future<void> dispose() async {
+    for (final s in _subscriptions) {
+      await s.cancel();
+    }
+    await player.dispose();
+  }
+}

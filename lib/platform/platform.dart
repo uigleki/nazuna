@@ -1,0 +1,191 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import '../data/settings.dart';
+import '../data/store.dart';
+import '../library/library.dart';
+import '../library/scanner.dart';
+import '../library/song.dart';
+
+const _channel = MethodChannel('nazuna/platform');
+
+/// The music permission was refused.
+class NoPermission implements Exception {
+  const NoPermission();
+}
+
+/// What differs between Linux and Android outside the interface.
+abstract class AppPlatform implements MusicSource {
+  AppPlatform() {
+    _channel.setMethodCallHandler(_onCall);
+  }
+
+  factory AppPlatform.current(Settings settings) =>
+      Platform.isAndroid ? AndroidPlatform(settings) : LinuxPlatform(settings);
+
+  static Future<AppDirs> dirs() async {
+    if (!Platform.isAndroid) return AppDirs.linux(Platform.environment);
+    final dirs = (await _channel.invokeMapMethod<String, String>('dirs'))!;
+    return AppDirs(data: dirs['data']!, cache: dirs['cache']!);
+  }
+
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  Future<Object?> _onCall(MethodCall call);
+
+  /// Reads the `.lrc` file beside [song].
+  Future<String?> sidecarLyrics(Song song);
+}
+
+class LinuxPlatform extends AppPlatform {
+  LinuxPlatform(this._settings);
+
+  final Settings _settings;
+
+  /// Decides what closing the window does. True hides it, false quits.
+  bool Function() keepsPlayingWhenClosed = () => false;
+
+  /// Runs before the program exits.
+  Future<void> Function() beforeQuit = () async {};
+
+  bool _hidden = false;
+  bool get hidden => _hidden;
+
+  @override
+  Future<Object?> _onCall(MethodCall call) async {
+    switch (call.method) {
+      case 'closing':
+        if (keepsPlayingWhenClosed()) {
+          _hidden = true;
+          await _channel.invokeMethod('hide');
+        } else {
+          await quit();
+        }
+      case 'shown':
+        _hidden = false;
+        _changes.add(null);
+    }
+    return null;
+  }
+
+  Future<void> raise() => _channel.invokeMethod('raise');
+
+  Future<void> quit() async {
+    await beforeQuit();
+    await _channel.invokeMethod('quit');
+  }
+
+  Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
+
+  String get defaultFolder => musicDirectory(Platform.environment);
+
+  List<String> get folders => _settings.folders ?? [defaultFolder];
+
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) async =>
+      ScanRequest(roots: folders, known: known);
+
+  @override
+  Future<String?> sidecarLyrics(Song song) async {
+    final base = p.withoutExtension(song.path);
+    for (final extension in const ['.lrc', '.LRC']) {
+      final file = File('$base$extension');
+      if (file.existsSync()) return decodeLyrics(await file.readAsBytes());
+    }
+    return null;
+  }
+}
+
+/// The XDG music directory, as `user-dirs.dirs` defines it.
+@visibleForTesting
+String musicDirectory(Map<String, String> env) {
+  final home = env['HOME']!;
+  final config = env['XDG_CONFIG_HOME'] ?? p.join(home, '.config');
+  try {
+    final text = File(p.join(config, 'user-dirs.dirs')).readAsStringSync();
+    final value = RegExp(
+      r'^\s*XDG_MUSIC_DIR="(.*)"',
+      multiLine: true,
+    ).firstMatch(text)?[1];
+    if (value != null) {
+      final path = value.replaceFirst(RegExp(r'^\$HOME'), home);
+      // Set to the home folder itself, the variable means "none".
+      if (p.isAbsolute(path) && !p.equals(path, home)) return path;
+    }
+  } on FileSystemException {
+    // Not configured.
+  }
+  return p.join(home, 'Music');
+}
+
+class AndroidPlatform extends AppPlatform {
+  AndroidPlatform(this._settings);
+
+  final Settings _settings;
+
+  /// Folders found by the last query, including excluded ones.
+  List<String> foundFolders = const [];
+
+  @override
+  Future<Object?> _onCall(MethodCall call) async {
+    if (call.method == 'musicChanged') _changes.add(null);
+    return null;
+  }
+
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) async {
+    final files = await _channel.invokeListMethod<String>('music');
+    if (files == null) throw const NoPermission();
+    foundFolders = {for (final f in files) p.dirname(f)}.toList()..sort();
+    return ScanRequest(
+      files: [
+        for (final f in files)
+          if (!_settings.excluded.contains(p.dirname(f)) &&
+              audioExtensions.contains(p.extension(f).toLowerCase()))
+            f,
+      ]..sort(),
+      known: known,
+    );
+  }
+
+  /// Asks for the music permission, or opens the app's settings page once
+  /// Android no longer shows the question.
+  Future<void> askPermission() => _channel.invokeMethod('askPermission');
+
+  Future<String?> pickLyricsFolder() =>
+      _channel.invokeMethod<String>('pickLyricsFolder');
+
+  @override
+  Future<String?> sidecarLyrics(Song song) async {
+    final tree = _settings.lyricsTree;
+    if (tree == null) return null;
+    final bytes = await _channel.invokeMethod<Uint8List>('lyricsFile', {
+      'tree': tree,
+      'path': '${p.withoutExtension(song.path)}.lrc',
+    });
+    return bytes == null ? null : decodeLyrics(bytes);
+  }
+}
+
+@visibleForTesting
+String decodeLyrics(Uint8List bytes) {
+  if (bytes.length >= 2) {
+    final big = bytes[0] == 0xFE && bytes[1] == 0xFF;
+    if (big || (bytes[0] == 0xFF && bytes[1] == 0xFE)) {
+      final data = ByteData.sublistView(bytes);
+      return String.fromCharCodes([
+        for (var i = 2; i + 1 < bytes.length; i += 2)
+          data.getUint16(i, big ? Endian.big : Endian.little),
+      ]);
+    }
+  }
+  return const Utf8Codec(allowMalformed: true).decode(bytes);
+}

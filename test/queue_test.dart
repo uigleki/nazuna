@@ -1,0 +1,91 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/library/song.dart';
+import 'package:nazuna/playback/queue.dart';
+
+import 'support.dart';
+
+void main() {
+  final songs = [for (var i = 0; i < 20; i++) song('$i')];
+  late PlayQueue queue;
+  setUp(() => queue = PlayQueue(random: Random(7)));
+
+  List<String> names() => [for (final e in queue.items) e.song.id];
+
+  test('shuffle plays every song once before repeating any', () {
+    queue
+      ..setAll(songs, start: 4, shuffle: true)
+      ..repeat = RepeatMode.all;
+    expect(queue.current!.song.id, '4');
+    for (var round = 0; round < 5; round++) {
+      final heard = <String>{};
+      for (var i = 0; i < songs.length; i++) {
+        heard.add(queue.current!.song.id);
+        final before = queue.current;
+        final upcoming = queue.upcoming;
+        queue.advance();
+        expect(queue.current, upcoming);
+        expect(queue.current, isNot(before));
+      }
+      expect(heard, hasLength(songs.length));
+    }
+  });
+
+  test('songs added to the library join a shuffled queue unheard', () {
+    queue.setAll(songs, start: 0, shuffle: true, isLibrary: true);
+    for (var i = 0; i < 10; i++) {
+      queue.advance();
+    }
+    final heard = names().sublist(0, 11);
+    final fresh = [for (var i = 20; i < 30; i++) song('$i')];
+    queue.sync((s) => s, [...songs, ...fresh]);
+    expect(names().sublist(0, 11), heard);
+    expect(names().toSet(), hasLength(30));
+    expect(names(), hasLength(30));
+  });
+
+  test('turning shuffle off returns to the list around the same song', () {
+    queue.setAll(songs, start: 3, shuffle: true);
+    queue
+      ..advance()
+      ..advance();
+    final current = queue.current!.song.id;
+    queue.shuffle = false;
+    expect(names(), [for (final s in songs) s.id]);
+    expect(queue.current!.song.id, current);
+  });
+
+  test('repeat modes decide what follows', () {
+    queue.setAll(songs.sublist(0, 2), start: 1, shuffle: false);
+    expect(queue.upcoming, isNull);
+    expect(queue.advance(), isFalse);
+    queue.repeat = RepeatMode.one;
+    expect(queue.upcoming, queue.current);
+    queue.repeat = RepeatMode.all;
+    expect(queue.upcoming!.song.id, '0');
+  });
+
+  test('play next, add, move, and remove with undo', () {
+    queue
+      ..setAll(songs.sublist(0, 3), start: 1, shuffle: false)
+      ..playNext([song('next')])
+      ..add([song('last')]);
+    expect(names(), ['0', '1', 'next', '2', 'last']);
+    queue.move(4, 0);
+    expect(names(), ['last', '0', '1', 'next', '2']);
+    expect(queue.current!.song.id, '1');
+    final removed = queue.items[2];
+    queue.removeAt(2);
+    expect(queue.current!.song.id, 'next');
+    queue.putBack(removed, 2);
+    expect(names(), ['last', '0', '1', 'next', '2']);
+  });
+
+  test('removed files leave the queue, except the one playing', () {
+    queue.setAll(songs.sublist(0, 4), start: 2, shuffle: false);
+    queue.sync((Song s) => s.id == '3' ? s : null, const []);
+    expect(names(), ['2', '3']);
+    expect(queue.index, 0);
+  });
+}

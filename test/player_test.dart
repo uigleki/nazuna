@@ -1,0 +1,127 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/store.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/playback/player.dart';
+import 'package:nazuna/playback/queue.dart';
+
+import 'support.dart';
+
+void main() {
+  late Directory temp;
+  late Library library;
+  late Settings settings;
+
+  setUp(() async {
+    temp = Directory.systemTemp.createTempSync('nazuna');
+    final music = Directory('${temp.path}/music')..createSync();
+    for (final name in ['song.flac', 'song.mp3']) {
+      File('test/fixtures/$name').copySync('${music.path}/$name');
+    }
+    File('${music.path}/plain.wav').writeAsBytesSync(_wav());
+    library = Library(
+      JsonFile('${temp.path}/library.json'),
+      FolderSource(music.path),
+    );
+    settings = Settings(JsonFile('${temp.path}/settings.json'));
+    await library.start();
+  });
+  tearDown(() {
+    library.dispose();
+    temp.deleteSync(recursive: true);
+  });
+
+  (PlayerController, FakeEngine) open() {
+    final engine = FakeEngine();
+    final player = PlayerController(
+      engine: engine,
+      library: library,
+      settings: settings,
+      queueFile: JsonFile('${temp.path}/queue.json'),
+      positionFile: JsonFile('${temp.path}/position.json'),
+    );
+    return (player, engine);
+  }
+
+  test('restores the queue, the song, and the position, paused', () async {
+    expect(library.songs, hasLength(3));
+    final (first, _) = open();
+    await first.playSongs(library.songs, start: 1, isLibrary: true);
+    first
+      ..shuffle = true
+      ..repeat = RepeatMode.all;
+    await first.pause();
+    await first.seek(const Duration(milliseconds: 300));
+    final order = [for (final e in first.queue.items) e.song.path];
+    final natural = first.queue.naturalOrder;
+    final playing = first.song!.path;
+    await first.flush();
+    first.dispose();
+
+    final (second, engine) = open();
+    await second.restore();
+    expect([for (final e in second.queue.items) e.song.path], order);
+    expect(second.queue.naturalOrder, natural);
+    expect(second.song!.path, playing);
+    expect(second.queue.shuffle, isTrue);
+    expect(second.queue.repeat, RepeatMode.all);
+    expect(second.playing, isFalse);
+    expect(engine.loadedAt, const Duration(milliseconds: 300));
+    second.dispose();
+  });
+
+  test('keeps the next song loaded through queue changes', () async {
+    final (player, engine) = open();
+    final songs = library.songs;
+    await player.playSongs(songs);
+    expect(engine.next!.path, songs[1].path);
+    await player.playNext([songs[2]]);
+    expect(engine.next!.path, songs[2].path);
+    engine.finish();
+    await pumpEventQueue();
+    expect(player.song, songs[2]);
+    expect(engine.next!.path, songs[1].path);
+    player.dispose();
+  });
+
+  test('the sleep timer can let the song finish', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs);
+    player.sleepIn(Duration.zero, finishSong: true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(player.playing, isTrue);
+    expect(player.stopsAfterCurrent, isTrue);
+    expect(engine.next, isNull);
+    engine.finish();
+    await pumpEventQueue();
+    expect(player.playing, isFalse);
+    expect(player.song, library.songs[1]);
+    player.dispose();
+  });
+
+  test('skips broken songs but not forever', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs);
+    player.repeat = RepeatMode.all;
+    for (var i = 0; i < 3; i++) {
+      engine.fail();
+      await pumpEventQueue();
+    }
+    expect(player.playing, isFalse);
+    player.dispose();
+  });
+}
+
+/// One second of silence.
+List<int> _wav() {
+  const bytes = 8000 * 2;
+  List<int> le(int v, int n) => [for (var i = 0; i < n; i++) v >> 8 * i & 255];
+  return [
+    ...'RIFF'.codeUnits, ...le(36 + bytes, 4), ...'WAVEfmt '.codeUnits, //
+    ...le(16, 4), ...le(1, 2), ...le(1, 2), ...le(8000, 4), ...le(16000, 4),
+    ...le(2, 2), ...le(16, 2), ...'data'.codeUnits, ...le(bytes, 4),
+    ...List.filled(bytes, 0),
+  ];
+}
