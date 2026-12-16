@@ -112,7 +112,7 @@ Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
       date: '',
       duration: duration,
       gain: 1,
-      hasCover: false,
+      cover: null,
       search: name,
       sortKey: name,
       added: 0,

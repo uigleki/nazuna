@@ -63,7 +63,7 @@ class Covers {
 
   Future<ui.Image> _load(Song song, int size) async {
     final small = size <= thumbSize;
-    final file = File(p.join(_thumbs, '${song.id}.png'));
+    final file = File(p.join(_thumbs, '${song.cover}.png'));
     if (small) {
       try {
         return await decode(await file.readAsBytes(), size);
@@ -96,8 +96,9 @@ class Covers {
 
   /// Writes the cover where other programs can read it, for MPRIS.
   Future<String?> export(Song song) async {
+    if (!song.hasCover) return null;
     final directory = Directory(p.join(p.dirname(_thumbs), 'now-playing'));
-    final file = File(p.join(directory.path, song.id));
+    final file = File(p.join(directory.path, song.cover));
     try {
       if (file.existsSync()) return file.path;
       final bytes = await read(song);

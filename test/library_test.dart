@@ -163,7 +163,7 @@ void main() {
           date: '',
           duration: Duration.zero,
           gain: 1,
-          hasCover: false,
+          cover: null,
           search: searchKey([title, artist], chinese: chinese),
           sortKey: sortKeyOf(title, chinese: chinese),
           added: 0,

@@ -20,7 +20,7 @@ class Song {
     required this.date,
     required this.duration,
     required this.gain,
-    required this.hasCover,
+    required this.cover,
     required this.search,
     required this.sortKey,
     required this.added,
@@ -59,7 +59,7 @@ class Song {
       date: tags.first('DATE') ?? '',
       duration: tags.duration,
       gain: tags.gain,
-      hasCover: tags.picture != null,
+      cover: tags.pictureId,
       search: searchKey(
         {
           title,
@@ -95,7 +95,7 @@ class Song {
       date: j['date']! as String,
       duration: Duration(microseconds: j['duration']! as int),
       gain: (j['gain']! as num).toDouble(),
-      hasCover: j['cover']! as bool,
+      cover: j['cover'] as String?,
       search: j['search']! as String,
       sortKey: j['sort']! as String,
       added: j['added']! as int,
@@ -125,7 +125,10 @@ class Song {
   final String date;
   final Duration duration;
   final double gain;
-  final bool hasCover;
+
+  /// Identifies the picture. Null without one.
+  final String? cover;
+  bool get hasCover => cover != null;
   final String search;
   final String sortKey;
 
@@ -154,7 +157,7 @@ class Song {
     'date': date,
     'duration': duration.inMicroseconds,
     'gain': gain,
-    'cover': hasCover,
+    'cover': cover,
     'search': search,
     'sort': sortKey,
     'added': added,

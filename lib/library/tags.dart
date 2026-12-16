@@ -41,6 +41,16 @@ class Tags {
     }
   }
 
+  String? get pictureId {
+    final data = picture;
+    if (data == null) return null;
+    return md5.convert([
+      ...utf8.encode('${data.length}:'),
+      ...data.take(_sample),
+      ...data.skip(math.max(_sample, data.length - _sample)),
+    ]).toString();
+  }
+
   String? first(String key) => fields[key]?.first;
   List<String> all(String key) => fields[key] ?? const [];
 
