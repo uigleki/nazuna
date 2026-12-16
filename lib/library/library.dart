@@ -1,0 +1,251 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import '../data/collections.dart';
+import '../data/store.dart';
+import 'scanner.dart';
+import 'search.dart';
+import 'song.dart';
+
+/// A named set of songs: an artist, an album, or a folder.
+class SongGroup {
+  SongGroup(this.name, this.subtitle, this.songs);
+
+  final String name;
+  final String subtitle;
+  final List<Song> songs;
+
+  /// The song whose cover stands for the group.
+  Song get face =>
+      songs.firstWhere((s) => s.hasCover, orElse: () => songs.first);
+}
+
+/// Where the files to scan come from on this platform.
+abstract interface class MusicSource {
+  Future<ScanRequest> request(Map<String, Song> known);
+
+  /// Changes not covered by watching the scanned directories.
+  Stream<void> get changes;
+}
+
+class Library extends ChangeNotifier {
+  Library(this._cache, this._source);
+
+  final JsonFile _cache;
+  final MusicSource _source;
+
+  List<Song> _songs = const [];
+  Map<String, Song> _byPath = const {};
+  Map<String, Song> _byId = const {};
+  bool _ready = false;
+  bool _scanning = false;
+  bool _again = false;
+  Object? _error;
+  List<SongGroup>? _artists;
+  List<SongGroup>? _albums;
+  List<SongGroup>? _folders;
+  final _watches = <String, StreamSubscription<void>>{};
+  StreamSubscription<void>? _changes;
+  late final _rescan = Debouncer(const Duration(milliseconds: 700), scanNow);
+
+  /// Sorted by title.
+  List<Song> get songs => _songs;
+
+  /// False until the first scan or a cached library is available.
+  bool get ready => _ready;
+  bool get scanning => _scanning;
+  Object? get error => _error;
+
+  Song? byPath(String path) => _byPath[path];
+
+  Song? resolve(SongRef ref) {
+    final there = _byPath[ref.path];
+    return there != null && there.id == ref.id ? there : _byId[ref.id] ?? there;
+  }
+
+  Future<void> start() async {
+    final json = await _cache.read();
+    if (json is List && json.isNotEmpty) {
+      try {
+        _set([for (final j in json) Song.fromJson(j as Map<String, Object?>)]);
+        _ready = true;
+        notifyListeners();
+      } on TypeError {
+        // Written by another version; the scan rebuilds it.
+      }
+    }
+    _changes = _source.changes.listen((_) => _rescan());
+    await scanNow();
+  }
+
+  void rescanSoon() => _rescan();
+
+  Future<void> scanNow() async {
+    if (_scanning) {
+      _again = true;
+      return;
+    }
+    _scanning = true;
+    notifyListeners();
+    try {
+      final request = await _source.request(_byPath);
+      await for (final result in scan(request)) {
+        // A partial rescan would make known songs vanish for a moment.
+        if (!result.done && _ready) continue;
+        final changed = !_same(result.songs);
+        if (changed) _set(result.songs);
+        if (result.done) {
+          _ready = true;
+          _watch(result.directories);
+          if (changed) {
+            unawaited(_cache.write([for (final s in _songs) s.toJson()]));
+          }
+        }
+        if (changed || result.done) notifyListeners();
+      }
+      _error = null;
+    } on Exception catch (e) {
+      _error = e;
+      _ready = true;
+    } on StateError catch (e) {
+      _error = e;
+      _ready = true;
+    } finally {
+      _scanning = false;
+      notifyListeners();
+    }
+    if (_again) {
+      _again = false;
+      _rescan();
+    }
+  }
+
+  bool _same(List<Song> songs) =>
+      songs.length == _songs.length &&
+      songs.every((s) => _byPath[s.path]?.signature == s.signature);
+
+  void _set(List<Song> songs) {
+    _songs = List.of(songs)..sort(_byTitle);
+    _byPath = {for (final s in _songs) s.path: s};
+    _byId = {for (final s in _songs.reversed) s.id: s};
+    _artists = _albums = _folders = null;
+  }
+
+  static int _byTitle(Song a, Song b) {
+    final order = a.sortKey.compareTo(b.sortKey);
+    return order != 0 ? order : a.path.compareTo(b.path);
+  }
+
+  static int _byTrack(Song a, Song b) {
+    if (a.disc != b.disc) return a.disc - b.disc;
+    if (a.track != b.track) return a.track - b.track;
+    return _byTitle(a, b);
+  }
+
+  void _watch(List<String> directories) {
+    final wanted = directories.toSet();
+    _watches.removeWhere((path, subscription) {
+      if (wanted.contains(path)) return false;
+      subscription.cancel();
+      return true;
+    });
+    for (final path in wanted) {
+      // Renewed each time, because a replaced symlink keeps its path but
+      // leaves the old watch on the directory it used to name.
+      _watches[path]?.cancel();
+      _watches[path] = Directory(path)
+          .watch()
+          .where((e) => e is! FileSystemModifyEvent || e.contentChanged)
+          .listen(
+            (_) => _rescan(),
+            onError: (Object _) {},
+            cancelOnError: true,
+          );
+    }
+  }
+
+  List<SongGroup> get artists => _artists ??= _group(
+    (s) => [for (final a in s.artists) (a, a)],
+    (songs) => _count(songs.length),
+  );
+
+  List<SongGroup> get albums => _albums ??= _group(
+    (s) => s.album.isEmpty ? const [] : [(s.albumKey, s.album)],
+    (songs) => songs.first.albumKey.$2,
+    order: _byTrack,
+  );
+
+  List<SongGroup> get folders => _folders ??= _group(
+    (s) => [(s.folder, p.basename(s.folder))],
+    (songs) => '${_count(songs.length)} · ${p.dirname(songs.first.folder)}',
+  );
+
+  SongGroup? artist(String name) =>
+      artists.where((g) => g.name == name).firstOrNull;
+  SongGroup? album((String, String) key) =>
+      albums.where((g) => g.songs.first.albumKey == key).firstOrNull;
+  SongGroup? folder(String path) =>
+      folders.where((g) => g.songs.first.folder == path).firstOrNull;
+  List<Song> genre(String name) =>
+      _songs.where((s) => s.genres.contains(name)).toList();
+
+  static String _count(int n) => n == 1 ? '1 song' : '$n songs';
+
+  List<SongGroup> _group<K>(
+    Iterable<(K, String)> Function(Song) keys,
+    String Function(List<Song>) subtitle, {
+    int Function(Song, Song)? order,
+  }) {
+    final names = <K, String>{};
+    final groups = <K, List<Song>>{};
+    for (final song in _songs) {
+      for (final (key, name) in keys(song)) {
+        names[key] = name;
+        (groups[key] ??= []).add(song);
+      }
+    }
+    final out = [
+      for (final MapEntry(:key, value: songs) in groups.entries)
+        SongGroup(
+          names[key]!,
+          subtitle(songs),
+          order == null ? songs : (songs..sort(order)),
+        ),
+    ];
+    final sort = {for (final g in out) g: sortKeyOf(g.name)};
+    return out..sort((a, b) => sort[a]!.compareTo(sort[b]!));
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    for (final watch in _watches.values) {
+      watch.cancel();
+    }
+    super.dispose();
+  }
+}
+
+/// Songs matching every term of [query], best matches first.
+List<Song> searchSongs(List<Song> songs, String query) {
+  final terms = searchTerms(query);
+  if (terms.isEmpty) return songs;
+  final whole = terms.join(' ');
+  final ranked = <(int, int, Song)>[];
+  for (final (i, song) in songs.indexed) {
+    if (!terms.every(song.search.contains)) continue;
+    final lines = song.search.split('\n');
+    // The title and its pinyin come first in the key.
+    final rank = lines.first.startsWith(whole)
+        ? 0
+        : lines.any((line) => line.startsWith(whole))
+        ? 1
+        : 2;
+    ranked.add((rank, i, song));
+  }
+  ranked.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+  return [for (final (_, _, song) in ranked) song];
+}

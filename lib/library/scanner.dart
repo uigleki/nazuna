@@ -1,0 +1,165 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:path/path.dart' as p;
+
+import 'song.dart';
+import 'tags.dart';
+
+const audioExtensions = {
+  '.flac', '.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.alac', //
+  '.opus', '.ogg', '.oga', '.wav',
+};
+
+class ScanResult {
+  const ScanResult(this.songs, this.directories, {required this.done});
+
+  final List<Song> songs;
+
+  /// Every directory visited, to watch for changes.
+  final List<String> directories;
+
+  /// False for a partial result sent while the scan goes on.
+  final bool done;
+}
+
+class ScanRequest {
+  const ScanRequest({this.roots = const [], this.files, this.known = const {}});
+
+  final List<String> roots;
+
+  /// Files found by the system's media library, used instead of [roots].
+  final List<String>? files;
+
+  /// Songs from the last scan by path. Unchanged files are not read again.
+  final Map<String, Song> known;
+}
+
+/// Scans in another isolate, sending partial results for slow first scans.
+Stream<ScanResult> scan(ScanRequest request) {
+  final port = ReceivePort();
+  late final StreamController<ScanResult> out;
+  Isolate? isolate;
+  out = StreamController(
+    onListen: () async {
+      port.listen((message) {
+        if (message is ScanResult) {
+          out.add(message);
+          if (!message.done) return;
+        } else {
+          out.addError(StateError('Scan failed: $message'));
+        }
+        port.close();
+        out.close();
+      });
+      isolate = await Isolate.spawn(_entry, (
+        port.sendPort,
+        request,
+      ), onError: port.sendPort);
+    },
+    onCancel: () {
+      isolate?.kill();
+      port.close();
+    },
+  );
+  return out.stream;
+}
+
+void _entry((SendPort, ScanRequest) message) {
+  final (port, request) = message;
+  final clock = Stopwatch()..start();
+  port.send(
+    scanSync(
+      request,
+      onProgress: (songs) {
+        if (clock.elapsedMilliseconds < 400) return;
+        clock.reset();
+        port.send(ScanResult(List.of(songs), const [], done: false));
+      },
+    ),
+  );
+}
+
+ScanResult scanSync(
+  ScanRequest request, {
+  void Function(List<Song> songs)? onProgress,
+}) {
+  final directories = <String>[];
+  final paths = <String>[];
+  if (request.files case final files?) {
+    paths.addAll(files);
+  } else {
+    for (final root in request.roots) {
+      _walk(root, {}, directories, paths);
+    }
+  }
+  final songs = <Song>[];
+  final seen = <String>{};
+  final now = DateTime.now().millisecondsSinceEpoch;
+  for (final path in paths) {
+    try {
+      final real = File(path).resolveSymbolicLinksSync();
+      if (!seen.add(real)) continue;
+      final stat = File(real).statSync();
+      // The real path is part of it because a read-only store resets every
+      // modification time.
+      final signature =
+          '$real:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      final known = request.known[path];
+      if (known != null && known.signature == signature) {
+        songs.add(known);
+      } else {
+        songs.add(
+          Song.fromTags(
+            tags: readTags(path, withPicture: true),
+            path: path,
+            signature: signature,
+            added: known?.added ?? now,
+          ),
+        );
+      }
+    } on FileSystemException {
+      // Gone or unreadable since it was listed.
+      continue;
+    } on Exception {
+      continue;
+    } on RangeError {
+      // Truncated or damaged beyond reading.
+      continue;
+    }
+    onProgress?.call(songs);
+  }
+  return ScanResult(songs, directories, done: true);
+}
+
+void _walk(
+  String directory,
+  Set<String> ancestors,
+  List<String> directories,
+  List<String> files,
+) {
+  final String real;
+  final List<String> names;
+  try {
+    real = Directory(directory).resolveSymbolicLinksSync();
+    if (ancestors.contains(real)) return;
+    names = [
+      for (final entity in Directory(directory).listSync(followLinks: false))
+        entity.path,
+    ]..sort();
+  } on FileSystemException {
+    return;
+  }
+  directories.add(directory);
+  for (final path in names) {
+    if (p.basename(path).startsWith('.')) continue;
+    final type = FileSystemEntity.typeSync(path);
+    if (type == FileSystemEntityType.directory) {
+      _walk(path, {...ancestors, real}, directories, files);
+    } else if (type == FileSystemEntityType.file &&
+        audioExtensions.contains(p.extension(path).toLowerCase())) {
+      files.add(path);
+    }
+  }
+}

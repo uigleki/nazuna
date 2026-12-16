@@ -1,0 +1,95 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart' hide Tags;
+import 'package:nazuna/library/song.dart';
+import 'package:nazuna/library/tags.dart';
+
+Song song(String name) {
+  final path = 'test/fixtures/$name';
+  return Song.fromTags(
+    tags: readTags(path, withPicture: true),
+    path: path,
+    signature: '',
+    added: 0,
+  );
+}
+
+void main() {
+  final cover = File('test/fixtures/cover.png').readAsBytesSync();
+
+  for (final name in [
+    'song.flac',
+    'song.mp3',
+    'song-v23.mp3',
+    'aac.m4a',
+    'alac.m4a',
+    'song.opus',
+    'song.ogg',
+  ]) {
+    test('reads every tag of $name', () {
+      final s = song(name);
+      expect(s.title, '夜明けの歌');
+      expect(s.artist, '甲 feat. 乙');
+      expect(s.artists, ['甲', '乙']);
+      expect(s.album, 'Album');
+      expect(s.genres, ['J-pop', 'Anison']);
+      expect(s.languages, ['jpn', 'eng']);
+      expect(s.track, 3);
+      expect(s.gain, closeTo(0.5, 0.001));
+      expect(s.duration.inMilliseconds, closeTo(500, 80));
+      final tags = readTags('test/fixtures/$name', withPicture: true);
+      expect(tags.first('LYRICS'), '[00:01.00]line');
+      expect(tags.picture, cover);
+    });
+  }
+
+  test('reads RIFF info and lengths of untagged files', () {
+    expect(song('song.wav').title, 'Wave');
+    expect(song('song.wav').artist, 'Someone');
+    expect(song('song.wav').duration.inMilliseconds, closeTo(500, 5));
+    expect(song('song.aac').title, 'song');
+    expect(song('song.aac').duration.inMilliseconds, closeTo(500, 80));
+  });
+
+  test('treats ARTIST as one name without ARTISTS', () {
+    final tags = Tags()
+      ..audioId = 'x'
+      ..add('ARTIST', 'A & B; C');
+    final s = Song.fromTags(
+      tags: tags,
+      path: '/a/b.flac',
+      signature: '',
+      added: 0,
+    );
+    expect(s.artists, ['A & B; C']);
+    expect(s.title, 'b');
+  });
+
+  test('limits gain by the peak', () {
+    Tags tags(String gain, [String? peak]) => Tags()
+      ..add('REPLAYGAIN_TRACK_GAIN', gain)
+      ..add('REPLAYGAIN_TRACK_PEAK', peak ?? '');
+    expect(tags('+20 dB', '0.5').gain, 2);
+    expect(tags('+6 dB').gain, 1);
+    expect(tags('-20.0 dB', '1.0').gain, closeTo(0.1, 1e-9));
+    expect(Tags().gain, 1);
+  });
+
+  test('survives truncated files', () {
+    final directory = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    for (final file in Directory('test/fixtures').listSync().cast<File>()) {
+      final bytes = file.readAsBytesSync();
+      for (final size in [0, 3, 11, 40, 100, 300, bytes.length ~/ 2]) {
+        if (size > bytes.length) continue;
+        final cut = File('${directory.path}/cut')
+          ..writeAsBytesSync(bytes.sublist(0, size));
+        try {
+          readTags(cut.path, withPicture: true);
+        } on RangeError {
+          // The scanner skips such files.
+        }
+      }
+    }
+  });
+}
