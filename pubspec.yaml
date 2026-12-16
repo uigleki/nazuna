@@ -28,3 +28,4 @@ flutter:
   shaders:
     - shaders/backdrop.frag
     - shaders/backdrop_fill.frag
+    - shaders/lyric.frag

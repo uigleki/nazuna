@@ -92,19 +92,7 @@ class LyricsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = songLocale(song);
-    final faded = ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0x00000000),
-          Color(0xFF000000),
-          Color(0xFF000000),
-          Color(0x00000000),
-        ],
-        stops: [0, 0.12, 0.82, 1],
-      ).createShader(rect),
+    return RepaintBoundary(
       child: lyrics.timed
           ? _TimedLyrics(
               key: ObjectKey(lyrics),
@@ -113,37 +101,136 @@ class LyricsView extends StatelessWidget {
               locale: locale,
               fontSize: fontSize,
             )
-          : ListView.builder(
-              key: ObjectKey(lyrics),
-              padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 6),
-              itemCount: lyrics.lines.length,
-              itemBuilder: (context, i) => Text(
-                lyrics.lines[i].text,
-                locale: locale,
-                style: TextStyle(
-                  fontSize: fontSize * 0.72,
-                  height: 1.7,
-                  fontWeight: FontWeight.w500,
-                  color: onPlayer.withValues(alpha: 0.88),
+          : ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x00000000),
+                  Color(0xFF000000),
+                  Color(0xFF000000),
+                  Color(0x00000000),
+                ],
+                stops: [0, 0.12, 0.82, 1],
+              ).createShader(rect),
+              child: ListView.builder(
+                key: ObjectKey(lyrics),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 56,
+                  horizontal: 6,
+                ),
+                itemCount: lyrics.lines.length,
+                itemBuilder: (context, i) => Text(
+                  lyrics.lines[i].text,
+                  locale: locale,
+                  style: TextStyle(
+                    fontSize: fontSize * 0.72,
+                    height: 1.7,
+                    fontWeight: FontWeight.w500,
+                    color: onPlayer.withValues(alpha: 0.88),
+                  ),
                 ),
               ),
             ),
     );
-    return RepaintBoundary(child: faded);
   }
 }
 
-/// One line's motion. Each has its own spring, so the lines follow one
-/// another instead of moving as a block.
-class _Line {
-  double y = 0;
-  double vy = 0;
-  double scale = _rest;
-  double vscale = 0;
-  double light = 0;
-  double height = 0;
+/// How a line looks at rest. Each look is a picture, drawn once: blurring and
+/// fading live text takes several offscreen buffers for every line and frame.
+enum _Look {
+  active(1, 0),
+  clear(_rest, 0),
+  soft1(_rest, 1),
+  soft2(_rest, 1.5),
+  soft3(_rest, 2),
+  soft4(_rest, 2.5);
+
+  const _Look(this.scale, this.blur);
+
+  final double scale;
+  final double blur;
 
   static const _rest = 0.94;
+
+  static _Look at(int distance) =>
+      distance < 5 ? values[math.max(distance, 1)] : soft4;
+}
+
+/// One line's motion and pictures. Each has its own spring, so the lines follow
+/// one another instead of moving as a block.
+class _Line {
+  _Line(this.text);
+
+  /// Room for the blur to spread.
+  static const _bleed = 8.0;
+
+  final TextPainter text;
+  final _pictures = <_Look, ui.Image>{};
+
+  double y = 0;
+  double vy = 0;
+  double scale = _Look._rest;
+  double vscale = 0;
+  double light = 0;
+  double hover = 0;
+  bool hovered = false;
+
+  _Look from = _Look.clear;
+  _Look to = _Look.clear;
+  double mix = 1;
+
+  bool get empty => text.plainText.isEmpty;
+  double get height => text.height + 2 * _LinePadding.vertical;
+
+  ui.Image picture(_Look look, double pixelRatio) =>
+      _pictures[look] ??= _draw(look, pixelRatio);
+
+  bool has(_Look look) => empty || _pictures.containsKey(look);
+
+  ui.Image _draw(_Look look, double pixelRatio) {
+    final scale = look.scale * pixelRatio;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(scale);
+    if (look.blur > 0) {
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: look.blur,
+            sigmaY: look.blur,
+            tileMode: TileMode.decal,
+          ),
+      );
+    }
+    text.paint(canvas, const Offset(_bleed, _bleed));
+    if (look.blur > 0) canvas.restore();
+    final recording = recorder.endRecording();
+    final image = recording.toImageSync(
+      ((text.width + 2 * _bleed) * scale).ceil(),
+      ((text.height + 2 * _bleed) * scale).ceil(),
+    );
+    recording.dispose();
+    return image;
+  }
+
+  void forget() {
+    for (final picture in _pictures.values) {
+      picture.dispose();
+    }
+    _pictures.clear();
+  }
+
+  void dispose() {
+    forget();
+    text.dispose();
+  }
+}
+
+abstract final class _LinePadding {
+  static const horizontal = 6.0;
+  static const vertical = 9.0;
 }
 
 class _TimedLyrics extends StatefulWidget {
@@ -171,15 +258,15 @@ class _TimedLyricsState extends State<_TimedLyrics>
   static const _anchor = 0.3;
 
   late final Ticker _ticker = createTicker(_tick);
-  late final List<_Line> _lines = [
-    for (final _ in widget.lyrics.lines) _Line(),
-  ];
+  List<_Line> _lines = const [];
+  ui.FragmentShader? _shader;
+  double _pixelRatio = 1;
   final _repaint = ValueNotifier(0);
-  final _active = ValueNotifier(-1);
+  int _active = -1;
   final _following = ValueNotifier(true);
   Duration _last = Duration.zero;
   Size _viewport = Size.zero;
-  bool _placed = false;
+  Object? _laidOut;
   bool _calm = false;
   double _scroll = 0;
   double _fling = 0;
@@ -191,9 +278,14 @@ class _TimedLyricsState extends State<_TimedLyrics>
   @override
   void initState() {
     super.initState();
-    _active.value = widget.lyrics.lineAt(_player.position + _lead);
+    _active = widget.lyrics.lineAt(_player.position + _lead);
     _player.addListener(_start);
     _jumps = _player.jumps.listen((_) => _start());
+    ui.FragmentProgram.fromAsset('shaders/lyric.frag').then((program) {
+      if (!mounted) return;
+      _shader = program.fragmentShader();
+      _repaint.value++;
+    });
   }
 
   @override
@@ -220,46 +312,92 @@ class _TimedLyricsState extends State<_TimedLyrics>
     return y;
   }
 
-  /// Takes the laid out line heights, and places everything at once the first
-  /// time or after a resize.
-  void _measure(Size viewport, List<Size> sizes) {
-    var same = viewport == _viewport && _placed;
-    for (final (i, size) in sizes.indexed) {
-      if (_lines[i].height != size.height) {
-        _lines[i].height = size.height;
-        same = false;
+  /// Lays the lines out for [viewport] and places them all at once, unless
+  /// nothing changed.
+  void _layOut(Size viewport) {
+    final style = DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        fontSize: widget.fontSize,
+        height: 1.32,
+        fontWeight: FontWeight.w700,
+        color: onPlayer,
+      ),
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final key = (viewport.width, style, scaler, pixelRatio);
+    if (key != _laidOut) {
+      _laidOut = key;
+      _pixelRatio = pixelRatio;
+      for (final line in _lines) {
+        line.dispose();
       }
+      _lines = [
+        for (final LyricLine(:text) in widget.lyrics.lines)
+          _Line(
+            TextPainter(
+              text: TextSpan(
+                text: text,
+                locale: widget.locale,
+                style: text.isEmpty
+                    ? style.copyWith(fontSize: widget.fontSize * 0.5)
+                    : style,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: scaler,
+              locale: widget.locale,
+            )..layout(
+              maxWidth: math.max(
+                0,
+                viewport.width - 2 * _LinePadding.horizontal,
+              ),
+            ),
+          ),
+      ];
+    } else if (viewport == _viewport) {
+      return;
     }
-    if (same) return;
     _viewport = viewport;
-    _placed = true;
     var y = _following.value
-        ? viewport.height * _anchor - _topOf(math.max(0, _active.value))
+        ? viewport.height * _anchor - _topOf(math.max(0, _active))
         : _scroll;
     for (final (i, line) in _lines.indexed) {
-      final on = i == _active.value;
+      final look = _lookFor(i);
       line
         ..y = y
         ..vy = 0
-        ..scale = on ? 1 : _Line._rest
+        ..scale = look.scale
         ..vscale = 0
-        ..light = _lightFor(i);
+        ..light = _lightFor(i)
+        ..from = look
+        ..to = look
+        ..mix = 1;
       y += line.height;
     }
   }
 
+  _Look _lookFor(int i) {
+    if (i == _active) return _Look.active;
+    if (!_following.value || _active < 0 || _lines[i].hovered) {
+      return _Look.clear;
+    }
+    return _Look.at((i - _active).abs());
+  }
+
   double _lightFor(int i) {
-    if (i == _active.value) return 1;
+    if (i == _active) return 1;
     if (!_following.value) return 0.62;
-    return (0.5 - (i - _active.value).abs() * 0.035).clamp(0.2, 0.5);
+    return (0.5 - (i - _active).abs() * 0.035).clamp(0.2, 0.5);
   }
 
   void _tick(Duration elapsed) {
     final dt = math.min((elapsed - _last).inMicroseconds / 1e6, 0.032);
     _last = elapsed;
-    if (!_placed) return;
-    _active.value = widget.lyrics.lineAt(_player.position + _lead);
+    if (_lines.isEmpty) return;
+    _active = widget.lyrics.lineAt(_player.position + _lead);
     var moving = false;
+    // Spread out, as a new line changes the look of every other one.
+    var drawings = 2;
 
     if (!_following.value && _fling != 0) {
       _scroll += _fling * dt;
@@ -273,10 +411,10 @@ class _TimedLyricsState extends State<_TimedLyrics>
     }
 
     var target = _following.value
-        ? _viewport.height * _anchor - _topOf(math.max(0, _active.value))
+        ? _viewport.height * _anchor - _topOf(math.max(0, _active))
         : _scroll;
     for (final (i, line) in _lines.indexed) {
-      final distance = (i - math.max(0, _active.value)).abs();
+      final distance = (i - math.max(0, _active)).abs();
       final far = (target - line.y).abs() > _viewport.height * 2;
       if (_calm || far) {
         line
@@ -292,7 +430,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
           ..vy = vy;
         moving |= (target - y).abs() > 0.05 || vy.abs() > 1;
       }
-      final size = i == _active.value ? 1.0 : _Line._rest;
+      final size = i == _active ? 1.0 : _Look._rest;
       final (scale, vscale) = _calm
           ? (1.0, 0.0)
           : _step(line.scale, line.vscale, size, 200, 0.85, dt);
@@ -306,6 +444,36 @@ class _TimedLyricsState extends State<_TimedLyrics>
       } else {
         line.light = light;
       }
+      final hover = line.hovered ? 1.0 : 0.0;
+      line.hover += (hover - line.hover) * (1 - math.exp(-dt * 20));
+      if ((hover - line.hover).abs() > 0.01) {
+        moving = true;
+      } else {
+        line.hover = hover;
+      }
+      if (line.y > _viewport.height || line.y + line.height < 0) {
+        line
+          ..forget()
+          ..from = _lookFor(i)
+          ..to = line.from
+          ..mix = 1;
+      } else {
+        final look = _lookFor(i);
+        if (look != line.to) {
+          line
+            ..from = line.mix < 0.5 ? line.from : line.to
+            ..to = look
+            ..mix = 0;
+        }
+        if (line.mix < 1) {
+          moving = true;
+          if (!line.has(line.to) && drawings > 0) {
+            drawings--;
+            line.picture(line.to, _pixelRatio);
+          }
+          if (line.has(line.to)) line.mix = math.min(1, line.mix + dt / 0.28);
+        }
+      }
       target += line.height;
     }
     _repaint.value++;
@@ -317,7 +485,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
     _ticker.stop();
     _wake?.cancel();
     if (!_player.playing) return;
-    final next = _active.value + 1;
+    final next = _active + 1;
     if (next >= _lines.length) return;
     final wait = widget.lyrics.lines[next].time! - _lead - _player.position;
     _wake = Timer(wait.isNegative ? Duration.zero : wait, _start);
@@ -345,7 +513,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   void _grab() {
     _fling = 0;
     if (_following.value) {
-      final at = math.max(0, _active.value);
+      final at = math.max(0, _active);
       _scroll = _lines[at].y - _topOf(at);
       _following.value = false;
     }
@@ -374,7 +542,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   }
 
   void _followIfNear() {
-    final at = math.max(0, _active.value);
+    final at = math.max(0, _active);
     final y = _scroll + _topOf(at);
     if ((y - _viewport.height * _anchor).abs() < 48) _follow();
   }
@@ -398,9 +566,35 @@ class _TimedLyricsState extends State<_TimedLyrics>
     _player.removeListener(_start);
     _ticker.dispose();
     _repaint.dispose();
-    _active.dispose();
+    for (final line in _lines) {
+      line.dispose();
+    }
+    _shader?.dispose();
     _following.dispose();
     super.dispose();
+  }
+
+  /// What a line is to the pointer and to a screen reader.
+  Widget _target(int i, _Line line) {
+    void hover(bool value) {
+      line.hovered = value;
+      _start();
+    }
+
+    return Semantics(
+      label: line.text.plainText,
+      onTap: () => _seekTo(i),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => hover(true),
+        onExit: (_) => hover(false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => _seekTo(i),
+        ),
+      ),
+    );
   }
 
   @override
@@ -428,20 +622,23 @@ class _TimedLyricsState extends State<_TimedLyrics>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Flow(
-              delegate: _LyricsDelegate(this),
-              children: [
-                for (final (i, line) in widget.lyrics.lines.indexed)
-                  _LineText(
-                    index: i,
-                    line: line,
-                    active: _active,
-                    following: _following,
-                    locale: widget.locale,
-                    fontSize: widget.fontSize,
-                    onTap: () => _seekTo(i),
+            LayoutBuilder(
+              builder: (context, box) {
+                _layOut(box.biggest);
+                return CustomPaint(
+                  painter: _LyricsPainter(this),
+                  child: Flow(
+                    delegate: _LyricsDelegate(this),
+                    children: [
+                      for (final (i, line) in _lines.indexed)
+                        SizedBox(
+                          height: line.height,
+                          child: line.empty ? null : _target(i, line),
+                        ),
+                    ],
                   ),
-              ],
+                );
+              },
             ),
             Positioned(
               left: 0,
@@ -478,6 +675,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   }
 }
 
+/// Keeps what the pointer touches where the lines are drawn.
 class _LyricsDelegate extends FlowDelegate {
   _LyricsDelegate(this.state) : super(repaint: state._repaint);
 
@@ -489,20 +687,9 @@ class _LyricsDelegate extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    state._measure(context.size, [
-      for (var i = 0; i < context.childCount; i++) context.getChildSize(i)!,
-    ]);
-    for (var i = 0; i < context.childCount; i++) {
-      final line = state._lines[i];
+    for (final (i, line) in state._lines.indexed) {
       if (line.y > context.size.height || line.y + line.height < 0) continue;
-      final middle = line.height / 2;
-      context.paintChild(
-        i,
-        opacity: line.light.clamp(0, 1),
-        transform: Matrix4.translationValues(0, line.y + middle, 0)
-          ..scaleByDouble(line.scale, line.scale, 1, 1)
-          ..translateByDouble(0, -middle, 0, 1),
-      );
+      context.paintChild(i, transform: Matrix4.translationValues(0, line.y, 0));
     }
   }
 
@@ -510,104 +697,83 @@ class _LyricsDelegate extends FlowDelegate {
   bool shouldRepaint(_LyricsDelegate oldDelegate) => oldDelegate.state != state;
 }
 
-class _LineText extends StatefulWidget {
-  const _LineText({
-    required this.index,
-    required this.line,
-    required this.active,
-    required this.following,
-    required this.locale,
-    required this.fontSize,
-    required this.onTap,
-  });
+class _LyricsPainter extends CustomPainter {
+  _LyricsPainter(this.state) : super(repaint: state._repaint);
 
-  final int index;
-  final LyricLine line;
-  final ValueNotifier<int> active;
-  final ValueNotifier<bool> following;
-  final Locale? locale;
-  final double fontSize;
-  final VoidCallback onTap;
+  final _TimedLyricsState state;
 
   @override
-  State<_LineText> createState() => _LineTextState();
+  void paint(Canvas canvas, Size size) {
+    final shader = state._shader;
+    if (shader == null) return;
+    final pixelRatio = state._pixelRatio;
+    for (final line in state._lines) {
+      if (line.empty) continue;
+      if (line.y > size.height || line.y + line.height < 0) continue;
+      final light = line.light.clamp(0.0, 1.0);
+      final middle = line.y + line.height / 2;
+      if (line.hover > 0) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              0,
+              middle - line.height / 2 * line.scale,
+              size.width * line.scale,
+              line.height * line.scale,
+            ),
+            Radius.circular(14 * line.scale),
+          ),
+          Paint()
+            ..color = onPlayer.withValues(alpha: 0.12 * line.hover * light),
+        );
+      }
+
+      final from = line.picture(line.from, pixelRatio);
+      final to = line.mix > 0 ? line.picture(line.to, pixelRatio) : from;
+      double snap(double at) => (at * pixelRatio).roundToDouble() / pixelRatio;
+      final still = line.vy.abs() < 1 && line.mix == 1;
+      var origin = Offset(
+        (_LinePadding.horizontal - _Line._bleed) * line.scale,
+        middle -
+            (line.height / 2 - _LinePadding.vertical + _Line._bleed) *
+                line.scale,
+      );
+      // Between pixels, resting text would be blurred by its own sampling.
+      if (still) origin = Offset(snap(origin.dx), snap(origin.dy));
+      Size sizeOf(ui.Image image, _Look look) =>
+          Size(image.width.toDouble(), image.height.toDouble()) *
+          (line.scale / look.scale / pixelRatio);
+      final fromSize = sizeOf(from, line.from);
+      final toSize = sizeOf(to, line.mix > 0 ? line.to : line.from);
+      shader
+        ..setFloat(0, origin.dx)
+        ..setFloat(1, origin.dy)
+        ..setFloat(2, fromSize.width)
+        ..setFloat(3, fromSize.height)
+        ..setFloat(4, toSize.width)
+        ..setFloat(5, toSize.height)
+        ..setFloat(6, line.mix)
+        ..setFloat(7, light)
+        ..setFloat(8, size.height)
+        ..setImageSampler(0, from, filterQuality: FilterQuality.low)
+        ..setImageSampler(1, to, filterQuality: FilterQuality.low);
+      _fillRect(canvas, origin & toSize, shader);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LyricsPainter oldDelegate) => true;
 }
 
-class _LineTextState extends State<_LineText> {
-  late double _blur = _wanted();
-  bool _hover = false;
-
-  double _wanted() {
-    if (!widget.following.value || widget.active.value < 0) return 0;
-    final distance = (widget.index - widget.active.value).abs();
-    return distance < 2 ? 0 : math.min(distance * 0.5, 2.5);
-  }
-
-  void _update() {
-    final blur = _wanted();
-    if (blur != _blur) setState(() => _blur = blur);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.active.addListener(_update);
-    widget.following.addListener(_update);
-  }
-
-  @override
-  void dispose() {
-    widget.active.removeListener(_update);
-    widget.following.removeListener(_update);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final empty = widget.line.text.isEmpty;
-    final text = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-      child: Text(
-        widget.line.text,
-        locale: widget.locale,
-        style: TextStyle(
-          fontSize: empty ? widget.fontSize * 0.5 : widget.fontSize,
-          height: 1.32,
-          fontWeight: FontWeight.w700,
-          color: onPlayer,
-        ),
-      ),
-    );
-    if (empty) return text;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          decoration: BoxDecoration(
-            color: onPlayer.withValues(alpha: _hover ? 0.12 : 0),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: TweenAnimationBuilder(
-            tween: Tween<double>(end: _hover ? 0 : _blur),
-            duration: const Duration(milliseconds: 320),
-            builder: (context, blur, child) => ImageFiltered(
-              enabled: blur > 0.05,
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: blur,
-                sigmaY: blur,
-                tileMode: TileMode.decal,
-              ),
-              child: child,
-            ),
-            child: text,
-          ),
-        ),
-      ),
-    );
-  }
+/// Impeller draws a rectangle with a shader through three offscreen passes, but
+/// vertices directly.
+void _fillRect(Canvas canvas, Rect rect, ui.FragmentShader shader) {
+  final corners = ui.Vertices(VertexMode.triangleStrip, [
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomLeft,
+    rect.bottomRight,
+  ]);
+  canvas.drawVertices(corners, BlendMode.srcOver, Paint()..shader = shader);
+  corners.dispose();
 }
