@@ -122,6 +122,57 @@ void main() {
     expect(tags.audioId, plain.audioId);
   });
 
+  test('tags behind MP3 audio do not change its identity', () {
+    final plain = readTags('test/fixtures/song.mp3').audioId;
+    const value = 'REPLAYGAIN_TRACK_GAIN';
+    List<int> le(int v) => [v & 255, v >> 8, 0, 0];
+    final item = [...le(1), ...le(0), ...value.codeUnits, 0, 0x31];
+    List<int> edge(int flag) => [
+      ...'APETAGEX'.codeUnits, ...le(2000), ...le(item.length + 32), //
+      ...le(1), 0, 0, 0, flag, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    final path = altered(
+      'song.mp3',
+      (bytes) => [
+        ...bytes, ...edge(0xA0), ...item, ...edge(0x80), //
+        ...'TAG'.codeUnits, ...List.filled(125, 0),
+      ],
+    );
+    expect(readTags(path).audioId, plain);
+  });
+
+  for (final name in ['song.ogg', 'song.opus']) {
+    test('rewriting the pages of $name does not change its identity', () {
+      final path = altered(name, (bytes) {
+        final out = <int>[];
+        var at = 0;
+        while (at < bytes.length) {
+          final count = bytes[at + 26];
+          final head = bytes.sublist(at, at + 27);
+          final lacing = bytes.sublist(at + 27, at + 27 + count);
+          at += 27 + count;
+          // The second half of each page goes onto a page of its own.
+          final half = count ~/ 2;
+          for (final part in [lacing.sublist(0, half), lacing.sublist(half)]) {
+            if (part.isEmpty) continue;
+            final size = part.fold(0, (a, b) => a + b);
+            out.addAll([
+              ...head.sublist(0, 18), 9, 9, 0, 0, 1, 2, 3, 4, part.length, //
+              ...part, ...bytes.sublist(at, at + size),
+            ]);
+            at += size;
+          }
+        }
+        return out;
+      });
+      expect(
+        File(path).readAsBytesSync(),
+        isNot(hasLength(File('test/fixtures/$name').lengthSync())),
+      );
+      expect(readTags(path).audioId, readTags('test/fixtures/$name').audioId);
+    });
+  }
+
   test('survives truncated files', () {
     final directory = Directory.systemTemp.createTempSync('nazuna');
     addTearDown(() => directory.deleteSync(recursive: true));

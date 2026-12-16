@@ -152,14 +152,16 @@ void _readAny(_Reader r, Tags tags, bool withPicture) {
   tags.fill(id3);
 }
 
+/// How much of the audio identifies a file.
+const _sample = 32 * 1024;
+
 String _audioId(_Reader r, Tags tags) {
   final end = tags.audioEnd ?? r.length;
   final size = math.max(0, end - tags.audioStart);
-  const sample = 32 * 1024;
   final digest = md5.convert([
     ...utf8.encode('$size:'),
-    ...r.at(tags.audioStart, math.min(sample, size)),
-    ...r.at(math.max(tags.audioStart, end - sample), math.min(sample, size)),
+    ...r.at(tags.audioStart, math.min(_sample, size)),
+    ...r.at(math.max(tags.audioStart, end - _sample), math.min(_sample, size)),
   ]);
   return digest.toString();
 }
@@ -464,7 +466,8 @@ void _readOgg(_Reader r, int from, Tags tags, bool withPicture) {
   final packets = <Uint8List>[];
   var packet = BytesBuilder();
   int? serial;
-  while (packets.length < 2) {
+  var headers = 2;
+  while (packets.length < headers) {
     final head = r.at(at, 27);
     if (head.length < 27 || _ascii(head, 0, 4) != 'OggS') break;
     final lacing = r.at(at + 27, head[26]);
@@ -481,14 +484,16 @@ void _readOgg(_Reader r, int from, Tags tags, bool withPicture) {
         if (part < 255) {
           packets.add(packet.takeBytes());
           packet = BytesBuilder();
-          if (packets.length == 2) break;
+          if (packets.length == 1) headers = _oggHeaders(packets.first);
+          if (packets.length == headers) break;
         }
       }
     }
     at += 27 + head[26] + size;
   }
   if (packets.length < 2) return;
-  final [info, comments] = packets;
+  final info = packets[0];
+  final comments = packets[1];
   var rate = 48000;
   var skip = 0;
   if (_ascii(info, 0, 8) == 'OpusHead') {
@@ -507,13 +512,44 @@ void _readOgg(_Reader r, int from, Tags tags, bool withPicture) {
     if (tail[i] == 0x4F &&
         _ascii(tail, i, 4) == 'OggS' &&
         _le(tail, i + 14, 4) == serial) {
-      final samples = _le(tail, i + 6, 8) - skip;
+      final end = _le(tail, i + 6, 8);
+      tags.audioId = _oggAudioId(r, at, serial!, end);
+      final samples = end - skip;
       if (rate > 0 && samples > 0) {
         tags.duration = Duration(microseconds: samples * 1000000 ~/ rate);
       }
       break;
     }
   }
+}
+
+/// How many packets come before the audio, which starts on a page of its own.
+int _oggHeaders(Uint8List info) {
+  if (_ascii(info, 1, 6) == 'vorbis') return 3;
+  if (_ascii(info, 1, 4) == 'FLAC' && info.length > 8) {
+    return 1 + math.max(1, _be(info, 7, 2));
+  }
+  return 2;
+}
+
+/// Leaves out the page headers: a tagger renumbers every page when the
+/// comments before them grow.
+String _oggAudioId(_Reader r, int from, int serial, int end) {
+  final audio = BytesBuilder(copy: false);
+  var at = from;
+  while (audio.length < _sample) {
+    final head = r.at(at, 27);
+    if (head.length < 27 || _ascii(head, 0, 4) != 'OggS') break;
+    final size = r.at(at + 27, head[26]).fold(0, (a, b) => a + b);
+    at += 27 + head[26];
+    if (_le(head, 14, 4) == serial) audio.add(r.at(at, size));
+    at += size;
+  }
+  final data = audio.takeBytes();
+  return md5.convert([
+    ...utf8.encode('$end:'),
+    ...data.take(_sample),
+  ]).toString();
 }
 
 // --- MP4 -----------------------------------------------------------------
@@ -735,6 +771,11 @@ void _readMpeg(_Reader r, int start, Tags tags) {
     fill('TITLE', 3, 30);
     fill('ARTIST', 33, 30);
     fill('ALBUM', 63, 30);
+  }
+  final ape = r.at(end - 32, 32);
+  if (_ascii(ape, 0, 8) == 'APETAGEX') {
+    final header = ape[23] & 0x80 != 0 ? 32 : 0;
+    end = math.max(start, end - _le(ape, 12, 4) - header);
   }
   tags.audioEnd = end;
   final b = r.at(start, 65536);
