@@ -71,6 +71,14 @@ flutter.buildFlutterApplication {
       name = "io.github.uigleki.nazuna";
       desktopName = "Nazuna";
       genericName = "Music Player";
+      extraConfig = {
+        # Plain zh, for zh_CN, zh_SG, and the rest, is Simplified.
+        "GenericName[ja]" = "ミュージックプレーヤー";
+        "GenericName[zh]" = "音乐播放器";
+        "GenericName[zh_HK]" = "音樂播放器";
+        "GenericName[zh_MO]" = "音樂播放器";
+        "GenericName[zh_TW]" = "音樂播放器";
+      };
       exec = "nazuna";
       icon = "io.github.uigleki.nazuna";
       categories = [
