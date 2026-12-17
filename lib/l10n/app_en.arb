@@ -268,5 +268,16 @@
         "type": "String"
       }
     }
+  },
+  "playbackSummaryDesktop": "Volume leveling and output device",
+  "output": "Output",
+  "outputDevice": "Output device",
+  "outputMissing": "{name} (not connected)",
+  "@outputMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

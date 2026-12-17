@@ -40,6 +40,7 @@ class FakeEngine implements AudioEngine {
   Duration loadedAt = Duration.zero;
   double volume = 1;
   final gains = <String, double>{};
+  String? output;
 
   /// Ends the current song the way the real engine does.
   void finish() {
@@ -93,6 +94,10 @@ class FakeEngine implements AudioEngine {
   Future<void> seek(Duration position) async {}
   @override
   Future<void> setVolume(double volume) async => this.volume = volume;
+  @override
+  final outputs = ValueNotifier<List<AudioOutput>>(const []);
+  @override
+  Future<void> setOutput(String? name) async => output = name;
   @override
   Future<void> stop() async => _playing.value = false;
   @override

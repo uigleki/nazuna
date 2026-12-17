@@ -32,6 +32,7 @@ class PlayerController extends ChangeNotifier {
     library.addListener(_onLibrary);
     settings.addListener(_onSettings);
     engine.setVolume(settings.volume);
+    if (_output != null) engine.setOutput(_output);
   }
 
   final AudioEngine _engine;
@@ -42,6 +43,7 @@ class PlayerController extends ChangeNotifier {
   final JsonFile _positionFile;
   late final List<StreamSubscription<Object?>> _subscriptions;
   late ReplayGain _replayGain = settings.replayGain;
+  late String? _output = settings.output;
 
   late final _saveQueue = Debouncer(const Duration(milliseconds: 500), () {
     return _queueFile.write({
@@ -409,7 +411,14 @@ class PlayerController extends ChangeNotifier {
     if (_loaded.isNotEmpty) _syncNext();
   }
 
+  /// The outputs to choose from, besides the system's default.
+  ValueListenable<List<AudioOutput>> get outputs => _engine.outputs;
+
   void _onSettings() {
+    if (settings.output != _output) {
+      _output = settings.output;
+      _engine.setOutput(_output);
+    }
     if (settings.replayGain == _replayGain) return;
     _replayGain = settings.replayGain;
     for (final entry in _loaded.values.toSet()) {

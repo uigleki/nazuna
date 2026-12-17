@@ -156,5 +156,9 @@
   "untaggedGain": "無標籤歌曲的增益",
   "preventClipping": "防止削波",
   "preventClippingHint": "在峰值會失真時降低增益",
-  "decibels": "{value} dB"
+  "decibels": "{value} dB",
+  "playbackSummaryDesktop": "音量平衡和輸出裝置",
+  "output": "輸出",
+  "outputDevice": "輸出裝置",
+  "outputMissing": "{name}（未連接）"
 }

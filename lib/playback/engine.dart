@@ -15,6 +15,9 @@ class EngineItem {
   final double gain;
 }
 
+/// An audio output, by mpv's name for it and the system's description.
+typedef AudioOutput = ({String name, String description});
+
 /// Plays one item and, gaplessly, the one queued behind it. The queue itself
 /// belongs to the caller.
 abstract interface class AudioEngine {
@@ -52,6 +55,12 @@ abstract interface class AudioEngine {
 
   /// [volume] runs from 0 to 1.
   Future<void> setVolume(double volume);
+
+  /// The outputs to choose from, besides the system's default.
+  ValueListenable<List<AudioOutput>> get outputs;
+
+  /// Null follows the system's default.
+  Future<void> setOutput(String? name);
   Future<void> stop();
   Future<void> dispose();
 }
@@ -69,7 +78,9 @@ class MpvEngine implements AudioEngine {
       player.stream.error.listen((e) {
         if (e is EndFileError) _failed.add(e.message);
       }),
+      player.stream.audioDevices.listen(_onDevices),
     ];
+    _onDevices(player.state.output.audioDevices);
   }
 
   static Future<MpvEngine> create() async {
@@ -92,6 +103,7 @@ class MpvEngine implements AudioEngine {
   final _failed = StreamController<String>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final _playing = ValueNotifier(false);
+  final _outputs = ValueNotifier<List<AudioOutput>>(const []);
   int? _current;
   Future<void> _last = Future.value();
 
@@ -135,6 +147,17 @@ class MpvEngine implements AudioEngine {
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
     ]);
+  }
+
+  /// mpv lists the devices of every driver it has, the one it uses first.
+  void _onDevices(List<Device> devices) {
+    final named = devices.where((d) => d.name.contains('/'));
+    final driver = named.firstOrNull?.name.split('/').first;
+    _outputs.value = [
+      for (final d in named)
+        if (d.name.startsWith('$driver/'))
+          (name: d.name, description: d.description),
+    ];
   }
 
   static int? _tokenAt(Playlist playlist) =>
@@ -198,6 +221,12 @@ class MpvEngine implements AudioEngine {
       _serial(() => player.seek(position, exact: true));
   @override
   Future<void> setVolume(double volume) => player.setVolume(volume * 100);
+  @override
+  ValueListenable<List<AudioOutput>> get outputs => _outputs;
+  @override
+  Future<void> setOutput(String? name) => player.setAudioDevice(
+    name == null ? Device.auto : Device(name: name, description: name),
+  );
   @override
   Future<void> stop() => _serial(player.stop);
 

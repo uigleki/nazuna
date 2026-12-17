@@ -49,10 +49,11 @@ enum _Category {
     keyboard => l10n.keyboard,
   };
 
-  String summary(AppLocalizations l10n) => switch (this) {
+  String summary(AppLocalizations l10n, AppPlatform platform) => switch (this) {
     general => l10n.generalSummary,
     home => l10n.homeSummary,
     library => l10n.librarySummary,
+    playback when platform is LinuxPlatform => l10n.playbackSummaryDesktop,
     playback => l10n.playbackSummary,
     lyrics => l10n.lyricsSummary,
     window => l10n.windowSummary,
@@ -107,7 +108,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       : null,
                   leading: Icon(category.icon),
                   title: Text(category.title(l10n)),
-                  subtitle: Text(category.summary(l10n)),
+                  subtitle: Text(category.summary(l10n, context.app.platform)),
                   selected: split && category == selected,
                   selectedColor: colors.onSecondaryContainer,
                   selectedTileColor: colors.secondaryContainer,
@@ -389,6 +390,27 @@ class _CategoryPage extends StatelessWidget {
             ? (v) => settings.replayGain = gain.copyWith(preventClipping: v)
             : null,
       ),
+      if (context.app.platform is LinuxPlatform) ...[
+        _Heading(l10n.output),
+        ValueListenableBuilder(
+          valueListenable: context.app.player.outputs,
+          builder: (context, outputs, _) {
+            final output = settings.output;
+            return _Choice(
+              title: l10n.outputDevice,
+              icon: Icons.speaker_rounded,
+              value: output,
+              choices: {
+                null: l10n.followSystem,
+                for (final o in outputs) o.name: o.description,
+                if (output != null && !outputs.any((o) => o.name == output))
+                  output: l10n.outputMissing(output),
+              },
+              onChanged: (name) => settings.output = name,
+            );
+          },
+        ),
+      ],
     ];
   }
 

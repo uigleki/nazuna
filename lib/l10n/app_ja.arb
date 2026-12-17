@@ -156,5 +156,9 @@
   "untaggedGain": "タグのない曲のゲイン",
   "preventClipping": "クリッピングを防ぐ",
   "preventClippingHint": "ピークが歪む場合はゲインを抑える",
-  "decibels": "{value} dB"
+  "decibels": "{value} dB",
+  "playbackSummaryDesktop": "音量の均一化と出力デバイス",
+  "output": "出力",
+  "outputDevice": "出力デバイス",
+  "outputMissing": "{name}（未接続）"
 }

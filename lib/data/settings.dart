@@ -44,6 +44,7 @@ class Settings extends ChangeNotifier {
   double _floatingSize = 20;
   int _floatingColor = floatingLyricsColors.first;
   ReplayGain _replayGain = const ReplayGain();
+  String? _output;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -79,6 +80,9 @@ class Settings extends ChangeNotifier {
   int get floatingColor => _floatingColor;
 
   ReplayGain get replayGain => _replayGain;
+
+  /// The audio output's mpv name, or null for the system's default.
+  String? get output => _output;
 
   Future<void> load() async {
     final json = await _file.read();
@@ -118,6 +122,7 @@ class Settings extends ChangeNotifier {
       );
       _floatingColor = floating['color'] as int? ?? _floatingColor;
     }
+    _output = json['output'] as String?;
     if (json['replayGain'] case final Map<Object?, Object?> gain) {
       _replayGain = ReplayGain.fromJson(gain);
     }
@@ -153,6 +158,7 @@ class Settings extends ChangeNotifier {
         'color': _floatingColor,
       },
       'replayGain': _replayGain.toJson(),
+      'output': _output,
     });
   }
 
@@ -253,6 +259,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set output(String? value) {
+    if (value == _output) return;
+    _output = value;
     _changed();
   }
 
