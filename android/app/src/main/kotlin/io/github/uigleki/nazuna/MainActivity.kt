@@ -31,6 +31,10 @@ class MainActivity : FlutterActivity() {
     companion object {
         // Playback runs in this engine, so it must outlive the activity.
         private var engine: FlutterEngine? = null
+
+        // Outlives the activity like the engine that asked for it, so a new
+        // window keeps the screen on as well.
+        private var keepScreenOn = false
         private const val ASK_PERMISSION = 1
         private const val PICK_LYRICS = 2
         private val permission =
@@ -67,6 +71,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyKeepScreenOn()
         // Some phones hold an app at 60 Hz until it asks for more.
         val screen = display ?: return
         val now = screen.mode
@@ -166,11 +171,8 @@ class MainActivity : FlutterActivity() {
                 background(result) { lyricsFile(tree, path) }
             }
             "keepScreenOn" -> {
-                if (call.argument<Boolean>("on")!!) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
+                keepScreenOn = call.argument<Boolean>("on")!!
+                applyKeepScreenOn()
                 result.success(null)
             }
             "openUrl" -> {
@@ -182,6 +184,14 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun applyKeepScreenOn() {
+        if (keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
