@@ -6,6 +6,7 @@ import '../library/library.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
 import 'covers.dart';
+import 'lyrics_view.dart';
 
 /// Everything that lives as long as the app does.
 class App {
@@ -16,7 +17,8 @@ class App {
     required this.player,
     required this.covers,
     required this.platform,
-  }) : artwork = ArtworkController(covers, player);
+  }) : artwork = ArtworkController(covers, player),
+       lyrics = LyricsController(player, platform, settings);
 
   final Settings settings;
   final Collections collections;
@@ -25,6 +27,7 @@ class App {
   final Covers covers;
   final AppPlatform platform;
   final ArtworkController artwork;
+  final LyricsController lyrics;
 }
 
 class AppScope extends InheritedWidget {

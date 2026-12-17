@@ -76,11 +76,7 @@ class PlayerSheet extends StatefulWidget {
 class _PlayerSheetState extends State<PlayerSheet>
     with TickerProviderStateMixin {
   late final App _app = context.app;
-  late final _lyrics = LyricsController(
-    _app.player,
-    _app.platform,
-    _app.settings,
-  );
+  late final LyricsController _lyrics = _app.lyrics;
   late final _panel = SpringValue(this, spring: Springs.sheet);
   late final _swipe = SpringValue(this, spring: Springs.swipe, tolerance: 0.3);
   late final _pulse = SpringValue(this, value: 1, spring: Springs.bouncy);
@@ -280,9 +276,9 @@ class _PlayerSheetState extends State<PlayerSheet>
   void dispose() {
     _app.artwork.removeListener(_onArtwork);
     _player.removeListener(_onPlayer);
+    _lyrics.removeListener(_syncPanel);
     _sheet.removeListener(_syncPanel);
     _sheet.open.removeListener(_syncDrift);
-    _lyrics.dispose();
     _panel.dispose();
     _swipe.dispose();
     _pulse.dispose();
