@@ -37,6 +37,10 @@ Future<void> main() async {
     addedFile,
     platform,
   );
+  void followShortest() =>
+      library.shortest = Duration(seconds: settings.shortest);
+  followShortest();
+  settings.addListener(followShortest);
   library.addListener(() {
     if (library.ready && !library.scanning) collections.follow(library.resolve);
   });

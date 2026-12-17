@@ -244,7 +244,7 @@
   "generalSummary": "Language and theme",
   "home": "Home",
   "homeSummary": "Which sections show, and in what order",
-  "librarySummary": "Where your music comes from",
+  "librarySummary": "Music folders, short files, and rescanning",
   "lyricsSummary": "Lyrics files and floating lyrics",
   "windowSummary": "What closing the window does",
   "keyboardSummary": "Control playback without the mouse",
@@ -254,7 +254,7 @@
   "playbackSummary": "Even out loudness with ReplayGain",
   "replayGain": "ReplayGain",
   "replayGainMode": "Volume leveling",
-  "replayGainOff": "Off",
+  "off": "Off",
   "replayGainTrack": "By song",
   "replayGainAlbum": "By album, keeping its own dynamics",
   "preamp": "Pre-amplification",
@@ -279,5 +279,16 @@
         "type": "String"
       }
     }
-  }
+  },
+  "hideShort": "Hide short files",
+  "shorterThan": "Shorter than {count, plural, =1{1 second} other{{count} seconds}}",
+  "@shorterThan": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rescan": "Rescan the library",
+  "scanning": "Scanning…"
 }

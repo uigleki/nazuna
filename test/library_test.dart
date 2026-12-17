@@ -162,6 +162,27 @@ void main() {
     expect(lib.songs, hasLength(1));
   });
 
+  test('hides short songs without forgetting them', () async {
+    copy('song.flac', 'music/one.flac');
+    copy('song.mp3', 'music/two.mp3');
+    final first = library();
+    addTearDown(first.dispose);
+    await first.start();
+    expect(first.songs, hasLength(2));
+    first.shortest = const Duration(seconds: 1);
+    expect(first.songs, isEmpty);
+    expect(first.byPath('${temp.path}/music/one.flac'), isNull);
+    await first.scanNow();
+    first.shortest = Duration.zero;
+    expect(first.songs, hasLength(2));
+
+    final again = library()..shortest = const Duration(seconds: 1);
+    addTearDown(again.dispose);
+    await again.start();
+    again.shortest = Duration.zero;
+    expect(again.songs, hasLength(2));
+  });
+
   test('starts from the cache', () async {
     copy('song.flac', 'music/one.flac');
     final first = library();

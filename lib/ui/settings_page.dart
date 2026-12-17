@@ -346,6 +346,27 @@ class _CategoryPage extends StatelessWidget {
             ),
           ),
         ),
+      _Heading(l10n.songs),
+      _Choice(
+        title: l10n.hideShort,
+        icon: Icons.timer_off_outlined,
+        value: settings.shortest,
+        choices: {
+          for (final seconds in shortestChoices)
+            seconds: seconds == 0 ? l10n.off : l10n.shorterThan(seconds),
+        },
+        onChanged: (seconds) => settings.shortest = seconds,
+      ),
+      ListTile(
+        leading: const Icon(Icons.refresh_rounded),
+        title: Text(l10n.rescan),
+        subtitle: Text(
+          app.library.scanning
+              ? l10n.scanning
+              : l10n.songCount(app.library.songs.length),
+        ),
+        onTap: app.library.scanning ? null : app.library.scanNow,
+      ),
     ];
   }
 
@@ -361,7 +382,7 @@ class _CategoryPage extends StatelessWidget {
         icon: Icons.equalizer_rounded,
         value: gain.mode,
         choices: {
-          ReplayGainMode.off: l10n.replayGainOff,
+          ReplayGainMode.off: l10n.off,
           ReplayGainMode.track: l10n.replayGainTrack,
           ReplayGainMode.album: l10n.replayGainAlbum,
         },

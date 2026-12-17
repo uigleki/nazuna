@@ -139,7 +139,7 @@
   "generalSummary": "言語とテーマ",
   "home": "ホーム",
   "homeSummary": "表示するセクションと並び順",
-  "librarySummary": "音楽を読み込む場所",
+  "librarySummary": "音楽フォルダ、短いファイル、再スキャン",
   "lyricsSummary": "歌詞ファイルとフローティング歌詞",
   "windowSummary": "ウィンドウを閉じたときの動作",
   "keyboardSummary": "マウスを使わずに再生を操作",
@@ -149,7 +149,7 @@
   "playbackSummary": "ReplayGain で音量をそろえる",
   "replayGain": "ReplayGain",
   "replayGainMode": "音量の均一化",
-  "replayGainOff": "オフ",
+  "off": "オフ",
   "replayGainTrack": "曲ごと",
   "replayGainAlbum": "アルバムごと（アルバム内の音量差を保つ）",
   "preamp": "プリアンプ",
@@ -160,5 +160,9 @@
   "playbackSummaryDesktop": "音量の均一化と出力デバイス",
   "output": "出力",
   "outputDevice": "出力デバイス",
-  "outputMissing": "{name}（未接続）"
+  "outputMissing": "{name}（未接続）",
+  "hideShort": "短いファイルを隠す",
+  "shorterThan": "{count, plural, other{{count} 秒未満}}",
+  "rescan": "ライブラリを再スキャン",
+  "scanning": "スキャン中…"
 }

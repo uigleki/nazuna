@@ -20,6 +20,9 @@ const floatingLyricsColors = [
   0xFFFFAB91,
 ];
 
+/// The lengths below which songs can be hidden, in seconds.
+const shortestChoices = [0, 10, 30, 60];
+
 /// The text sizes the floating lyrics offer, in sp.
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
@@ -45,6 +48,7 @@ class Settings extends ChangeNotifier {
   int _floatingColor = floatingLyricsColors.first;
   ReplayGain _replayGain = const ReplayGain();
   String? _output;
+  int _shortest = 0;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -80,6 +84,9 @@ class Settings extends ChangeNotifier {
   int get floatingColor => _floatingColor;
 
   ReplayGain get replayGain => _replayGain;
+
+  /// Files shorter than this many seconds are left out of the library.
+  int get shortest => _shortest;
 
   /// The audio output's mpv name, or null for the system's default.
   String? get output => _output;
@@ -123,6 +130,8 @@ class Settings extends ChangeNotifier {
       _floatingColor = floating['color'] as int? ?? _floatingColor;
     }
     _output = json['output'] as String?;
+    final shortest = json['shortest'];
+    _shortest = shortestChoices.contains(shortest) ? shortest as int : 0;
     if (json['replayGain'] case final Map<Object?, Object?> gain) {
       _replayGain = ReplayGain.fromJson(gain);
     }
@@ -159,6 +168,7 @@ class Settings extends ChangeNotifier {
       },
       'replayGain': _replayGain.toJson(),
       'output': _output,
+      'shortest': _shortest,
     });
   }
 
@@ -259,6 +269,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set shortest(int value) {
+    if (value == _shortest) return;
+    _shortest = value;
     _changed();
   }
 

@@ -42,6 +42,9 @@ class Library extends ChangeNotifier {
   final JsonFile _addedFile;
   final MusicSource _source;
 
+  /// Everything scanned, including songs too short to show.
+  Map<String, Song> _scanned = const {};
+  Duration _shortest = Duration.zero;
   List<Song> _songs = const [];
   Map<String, Song> _byPath = const {};
   Map<String, Song> _byId = const {};
@@ -66,6 +69,14 @@ class Library extends ChangeNotifier {
   Object? get error => _error;
 
   Song? byPath(String path) => _byPath[path];
+
+  /// Songs shorter than this are left out. Those of unknown length stay.
+  set shortest(Duration value) {
+    if (value == _shortest) return;
+    _shortest = value;
+    _set(_scanned.values.toList());
+    notifyListeners();
+  }
 
   Song? resolve(SongRef ref) {
     final there = _byPath[ref.path];
@@ -98,11 +109,11 @@ class Library extends ChangeNotifier {
       return;
     }
     _scanning = true;
-    final known = _songs.isNotEmpty;
+    final known = _scanned.isNotEmpty;
     var unsaved = false;
     notifyListeners();
     try {
-      final request = await _source.request(_byPath);
+      final request = await _source.request(_scanned);
       if (_error != null) {
         _error = null;
         _ready = known;
@@ -119,7 +130,9 @@ class Library extends ChangeNotifier {
           _watch(result.directories);
           _remember();
           if (unsaved) {
-            unawaited(_cache.write([for (final s in _songs) s.toJson()]));
+            unawaited(
+              _cache.write([for (final s in _scanned.values) s.toJson()]),
+            );
           }
         }
         if (changed || result.done) notifyListeners();
@@ -142,7 +155,7 @@ class Library extends ChangeNotifier {
 
   void _remember() {
     final fresh = {
-      for (final s in _songs)
+      for (final s in _scanned.values)
         if (!_added.containsKey(s.id)) s.id: s.added,
     };
     if (fresh.isEmpty) return;
@@ -151,11 +164,15 @@ class Library extends ChangeNotifier {
   }
 
   bool _same(List<Song> songs) =>
-      songs.length == _songs.length &&
-      songs.every((s) => _byPath[s.path]?.signature == s.signature);
+      songs.length == _scanned.length &&
+      songs.every((s) => _scanned[s.path]?.signature == s.signature);
 
   void _set(List<Song> songs) {
-    _songs = List.of(songs)..sort(_byTitle);
+    _scanned = {for (final s in songs) s.path: s};
+    _songs = [
+      for (final s in songs)
+        if (s.duration == Duration.zero || s.duration >= _shortest) s,
+    ]..sort(_byTitle);
     _byPath = {for (final s in _songs) s.path: s};
     _byId = {for (final s in _songs.reversed) s.id: s};
     _artists = _albums = _folders = null;

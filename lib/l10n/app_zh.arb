@@ -139,7 +139,7 @@
   "generalSummary": "语言和主题",
   "home": "首页",
   "homeSummary": "显示哪些分类，以及它们的顺序",
-  "librarySummary": "从哪里读取音乐",
+  "librarySummary": "音乐文件夹、过短的文件和重新扫描",
   "lyricsSummary": "歌词文件和桌面歌词",
   "windowSummary": "关闭窗口时的行为",
   "keyboardSummary": "不用鼠标也能控制播放",
@@ -149,7 +149,7 @@
   "playbackSummary": "用 ReplayGain 均衡响度",
   "replayGain": "ReplayGain",
   "replayGainMode": "音量均衡",
-  "replayGainOff": "关闭",
+  "off": "关闭",
   "replayGainTrack": "按单曲",
   "replayGainAlbum": "按专辑，保留专辑内的响度差异",
   "preamp": "前置放大",
@@ -160,5 +160,9 @@
   "playbackSummaryDesktop": "音量均衡和输出设备",
   "output": "输出",
   "outputDevice": "输出设备",
-  "outputMissing": "{name}（未连接）"
+  "outputMissing": "{name}（未连接）",
+  "hideShort": "隐藏过短的文件",
+  "shorterThan": "{count, plural, other{短于 {count} 秒}}",
+  "rescan": "重新扫描音乐库",
+  "scanning": "正在扫描…"
 }

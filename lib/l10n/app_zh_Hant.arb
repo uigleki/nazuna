@@ -139,7 +139,7 @@
   "generalSummary": "語言和主題",
   "home": "首頁",
   "homeSummary": "顯示哪些分類，以及它們的順序",
-  "librarySummary": "從哪裡讀取音樂",
+  "librarySummary": "音樂資料夾、過短的檔案和重新掃描",
   "lyricsSummary": "歌詞檔案和桌面歌詞",
   "windowSummary": "關閉視窗時的行為",
   "keyboardSummary": "不用滑鼠也能控制播放",
@@ -149,7 +149,7 @@
   "playbackSummary": "用 ReplayGain 平衡響度",
   "replayGain": "ReplayGain",
   "replayGainMode": "音量平衡",
-  "replayGainOff": "關閉",
+  "off": "關閉",
   "replayGainTrack": "按單曲",
   "replayGainAlbum": "按專輯，保留專輯內的響度差異",
   "preamp": "前置放大",
@@ -160,5 +160,9 @@
   "playbackSummaryDesktop": "音量平衡和輸出裝置",
   "output": "輸出",
   "outputDevice": "輸出裝置",
-  "outputMissing": "{name}（未連接）"
+  "outputMissing": "{name}（未連接）",
+  "hideShort": "隱藏過短的檔案",
+  "shorterThan": "{count, plural, other{短於 {count} 秒}}",
+  "rescan": "重新掃描音樂庫",
+  "scanning": "正在掃描…"
 }
