@@ -71,8 +71,13 @@
               # keep-sorted start
               androidComposition.androidsdk
               flutter
+              grim
               jdk17
               nixd
+              playerctl
+              pulseaudio
+              sway
+              wtype
               # keep-sorted end
             ];
 

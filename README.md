@@ -15,6 +15,7 @@ In the dev shell, `flutter test` runs the tests, and two probes check what they 
 
 - `flutter run --profile -d linux -t tool/frame_probe.dart` measures frame times.
 - `tool/engine_probe.dart` plays given files back to back, for recording gapless playback and ReplayGain.
+- `tool/headless` runs the app on an invisible desktop of its own, to click through it, take screenshots, and hot reload; run it without arguments for its commands.
 
 ## Name
 
