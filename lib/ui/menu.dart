@@ -16,6 +16,7 @@ class MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
+    useRootOverlay: true,
     menuChildren: [
       for (final item in items)
         MenuItemButton(
