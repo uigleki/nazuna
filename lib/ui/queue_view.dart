@@ -55,10 +55,10 @@ class _QueueViewState extends State<QueueView> {
               children: [
                 Text(
                   context.l10n.queue,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: onPlayer,
+                    color: context.onPlayer,
                   ),
                 ),
                 const Spacer(),
@@ -66,7 +66,7 @@ class _QueueViewState extends State<QueueView> {
                   left <= 0
                       ? context.l10n.lastSong
                       : context.l10n.songsLeft(left),
-                  style: const TextStyle(color: onPlayerDim),
+                  style: TextStyle(color: context.onPlayerDim),
                 ),
               ],
             ),
@@ -130,7 +130,7 @@ class _QueueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final song = entry.song;
     final on = index == current;
-    final ink = onPlayer.withValues(alpha: index < current ? 0.5 : 1);
+    final ink = context.onPlayer.withValues(alpha: index < current ? 0.5 : 1);
     final desktop = isDesktop(context);
     return Dismissible(
       key: ObjectKey(entry),
@@ -143,7 +143,7 @@ class _QueueRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           child: Ink(
             decoration: BoxDecoration(
-              color: on ? onPlayer.withValues(alpha: 0.14) : null,
+              color: on ? context.onPlayer.withValues(alpha: 0.14) : null,
               borderRadius: BorderRadius.circular(14),
             ),
             padding: const EdgeInsets.only(left: 8),
@@ -168,7 +168,7 @@ class _QueueRow extends StatelessWidget {
                     tooltip: context.l10n.remove,
                     onPressed: onRemove,
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    color: onPlayerDim,
+                    color: context.onPlayerDim,
                   ),
                 ReorderableDragStartListener(
                   index: index,
@@ -178,7 +178,7 @@ class _QueueRow extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       child: Icon(
                         Icons.drag_handle_rounded,
-                        color: onPlayerDim,
+                        color: context.onPlayerDim,
                         semanticLabel: context.l10n.reorder,
                       ),
                     ),

@@ -418,20 +418,15 @@ class ShellState extends State<Shell>
             resizeToAvoidBottomInset: false,
             // Shows through as the page dims behind the player.
             backgroundColor: Colors.black,
-            body: ListenableBuilder(
-              listenable: sheet.open,
-              // Light status bar icons once the dark player is under them.
-              builder: (context, child) => AnnotatedRegion(
-                value:
-                    (dark || sheet.open.value > 0.9
-                            ? SystemUiOverlayStyle.light
-                            : SystemUiOverlayStyle.dark)
-                        .copyWith(
-                          statusBarColor: Colors.transparent,
-                          systemNavigationBarColor: Colors.transparent,
-                        ),
-                child: child!,
-              ),
+            body: AnnotatedRegion(
+              value:
+                  (dark
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(
+                        statusBarColor: Colors.transparent,
+                        systemNavigationBarColor: Colors.transparent,
+                      ),
               child: Stack(
                 children: [
                   _Behind(

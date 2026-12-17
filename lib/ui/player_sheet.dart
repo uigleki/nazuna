@@ -91,6 +91,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   Duration _lastDrift = Duration.zero;
 
   _Backdrop? _backdrop;
+  bool _light = false;
   Artwork? _from;
   Artwork? _to;
   PlayerPanel _shown = PlayerPanel.none;
@@ -320,7 +321,11 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   Widget build(BuildContext context) {
     final mode = _mode;
-    final theme = playerTheme(_app.artwork.current?.seed);
+    final theme = playerTheme(
+      _app.artwork.current?.seed,
+      Theme.of(context).brightness,
+    );
+    _light = theme.brightness == Brightness.light;
     final mini = RepaintBoundary(
       child: mode == SheetMode.desktop
           ? _DesktopMini(
@@ -347,15 +352,15 @@ class _PlayerSheetState extends State<PlayerSheet>
       tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
       icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-      color: onPlayerDim,
+      color: context.onPlayerDim,
     );
 
     return Theme(
       data: theme,
       child: IconTheme(
-        data: const IconThemeData(color: onPlayer),
+        data: IconThemeData(color: context.onPlayer),
         child: DefaultTextStyle.merge(
-          style: const TextStyle(color: onPlayer),
+          style: TextStyle(color: context.onPlayer),
           child: AnimatedBuilder(
             animation: Listenable.merge([_sheet.open, _panel]),
             builder: (context, _) {
@@ -559,6 +564,7 @@ class _Backdrop {
     required ui.Image from,
     required ui.Image to,
     required double mix,
+    required bool light,
   }) {
     const area = Rect.fromLTWH(0, 0, _pixels * 1.0, _pixels * 1.0);
     _colors
@@ -568,6 +574,7 @@ class _Backdrop {
       ..setFloat(3, area.height)
       ..setFloat(4, time)
       ..setFloat(5, mix)
+      ..setFloat(6, light ? 1 : 0)
       ..setImageSampler(0, from, filterQuality: FilterQuality.medium)
       ..setImageSampler(1, to, filterQuality: FilterQuality.medium);
     final recorder = ui.PictureRecorder();
@@ -634,7 +641,9 @@ class _SheetPainter extends CustomPainter {
     final backdrop = state._backdrop;
     final paint = Paint();
     if (to == null || backdrop == null) {
-      paint.color = const Color(0xFF26242A);
+      paint.color = state._light
+          ? const Color(0xFFE6E3E9)
+          : const Color(0xFF26242A);
     } else {
       paint.shader = backdrop.draw(
         size: shape.outerRect.size,
@@ -643,6 +652,7 @@ class _SheetPainter extends CustomPainter {
         from: (state._from ?? to).blurred,
         to: to.blurred,
         mix: Curves.easeInOut.transform(state._mix.value),
+        light: state._light,
       );
     }
     canvas
@@ -820,11 +830,13 @@ class _PlayerIcon extends StatelessWidget {
     onPressed: onPressed,
     isSelected: on,
     iconSize: size,
-    color: on == false ? onPlayerDim : onPlayer,
+    color: on == false ? context.onPlayerDim : context.onPlayer,
     style: IconButton.styleFrom(
       minimumSize: const Size.square(44),
-      disabledForegroundColor: onPlayer.withValues(alpha: 0.28),
-      backgroundColor: on ?? false ? onPlayer.withValues(alpha: 0.16) : null,
+      disabledForegroundColor: context.onPlayer.withValues(alpha: 0.28),
+      backgroundColor: on ?? false
+          ? context.onPlayer.withValues(alpha: 0.16)
+          : null,
     ),
     icon: Icon(icon),
   );
@@ -926,11 +938,11 @@ class _PhoneMini extends StatelessWidget {
             Expanded(
               child: song == null
                   ? Text(context.l10n.nothingPlaying)
-                  : SongText(song, artistStyle: _dim),
+                  : SongText(song, artistStyle: _dim(context)),
             ),
             IconButton(
               tooltip: player.playing ? context.l10n.pause : context.l10n.play,
-              color: onPlayer,
+              color: context.onPlayer,
               iconSize: 30,
               onPressed: player.toggle,
               icon: Icon(
@@ -950,7 +962,7 @@ class _PhoneMini extends StatelessWidget {
   );
 }
 
-const _dim = TextStyle(color: onPlayerDim);
+TextStyle _dim(BuildContext context) => TextStyle(color: context.onPlayerDim);
 
 class _DesktopMini extends StatelessWidget {
   const _DesktopMini({
@@ -984,7 +996,7 @@ class _DesktopMini extends StatelessWidget {
                     Flexible(
                       child: song == null
                           ? Text(context.l10n.nothingPlaying)
-                          : SongText(song, artistStyle: _dim),
+                          : SongText(song, artistStyle: _dim(context)),
                     ),
                     if (song != null) FavoriteButton(song: song),
                   ],
@@ -1080,13 +1092,13 @@ class _VolumeControlState extends State<VolumeControl> {
           SizedBox(
             width: widget.width,
             child: SliderTheme(
-              data: const SliderThemeData(
+              data: SliderThemeData(
                 trackHeight: 4,
-                activeTrackColor: onPlayer,
-                inactiveTrackColor: Color(0x3DF5F5F7),
-                thumbColor: onPlayer,
-                overlayShape: RoundSliderOverlayShape(overlayRadius: 12),
-                thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
+                activeTrackColor: context.onPlayer,
+                inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
+                thumbColor: context.onPlayer,
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
               ),
               child: Slider(
                 value: volume,
@@ -1132,16 +1144,16 @@ class _FullTitle extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     height: 1.25,
                   ),
-                  artistStyle: const TextStyle(
+                  artistStyle: TextStyle(
                     fontSize: 15,
-                    color: onPlayerDim,
+                    color: context.onPlayerDim,
                   ),
                 ),
               ),
             ),
           ),
           FavoriteButton(song: song),
-          SongMenuButton(song: song, color: onPlayer),
+          SongMenuButton(song: song, color: context.onPlayer),
         ],
       );
     },

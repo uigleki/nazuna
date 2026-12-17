@@ -30,6 +30,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   late final _grip = SpringValue(this, spring: Springs.bouncy, tolerance: 0.01);
   final _frame = ValueNotifier(0);
   double? _scrub;
+  Color _ink = const Color(0x00000000);
 
   PlayerController get _player => widget.player;
 
@@ -103,6 +104,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    _ink = context.onPlayer;
     final bar = Semantics(
       slider: true,
       label: context.l10n.position,
@@ -196,10 +198,10 @@ class _TimeTextState extends State<_TimeText> {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Text(
       _text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
-        color: onPlayerDim,
-        fontFeatures: [FontFeature.tabularFigures()],
+        color: context.onPlayerDim,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     ),
   );
@@ -230,11 +232,11 @@ class _BarPainter extends CustomPainter {
       canvas.drawLine(
         Offset(rest, y),
         Offset(right, y),
-        paint..color = onPlayer.withValues(alpha: 0.24),
+        paint..color = state._ink.withValues(alpha: 0.24),
       );
     }
 
-    canvas.drawLine(Offset(left, y), Offset(x, y), paint..color = onPlayer);
+    canvas.drawLine(Offset(left, y), Offset(x, y), paint..color = state._ink);
   }
 
   @override

@@ -136,7 +136,7 @@ class LyricsView extends StatelessWidget {
                     fontSize: fontSize * 0.72,
                     height: 1.7,
                     fontWeight: FontWeight.w500,
-                    color: onPlayer.withValues(alpha: 0.88),
+                    color: context.onPlayer.withValues(alpha: 0.88),
                   ),
                 ),
               ),
@@ -269,6 +269,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   List<_Line> _lines = const [];
   ui.FragmentShader? _shader;
   double _pixelRatio = 1;
+  Color _ink = const Color(0x00000000);
   final _repaint = ValueNotifier(0);
   int _active = -1;
   final _following = ValueNotifier(true);
@@ -328,7 +329,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
         fontSize: widget.fontSize,
         height: 1.32,
         fontWeight: FontWeight.w700,
-        color: onPlayer,
+        color: context.onPlayer,
       ),
     );
     final scaler = MediaQuery.textScalerOf(context);
@@ -607,6 +608,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
 
   @override
   Widget build(BuildContext context) {
+    _ink = context.onPlayer;
     return Listener(
       onPointerSignal: (event) {
         if (event is! PointerScrollEvent) return;
@@ -732,7 +734,7 @@ class _LyricsPainter extends CustomPainter {
             Radius.circular(14 * line.scale),
           ),
           Paint()
-            ..color = onPlayer.withValues(alpha: 0.12 * line.hover * light),
+            ..color = state._ink.withValues(alpha: 0.12 * line.hover * light),
         );
       }
 

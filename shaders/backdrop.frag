@@ -8,6 +8,8 @@ uniform vec2 uSize;
 uniform vec2 uPixels;
 uniform float uTime;
 uniform float uMix;
+// 1 in the light player, 0 in the dark one.
+uniform float uLight;
 uniform sampler2D uFrom;
 uniform sampler2D uTo;
 
@@ -15,6 +17,8 @@ out vec4 fragColor;
 
 // The brightest background that still leaves dimmed white text readable.
 const float kCeiling = 0.36;
+// The darkest background that still leaves dimmed dark text readable.
+const float kFloor = 0.7;
 
 // Mirrored, so that no edge ever drifts into view.
 vec2 mirror(vec2 uv) {
@@ -38,8 +42,11 @@ void main() {
   light = dot(color, vec3(0.299, 0.587, 0.114));
   // Rolls off instead of clamping, so bright covers keep their shapes.
   color *= kCeiling * (1.0 - exp(-light / kCeiling)) / max(light, 0.001);
-  // Lowers the bottom, where the controls are.
-  color *= 1.0 - 0.28 * smoothstep(0.35, 1.0, at.y);
+  // Lowers the bottom of the dark player, where the controls are.
+  color *= 1.0 - 0.28 * (1.0 - uLight) * smoothstep(0.35, 1.0, at.y);
+  // Lifts the same soft range above the floor, so a dark cover turns pale
+  // rather than dark, and stays tinted.
+  color = mix(color, kFloor + color * 0.8, uLight);
   // Gives the dark tones more of the 8 bits. The fill shader squares it again.
   fragColor = vec4(sqrt(color), 1.0);
 }

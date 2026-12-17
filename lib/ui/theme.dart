@@ -44,11 +44,20 @@ ThemeData appTheme(
   );
 }
 
-/// The theme of everything on the player, which is dark in both themes.
-ThemeData playerTheme(Color? seed) => appTheme(seed, Brightness.dark);
+/// The theme of everything on the player, which follows the app's brightness.
+ThemeData playerTheme(Color? seed, Brightness brightness) =>
+    appTheme(seed, brightness);
 
-const onPlayer = Color(0xFFF5F5F7);
-const onPlayerDim = Color(0xB3F5F5F7);
+/// The ink on the player, from the brightness of the theme around it.
+extension PlayerInk on BuildContext {
+  bool get _lightPlayer => Theme.of(this).brightness == Brightness.light;
+
+  Color get onPlayer =>
+      _lightPlayer ? const Color(0xFF17161A) : const Color(0xFFF5F5F7);
+
+  Color get onPlayerDim =>
+      _lightPlayer ? const Color(0xB817161A) : const Color(0xB3F5F5F7);
+}
 
 /// The locale that makes CJK text use the glyphs of the song's language.
 Locale? songLocale(Song song) {
