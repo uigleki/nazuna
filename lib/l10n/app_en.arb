@@ -292,5 +292,18 @@
   "rescan": "Rescan the library",
   "scanning": "Scanning…",
   "coverColors": "Colors from the cover",
-  "coverColorsHint": "Tint the app with the playing song's cover"
+  "coverColorsHint": "Tint the app with the playing song's cover",
+  "about": "About",
+  "aboutSummary": "Version, source code, and licenses",
+  "version": "Version {version}",
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceCode": "Source code",
+  "licenses": "Open source licenses",
+  "licensesHint": "Nazuna is free software under the AGPL-3.0"
 }

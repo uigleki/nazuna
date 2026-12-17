@@ -44,6 +44,9 @@ abstract class AppPlatform implements MusicSource {
 
   /// Reads the `.lrc` file beside [song].
   Future<String?> sidecarLyrics(Song song);
+
+  /// Opens a web page in the browser.
+  Future<void> openUrl(String url);
 }
 
 class LinuxPlatform extends AppPlatform {
@@ -85,6 +88,15 @@ class LinuxPlatform extends AppPlatform {
   }
 
   Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
+
+  @override
+  Future<void> openUrl(String url) async {
+    try {
+      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
+    } on ProcessException {
+      // No desktop to open it with.
+    }
+  }
 
   String get defaultFolder => musicDirectory(Platform.environment);
 
@@ -202,6 +214,10 @@ class AndroidPlatform extends AppPlatform {
 
   Future<String?> pickLyricsFolder() =>
       _channel.invokeMethod<String>('pickLyricsFolder');
+
+  @override
+  Future<void> openUrl(String url) =>
+      _channel.invokeMethod('openUrl', {'url': url});
 
   @override
   Future<String?> sidecarLyrics(Song song) async {

@@ -2,6 +2,7 @@ package io.github.uigleki.nazuna
 
 import android.Manifest
 import android.app.LocaleManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -162,6 +163,14 @@ class MainActivity : FlutterActivity() {
                 val tree = Uri.parse(call.argument<String>("tree")!!)
                 val path = call.argument<String>("path")!!
                 background(result) { lyricsFile(tree, path) }
+            }
+            "openUrl" -> {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)))
+                } catch (_: ActivityNotFoundException) {
+                    // Nothing on the phone opens web pages.
+                }
+                result.success(null)
             }
             else -> result.notImplemented()
         }

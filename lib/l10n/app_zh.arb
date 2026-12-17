@@ -166,5 +166,11 @@
   "rescan": "重新扫描音乐库",
   "scanning": "正在扫描…",
   "coverColors": "跟随封面取色",
-  "coverColorsHint": "用正在播放的歌曲封面为界面着色"
+  "coverColorsHint": "用正在播放的歌曲封面为界面着色",
+  "about": "关于",
+  "aboutSummary": "版本、源代码和许可",
+  "version": "版本 {version}",
+  "sourceCode": "源代码",
+  "licenses": "开源许可",
+  "licensesHint": "Nazuna 是以 AGPL-3.0 授权的自由软件"
 }

@@ -33,7 +33,8 @@ enum _Category {
   playback(Icons.graphic_eq_rounded),
   lyrics(Icons.lyrics_rounded),
   window(Icons.web_asset_rounded),
-  keyboard(Icons.keyboard_rounded);
+  keyboard(Icons.keyboard_rounded),
+  about(Icons.info_outline_rounded);
 
   const _Category(this.icon);
 
@@ -47,6 +48,7 @@ enum _Category {
     lyrics => l10n.lyrics,
     window => l10n.window,
     keyboard => l10n.keyboard,
+    about => l10n.about,
   };
 
   String summary(AppLocalizations l10n, AppPlatform platform) => switch (this) {
@@ -58,6 +60,7 @@ enum _Category {
     lyrics => l10n.lyricsSummary,
     window => l10n.windowSummary,
     keyboard => l10n.keyboardSummary,
+    about => l10n.aboutSummary,
   };
 
   static List<_Category> on(AppPlatform platform) => [
@@ -67,6 +70,7 @@ enum _Category {
     playback,
     if (platform is AndroidPlatform) lyrics,
     if (platform is LinuxPlatform) ...[window, keyboard],
+    about,
   ];
 }
 
@@ -223,6 +227,7 @@ class _CategoryPage extends StatelessWidget {
       _Category.lyrics => _lyrics(context),
       _Category.window => _window(context),
       _Category.keyboard => _keyboard(context),
+      _Category.about => _about(context),
     },
   );
 
@@ -496,6 +501,39 @@ class _CategoryPage extends StatelessWidget {
       ),
     ];
   }
+
+  List<Widget> _about(BuildContext context) {
+    final l10n = context.l10n;
+    final version = l10n.version(_version);
+    return [
+      ListTile(
+        leading: const Icon(Icons.music_note_rounded),
+        title: const Text('Nazuna'),
+        subtitle: Text(version),
+      ),
+      ListTile(
+        leading: const Icon(Icons.code_rounded),
+        title: Text(l10n.sourceCode),
+        subtitle: const Text(_source),
+        trailing: const Icon(Icons.open_in_new_rounded),
+        onTap: () => context.app.platform.openUrl('https://$_source'),
+      ),
+      ListTile(
+        leading: const Icon(Icons.description_outlined),
+        title: Text(l10n.licenses),
+        subtitle: Text(l10n.licensesHint),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => showLicensePage(
+          context: context,
+          applicationName: 'Nazuna',
+          applicationVersion: version,
+        ),
+      ),
+    ];
+  }
+
+  static const _version = String.fromEnvironment('FLUTTER_BUILD_NAME');
+  static const _source = 'github.com/uigleki/nazuna';
 
   List<Widget> _keyboard(BuildContext context) => [
     const SizedBox(height: 8),
