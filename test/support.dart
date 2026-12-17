@@ -35,6 +35,7 @@ class FakeEngine implements AudioEngine {
   final _ended = StreamController<void>.broadcast(sync: true);
   final _failed = StreamController<String>.broadcast(sync: true);
   final _playing = ValueNotifier(false);
+  final _positions = StreamController<Duration>.broadcast(sync: true);
   EngineItem? current;
   EngineItem? next;
   Duration loadedAt = Duration.zero;
@@ -57,6 +58,8 @@ class FakeEngine implements AudioEngine {
 
   void fail() => _failed.add('broken');
 
+  void report(Duration at) => _positions.add(at);
+
   @override
   Stream<int> get advanced => _advanced.stream;
   @override
@@ -68,7 +71,7 @@ class FakeEngine implements AudioEngine {
   @override
   Duration get position => Duration.zero;
   @override
-  Stream<Duration> get positions => const Stream.empty();
+  Stream<Duration> get positions => _positions.stream;
 
   @override
   Future<void> load(

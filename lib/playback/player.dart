@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/collections.dart';
 import '../data/settings.dart';
+import '../data/stats.dart';
 import '../data/store.dart';
 import '../library/library.dart';
 import '../library/loudness.dart';
@@ -17,6 +18,7 @@ class PlayerController extends ChangeNotifier {
     required AudioEngine engine,
     required this.library,
     required this.settings,
+    required this.stats,
     required this._queueFile,
     required this._positionFile,
     PlayQueue? queue,
@@ -38,6 +40,7 @@ class PlayerController extends ChangeNotifier {
   final AudioEngine _engine;
   final Library library;
   final Settings settings;
+  final PlayStats stats;
   final PlayQueue queue;
   final JsonFile _queueFile;
   final JsonFile _positionFile;
@@ -119,7 +122,7 @@ class PlayerController extends ChangeNotifier {
   }) async {
     if (songs.isEmpty) return;
     queue.setAll(songs, start: start, shuffle: shuffle, isLibrary: isLibrary);
-    await _load(play: true);
+    await _load(play: true, skip: true);
   }
 
   /// Plays all of [songs] in random order, from a random one.
@@ -132,6 +135,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _load({
     required bool play,
     Duration position = Duration.zero,
+    bool skip = false,
   }) async {
     final entry = queue.current;
     if (entry == null) return;
@@ -143,6 +147,7 @@ class PlayerController extends ChangeNotifier {
     _jumps.add(position);
     _queueChanged();
     final item = _item(entry);
+    _hear(item.token, entry.song, skipped: skip);
     await _engine.load(item, position: position, play: play);
     await _syncNext();
   }
@@ -191,7 +196,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (!queue.skipToNext()) return;
-    await _load(play: playing);
+    await _load(play: playing, skip: true);
   }
 
   /// Starts the song over, or goes back when it has only just started.
@@ -199,18 +204,18 @@ class PlayerController extends ChangeNotifier {
     if (position > const Duration(seconds: 3) || !queue.skipToPrevious()) {
       return seek(Duration.zero);
     }
-    await _load(play: playing);
+    await _load(play: playing, skip: true);
   }
 
   /// Goes back whatever the position, for a gesture that shows the previous
   /// cover.
   Future<void> back() async {
-    if (queue.skipToPrevious()) await _load(play: playing);
+    if (queue.skipToPrevious()) await _load(play: playing, skip: true);
   }
 
   Future<void> jumpTo(int index) async {
     queue.jump(index);
-    await _load(play: true);
+    await _load(play: true, skip: true);
   }
 
   Future<void> seek(Duration to) async {
@@ -313,6 +318,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _stop() {
+    _hear(null, null);
     _loaded.clear();
     _queuedNext = null;
     _setAnchor(Duration.zero, running: false);
@@ -333,6 +339,7 @@ class PlayerController extends ChangeNotifier {
       final at = queue.items.indexOf(entry);
       if (at >= 0) queue.jump(at);
     }
+    _hear(token, entry.song);
     _setAnchor(Duration.zero, running: playing);
     _jumps.add(Duration.zero);
     _queueChanged();
@@ -375,6 +382,7 @@ class PlayerController extends ChangeNotifier {
       _finished = false;
       _playOn = true;
     }
+    playing ? _listening.start() : _listening.stop();
     _setAnchor(position, running: playing);
     _positionSaver?.cancel();
     _positionSaver = playing
@@ -387,10 +395,51 @@ class PlayerController extends ChangeNotifier {
   void _onPosition(Duration at) {
     if (_loaded.isEmpty) return;
     if (at > Duration.zero) _failures = 0;
+    _checkPlayed();
     // Small differences are reporting jitter, which would make lyrics and the
     // progress bar tremble.
     final drift = (at - position).inMilliseconds.abs();
     if (drift > 60) _setAnchor(at, running: playing);
+  }
+
+  // --- Listening -----------------------------------------------------------
+
+  int? _heardToken;
+  Song? _heard;
+  bool _counted = false;
+  final _listening = Stopwatch();
+
+  /// Starts measuring how long the item [token] is listened to, and records
+  /// the item before it as skipped when it was left on purpose before it
+  /// counted. Passing through songs on the way to another is not a skip.
+  void _hear(int? token, Song? song, {bool skipped = false}) {
+    if (token == _heardToken) return;
+    final left = _heard;
+    if (left != null &&
+        skipped &&
+        !_counted &&
+        _listening.elapsed >= const Duration(seconds: 1)) {
+      stats.skipped(left);
+    }
+    _heardToken = token;
+    _heard = song;
+    _counted = false;
+    _listening.reset();
+  }
+
+  /// Counts a play after half the song, or four minutes of a long one.
+  void _checkPlayed() {
+    final song = _heard;
+    if (song == null || _counted) return;
+    final half = song.duration ~/ 2;
+    final need = switch (half) {
+      Duration.zero => const Duration(seconds: 30),
+      > const Duration(minutes: 4) => const Duration(minutes: 4),
+      _ => half,
+    };
+    if (_listening.elapsed < need) return;
+    _counted = true;
+    stats.played(song);
   }
 
   void _setAnchor(Duration at, {required bool running}) {
@@ -527,6 +576,7 @@ class PlayerController extends ChangeNotifier {
     await _saveQueue.flush();
     await _positionFile.settled;
     await _queueFile.settled;
+    await stats.flush();
   }
 
   @override

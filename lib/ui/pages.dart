@@ -38,6 +38,8 @@ class _Content {
   final IconData? icon;
 }
 
+enum StatsList { recent, most, skipped }
+
 /// A page of songs with one subject.
 class GroupPage extends StatelessWidget {
   const GroupPage._(this._kind, this._key);
@@ -48,6 +50,15 @@ class GroupPage extends StatelessWidget {
   const GroupPage.genre(String name) : this._('Genre', name);
   const GroupPage.playlist(int id) : this._('Playlist', id);
   const GroupPage.favorites() : this._('Playlist', null);
+  const GroupPage.stats(StatsList list) : this._('Stats', list);
+
+  static const _statsLength = 100;
+
+  static List<Song> recent(App app) =>
+      app.stats.recent(app.library.songs).take(_statsLength).toList();
+
+  static List<Song> most(App app) =>
+      app.stats.most(app.library.songs).take(_statsLength).toList();
 
   final String _kind;
   final Object? _key;
@@ -86,6 +97,24 @@ class GroupPage extends StatelessWidget {
           songs: [for (final (_, song) in found) song],
           icon: Icons.favorite_rounded,
         );
+      case ('Stats', StatsList.recent):
+        return _Content(
+          title: l10n.recentlyPlayed,
+          songs: recent(app),
+          icon: Icons.history_rounded,
+        );
+      case ('Stats', StatsList.most):
+        return _Content(
+          title: l10n.mostPlayed,
+          songs: most(app),
+          icon: Icons.trending_up_rounded,
+        );
+      case ('Stats', StatsList.skipped):
+        return _Content(
+          title: l10n.oftenSkipped,
+          songs: app.stats.skippedOften(library.songs),
+          icon: Icons.redo_rounded,
+        );
       default:
         return null;
     }
@@ -97,7 +126,11 @@ class GroupPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: ListenableBuilder(
-        listenable: Listenable.merge([app.library, app.collections]),
+        listenable: Listenable.merge([
+          app.library,
+          app.collections,
+          if (_kind == 'Stats') app.stats,
+        ]),
         builder: (context, _) {
           final content = _content(app, context.l10n);
           if (content == null) {
@@ -259,7 +292,12 @@ class GroupPage extends StatelessWidget {
               child: EmptyState(
                 icon: content.icon ?? Icons.queue_music_rounded,
                 title: l10n.nothingHereYet,
-                text: _key == null ? l10n.favoritesEmpty : l10n.playlistEmpty,
+                text: switch (_key) {
+                  null => l10n.favoritesEmpty,
+                  StatsList.skipped => l10n.oftenSkippedEmpty,
+                  StatsList() => l10n.recentlyPlayedEmpty,
+                  _ => l10n.playlistEmpty,
+                },
               ),
             )
           else if (id is int && refs != null)

@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'data/collections.dart';
 import 'data/settings.dart';
+import 'data/stats.dart';
 import 'data/store.dart';
 import 'library/library.dart';
 import 'platform/display_binding.dart';
@@ -28,7 +29,8 @@ Future<void> main() async {
   final addedFile = data('added.json');
   final settings = Settings(settingsFile);
   final collections = Collections(collectionsFile);
-  await Future.wait([settings.load(), collections.load()]);
+  final stats = PlayStats(data('stats.json'));
+  await Future.wait([settings.load(), collections.load(), stats.load()]);
 
   final platform = AppPlatform.current(settings);
   if (platform is AndroidPlatform) await platform.followAppLanguage();
@@ -49,6 +51,7 @@ Future<void> main() async {
     engine: engine,
     library: library,
     settings: settings,
+    stats: stats,
     queueFile: data('queue.json'),
     positionFile: data('position.json'),
   );

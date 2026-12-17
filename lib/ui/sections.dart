@@ -56,7 +56,10 @@ class _SectionViewState extends State<SectionView>
         app.library,
         app.settings,
         widget.query,
-        if (widget.section == Section.playlists) app.collections,
+        if (widget.section == Section.playlists) ...[
+          app.collections,
+          app.stats,
+        ],
       ]),
       builder: (context, _) {
         final library = app.library;
@@ -179,6 +182,26 @@ class _SectionViewState extends State<SectionView>
             subtitle: l10n.songCount(favorites.length),
             onTap: () => open(const GroupPage.favorites()),
           ),
+          _GroupRow(
+            leading: icon(Icons.history_rounded),
+            title: l10n.recentlyPlayed,
+            subtitle: l10n.songCount(GroupPage.recent(app).length),
+            onTap: () => open(const GroupPage.stats(StatsList.recent)),
+          ),
+          _GroupRow(
+            leading: icon(Icons.trending_up_rounded),
+            title: l10n.mostPlayed,
+            subtitle: l10n.songCount(GroupPage.most(app).length),
+            onTap: () => open(const GroupPage.stats(StatsList.most)),
+          ),
+          if (app.stats.skippedOften(app.library.songs) case final skipped
+              when skipped.isNotEmpty)
+            _GroupRow(
+              leading: icon(Icons.redo_rounded),
+              title: l10n.oftenSkipped,
+              subtitle: l10n.songCount(skipped.length),
+              onTap: () => open(const GroupPage.stats(StatsList.skipped)),
+            ),
           _GroupRow(
             leading: icon(Icons.add_rounded),
             title: l10n.newPlaylist,

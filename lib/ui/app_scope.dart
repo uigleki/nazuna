@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/collections.dart';
 import '../data/settings.dart';
+import '../data/stats.dart';
 import '../library/library.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
@@ -28,6 +29,8 @@ class App {
   final AppPlatform platform;
   final ArtworkController artwork;
   final LyricsController lyrics;
+
+  PlayStats get stats => player.stats;
 }
 
 class AppScope extends InheritedWidget {

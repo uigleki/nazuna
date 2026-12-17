@@ -446,6 +446,9 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
 
 Future<void> showSongInfo(BuildContext context, Song song) {
   final open = PageOpener.of(context);
+  final stats = context.app.stats.of(song);
+  final last = stats.last;
+  final dates = MaterialLocalizations.of(context);
   return showPanel(context, (context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
@@ -481,6 +484,13 @@ Future<void> showSongInfo(BuildContext context, Song song) {
             if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
             row(l10n.infoLength, formatDuration(song.duration)),
             row(l10n.infoFile, song.path),
+            row(l10n.infoPlays, l10n.playsAndSkips(stats.plays, stats.skips)),
+            if (last != null)
+              row(
+                l10n.infoLastPlayed,
+                '${dates.formatMediumDate(last)} '
+                '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
+              ),
             if (song.genres.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

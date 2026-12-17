@@ -389,6 +389,15 @@ class _CategoryPage extends StatelessWidget {
         ),
         onTap: app.library.scanning ? null : app.library.scanNow,
       ),
+      ListTile(
+        leading: const Icon(Icons.history_toggle_off_rounded),
+        title: Text(l10n.forgetHistory),
+        subtitle: Text(l10n.forgetHistoryHint),
+        onTap: () {
+          final old = app.stats.forget();
+          showUndo(context, l10n.clearedHistory, () => app.stats.restore(old));
+        },
+      ),
     ];
   }
 

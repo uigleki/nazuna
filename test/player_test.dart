@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
@@ -35,12 +36,13 @@ void main() {
     temp.deleteSync(recursive: true);
   });
 
-  (PlayerController, FakeEngine) open() {
+  (PlayerController, FakeEngine) open({PlayStats? stats}) {
     final engine = FakeEngine();
     final player = PlayerController(
       engine: engine,
       library: library,
       settings: settings,
+      stats: stats ?? PlayStats(JsonFile('${temp.path}/stats.json')),
       queueFile: JsonFile('${temp.path}/queue.json'),
       positionFile: JsonFile('${temp.path}/position.json'),
     );
@@ -57,6 +59,33 @@ void main() {
     expect(engine.gains[engine.next!.path], 1);
     await player.next();
     expect(engine.current!.gain, 1);
+  });
+
+  test('counts songs heard to the middle, and those left early', () async {
+    final stats = PlayStats(JsonFile('${temp.path}/stats.json'));
+    final (player, engine) = open(stats: stats);
+    final [a, b, c] = library.songs;
+    await player.playSongs([a, b, c]);
+    await Future<void>.delayed(a.duration ~/ 2);
+    engine.report(Duration.zero);
+    await player.next();
+    expect(stats.of(a).plays, 1);
+    expect(stats.of(a).skips, 0);
+
+    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    await player.next();
+    expect(stats.of(b).plays, 0);
+    expect(stats.of(b).skips, 1);
+
+    await player.pause();
+    await player.previous();
+    expect(stats.of(c).skips, 0, reason: 'never heard');
+    expect(stats.recent(library.songs), [a]);
+    await stats.flush();
+    final again = PlayStats(JsonFile('${temp.path}/stats.json'));
+    await again.load();
+    expect(again.of(b).skips, 1);
+    player.dispose();
   });
 
   test('restores the queue, the song, and the position, paused', () async {

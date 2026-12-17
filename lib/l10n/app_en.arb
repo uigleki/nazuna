@@ -316,5 +316,26 @@
   "sizeLargest": "Largest",
   "keepScreenOn": "Keep the screen on",
   "keepScreenOnHint": "While the lyrics show and music plays",
-  "player": "Player"
+  "player": "Player",
+  "recentlyPlayed": "Recently played",
+  "mostPlayed": "Most played",
+  "oftenSkipped": "Often skipped",
+  "recentlyPlayedEmpty": "Songs you listen to past the middle show up here.",
+  "oftenSkippedEmpty": "Songs you skip more often than you finish show up here.",
+  "infoPlays": "Plays",
+  "playsAndSkips": "{plays, plural, =1{1 play} other{{plays} plays}}, {skips, plural, =1{1 skip} other{{skips} skips}}",
+  "@playsAndSkips": {
+    "placeholders": {
+      "plays": {
+        "type": "int"
+      },
+      "skips": {
+        "type": "int"
+      }
+    }
+  },
+  "infoLastPlayed": "Last played",
+  "forgetHistory": "Clear play history",
+  "forgetHistoryHint": "Forget how often and when each song was played or skipped",
+  "clearedHistory": "Cleared the play history"
 }

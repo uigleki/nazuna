@@ -183,5 +183,16 @@
   "sizeLargest": "特大",
   "keepScreenOn": "画面をオンのままにする",
   "keepScreenOnHint": "歌詞を表示して再生している間",
-  "player": "プレーヤー"
+  "player": "プレーヤー",
+  "recentlyPlayed": "最近再生した曲",
+  "mostPlayed": "よく再生する曲",
+  "oftenSkipped": "よくスキップする曲",
+  "recentlyPlayedEmpty": "半分以上聴いた曲がここに表示されます。",
+  "oftenSkippedEmpty": "聴き終えるよりスキップすることが多い曲がここに表示されます。",
+  "infoPlays": "再生",
+  "playsAndSkips": "再生 {plays} 回、スキップ {skips} 回",
+  "infoLastPlayed": "最後の再生",
+  "forgetHistory": "再生履歴を消去",
+  "forgetHistoryHint": "各曲の再生とスキップの回数と日時を消去します",
+  "clearedHistory": "再生履歴を消去しました"
 }

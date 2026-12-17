@@ -183,5 +183,16 @@
   "sizeLargest": "特大",
   "keepScreenOn": "保持屏幕常亮",
   "keepScreenOnHint": "显示歌词且正在播放时",
-  "player": "播放界面"
+  "player": "播放界面",
+  "recentlyPlayed": "最近播放",
+  "mostPlayed": "最常播放",
+  "oftenSkipped": "常被跳过",
+  "recentlyPlayedEmpty": "听过一半的歌会出现在这里。",
+  "oftenSkippedEmpty": "跳过次数比听完次数多的歌会出现在这里。",
+  "infoPlays": "播放",
+  "playsAndSkips": "播放 {plays} 次，跳过 {skips} 次",
+  "infoLastPlayed": "上次播放",
+  "forgetHistory": "清除播放记录",
+  "forgetHistoryHint": "忘记每首歌的播放、跳过次数和时间",
+  "clearedHistory": "已清除播放记录"
 }

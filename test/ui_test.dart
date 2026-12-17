@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
@@ -48,6 +49,7 @@ void main() {
           engine: engine,
           library: library,
           settings: settings,
+          stats: PlayStats(file('stats')),
           queueFile: file('queue'),
           positionFile: file('position'),
         ),
