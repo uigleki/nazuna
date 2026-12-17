@@ -135,10 +135,40 @@ class AndroidPlatform extends AppPlatform {
   /// ones.
   Map<String, int> foundFolders = const {};
 
+  /// The per-app language Android last had, on Android 13 and later.
+  String? _appLanguage;
+  bool _hasAppLanguage = false;
+
   @override
   Future<Object?> _onCall(MethodCall call) async {
-    if (call.method == 'musicChanged') _changes.add(null);
+    switch (call.method) {
+      case 'musicChanged':
+        _changes.add(null);
+      case 'languageChanged' when _hasAppLanguage:
+        await _readAppLanguage();
+    }
     return null;
+  }
+
+  /// From Android 13 on, the language setting is Android's per-app language,
+  /// which its own settings change as well.
+  Future<void> followAppLanguage() async {
+    if (!await _readAppLanguage()) return;
+    _hasAppLanguage = true;
+    _settings.addListener(() {
+      final tag = _settings.language;
+      if (tag == _appLanguage) return;
+      _appLanguage = tag;
+      _channel.invokeMethod('setAppLanguage', {'tag': tag});
+    });
+  }
+
+  Future<bool> _readAppLanguage() async {
+    final tags = await _channel.invokeMethod<String>('appLanguage');
+    if (tags == null) return false;
+    _appLanguage = tags.isEmpty ? null : tags.split(',').first;
+    _settings.language = _appLanguage;
+    return true;
   }
 
   @override

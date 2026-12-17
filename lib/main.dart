@@ -30,6 +30,7 @@ Future<void> main() async {
   await Future.wait([settings.load(), collections.load()]);
 
   final platform = AppPlatform.current(settings);
+  if (platform is AndroidPlatform) await platform.followAppLanguage();
   final library = Library(
     JsonFile(p.join(dirs.cache, 'library.json')),
     addedFile,

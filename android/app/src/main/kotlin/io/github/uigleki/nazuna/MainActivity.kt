@@ -1,15 +1,18 @@
 package io.github.uigleki.nazuna
 
 import android.Manifest
+import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -78,6 +81,12 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Android's own settings may have changed the app's language.
+        channel?.invokeMethod("languageChanged", null)
+    }
+
     override fun onResume() {
         super.onResume()
         // The permission may have changed in the system settings.
@@ -108,6 +117,17 @@ class MainActivity : FlutterActivity() {
                     )
                 } else {
                     requestPermissions(arrayOf(permission), ASK_PERMISSION)
+                }
+                result.success(null)
+            }
+            "appLanguage" -> result.success(
+                if (Build.VERSION.SDK_INT < 33) null
+                else getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags(),
+            )
+            "setAppLanguage" -> {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    getSystemService(LocaleManager::class.java).applicationLocales =
+                        LocaleList.forLanguageTags(call.argument<String>("tag") ?: "")
                 }
                 result.success(null)
             }
