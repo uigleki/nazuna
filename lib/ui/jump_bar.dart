@@ -34,6 +34,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
   /// Where the finger is, or null while the thumb is not held.
   final _finger = ValueNotifier<double?>(null);
   bool _hover = false;
+  final _sinceMove = Stopwatch();
 
   @override
   void dispose() {
@@ -87,7 +88,13 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
     updateScrollbarPainter();
   }
 
+  bool _jumping() =>
+      _finger.value != null && _sinceMove.elapsedMilliseconds < 120;
+
   void _hold(double? y) {
+    _sinceMove
+      ..reset()
+      ..start();
     _finger.value = y;
     updateScrollbarPainter();
   }
@@ -105,7 +112,18 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
       builder: (context, box) => Stack(
         fit: StackFit.expand,
         children: [
-          super.build(context),
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              // The desktop adds its own on top of this one.
+              scrollbars: false,
+              physics: _JumpPhysics(
+                _jumping,
+                parent: ScrollConfiguration.of(context)
+                    .getScrollPhysics(context),
+              ),
+            ),
+            child: super.build(context),
+          ),
           ListenableBuilder(
             listenable: Listenable.merge([_finger, widget.controller]),
             builder: (context, _) {
@@ -153,4 +171,23 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
       ),
     ),
   );
+}
+
+/// Holds back covers while the thumb races past them. The framework only does
+/// so for flings, as a dragged list reports no velocity.
+class _JumpPhysics extends ScrollPhysics {
+  const _JumpPhysics(this.jumping, {super.parent});
+
+  final bool Function() jumping;
+
+  @override
+  _JumpPhysics applyTo(ScrollPhysics? ancestor) =>
+      _JumpPhysics(jumping, parent: buildParent(ancestor));
+
+  @override
+  bool recommendDeferredLoading(
+    double velocity,
+    ScrollMetrics metrics,
+    BuildContext context,
+  ) => jumping() || super.recommendDeferredLoading(velocity, metrics, context);
 }

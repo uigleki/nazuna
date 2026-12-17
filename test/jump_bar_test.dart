@@ -46,6 +46,51 @@ void main() {
     }
   });
 
+  testWidgets('rows that race past the thumb do not load their images', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    late BuildContext row;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: JumpBar(
+            controller: scroll,
+            bottom: 0,
+            letter: (_) => '',
+            child: ListView.builder(
+              controller: scroll,
+              itemExtent: 60,
+              itemCount: 500,
+              itemBuilder: (context, i) {
+                row = context;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    bool deferred() => Scrollable.recommendDeferredLoadingForContext(row);
+    scroll.jumpTo(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(deferred(), isFalse);
+    final finger = await tester.startGesture(const Offset(795, 20));
+    await finger.moveBy(const Offset(0, 100));
+    expect(deferred(), isTrue);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    expect(deferred(), isFalse, reason: 'the finger rests');
+    await finger.moveBy(const Offset(0, 100));
+    expect(deferred(), isTrue);
+    await finger.up();
+    expect(deferred(), isFalse);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the list may shrink to one screen during a drag', (
     tester,
   ) async {
