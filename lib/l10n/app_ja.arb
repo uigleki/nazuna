@@ -227,5 +227,7 @@
   "importPlaylist": "プレイリストを読み込む",
   "importedPlaylist": "「{name}」を {count} 曲で読み込みました",
   "importMissing": "{count} 曲がライブラリにありません",
-  "importedNothing": "「{name}」の曲はどれもライブラリにありません"
+  "importedNothing": "「{name}」の曲はどれもライブラリにありません",
+  "importFailed": "プレイリストを読み込めませんでした: {reason}",
+  "exportFailed": "プレイリストを保存できませんでした: {reason}"
 }

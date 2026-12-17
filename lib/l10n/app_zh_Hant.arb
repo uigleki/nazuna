@@ -227,5 +227,7 @@
   "importPlaylist": "匯入播放清單",
   "importedPlaylist": "已匯入「{name}」，共 {count} 首",
   "importMissing": "有 {count} 首不在音樂庫中",
-  "importedNothing": "「{name}」中的歌都不在音樂庫裡"
+  "importedNothing": "「{name}」中的歌都不在音樂庫裡",
+  "importFailed": "無法讀取播放清單：{reason}",
+  "exportFailed": "無法儲存播放清單：{reason}"
 }

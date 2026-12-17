@@ -58,6 +58,15 @@ abstract class AppPlatform implements MusicSource {
 
 typedef PlaylistFile = ({String name, String text, String? folder});
 
+/// Why a file could not be read or written, in the system's words.
+String reasonOf(Exception error) => switch (error) {
+  FileSystemException(:final osError?) => osError.message,
+  FileSystemException(:final message) => message,
+  PlatformException(:final message?) => message,
+  PlatformException(:final code) => code,
+  _ => '$error',
+};
+
 class LinuxPlatform extends AppPlatform {
   LinuxPlatform(this._settings);
 

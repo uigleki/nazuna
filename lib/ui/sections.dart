@@ -183,7 +183,15 @@ class _SectionViewState extends State<SectionView>
   Future<void> _import(BuildContext context, App app) async {
     final l10n = context.l10n;
     final open = PageOpener.of(context);
-    final file = await app.platform.openPlaylist();
+    final PlaylistFile? file;
+    try {
+      file = await app.platform.openPlaylist();
+    } on Exception catch (error) {
+      if (context.mounted) {
+        showMessage(context, l10n.importFailed(reasonOf(error)));
+      }
+      return;
+    }
     if (file == null || !context.mounted) return;
     final name = file.name.isEmpty ? l10n.newPlaylist : file.name;
     final (:songs, :missing) = readM3u(

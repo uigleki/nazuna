@@ -227,5 +227,7 @@
   "importPlaylist": "导入播放列表",
   "importedPlaylist": "已导入“{name}”，共 {count} 首",
   "importMissing": "有 {count} 首不在音乐库中",
-  "importedNothing": "“{name}”中的歌都不在音乐库里"
+  "importedNothing": "“{name}”中的歌都不在音乐库里",
+  "importFailed": "无法读取播放列表：{reason}",
+  "exportFailed": "无法保存播放列表：{reason}"
 }

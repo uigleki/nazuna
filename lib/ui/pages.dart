@@ -4,6 +4,7 @@ import '../data/collections.dart';
 import '../library/library.dart';
 import '../library/m3u.dart';
 import '../library/song.dart';
+import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
@@ -499,10 +500,18 @@ class PlaylistMenu extends StatelessWidget {
               for (final (_, song) in resolveAll(app.library, playlist.songs))
                 song,
             ];
-            final saved = await app.platform.savePlaylist(
-              playlist.name,
-              writeM3u(songs),
-            );
+            final bool saved;
+            try {
+              saved = await app.platform.savePlaylist(
+                playlist.name,
+                writeM3u(songs),
+              );
+            } on Exception catch (error) {
+              if (context.mounted) {
+                showMessage(context, l10n.exportFailed(reasonOf(error)));
+              }
+              return;
+            }
             if (saved && context.mounted) {
               showMessage(context, l10n.exportedPlaylist(playlist.name));
             }

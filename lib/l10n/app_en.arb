@@ -422,5 +422,21 @@
         "type": "String"
       }
     }
+  },
+  "importFailed": "Couldn't read the playlist: {reason}",
+  "@importFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "exportFailed": "Couldn't save the playlist: {reason}",
+  "@exportFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
   }
 }
