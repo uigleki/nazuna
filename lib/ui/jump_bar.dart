@@ -18,10 +18,12 @@ class JumpBar extends RawScrollbar {
          timeToFade: const Duration(milliseconds: 900),
        );
 
-  /// Space covered by what floats above the list.
+  /// Space covered by what floats above the list, which the list leaves
+  /// empty at its end.
   final double bottom;
 
-  /// What to show at a fraction of the way down. Null for an unsorted list.
+  /// What to show for the row a fraction of the way down the list, which is
+  /// the one at the top of the view. Null for an unsorted list.
   final String Function(double fraction)? letter;
 
   @override
@@ -140,9 +142,12 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
               final letter = widget.letter;
               if (y == null || letter == null) return const SizedBox();
               final position = widget.controller!.position;
-              final extent = position.maxScrollExtent;
-              final fraction = extent > 0
-                  ? (position.pixels / extent).clamp(0.0, 1.0)
+              final length =
+                  position.maxScrollExtent +
+                  position.viewportDimension -
+                  widget.bottom;
+              final fraction = length > 0
+                  ? (position.pixels / length).clamp(0.0, 1.0)
                   : 0.0;
               final colors = Theme.of(context).colorScheme;
               return Positioned(

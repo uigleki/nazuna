@@ -46,6 +46,44 @@ void main() {
     }
   });
 
+  testWidgets('the letter is that of the row at the top of the view', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: JumpBar(
+            controller: scroll,
+            bottom: 100,
+            letter: (f) => 'letter ${(f * 100).floor()}',
+            child: ListView.builder(
+              controller: scroll,
+              padding: const EdgeInsets.only(bottom: 100),
+              itemExtent: 60,
+              itemCount: 100,
+              itemBuilder: (context, i) => Text('row $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    scroll.jumpTo(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final finger = await tester.startGesture(const Offset(795, 5));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, 600));
+    await tester.pump();
+    final top = tester.getTopLeft(find.text('row 91'));
+    expect(top.dy, lessThanOrEqualTo(0));
+    expect(top.dy, greaterThan(-60));
+    expect(find.text('letter 91'), findsOneWidget);
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rows that race past the thumb do not load their images', (
     tester,
   ) async {
