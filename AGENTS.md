@@ -2,6 +2,11 @@
 
 A Flutter music player for Linux and Android.
 
+## Commands
+
+- Analyze: `flutter analyze`
+- Tests: `flutter test [file]`
+
 ## Git
 
 - Make atomic commits as you go, without asking.
