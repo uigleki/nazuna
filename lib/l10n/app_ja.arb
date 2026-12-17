@@ -204,5 +204,7 @@
   "searchFolders": "フォルダを検索",
   "searchPlaylists": "プレイリストを検索",
   "searchIn": "「{name}」内を検索",
-  "sortYear": "年"
+  "sortYear": "年",
+  "fadeOnPause": "一時停止と再生でフェード",
+  "fadeOnPauseHint": "急に止まったり鳴り始めたりしないように"
 }

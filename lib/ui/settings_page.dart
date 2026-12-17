@@ -407,6 +407,13 @@ class _CategoryPage extends StatelessWidget {
     final on = gain.mode != ReplayGainMode.off;
     final l10n = context.l10n;
     return [
+      SwitchListTile(
+        secondary: const Icon(Icons.blur_linear_rounded),
+        title: Text(l10n.fadeOnPause),
+        subtitle: Text(l10n.fadeOnPauseHint),
+        value: settings.fades,
+        onChanged: (v) => settings.fades = v,
+      ),
       _Heading(l10n.replayGain),
       _Choice(
         title: l10n.replayGainMode,

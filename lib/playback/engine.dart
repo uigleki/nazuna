@@ -51,6 +51,9 @@ abstract interface class AudioEngine {
 
   Future<void> play();
   Future<void> pause();
+
+  /// Whether [play] and [pause] fade the sound in and out.
+  set fades(bool on);
   Future<void> seek(Duration position);
 
   /// [volume] runs from 0 to 1.
@@ -239,15 +242,51 @@ class MpvEngine implements AudioEngine {
     if (await _openPath() == path) await _applyGain(path);
   });
 
+  double _volume = 1;
   @override
-  Future<void> play() => _serial(player.play);
+  bool fades = true;
+
+  static const _fade = Duration(milliseconds: 150);
+
+  /// How long sound takes to come out after mpv makes it, so that a fade out
+  /// is heard to the end before pausing.
+  static const _latency = Duration(milliseconds: 120);
+
+  Future<void> _ramp(double from, double to) async {
+    const steps = 10;
+    for (var i = 1; i <= steps; i++) {
+      final level = from + (to - from) * i / steps;
+      await player.setVolume(_volume * level * 100);
+      await Future<void>.delayed(_fade ~/ steps);
+    }
+  }
+
   @override
-  Future<void> pause() => _serial(player.pause);
+  Future<void> play() => _serial(() async {
+    if (!fades || _playing.value) return player.play();
+    await player.setVolume(0);
+    await player.play();
+    await _ramp(0, 1);
+  });
+
+  @override
+  Future<void> pause() => _serial(() async {
+    if (fades && _playing.value) {
+      await _ramp(1, 0);
+      await Future<void>.delayed(_latency);
+    }
+    await player.pause();
+    await player.setVolume(_volume * 100);
+  });
   @override
   Future<void> seek(Duration position) =>
       _serial(() => player.seek(position, exact: true));
   @override
-  Future<void> setVolume(double volume) => player.setVolume(volume * 100);
+  Future<void> setVolume(double volume) {
+    _volume = volume;
+    return player.setVolume(volume * 100);
+  }
+
   @override
   ValueListenable<List<AudioOutput>> get outputs => _outputs;
   @override

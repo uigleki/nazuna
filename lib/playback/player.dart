@@ -33,7 +33,9 @@ class PlayerController extends ChangeNotifier {
     engine.playing.addListener(_onPlaying);
     library.addListener(_onLibrary);
     settings.addListener(_onSettings);
-    engine.setVolume(settings.volume);
+    engine
+      ..setVolume(settings.volume)
+      ..fades = settings.fades;
     if (_output != null) engine.setOutput(_output);
   }
 
@@ -464,6 +466,7 @@ class PlayerController extends ChangeNotifier {
   ValueListenable<List<AudioOutput>> get outputs => _engine.outputs;
 
   void _onSettings() {
+    _engine.fades = settings.fades;
     if (settings.output != _output) {
       _output = settings.output;
       _engine.setOutput(_output);

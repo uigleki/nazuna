@@ -42,6 +42,8 @@ class FakeEngine implements AudioEngine {
   double volume = 1;
   final gains = <String, double>{};
   String? output;
+  @override
+  bool fades = true;
 
   /// Ends the current song the way the real engine does.
   void finish() {

@@ -368,5 +368,7 @@
       }
     }
   },
-  "sortYear": "Year"
+  "sortYear": "Year",
+  "fadeOnPause": "Fade on pause and play",
+  "fadeOnPauseHint": "Instead of stopping and starting abruptly"
 }

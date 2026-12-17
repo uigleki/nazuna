@@ -204,5 +204,7 @@
   "searchFolders": "搜尋資料夾",
   "searchPlaylists": "搜尋播放清單",
   "searchIn": "在「{name}」中搜尋",
-  "sortYear": "年份"
+  "sortYear": "年份",
+  "fadeOnPause": "暫停和播放時淡入淡出",
+  "fadeOnPauseHint": "而不是突然停下或響起"
 }

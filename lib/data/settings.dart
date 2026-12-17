@@ -59,6 +59,7 @@ class Settings extends ChangeNotifier {
   bool _pureBlack = false;
   double _lyricsScale = 1;
   bool _keepScreenOn = false;
+  bool _fades = true;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -92,6 +93,9 @@ class Settings extends ChangeNotifier {
 
   /// Whether Android's screen stays on while lyrics show and music plays.
   bool get keepScreenOn => _keepScreenOn;
+
+  /// Whether pausing and playing fade the sound out and in.
+  bool get fades => _fades;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -158,6 +162,7 @@ class Settings extends ChangeNotifier {
     _coverColors = json['coverColors'] != false;
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
+    _fades = json['fades'] != false;
     final scale = (json['lyricsScale'] as num?)?.toDouble();
     _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
@@ -204,6 +209,7 @@ class Settings extends ChangeNotifier {
       'pureBlack': _pureBlack,
       'lyricsScale': _lyricsScale,
       'keepScreenOn': _keepScreenOn,
+      'fades': _fades,
     });
   }
 
@@ -309,6 +315,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set fades(bool value) {
+    if (value == _fades) return;
+    _fades = value;
     _changed();
   }
 
