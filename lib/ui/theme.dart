@@ -6,7 +6,7 @@ import '../library/song.dart';
 
 ThemeData appTheme(Color? seed, Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
-    seedColor: seed ?? const Color(0xFF7A7590),
+    seedColor: seed ?? const Color(0xFF6FA84B),
     brightness: brightness,
     dynamicSchemeVariant: seed == null
         ? DynamicSchemeVariant.neutral
