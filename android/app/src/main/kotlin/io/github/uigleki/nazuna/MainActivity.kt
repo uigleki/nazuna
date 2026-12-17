@@ -18,6 +18,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -163,6 +164,14 @@ class MainActivity : FlutterActivity() {
                 val tree = Uri.parse(call.argument<String>("tree")!!)
                 val path = call.argument<String>("path")!!
                 background(result) { lyricsFile(tree, path) }
+            }
+            "keepScreenOn" -> {
+                if (call.argument<Boolean>("on")!!) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(null)
             }
             "openUrl" -> {
                 try {

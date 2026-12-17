@@ -313,5 +313,8 @@
   "sizeSmall": "Small",
   "sizeDefault": "Default",
   "sizeLarge": "Large",
-  "sizeLargest": "Largest"
+  "sizeLargest": "Largest",
+  "keepScreenOn": "Keep the screen on",
+  "keepScreenOnHint": "While the lyrics show and music plays",
+  "player": "Player"
 }

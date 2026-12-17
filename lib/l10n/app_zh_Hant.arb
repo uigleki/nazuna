@@ -180,5 +180,8 @@
   "sizeSmall": "小",
   "sizeDefault": "預設",
   "sizeLarge": "大",
-  "sizeLargest": "特大"
+  "sizeLargest": "特大",
+  "keepScreenOn": "保持螢幕常亮",
+  "keepScreenOnHint": "顯示歌詞且正在播放時",
+  "player": "播放介面"
 }

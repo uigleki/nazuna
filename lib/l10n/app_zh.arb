@@ -180,5 +180,8 @@
   "sizeSmall": "小",
   "sizeDefault": "默认",
   "sizeLarge": "大",
-  "sizeLargest": "特大"
+  "sizeLargest": "特大",
+  "keepScreenOn": "保持屏幕常亮",
+  "keepScreenOnHint": "显示歌词且正在播放时",
+  "player": "播放界面"
 }

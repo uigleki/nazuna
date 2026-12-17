@@ -180,5 +180,8 @@
   "sizeSmall": "小",
   "sizeDefault": "標準",
   "sizeLarge": "大",
-  "sizeLargest": "特大"
+  "sizeLargest": "特大",
+  "keepScreenOn": "画面をオンのままにする",
+  "keepScreenOnHint": "歌詞を表示して再生している間",
+  "player": "プレーヤー"
 }

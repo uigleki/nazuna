@@ -219,6 +219,9 @@ class AndroidPlatform extends AppPlatform {
   Future<void> openUrl(String url) =>
       _channel.invokeMethod('openUrl', {'url': url});
 
+  Future<void> keepScreenOn(bool on) =>
+      _channel.invokeMethod('keepScreenOn', {'on': on});
+
   @override
   Future<String?> sidecarLyrics(Song song) async {
     final tree = _settings.lyricsTree;

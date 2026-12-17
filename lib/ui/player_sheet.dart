@@ -111,6 +111,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _lyrics.addListener(_syncPanel);
     _sheet.addListener(_syncPanel);
     _sheet.open.addListener(_syncDrift);
+    _app.settings.addListener(_syncAwake);
   }
 
   @override
@@ -135,6 +136,7 @@ class _PlayerSheetState extends State<PlayerSheet>
 
   void _syncPanel() {
     if (!mounted) return;
+    _syncAwake();
     final wanted = _wantedPanel;
     setState(() {
       // The old panel stays while it fades out.
@@ -154,7 +156,23 @@ class _PlayerSheetState extends State<PlayerSheet>
   void _toggle(PlayerPanel panel) =>
       _sheet.panel = _wantedPanel == panel ? PlayerPanel.none : panel;
 
+  bool _awake = false;
+
+  void _syncAwake() {
+    final platform = _app.platform;
+    if (platform is! AndroidPlatform) return;
+    final awake =
+        _app.settings.keepScreenOn &&
+        _player.playing &&
+        _sheet.isOpen &&
+        _wantedPanel == PlayerPanel.lyrics;
+    if (awake == _awake) return;
+    _awake = awake;
+    platform.keepScreenOn(awake);
+  }
+
   void _onPlayer() {
+    _syncAwake();
     final rest = _player.playing ? 1.0 : 0.92;
     if (_pulse.target != rest) {
       _sheet.calm ? _pulse.jump(1) : _pulse.to(rest);
@@ -280,6 +298,8 @@ class _PlayerSheetState extends State<PlayerSheet>
     _lyrics.removeListener(_syncPanel);
     _sheet.removeListener(_syncPanel);
     _sheet.open.removeListener(_syncDrift);
+    _app.settings.removeListener(_syncAwake);
+    if (_awake) (_app.platform as AndroidPlatform).keepScreenOn(false);
     _panel.dispose();
     _swipe.dispose();
     _pulse.dispose();
