@@ -9,6 +9,19 @@ enum SongSort { title, artist, added }
 
 enum ThemeChoice { system, light, dark }
 
+/// The colors the floating lyrics offer for the current line.
+const floatingLyricsColors = [
+  0xFFFFFFFF,
+  0xFFFFE082,
+  0xFFA5D6A7,
+  0xFF81D4FA,
+  0xFFF48FB1,
+  0xFFFFAB91,
+];
+
+/// The text sizes the floating lyrics offer, in sp.
+const floatingLyricsSizes = (min: 12.0, max: 32.0);
+
 class Settings extends ChangeNotifier {
   Settings(this._file);
 
@@ -24,6 +37,11 @@ class Settings extends ChangeNotifier {
   String? _lyricsTree;
   String? _language;
   ThemeChoice _theme = ThemeChoice.system;
+  bool _floatingLyrics = false;
+  bool _floatingLocked = false;
+  (double, double) _floatingPosition = (0.5, 0.2);
+  double _floatingSize = 20;
+  int _floatingColor = floatingLyricsColors.first;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -44,6 +62,19 @@ class Settings extends ChangeNotifier {
   /// A language tag, or null to follow the system.
   String? get language => _language;
   ThemeChoice get theme => _theme;
+
+  bool get floatingLyrics => _floatingLyrics;
+  bool get floatingLocked => _floatingLocked;
+
+  /// Where the floating lyrics are, as a fraction of the room they can move in
+  /// on each axis.
+  (double, double) get floatingPosition => _floatingPosition;
+
+  /// In sp.
+  double get floatingSize => _floatingSize;
+
+  /// The current line's color, as ARGB.
+  int get floatingColor => _floatingColor;
 
   Future<void> load() async {
     final json = await _file.read();
@@ -70,6 +101,19 @@ class Settings extends ChangeNotifier {
     _language = json['language'] as String?;
     _theme =
         ThemeChoice.values.asNameMap()[json['theme']] ?? ThemeChoice.system;
+    final floating = json['floatingLyrics'];
+    if (floating is Map) {
+      double fraction(String key, double fallback) =>
+          ((floating[key] as num?)?.toDouble() ?? fallback).clamp(0, 1);
+      _floatingLyrics = floating['on'] == true;
+      _floatingLocked = floating['locked'] == true;
+      _floatingPosition = (fraction('x', 0.5), fraction('y', 0.2));
+      _floatingSize = ((floating['size'] as num?)?.toDouble() ?? 20).clamp(
+        floatingLyricsSizes.min,
+        floatingLyricsSizes.max,
+      );
+      _floatingColor = floating['color'] as int? ?? _floatingColor;
+    }
     notifyListeners();
   }
 
@@ -93,6 +137,14 @@ class Settings extends ChangeNotifier {
       'lyricsTree': _lyricsTree,
       'language': _language,
       'theme': _theme.name,
+      'floatingLyrics': {
+        'on': _floatingLyrics,
+        'locked': _floatingLocked,
+        'x': _floatingPosition.$1,
+        'y': _floatingPosition.$2,
+        'size': _floatingSize,
+        'color': _floatingColor,
+      },
     });
   }
 
@@ -163,6 +215,36 @@ class Settings extends ChangeNotifier {
 
   set theme(ThemeChoice value) {
     _theme = value;
+    _changed();
+  }
+
+  set floatingLyrics(bool value) {
+    if (value == _floatingLyrics) return;
+    _floatingLyrics = value;
+    _changed();
+  }
+
+  set floatingLocked(bool value) {
+    if (value == _floatingLocked) return;
+    _floatingLocked = value;
+    _changed();
+  }
+
+  set floatingPosition((double, double) value) {
+    if (value == _floatingPosition) return;
+    _floatingPosition = value;
+    _changed();
+  }
+
+  set floatingSize(double value) {
+    if (value == _floatingSize) return;
+    _floatingSize = value;
+    _changed();
+  }
+
+  set floatingColor(int value) {
+    if (value == _floatingColor) return;
+    _floatingColor = value;
     _changed();
   }
 }
