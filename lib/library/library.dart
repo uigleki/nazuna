@@ -9,14 +9,17 @@ import '../data/store.dart';
 import 'scanner.dart';
 import 'search.dart';
 import 'song.dart';
+import 'sort.dart';
 
 /// A named set of songs: an artist, an album, or a folder.
 class SongGroup {
-  SongGroup(this.name, this.subtitle, this.songs);
+  SongGroup(this.name, this.subtitle, this.songs)
+    : sortKey = sortKeyOf(name, chinese: !songs.every((s) => s.japanese));
 
   final String name;
   final String subtitle;
   final List<Song> songs;
+  final String sortKey;
 
   /// The song whose cover stands for the group.
   Song get face =>
@@ -209,16 +212,14 @@ class Library extends ChangeNotifier {
         (groups[key] ??= []).add(song);
       }
     }
-    final out = [
+    return [
       for (final MapEntry(:key, value: songs) in groups.entries)
         SongGroup(
           names[key]!,
           subtitle(songs),
           order == null ? songs : (songs..sort(order)),
         ),
-    ];
-    final sort = {for (final g in out) g: sortKeyOf(g.name)};
-    return out..sort((a, b) => sort[a]!.compareTo(sort[b]!));
+    ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
   }
 
   @override

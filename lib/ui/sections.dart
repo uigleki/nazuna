@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/settings.dart';
 import '../library/library.dart';
 import '../library/song.dart';
+import '../library/sort.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';

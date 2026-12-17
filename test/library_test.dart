@@ -7,6 +7,7 @@ import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song.dart';
+import 'package:nazuna/library/sort.dart';
 
 import 'support.dart';
 
@@ -269,6 +270,36 @@ void main() {
       expect(find('snjxh'), ['所念皆星河']);
       expect(find('xinghe cmj'), ['所念皆星河']);
       expect(find('夜'), hasLength(2));
+    });
+  });
+
+  group('sorting', () {
+    test('reads each script its own way', () {
+      const japanese = {'夢笑顔'};
+      final names = [
+        '夢笑顔', 'ガーデン', 'かもめ', 'きみ', 'ァ', '海棠仙', 'Hello', 'Éclair', //
+        'Track 10', 'Track 2', '10', '9', '한국',
+      ];
+      String key(String n) => sortKeyOf(n, chinese: !japanese.contains(n));
+      names.sort((a, b) => key(a).compareTo(key(b)));
+      expect(names, [
+        '9', '10', 'Éclair', '海棠仙', 'Hello', 'Track 2', 'Track 10', //
+        'ァ', 'ガーデン', 'かもめ', 'きみ', '夢笑顔', '한국',
+      ]);
+      expect(
+        [for (final n in names) letterOf(key(n))],
+        [
+          '#', '#', 'E', 'H', 'H', 'T', 'T', 'あ', 'か', 'か', 'か', '漢', '한', //
+        ],
+      );
+    });
+
+    test('copes with empty, symbol, and multi-line names', () {
+      expect(letterOf(sortKeyOf('')), '#');
+      expect(letterOf(sortKeyOf('「打上花火」')), '#');
+      expect(letterOf(sortKeyOf('A\nB')), 'A');
+      expect(letterOf(sortKeyOf('ー')), '#');
+      expect(letterOf(sortKeyOf('んー')), 'わ');
     });
   });
 }

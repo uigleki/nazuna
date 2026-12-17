@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import 'search.dart';
+import 'sort.dart';
 import 'tags.dart';
 
 class Song {
@@ -39,8 +40,7 @@ class Song {
     final album = tags.first('ALBUM') ?? '';
     final albumArtist = tags.first('ALBUMARTIST') ?? '';
     final genres = tags.list('GENRE');
-    // Japanese titles share the characters but are not read as pinyin.
-    final chinese = !languages.any((l) => languageCode(l) == 'ja');
+    final chinese = !_isJapanese(languages);
     return Song(
       id: tags.audioId!,
       path: path,
@@ -71,7 +71,7 @@ class Song {
         }.where((f) => f.isNotEmpty),
         chinese: chinese,
       ),
-      sortKey: sortKeyOf(title, chinese: chinese),
+      sortKey: sortKeyOf(tags.first('TITLESORT') ?? title, chinese: chinese),
       added: added,
     );
   }
@@ -97,7 +97,7 @@ class Song {
       gain: (j['gain']! as num).toDouble(),
       cover: j['cover'] as String?,
       search: j['search']! as String,
-      sortKey: j['sort']! as String,
+      sortKey: j['sortKey']! as String,
       added: j['added']! as int,
     );
   }
@@ -137,6 +137,12 @@ class Song {
 
   String get folder => p.dirname(path);
 
+  /// Japanese names share the characters but are not read as pinyin.
+  bool get japanese => _isJapanese(languages);
+
+  static bool _isJapanese(List<String> languages) =>
+      languages.any((l) => languageCode(l) == 'ja');
+
   /// Album identity: same name and same album artist.
   (String, String) get albumKey =>
       (album, albumArtist.isNotEmpty ? albumArtist : artist);
@@ -159,19 +165,12 @@ class Song {
     'gain': gain,
     'cover': cover,
     'search': search,
-    'sort': sortKey,
+    'sortKey': sortKey,
     'added': added,
   };
 
   static int _leading(String? text) =>
       int.tryParse(RegExp(r'^\d+').stringMatch(text ?? '') ?? '') ?? 0;
-}
-
-/// Sorts names the way their language reads them, with symbols and digits
-/// before letters.
-String sortKeyOf(String text, {bool chinese = true}) {
-  final lines = searchKey([text], chinese: chinese).split('\n');
-  return lines.length > 1 ? '${lines[1]} ${lines[0]}' : lines[0];
 }
 
 /// Maps a `LANGUAGE` tag value to the language code that picks CJK glyphs, or

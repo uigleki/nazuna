@@ -197,6 +197,7 @@ Uint8List _unsync(Uint8List b) {
 
 const _id3Names = {
   'TIT2': 'TITLE',
+  'TSOT': 'TITLESORT',
   'TPE1': 'ARTIST',
   'TPE2': 'ALBUMARTIST',
   'TALB': 'ALBUM',
@@ -207,6 +208,7 @@ const _id3Names = {
   'TDRC': 'DATE',
   'TYER': 'DATE',
   'TT2': 'TITLE',
+  'TST': 'TITLESORT',
   'TP1': 'ARTIST',
   'TP2': 'ALBUMARTIST',
   'TAL': 'ALBUM',
@@ -566,6 +568,7 @@ String _oggAudioId(_Reader r, int from, int serial, int end) {
 
 const _mp4Names = {
   '©nam': 'TITLE',
+  'sonm': 'TITLESORT',
   '©ART': 'ARTIST',
   'aART': 'ALBUMARTIST',
   '©alb': 'ALBUM',
