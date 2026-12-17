@@ -29,11 +29,13 @@ void main() {
       '\r\n'
       '/sdcard/Music/Pop/C.mp3\n'
       'file:///music/Pop/C.mp3\n'
+      'file://localhost/music/Pop/C%2Emp3\n'
+      'file:///music/Pop/%E0%A4%A.mp3\n'
       'gone.flac\n',
       library,
       folder: '/music/Pop',
     );
-    expect(read.songs, [b, a, c, c]);
-    expect(read.missing, 1);
+    expect(read.songs, [b, a, c, c, c]);
+    expect(read.missing, 2);
   });
 }

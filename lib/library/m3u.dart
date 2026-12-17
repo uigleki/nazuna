@@ -64,7 +64,7 @@ String writeM3u(List<Song> songs) {
     var line = raw.trim();
     if (line.startsWith('\uFEFF')) line = line.substring(1);
     if (line.isEmpty || line.startsWith('#')) continue;
-    if (line.startsWith('file://')) line = Uri.parse(line).toFilePath();
+    if (line.startsWith('file://')) line = _pathOf(line);
     switch (find(line)) {
       case final song?:
         songs.add(song);
@@ -73,4 +73,19 @@ String writeM3u(List<Song> songs) {
     }
   }
   return (songs: songs, missing: missing);
+}
+
+/// The path of a file URL, whatever host it names, and as written where its
+/// escapes are broken.
+String _pathOf(String url) {
+  final path = url.substring('file://'.length);
+  final start = path.indexOf('/');
+  final local = start < 0 ? path : path.substring(start);
+  try {
+    return Uri.decodeFull(local);
+  } on ArgumentError {
+    return local;
+  } on FormatException {
+    return local;
+  }
 }
