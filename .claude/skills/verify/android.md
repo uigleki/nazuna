@@ -1,0 +1,9 @@
+# Android: the phone over adb
+
+`adb devices` lists the phone, a 120 Hz test device on its own hotspot.
+After it reboots, plug in USB and run `adb tcpip 5555`, then `adb connect` to the hotspot address `adb shell ip -4 addr` shows.
+
+- Wake: `adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard`.
+- Install: `adb install -r build/app/outputs/flutter-apk/app-release.apk`; if it waits, `adb exec-out screencap -p` and `adb shell input tap` the confirmation yourself.
+- Music sits where the user's own phone keeps it, under `/sdcard/syncthing/`.
+- See it with `adb exec-out screencap -p > FILE.png`, drive it with `adb shell input tap|swipe`, and read `adb logcat`.
