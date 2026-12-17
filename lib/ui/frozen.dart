@@ -19,8 +19,8 @@ class Frozen extends StatefulWidget {
   final bool frozen;
   final double opacity;
 
-  /// What something opaque covers, down to the bottom edge. Leaving it out
-  /// saves filling those pixels twice.
+  /// What something opaque covers. Leaving it out saves filling those pixels
+  /// twice.
   final Rect? hidden;
   final Widget child;
 
@@ -118,6 +118,7 @@ class _FadePainter extends SnapshotPainter {
     draw(Rect.fromLTRB(0, 0, size.width, hidden.top));
     draw(Rect.fromLTRB(0, hidden.top, hidden.left, size.height));
     draw(Rect.fromLTRB(hidden.right, hidden.top, size.width, size.height));
+    draw(Rect.fromLTRB(hidden.left, hidden.bottom, hidden.right, size.height));
   }
 
   @override

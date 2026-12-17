@@ -485,7 +485,7 @@ class _Behind extends StatelessWidget {
         Offset inside(Offset at) => center + (at - center) / scale;
         final hidden = Rect.fromPoints(
           inside(layout.sheet.topLeft.translate(1, 32)),
-          inside(Offset(layout.sheet.right - 1, media.size.height * 2)),
+          inside(layout.sheet.bottomRight.translate(-1, -layout.radius)),
         );
         return Visibility.maintain(
           visible: !covered,
