@@ -22,8 +22,10 @@ Future<void> main() async {
   final dirs = await AppPlatform.dirs();
   JsonFile data(String name) => JsonFile(p.join(dirs.data, name));
 
-  final settings = Settings(data('settings.json'));
-  final collections = Collections(data('collections.json'));
+  final settingsFile = data('settings.json');
+  final collectionsFile = data('collections.json');
+  final settings = Settings(settingsFile);
+  final collections = Collections(collectionsFile);
   await Future.wait([settings.load(), collections.load()]);
 
   final platform = AppPlatform.current(settings);
@@ -31,6 +33,9 @@ Future<void> main() async {
     JsonFile(p.join(dirs.cache, 'library.json')),
     platform,
   );
+  library.addListener(() {
+    if (library.ready && !library.scanning) collections.follow(library.resolve);
+  });
   final engine = await MpvEngine.create();
   final player = PlayerController(
     engine: engine,

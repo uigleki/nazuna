@@ -104,6 +104,20 @@ class Collections extends ChangeNotifier {
     _changed();
   }
 
+  /// Points favorites at where their songs are now, so that a file keeps its
+  /// place even when its name and later its audio change.
+  void follow(Song? Function(SongRef) resolve) {
+    var moved = false;
+    final refs = <SongRef>[];
+    for (final ref in _favorites.values) {
+      final song = resolve(ref);
+      final same = song == null || (song.id == ref.id && song.path == ref.path);
+      refs.add(same ? ref : SongRef.of(song));
+      moved |= !same;
+    }
+    if (moved) _setFavorites(refs);
+  }
+
   static List<T> _insert<T>(Iterable<T> items, int at, T item) {
     final out = items.toList();
     return out..insert(at.clamp(0, out.length), item);

@@ -154,6 +154,24 @@ void main() {
     );
   });
 
+  test('a favorite survives new audio under the same name', () async {
+    copy('song.flac', 'music/one.flac');
+    final lib = library();
+    addTearDown(lib.dispose);
+    await lib.start();
+    final collections = Collections(JsonFile('${temp.path}/c.json'))
+      ..toggleFavorite(lib.songs.single);
+    File('${temp.path}/music/one.flac')
+        .renameSync('${temp.path}/music/two.flac');
+    await lib.scanNow();
+    collections.follow(lib.resolve);
+    copy('song.mp3', 'music/two.flac');
+    await lib.scanNow();
+    expect(collections.isFavorite(lib.songs.single), isFalse);
+    collections.follow(lib.resolve);
+    expect(collections.isFavorite(lib.songs.single), isTrue);
+  });
+
   test('undo brings playlists back', () {
     final collections = Collections(JsonFile('${temp.path}/c.json'));
     final a = collections.createPlaylist('A');
