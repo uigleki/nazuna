@@ -14,7 +14,7 @@ import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/song_list.dart';
-import 'package:nazuna/ui/wave_bar.dart';
+import 'package:nazuna/ui/seek_bar.dart';
 
 import 'support.dart';
 
@@ -197,7 +197,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final jumps = <Duration>[];
     app.player.jumps.listen(jumps.add);
-    final bar = find.byType(WaveBar).hitTestable().first;
+    final bar = find.byType(SeekBar).hitTestable().first;
     final finger = await tester.startGesture(tester.getCenter(bar));
     await tester.pump(const Duration(milliseconds: 300));
     await finger.up();

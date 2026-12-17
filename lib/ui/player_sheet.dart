@@ -17,7 +17,7 @@ import 'sheet_layout.dart';
 import 'sleep_sheet.dart';
 import 'song_actions.dart';
 import 'theme.dart';
-import 'wave_bar.dart';
+import 'seek_bar.dart';
 
 enum PlayerPanel { none, lyrics, queue }
 
@@ -971,10 +971,9 @@ class _DesktopMini extends StatelessWidget {
                     ),
                     SizedBox(
                       height: 28,
-                      child: WaveBar(
+                      child: SeekBar(
                         player: player,
                         inlineTimes: true,
-                        amplitude: 2,
                         stroke: 3.5,
                       ),
                     ),
@@ -1132,7 +1131,7 @@ class _FullControls extends StatelessWidget {
       final asleep = player.sleepAt != null || player.stopsAfterCurrent;
       return Column(
         children: [
-          WaveBar(player: player),
+          SeekBar(player: player),
           const SizedBox(height: 6),
           Expanded(
             child: LayoutBuilder(

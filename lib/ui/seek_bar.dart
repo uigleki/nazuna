@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
@@ -7,34 +5,29 @@ import '../playback/player.dart';
 import 'motion.dart';
 import 'theme.dart';
 
-/// The progress bar: a wave while playing, a straight line while paused.
-class WaveBar extends StatefulWidget {
-  const WaveBar({
+/// The progress bar, which also seeks.
+class SeekBar extends StatefulWidget {
+  const SeekBar({
     super.key,
     required this.player,
-    this.amplitude = 3.2,
     this.stroke = 5,
     this.inlineTimes = false,
   });
 
   final PlayerController player;
-  final double amplitude;
   final double stroke;
 
   /// Puts the times at the ends instead of below.
   final bool inlineTimes;
 
   @override
-  State<WaveBar> createState() => _WaveBarState();
+  State<SeekBar> createState() => _SeekBarState();
 }
 
-class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
+class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
-  late final _wave = SpringValue(this, spring: Springs.gentle, tolerance: 0.01);
   late final _grip = SpringValue(this, spring: Springs.bouncy, tolerance: 0.01);
   final _frame = ValueNotifier(0);
-  Duration _last = Duration.zero;
-  double _phase = 0;
   double? _scrub;
 
   PlayerController get _player => widget.player;
@@ -60,11 +53,7 @@ class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
   }
 
   void _update() {
-    final moving = _player.playing && !reducedMotion(context);
-    final height = moving && _scrub == null ? 1.0 : 0.0;
-    if (_wave.target != height) _wave.to(height);
     if (_player.playing && !_ticker.isActive) {
-      _last = Duration.zero;
       _ticker.start();
     } else if (!_player.playing && _ticker.isActive) {
       _ticker.stop();
@@ -72,11 +61,7 @@ class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
     _frame.value++;
   }
 
-  void _tick(Duration elapsed) {
-    _phase += (elapsed - _last).inMicroseconds * 4e-6;
-    _last = elapsed;
-    _frame.value++;
-  }
+  void _tick(Duration _) => _frame.value++;
 
   void _scrubTo(double x, double width) {
     setState(() => _scrub = (x / width).clamp(0.0, 1.0));
@@ -104,7 +89,6 @@ class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
   void dispose() {
     _player.removeListener(_update);
     _ticker.dispose();
-    _wave.dispose();
     _grip.dispose();
     _frame.dispose();
     super.dispose();
@@ -141,7 +125,7 @@ class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
             onHorizontalDragEnd: (_) => _release(),
             child: CustomPaint(
               size: Size(box.maxWidth, 28),
-              painter: _WavePainter(this),
+              painter: _BarPainter(this),
             ),
           ),
         ),
@@ -220,13 +204,11 @@ class _TimeTextState extends State<_TimeText> {
   );
 }
 
-class _WavePainter extends CustomPainter {
-  _WavePainter(this.state)
-    : super(
-        repaint: Listenable.merge([state._frame, state._wave, state._grip]),
-      );
+class _BarPainter extends CustomPainter {
+  _BarPainter(this.state)
+    : super(repaint: Listenable.merge([state._frame, state._grip]));
 
-  final _WaveBarState state;
+  final _SeekBarState state;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -251,18 +233,9 @@ class _WavePainter extends CustomPainter {
       );
     }
 
-    final height = state.widget.amplitude * state._wave.value;
-    final path = Path()..moveTo(left, y + _y(left, height));
-    for (var at = left + 2; at < x; at += 2) {
-      path.lineTo(at, y + _y(at, height));
-    }
-    path.lineTo(x, y + _y(x, height));
-    canvas.drawPath(path, paint..color = onPlayer);
+    canvas.drawLine(Offset(left, y), Offset(x, y), paint..color = onPlayer);
   }
 
-  double _y(double x, double height) =>
-      height.abs() < 0.01 ? 0 : height * math.sin(x * 0.19 - state._phase);
-
   @override
-  bool shouldRepaint(_WavePainter oldDelegate) => true;
+  bool shouldRepaint(_BarPainter oldDelegate) => true;
 }
