@@ -23,6 +23,9 @@ U
 
 cd "$(dirname "$0")/.."
 state=$PWD/build/headless
+# The private session gets a runtime directory of its own, or the services its
+# bus starts, such as the document portal, take over the desktop's.
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 log=$state/app.log
 
 die() {
@@ -53,7 +56,8 @@ signal() {
 
 start() {
   ! running || die "Already running."
-  mkdir -p "$state"/{data,cache}
+  mkdir -p "$state"/{data,cache,run}
+  chmod 0700 "$state/run"
   rm -f "$state"/{env,flutter.pid,mouse,mouse-done}
   mkfifo "$state"/{mouse,mouse-done}
   echo "${1:-412x892}" >"$state/size"
@@ -69,6 +73,7 @@ C
     WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
     GSETTINGS_BACKEND=keyfile PIPEWIRE_NODE=nazuna_headless \
     XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" \
+    XDG_RUNTIME_DIR="$state/run" PIPEWIRE_RUNTIME_DIR="$runtime" PULSE_RUNTIME_PATH="$runtime/pulse" \
     setsid dbus-run-session sway -c "$state/sway.conf" \
     >"$state/sway.log" 2>&1 </dev/null &
   echo $! >"$state/pid"
@@ -99,7 +104,7 @@ settle() {
 
 inside() {
   ps -o pgid= $$ | tr -d ' ' >"$state/inside"
-  export -p | grep -E " (WAYLAND_DISPLAY|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=" >"$state/env"
+  export -p | grep -E " (XDG_RUNTIME_DIR|WAYLAND_DISPLAY|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=" >"$state/env"
   # Opened both ways, so that no end of file reaches either side.
   dart tool/virtual_mouse.dart <>"$state/mouse" 1<>"$state/mouse-done" 2>>"$state/sway.log" &
   flutter run --debug -d linux --pid-file "$state/flutter.pid" >"$log" 2>&1 </dev/null || true
