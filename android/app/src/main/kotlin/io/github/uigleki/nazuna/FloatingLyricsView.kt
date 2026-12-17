@@ -59,6 +59,7 @@ class FloatingLyricsView(
     private val second = LineView(context).apply { ellipsize = true }
     private val controls = LinearLayout(context)
     private val playButton: ImageButton
+    private var playButtonShowsPause = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val hideControls = Runnable { controls.visibility = GONE }
     private val tick = Runnable { update() }
@@ -132,7 +133,7 @@ class FloatingLyricsView(
     fun show() {
         place(attached = false)
         windows.addView(this, params)
-        update()
+        retime()
     }
 
     fun hide() {
@@ -170,6 +171,15 @@ class FloatingLyricsView(
 
     /** Follows new lyrics or a new place in the song. */
     fun retime() {
+        if (playButtonShowsPause != state.playing) {
+            playButtonShowsPause = state.playing
+            playButton.setImageResource(
+                if (state.playing) R.drawable.ic_floating_pause else R.drawable.ic_floating_play,
+            )
+            playButton.contentDescription = state.strings().getString(
+                if (state.playing) R.string.floating_lyrics_pause else R.string.floating_lyrics_play,
+            )
+        }
         shownLine = -2
         update()
     }
@@ -297,12 +307,6 @@ class FloatingLyricsView(
     /** Shows the line due now, and waits for the next one. */
     private fun update() {
         removeCallbacks(tick)
-        playButton.setImageResource(
-            if (state.playing) R.drawable.ic_floating_pause else R.drawable.ic_floating_play,
-        )
-        playButton.contentDescription = state.strings().getString(
-            if (state.playing) R.string.floating_lyrics_pause else R.string.floating_lyrics_play,
-        )
         val lines = state.lines
         if (lines.isEmpty()) {
             if (shownLine != -1) {

@@ -66,6 +66,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     var color = Color.WHITE
         private set
     private var language: String? = null
+    private var localized: Pair<String, Resources>? = null
 
     /** Null while no song is loaded. */
     var title: String? = null
@@ -114,9 +115,10 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     /** Resources in the language the app shows. */
     fun strings(): Resources {
         val tag = language ?: return app.resources
+        localized?.let { if (it.first == tag) return it.second }
         val config = Configuration(app.resources.configuration)
         config.setLocales(LocaleList.forLanguageTags(tag))
-        return app.createConfigurationContext(config).resources
+        return app.createConfigurationContext(config).resources.also { localized = Pair(tag, it) }
     }
 
     fun setForeground(value: Boolean) {
