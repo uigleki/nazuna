@@ -449,18 +449,23 @@ class _PlayerSheetState extends State<PlayerSheet>
         ? QueueView(key: const ValueKey('queue'), player: _player)
         : lyrics == null || song == null
         ? const SizedBox.expand(key: ValueKey('none'))
-        : LyricsView(
+        : ListenableBuilder(
             key: ObjectKey(lyrics),
-            song: song,
-            lyrics: lyrics,
-            player: _player,
-            fontSize: SheetLayout(
-              size: MediaQuery.sizeOf(context),
-              top: 0,
-              bottom: 0,
-              open: 1,
-              panel: 1,
-            ).lyricsSize,
+            listenable: _app.settings,
+            builder: (context, _) => LyricsView(
+              song: song,
+              lyrics: lyrics,
+              player: _player,
+              fontSize:
+                  SheetLayout(
+                    size: MediaQuery.sizeOf(context),
+                    top: 0,
+                    bottom: 0,
+                    open: 1,
+                    panel: 1,
+                  ).lyricsSize *
+                  _app.settings.lyricsScale,
+            ),
           );
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 260),

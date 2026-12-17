@@ -140,7 +140,7 @@
   "home": "首页",
   "homeSummary": "显示哪些分类，以及它们的顺序",
   "librarySummary": "音乐文件夹、过短的文件和重新扫描",
-  "lyricsSummary": "歌词文件和桌面歌词",
+  "lyricsSummary": "字号、歌词文件和桌面歌词",
   "windowSummary": "关闭窗口时的行为",
   "keyboardSummary": "不用鼠标也能控制播放",
   "musicFolders": "音乐文件夹",
@@ -174,5 +174,11 @@
   "licenses": "开源许可",
   "licensesHint": "Nazuna 是以 AGPL-3.0 授权的自由软件",
   "pureBlack": "纯黑深色主题",
-  "pureBlackHint": "在 OLED 屏幕上更省电"
+  "pureBlackHint": "在 OLED 屏幕上更省电",
+  "lyricsSummaryDesktop": "歌词的字号",
+  "lyricsSize": "字号",
+  "sizeSmall": "小",
+  "sizeDefault": "默认",
+  "sizeLarge": "大",
+  "sizeLargest": "特大"
 }

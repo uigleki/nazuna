@@ -23,6 +23,9 @@ const floatingLyricsColors = [
 /// The lengths below which songs can be hidden, in seconds.
 const shortestChoices = [0, 10, 30, 60];
 
+/// The sizes of the player's lyrics, relative to the size the layout picks.
+const lyricsScales = [0.85, 1.0, 1.15, 1.3];
+
 /// The text sizes the floating lyrics offer, in sp.
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
@@ -51,6 +54,7 @@ class Settings extends ChangeNotifier {
   int _shortest = 0;
   bool _coverColors = true;
   bool _pureBlack = false;
+  double _lyricsScale = 1;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -77,6 +81,9 @@ class Settings extends ChangeNotifier {
 
   /// Whether the dark theme uses black instead of dark gray.
   bool get pureBlack => _pureBlack;
+
+  /// One of [lyricsScales].
+  double get lyricsScale => _lyricsScale;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -140,6 +147,8 @@ class Settings extends ChangeNotifier {
     _output = json['output'] as String?;
     _coverColors = json['coverColors'] != false;
     _pureBlack = json['pureBlack'] == true;
+    final scale = (json['lyricsScale'] as num?)?.toDouble();
+    _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
     _shortest = shortestChoices.contains(shortest) ? shortest as int : 0;
     if (json['replayGain'] case final Map<Object?, Object?> gain) {
@@ -181,6 +190,7 @@ class Settings extends ChangeNotifier {
       'shortest': _shortest,
       'coverColors': _coverColors,
       'pureBlack': _pureBlack,
+      'lyricsScale': _lyricsScale,
     });
   }
 
@@ -281,6 +291,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set lyricsScale(double value) {
+    if (value == _lyricsScale) return;
+    _lyricsScale = value;
     _changed();
   }
 

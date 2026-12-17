@@ -140,7 +140,7 @@
   "home": "首頁",
   "homeSummary": "顯示哪些分類，以及它們的順序",
   "librarySummary": "音樂資料夾、過短的檔案和重新掃描",
-  "lyricsSummary": "歌詞檔案和桌面歌詞",
+  "lyricsSummary": "字級、歌詞檔案和桌面歌詞",
   "windowSummary": "關閉視窗時的行為",
   "keyboardSummary": "不用滑鼠也能控制播放",
   "musicFolders": "音樂資料夾",
@@ -174,5 +174,11 @@
   "licenses": "開放原始碼授權",
   "licensesHint": "Nazuna 是以 AGPL-3.0 授權的自由軟體",
   "pureBlack": "純黑深色主題",
-  "pureBlackHint": "在 OLED 螢幕上更省電"
+  "pureBlackHint": "在 OLED 螢幕上更省電",
+  "lyricsSummaryDesktop": "歌詞的字級",
+  "lyricsSize": "字級",
+  "sizeSmall": "小",
+  "sizeDefault": "預設",
+  "sizeLarge": "大",
+  "sizeLargest": "特大"
 }

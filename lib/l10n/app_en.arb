@@ -245,7 +245,7 @@
   "home": "Home",
   "homeSummary": "Which sections show, and in what order",
   "librarySummary": "Music folders, short files, and rescanning",
-  "lyricsSummary": "Lyrics files and floating lyrics",
+  "lyricsSummary": "Text size, lyrics files, and floating lyrics",
   "windowSummary": "What closing the window does",
   "keyboardSummary": "Control playback without the mouse",
   "musicFolders": "Music folders",
@@ -307,5 +307,11 @@
   "licenses": "Open source licenses",
   "licensesHint": "Nazuna is free software under the AGPL-3.0",
   "pureBlack": "Pure black dark theme",
-  "pureBlackHint": "Saves power on OLED screens"
+  "pureBlackHint": "Saves power on OLED screens",
+  "lyricsSummaryDesktop": "Text size of the lyrics",
+  "lyricsSize": "Text size",
+  "sizeSmall": "Small",
+  "sizeDefault": "Default",
+  "sizeLarge": "Large",
+  "sizeLargest": "Largest"
 }

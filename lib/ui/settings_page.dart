@@ -57,6 +57,7 @@ enum _Category {
     library => l10n.librarySummary,
     playback when platform is LinuxPlatform => l10n.playbackSummaryDesktop,
     playback => l10n.playbackSummary,
+    lyrics when platform is LinuxPlatform => l10n.lyricsSummaryDesktop,
     lyrics => l10n.lyricsSummary,
     window => l10n.windowSummary,
     keyboard => l10n.keyboardSummary,
@@ -68,7 +69,7 @@ enum _Category {
     home,
     library,
     playback,
-    if (platform is AndroidPlatform) lyrics,
+    lyrics,
     if (platform is LinuxPlatform) ...[window, keyboard],
     about,
   ];
@@ -458,40 +459,54 @@ class _CategoryPage extends StatelessWidget {
 
   List<Widget> _lyrics(BuildContext context) {
     final settings = context.app.settings;
-    final platform = context.app.platform as AndroidPlatform;
+    final platform = context.app.platform;
     final l10n = context.l10n;
     return [
-      ListTile(
-        leading: const Icon(Icons.lyrics_outlined),
-        title: Text(l10n.lyricsFiles),
-        subtitle: Text(
-          settings.lyricsTree == null
-              ? l10n.lyricsFilesHint
-              : l10n.lyricsFilesChosen,
-        ),
-        onTap: () async {
-          final tree = await platform.pickLyricsFolder();
-          if (tree != null) settings.lyricsTree = tree;
+      _Choice(
+        title: l10n.lyricsSize,
+        icon: Icons.format_size_rounded,
+        value: settings.lyricsScale,
+        choices: {
+          lyricsScales[0]: l10n.sizeSmall,
+          lyricsScales[1]: l10n.sizeDefault,
+          lyricsScales[2]: l10n.sizeLarge,
+          lyricsScales[3]: l10n.sizeLargest,
         },
+        onChanged: (scale) => settings.lyricsScale = scale,
       ),
-      SwitchListTile(
-        secondary: const Icon(Icons.subtitles_outlined),
-        title: Text(l10n.floatingLyrics),
-        subtitle: Text(l10n.floatingLyricsHint),
-        value: settings.floatingLyrics,
-        onChanged: (on) => on
-            ? platform.floatingLyrics.turnOn()
-            : settings.floatingLyrics = false,
-      ),
-      if (settings.floatingLyrics) ...[
-        SwitchListTile(
-          secondary: const Icon(Icons.lock_outline_rounded),
-          title: Text(l10n.floatingLocked),
-          subtitle: Text(l10n.floatingLockedHint),
-          value: settings.floatingLocked,
-          onChanged: (v) => settings.floatingLocked = v,
+      if (platform is AndroidPlatform) ...[
+        ListTile(
+          leading: const Icon(Icons.lyrics_outlined),
+          title: Text(l10n.lyricsFiles),
+          subtitle: Text(
+            settings.lyricsTree == null
+                ? l10n.lyricsFilesHint
+                : l10n.lyricsFilesChosen,
+          ),
+          onTap: () async {
+            final tree = await platform.pickLyricsFolder();
+            if (tree != null) settings.lyricsTree = tree;
+          },
         ),
-        _FloatingLook(settings: settings),
+        SwitchListTile(
+          secondary: const Icon(Icons.subtitles_outlined),
+          title: Text(l10n.floatingLyrics),
+          subtitle: Text(l10n.floatingLyricsHint),
+          value: settings.floatingLyrics,
+          onChanged: (on) => on
+              ? platform.floatingLyrics.turnOn()
+              : settings.floatingLyrics = false,
+        ),
+        if (settings.floatingLyrics) ...[
+          SwitchListTile(
+            secondary: const Icon(Icons.lock_outline_rounded),
+            title: Text(l10n.floatingLocked),
+            subtitle: Text(l10n.floatingLockedHint),
+            value: settings.floatingLocked,
+            onChanged: (v) => settings.floatingLocked = v,
+          ),
+          _FloatingLook(settings: settings),
+        ],
       ],
     ];
   }
