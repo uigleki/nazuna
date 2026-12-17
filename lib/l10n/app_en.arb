@@ -1,0 +1,237 @@
+{
+  "@@locale": "en",
+  "songs": "Songs",
+  "artists": "Artists",
+  "albums": "Albums",
+  "folders": "Folders",
+  "playlists": "Playlists",
+  "sections": "Sections",
+  "sortTitle": "Title",
+  "sortArtist": "Artist",
+  "sortAdded": "Recently added",
+  "songCount": "{count, plural, =1{1 song} other{{count} songs}}",
+  "@songCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Settings",
+  "general": "General",
+  "language": "Language",
+  "theme": "Theme",
+  "followSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "library": "Library",
+  "reorder": "Reorder",
+  "remove": "Remove",
+  "removedFolder": "Removed {folder}",
+  "@removedFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "addFolder": "Add a folder",
+  "lyricsFiles": "Lyrics files",
+  "lyricsFilesHint": "Choose your music folder to show the .lrc files in it. Embedded lyrics need nothing.",
+  "lyricsFilesChosen": "Reading .lrc files from the folder you chose",
+  "window": "Window",
+  "quitOnClose": "Quit when the window closes",
+  "quitOnCloseHint": "Otherwise music keeps playing without a window",
+  "keyboard": "Keyboard",
+  "shortcutPlayPause": "Play or pause",
+  "shortcutSeek": "Seek 5 seconds",
+  "shortcutPreviousNext": "Previous or next song",
+  "shortcutVolume": "Volume",
+  "shortcutMute": "Mute",
+  "shortcutShuffle": "Shuffle",
+  "shortcutRepeat": "Repeat",
+  "shortcutFavorite": "Favorite the current song",
+  "shortcutPlayer": "Open or close the player",
+  "shortcutLyrics": "Lyrics",
+  "shortcutQueue": "Queue",
+  "shortcutSearch": "Search",
+  "shortcutSection": "Go to a section",
+  "shortcutBack": "Back",
+  "couldNotPlay": "Could not play \"{title}\"",
+  "@couldNotPlay": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "favorites": "Favorites",
+  "noLongerHere": "No longer here",
+  "noLongerHereText": "Its files were moved, changed, or removed.",
+  "play": "Play",
+  "pause": "Pause",
+  "shuffle": "Shuffle",
+  "addToQueue": "Add to queue",
+  "addedSongsToQueue": "{count, plural, =1{Added 1 song to the queue} other{Added {count} songs to the queue}}",
+  "@addedSongsToQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addToPlaylist": "Add to playlist",
+  "addToPlaylistMenu": "Add to playlist…",
+  "nothingHereYet": "Nothing here yet",
+  "favoritesEmpty": "Tap the heart on a song to keep it here.",
+  "playlistEmpty": "Add songs from their menu.",
+  "removeFromPlaylist": "Remove from playlist",
+  "removedFromPlaylist": "Removed from playlist",
+  "playlistOptions": "Playlist options",
+  "renamePlaylist": "Rename playlist",
+  "renamedTo": "Renamed to {name}",
+  "@renamedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rename": "Rename",
+  "deletedPlaylist": "Deleted \"{name}\"",
+  "@deletedPlaylist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Delete",
+  "undo": "Undo",
+  "name": "Name",
+  "cancel": "Cancel",
+  "save": "Save",
+  "playNext": "Play next",
+  "playsNext": "Plays next",
+  "addedToQueue": "Added to the queue",
+  "addToFavorites": "Add to favorites",
+  "removeFromFavorites": "Remove from favorites",
+  "removedFromFavorites": "Removed from favorites",
+  "songInfo": "Song info",
+  "more": "More",
+  "newPlaylist": "New playlist",
+  "addedTo": "Added to {playlist}",
+  "@addedTo": {
+    "placeholders": {
+      "playlist": {
+        "type": "String"
+      }
+    }
+  },
+  "infoArtist": "Artist",
+  "infoAlbum": "Album",
+  "infoDate": "Date",
+  "infoLength": "Length",
+  "infoFile": "File",
+  "search": "Search",
+  "clear": "Clear",
+  "sort": "Sort",
+  "noMatches": "No matches",
+  "noMatchesText": "Nothing in your library matches \"{query}\".",
+  "@noMatchesText": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionTitle": "Your music, in one place",
+  "permissionText": "Nazuna needs permission to find the music on this device.",
+  "allowAccess": "Allow access",
+  "noMusicYet": "No music yet",
+  "noMusicInFolders": "Songs in {folders} show up here by themselves.",
+  "@noMusicInFolders": {
+    "placeholders": {
+      "folders": {
+        "type": "String"
+      }
+    }
+  },
+  "noMusicOnDevice": "Songs copied to this device show up here by themselves.",
+  "closePlayer": "Close player",
+  "cover": "Cover",
+  "shuffleOn": "Shuffle is on",
+  "shuffleOff": "Shuffle is off",
+  "previous": "Previous",
+  "next": "Next",
+  "repeatOff": "Repeat is off",
+  "repeatAll": "Repeating all",
+  "repeatOne": "Repeating this song",
+  "nothingPlaying": "Nothing playing",
+  "lyrics": "Lyrics",
+  "noLyrics": "No lyrics",
+  "queue": "Queue",
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "volumePercent": "Volume {percent}%",
+  "@volumePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sleepTimer": "Sleep timer",
+  "removedSong": "Removed \"{title}\"",
+  "@removedSong": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "lastSong": "Last song",
+  "songsLeft": "{count, plural, =1{1 song left} other{{count} songs left}}",
+  "@songsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stopsAfterThisSong": "Stops after this song",
+  "sleepIdle": "Stop playing after a while",
+  "lessThanAMinuteLeft": "Less than a minute left",
+  "minutesLeft": "{count, plural, =1{1 minute left} other{{count} minutes left}}",
+  "@minutesLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutes": "{count} min",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "endOfThisSong": "End of this song",
+  "finishCurrentSong": "Finish the current song",
+  "turnOff": "Turn off",
+  "position": "Position",
+  "forward10": "Forward 10 seconds",
+  "back10": "Back 10 seconds",
+  "internalStorage": "Internal storage",
+  "sdCard": "SD card ({id})",
+  "@sdCard": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "currentLine": "Current line"
+}

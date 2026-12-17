@@ -13,6 +13,7 @@ import '../library/song.dart';
 import '../library/tags.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
+import 'l10n.dart';
 import 'motion.dart';
 import 'theme.dart';
 
@@ -670,7 +671,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
                   child: FilledButton.icon(
                     onPressed: _follow,
                     icon: const Icon(Icons.my_location_rounded, size: 18),
-                    label: const Text('Current line'),
+                    label: Text(context.l10n.currentLine),
                   ),
                 ),
               ),

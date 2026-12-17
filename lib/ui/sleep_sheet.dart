@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/player.dart';
+import 'l10n.dart';
 import 'song_actions.dart';
 
 Future<void> showSleepTimer(BuildContext context, PlayerController player) =>
@@ -41,23 +42,19 @@ class _SleepTimerState extends State<_SleepTimer> {
     Navigator.pop(context);
   }
 
-  String get _status {
-    if (widget.player.stopsAfterCurrent) return 'Stops after this song';
+  String _status(AppLocalizations l10n) {
+    if (widget.player.stopsAfterCurrent) return l10n.stopsAfterThisSong;
     final at = widget.player.sleepAt;
-    if (at == null) return 'Stop playing after a while';
-    final left = at.difference(DateTime.now());
-    final minutes = left.inMinutes;
-    return minutes < 1
-        ? 'Less than a minute left'
-        : minutes == 1
-        ? '1 minute left'
-        : '$minutes minutes left';
+    if (at == null) return l10n.sleepIdle;
+    final minutes = at.difference(DateTime.now()).inMinutes;
+    return minutes < 1 ? l10n.lessThanAMinuteLeft : l10n.minutesLeft(minutes);
   }
 
   @override
   Widget build(BuildContext context) {
     final player = widget.player;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final on = player.sleepAt != null || player.stopsAfterCurrent;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -65,10 +62,10 @@ class _SleepTimerState extends State<_SleepTimer> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Sleep timer', style: theme.textTheme.titleLarge),
+          Text(l10n.sleepTimer, style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
-            _status,
+            _status(l10n),
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
@@ -78,11 +75,11 @@ class _SleepTimerState extends State<_SleepTimer> {
             children: [
               for (final minutes in const [10, 20, 30, 45, 60, 90])
                 ActionChip(
-                  label: Text('$minutes min'),
+                  label: Text(l10n.minutes(minutes)),
                   onPressed: () => _set(Duration(minutes: minutes)),
                 ),
               ActionChip(
-                label: const Text('End of this song'),
+                label: Text(l10n.endOfThisSong),
                 onPressed: () => _set(Duration.zero, finish: true),
               ),
             ],
@@ -90,7 +87,7 @@ class _SleepTimerState extends State<_SleepTimer> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Finish the current song'),
+            title: Text(l10n.finishCurrentSong),
             value: _finish,
             onChanged: (v) => setState(() => _finish = v),
           ),
@@ -101,7 +98,7 @@ class _SleepTimerState extends State<_SleepTimer> {
                 Navigator.pop(context);
               },
               icon: const Icon(Icons.timer_off_outlined),
-              label: const Text('Turn off'),
+              label: Text(l10n.turnOff),
             ),
         ],
       ),

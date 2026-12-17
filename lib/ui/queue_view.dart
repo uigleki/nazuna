@@ -4,6 +4,7 @@ import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'l10n.dart';
 import 'song_actions.dart';
 import 'theme.dart';
 
@@ -36,7 +37,7 @@ class _QueueViewState extends State<QueueView> {
   void _remove(int index) {
     final title = _player.queue.items[index].song.title;
     final undo = _player.removeFromQueue(index);
-    showUndo(context, 'Removed "$title"', undo);
+    showUndo(context, context.l10n.removedSong(title), undo);
   }
 
   @override
@@ -52,9 +53,9 @@ class _QueueViewState extends State<QueueView> {
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
             child: Row(
               children: [
-                const Text(
-                  'Queue',
-                  style: TextStyle(
+                Text(
+                  context.l10n.queue,
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: onPlayer,
@@ -63,10 +64,8 @@ class _QueueViewState extends State<QueueView> {
                 const Spacer(),
                 Text(
                   left <= 0
-                      ? 'Last song'
-                      : left == 1
-                      ? '1 song left'
-                      : '$left songs left',
+                      ? context.l10n.lastSong
+                      : context.l10n.songsLeft(left),
                   style: const TextStyle(color: onPlayerDim),
                 ),
               ],
@@ -166,21 +165,21 @@ class _QueueRow extends StatelessWidget {
                 ),
                 if (desktop)
                   IconButton(
-                    tooltip: 'Remove',
+                    tooltip: context.l10n.remove,
                     onPressed: onRemove,
                     icon: const Icon(Icons.close_rounded, size: 18),
                     color: onPlayerDim,
                   ),
                 ReorderableDragStartListener(
                   index: index,
-                  child: const MouseRegion(
+                  child: MouseRegion(
                     cursor: SystemMouseCursors.grab,
                     child: Padding(
-                      padding: EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(14),
                       child: Icon(
                         Icons.drag_handle_rounded,
                         color: onPlayerDim,
-                        semanticLabel: 'Reorder',
+                        semanticLabel: context.l10n.reorder,
                       ),
                     ),
                   ),

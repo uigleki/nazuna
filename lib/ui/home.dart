@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
 import 'app_scope.dart';
+import 'l10n.dart';
 import 'pages.dart';
 import 'sections.dart';
 import 'settings_page.dart';
@@ -92,14 +93,14 @@ class SearchField extends StatelessWidget {
           }
         },
         decoration: InputDecoration(
-          hintText: 'Search',
+          hintText: context.l10n.search,
           filled: true,
           fillColor: colors.surfaceContainerHigh,
           prefixIcon: const Icon(Icons.search_rounded),
           suffixIcon: query.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'Clear',
+                  tooltip: context.l10n.clear,
                   onPressed: home.clear,
                   icon: const Icon(Icons.close_rounded),
                 ),
@@ -131,7 +132,7 @@ class ShuffleButton extends StatelessWidget {
             ? null
             : () => app.player.shuffleSongs(app.library.songs, isLibrary: true),
         icon: const Icon(Icons.shuffle_rounded),
-        label: const Text('Shuffle'),
+        label: Text(context.l10n.shuffle),
       ),
     );
   }
@@ -144,14 +145,14 @@ class SortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.app.settings;
     return PopupMenuButton<SongSort>(
-      tooltip: 'Sort',
+      tooltip: context.l10n.sort,
       useRootNavigator: true,
       icon: const Icon(Icons.sort_rounded),
       initialValue: settings.sort,
       onSelected: (sort) => settings.sort = sort,
       itemBuilder: (_) => [
         for (final sort in SongSort.values)
-          PopupMenuItem(value: sort, child: Text(sort.label)),
+          PopupMenuItem(value: sort, child: Text(sort.label(context.l10n))),
       ],
     );
   }
@@ -255,7 +256,7 @@ class _PhoneHomeState extends State<_PhoneHome> {
                             for (final (i, section) in widget.sections.indexed)
                               _TitleTab(
                                 key: _tabs[i],
-                                label: section.label,
+                                label: section.label(context.l10n),
                                 index: i,
                                 pages: _pages,
                                 onTap: () =>
@@ -273,7 +274,7 @@ class _PhoneHomeState extends State<_PhoneHome> {
                         : const SizedBox.shrink(),
                   ),
                   IconButton(
-                    tooltip: 'Settings',
+                    tooltip: context.l10n.settings,
                     onPressed: () =>
                         PageOpener.of(context)(const SettingsPage()),
                     icon: const Icon(Icons.settings_rounded),
@@ -430,7 +431,7 @@ class _DesktopHome extends StatelessWidget {
                 spacing: 10,
                 children: [
                   Text(
-                    section.label,
+                    section.label(context.l10n),
                     style: const TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w700,
@@ -521,7 +522,7 @@ class Sidebar extends StatelessWidget {
                   for (final section in app.settings.visibleSections)
                     _SideItem(
                       icon: _sectionIcons[section]!,
-                      label: section.label,
+                      label: section.label(context.l10n),
                       selected:
                           home.page.value == null &&
                           home.section.value == section,
@@ -530,7 +531,7 @@ class Sidebar extends StatelessWidget {
                   const SizedBox(height: 18),
                   _SideItem(
                     icon: Icons.favorite_rounded,
-                    label: 'Favorites',
+                    label: context.l10n.favorites,
                     selected: home.page.value == 'favorites',
                     onTap: () =>
                         onOpen('favorites', const GroupPage.favorites()),
@@ -550,7 +551,7 @@ class Sidebar extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(10, 0, 10, bottomInset(context)),
               child: _SideItem(
                 icon: Icons.settings_rounded,
-                label: 'Settings',
+                label: context.l10n.settings,
                 selected: home.page.value == 'settings',
                 onTap: () => onOpen('settings', const SettingsPage()),
               ),

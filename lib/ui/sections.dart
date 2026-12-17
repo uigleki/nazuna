@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
 import '../library/library.dart';
@@ -8,6 +9,7 @@ import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'jump_bar.dart';
+import 'l10n.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 import 'song_list.dart';
@@ -101,6 +103,7 @@ class _SectionViewState extends State<SectionView>
   List<Widget> _slivers(BuildContext context, App app) {
     final library = app.library;
     final open = PageOpener.of(context);
+    final l10n = context.l10n;
     switch (widget.section) {
       case Section.songs:
         final query = widget.query.value;
@@ -113,8 +116,8 @@ class _SectionViewState extends State<SectionView>
               hasScrollBody: false,
               child: EmptyState(
                 icon: Icons.search_off_rounded,
-                title: 'No matches',
-                text: 'Nothing in your library matches "$query".',
+                title: l10n.noMatches,
+                text: l10n.noMatchesText(query),
               ),
             ),
           ];
@@ -124,6 +127,7 @@ class _SectionViewState extends State<SectionView>
         return [
           _GroupSliver(
             groups: library.artists,
+            subtitle: (g) => l10n.songCount(g.songs.length),
             round: true,
             onTap: (g) => open(GroupPage.artist(g.name)),
           ),
@@ -139,6 +143,9 @@ class _SectionViewState extends State<SectionView>
         return [
           _GroupSliver(
             groups: library.folders,
+            subtitle: (g) =>
+                '${l10n.songCount(g.songs.length)} · '
+                '${p.dirname(g.songs.first.folder)}',
             icon: Icons.folder_rounded,
             onTap: (g) => open(GroupPage.folder(g.songs.first.folder)),
           ),
@@ -152,6 +159,7 @@ class _SectionViewState extends State<SectionView>
     final collections = app.collections;
     final colors = Theme.of(context).colorScheme;
     final open = PageOpener.of(context);
+    final l10n = context.l10n;
     final favorites = resolveAll(app.library, collections.favorites);
     Widget icon(IconData icon) => Container(
       width: 50,
@@ -167,15 +175,15 @@ class _SectionViewState extends State<SectionView>
         children: [
           _GroupRow(
             leading: icon(Icons.favorite_rounded),
-            title: 'Favorites',
-            subtitle: _count(favorites.length),
+            title: l10n.favorites,
+            subtitle: l10n.songCount(favorites.length),
             onTap: () => open(const GroupPage.favorites()),
           ),
           _GroupRow(
             leading: icon(Icons.add_rounded),
-            title: 'New playlist',
+            title: l10n.newPlaylist,
             onTap: () async {
-              final name = await askName(context, title: 'New playlist');
+              final name = await askName(context, title: l10n.newPlaylist);
               if (name == null) return;
               open(GroupPage.playlist(collections.createPlaylist(name).id));
             },
@@ -198,7 +206,7 @@ class _SectionViewState extends State<SectionView>
                 size: 50,
               ),
               title: playlist.name,
-              subtitle: _count(songs.length),
+              subtitle: l10n.songCount(songs.length),
               onTap: () => open(GroupPage.playlist(playlist.id)),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -206,11 +214,11 @@ class _SectionViewState extends State<SectionView>
                   PlaylistMenu(id: playlist.id),
                   ReorderableDragStartListener(
                     index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.fromLTRB(4, 12, 14, 12),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
                       child: Icon(
                         Icons.drag_handle_rounded,
-                        semanticLabel: 'Reorder',
+                        semanticLabel: l10n.reorder,
                       ),
                     ),
                   ),
@@ -222,8 +230,6 @@ class _SectionViewState extends State<SectionView>
       ),
     ];
   }
-
-  static String _count(int n) => n == 1 ? '1 song' : '$n songs';
 }
 
 /// Songs in order, with the key each was sorted by unless that was the date.
@@ -271,12 +277,14 @@ List<Song> _stable(List<Song> songs, int Function(Song, Song) compare) {
 class _GroupSliver extends StatelessWidget {
   const _GroupSliver({
     required this.groups,
+    required this.subtitle,
     required this.onTap,
     this.round = false,
     this.icon,
   });
 
   final List<SongGroup> groups;
+  final String Function(SongGroup) subtitle;
   final void Function(SongGroup) onTap;
   final bool round;
   final IconData? icon;
@@ -307,7 +315,7 @@ class _GroupSliver extends StatelessWidget {
                   child: Icon(icon, color: colors.onSecondaryContainer),
                 ),
           title: group.name,
-          subtitle: group.subtitle,
+          subtitle: subtitle(group),
           locale: songLocale(group.face),
           onTap: () => onTap(group),
         );
@@ -432,7 +440,7 @@ class _AlbumGrid extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      group.subtitle,
+                      group.songs.first.albumKey.$2,
                       locale: locale,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -460,24 +468,23 @@ class EmptyLibrary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final platform = app.platform;
+    final l10n = context.l10n;
     if (app.library.error is NoPermission && platform is AndroidPlatform) {
       return EmptyState(
         icon: Icons.library_music_rounded,
-        title: 'Your music, in one place',
-        text: 'Nazuna needs permission to find the music on this device.',
+        title: l10n.permissionTitle,
+        text: l10n.permissionText,
         action: FilledButton(
           onPressed: platform.askPermission,
-          child: const Text('Allow access'),
+          child: Text(l10n.allowAccess),
         ),
       );
     }
     if (platform is LinuxPlatform) {
       return EmptyState(
         icon: Icons.library_music_rounded,
-        title: 'No music yet',
-        text:
-            'Songs in ${platform.folders.join(', ')} show up here by '
-            'themselves.',
+        title: l10n.noMusicYet,
+        text: l10n.noMusicInFolders(platform.folders.join(', ')),
         action: FilledButton(
           onPressed: () async {
             final folder = await platform.pickFolder();
@@ -485,14 +492,14 @@ class EmptyLibrary extends StatelessWidget {
             app.settings.setFolders([...platform.folders, folder]);
             app.library.rescanSoon();
           },
-          child: const Text('Add a folder'),
+          child: Text(l10n.addFolder),
         ),
       );
     }
-    return const EmptyState(
+    return EmptyState(
       icon: Icons.library_music_rounded,
-      title: 'No music yet',
-      text: 'Songs copied to this device show up here by themselves.',
+      title: l10n.noMusicYet,
+      text: l10n.noMusicOnDevice,
     );
   }
 }

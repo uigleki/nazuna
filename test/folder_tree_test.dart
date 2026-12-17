@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/ui/folder_tree.dart';
+import 'package:nazuna/ui/l10n.dart';
 
 void main() {
   testWidgets('the folder tree checks whole branches', (tester) async {
@@ -19,6 +20,10 @@ void main() {
     };
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         home: Scaffold(
           body: SingleChildScrollView(
             child: ListenableBuilder(

@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
+import 'l10n.dart';
 
 class _Folder {
-  _Folder(this.path, this.name);
+  _Folder(this.path, this.name, {this.volume});
 
   final String path;
   final String name;
+
+  /// The storage volume a root folder stands for, as Android names it.
+  final String? volume;
   final children = <String, _Folder>{};
 
   /// Songs directly inside.
@@ -72,11 +76,7 @@ class _FolderTreeState extends State<FolderTree> {
     for (final MapEntry(key: path, value: songs) in widget.folders.entries) {
       final volume = _volume.firstMatch(path);
       final root = volume?[0] ?? '/';
-      var folder = roots[root] ??= _Folder(root, switch (volume?[1]) {
-        null => '/',
-        final id when id.startsWith('emulated/') => 'Internal storage',
-        final id => 'SD card ($id)',
-      });
+      var folder = roots[root] ??= _Folder(root, root, volume: volume?[1]);
       if (path != root) {
         for (final name in p.split(p.relative(path, from: root))) {
           final parent = folder;
@@ -88,7 +88,13 @@ class _FolderTreeState extends State<FolderTree> {
       }
       folder.own = songs;
     }
-    final out = roots.values.toList()..sort(_byName);
+    bool internal(_Folder f) => f.volume?.startsWith('emulated/') ?? false;
+    final out = roots.values.toList()
+      ..sort(
+        (a, b) => internal(a) != internal(b)
+            ? (internal(a) ? -1 : 1)
+            : a.path.compareTo(b.path),
+      );
     if (out.length == 1) _open.add(out.single.path);
     return out;
   }
@@ -106,6 +112,12 @@ class _FolderTreeState extends State<FolderTree> {
   });
 
   Iterable<Widget> _rows(_Folder folder, List<_Folder> parents) sync* {
+    final l10n = context.l10n;
+    final name = switch (folder.volume) {
+      null => folder.name,
+      final id when id.startsWith('emulated/') => l10n.internalStorage,
+      final id => l10n.sdCard(id),
+    };
     final included = folder.included(widget.settings);
     final open = _open.contains(folder.path);
     final leaf = folder.children.isEmpty;
@@ -140,12 +152,12 @@ class _FolderTreeState extends State<FolderTree> {
           Checkbox(
             tristate: true,
             value: included,
-            semanticLabel: folder.name,
+            semanticLabel: name,
             onChanged: (_) => toggle(),
           ),
         ],
       ),
-      title: Text(folder.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: Text('${folder.songs}'),
       onTap: leaf ? toggle : () => _toggleOpen(folder),
     );

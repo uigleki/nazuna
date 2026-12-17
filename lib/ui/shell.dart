@@ -7,30 +7,76 @@ import '../data/settings.dart';
 import 'app_scope.dart';
 import 'frozen.dart';
 import 'home.dart';
+import 'l10n.dart';
 import 'player_sheet.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
 import 'theme.dart';
 
-class NazunaApp extends StatelessWidget {
+class NazunaApp extends StatefulWidget {
   const NazunaApp({super.key, required this.app});
 
   final App app;
 
   @override
+  State<NazunaApp> createState() => _NazunaAppState();
+}
+
+class _NazunaAppState extends State<NazunaApp> {
+  late final _home = Shell(app: widget.app);
+  late var _looks = _currentLooks;
+
+  App get _app => widget.app;
+
+  (String?, ThemeChoice) get _currentLooks =>
+      (_app.settings.language, _app.settings.theme);
+
+  @override
+  void initState() {
+    super.initState();
+    _app.settings.addListener(_onSettings);
+  }
+
+  @override
+  void dispose() {
+    _app.settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  /// Settings change with every step of the volume, which must not rebuild
+  /// the themes.
+  void _onSettings() {
+    if (_currentLooks != _looks) setState(() => _looks = _currentLooks);
+  }
+
+  @override
   Widget build(BuildContext context) => AppScope(
-    app: app,
+    app: _app,
     child: ListenableBuilder(
-      listenable: app.artwork,
+      listenable: _app.artwork,
       builder: (context, _) {
-        final seed = app.artwork.current?.seed;
+        final seed = _app.artwork.current?.seed;
+        final (language, theme) = _looks;
         return MaterialApp(
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,
+          locale: language == null ? null : localeFromTag(language),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          localeListResolutionCallback: (preferred, _) =>
+              resolveLocale(preferred),
           theme: appTheme(seed, Brightness.light),
           darkTheme: appTheme(seed, Brightness.dark),
+          themeMode: switch (theme) {
+            ThemeChoice.system => ThemeMode.system,
+            ThemeChoice.light => ThemeMode.light,
+            ThemeChoice.dark => ThemeMode.dark,
+          },
           themeAnimationDuration: const Duration(milliseconds: 500),
-          home: Shell(app: app),
+          home: _home,
         );
       },
     ),
@@ -69,7 +115,7 @@ class ShellState extends State<Shell>
     _leaveHidden();
     FocusManager.instance.addListener(_keepFocus);
     _problems = _app.player.problems.listen((title) {
-      if (mounted) showMessage(context, 'Could not play "$title"');
+      if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
   }
 

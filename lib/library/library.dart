@@ -13,11 +13,10 @@ import 'sort.dart';
 
 /// A named set of songs: an artist, an album, or a folder.
 class SongGroup {
-  SongGroup(this.name, this.subtitle, this.songs, {String? sortName})
+  SongGroup(this.name, this.songs, {String? sortName})
     : sortKey = sortKeyOf(sortName ?? name);
 
   final String name;
-  final String subtitle;
   final List<Song> songs;
   final String sortKey;
 
@@ -199,22 +198,18 @@ class Library extends ChangeNotifier {
 
   List<SongGroup> get artists => _artists ??= _group(
     (s) => [for (final a in s.artists) (a, a)],
-    (songs) => _count(songs.length),
     // The tag covers everyone on the song at once.
     sortName: (s) => s.artists.length == 1 ? s.artistSort : null,
   );
 
   List<SongGroup> get albums => _albums ??= _group(
     (s) => s.album.isEmpty ? const [] : [(s.albumKey, s.album)],
-    (songs) => songs.first.albumKey.$2,
     order: _byTrack,
     sortName: (s) => s.albumSort,
   );
 
-  List<SongGroup> get folders => _folders ??= _group(
-    (s) => [(s.folder, p.basename(s.folder))],
-    (songs) => '${_count(songs.length)} · ${p.dirname(songs.first.folder)}',
-  );
+  List<SongGroup> get folders =>
+      _folders ??= _group((s) => [(s.folder, p.basename(s.folder))]);
 
   SongGroup? artist(String name) =>
       artists.where((g) => g.name == name).firstOrNull;
@@ -225,11 +220,8 @@ class Library extends ChangeNotifier {
   List<Song> genre(String name) =>
       _songs.where((s) => s.genres.contains(name)).toList();
 
-  static String _count(int n) => n == 1 ? '1 song' : '$n songs';
-
   List<SongGroup> _group<K>(
-    Iterable<(K, String)> Function(Song) keys,
-    String Function(List<Song>) subtitle, {
+    Iterable<(K, String)> Function(Song) keys, {
     int Function(Song, Song)? order,
     String? Function(Song)? sortName,
   }) {
@@ -245,7 +237,6 @@ class Library extends ChangeNotifier {
       for (final MapEntry(:key, value: songs) in groups.entries)
         SongGroup(
           names[key]!,
-          subtitle(songs),
           order == null ? songs : (songs..sort(order)),
           sortName: sortName == null
               ? null

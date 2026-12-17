@@ -5,6 +5,7 @@ import '../library/library.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'l10n.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
 import 'song_list.dart';
@@ -51,7 +52,7 @@ class GroupPage extends StatelessWidget {
   final String _kind;
   final Object? _key;
 
-  _Content? _content(App app) {
+  _Content? _content(App app, AppLocalizations l10n) {
     final library = app.library;
     _Content? group(SongGroup? g, {bool round = false}) => g == null
         ? null
@@ -81,7 +82,7 @@ class GroupPage extends StatelessWidget {
       case ('Playlist', null):
         final found = resolveAll(library, app.collections.favorites);
         return _Content(
-          title: 'Favorites',
+          title: l10n.favorites,
           songs: [for (final (_, song) in found) song],
           icon: Icons.favorite_rounded,
         );
@@ -98,14 +99,14 @@ class GroupPage extends StatelessWidget {
       body: ListenableBuilder(
         listenable: Listenable.merge([app.library, app.collections]),
         builder: (context, _) {
-          final content = _content(app);
+          final content = _content(app, context.l10n);
           if (content == null) {
             return Stack(
               children: [
-                const EmptyState(
+                EmptyState(
                   icon: Icons.search_off_rounded,
-                  title: 'No longer here',
-                  text: 'Its files were moved, changed, or removed.',
+                  title: context.l10n.noLongerHere,
+                  text: context.l10n.noLongerHereText,
                 ),
                 SafeArea(
                   child: BackButton(onPressed: Navigator.of(context).pop),
@@ -124,7 +125,7 @@ class GroupPage extends StatelessWidget {
     final songs = content.songs;
     final refs = content.refs;
     final total = songs.fold(Duration.zero, (sum, s) => sum + s.duration);
-    final count = songs.length == 1 ? '1 song' : '${songs.length} songs';
+    final l10n = context.l10n;
     final desktop = isDesktop(context);
     final size = desktop ? 176.0 : 120.0;
     final colors = Theme.of(context).colorScheme;
@@ -177,7 +178,7 @@ class GroupPage extends StatelessWidget {
                 Text(
                   [
                     if (_kind == 'Album') songs.first.albumKey.$2,
-                    count,
+                    l10n.songCount(songs.length),
                     if (songs.isNotEmpty) formatDuration(total),
                   ].join(' · '),
                   locale: locale,
@@ -202,27 +203,27 @@ class GroupPage extends StatelessWidget {
                 ? null
                 : () => app.player.playSongs(songs, shuffle: false),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Play'),
+            label: Text(l10n.play),
           ),
           FilledButton.tonalIcon(
             onPressed: songs.isEmpty
                 ? null
                 : () => app.player.shuffleSongs(songs),
             icon: const Icon(Icons.shuffle_rounded),
-            label: const Text('Shuffle'),
+            label: Text(l10n.shuffle),
           ),
           IconButton(
-            tooltip: 'Add to queue',
+            tooltip: l10n.addToQueue,
             onPressed: songs.isEmpty
                 ? null
                 : () {
                     app.player.addToQueue(songs);
-                    showMessage(context, 'Added $count to the queue');
+                    showMessage(context, l10n.addedSongsToQueue(songs.length));
                   },
             icon: const Icon(Icons.queue_music_rounded),
           ),
           IconButton(
-            tooltip: 'Add to playlist',
+            tooltip: l10n.addToPlaylist,
             onPressed: songs.isEmpty
                 ? null
                 : () => showAddToPlaylist(context, songs),
@@ -257,10 +258,8 @@ class GroupPage extends StatelessWidget {
               hasScrollBody: false,
               child: EmptyState(
                 icon: content.icon ?? Icons.queue_music_rounded,
-                title: 'Nothing here yet',
-                text: _key == null
-                    ? 'Tap the heart on a song to keep it here.'
-                    : 'Add songs from their menu.',
+                title: l10n.nothingHereYet,
+                text: _key == null ? l10n.favoritesEmpty : l10n.playlistEmpty,
               ),
             )
           else if (id is int && refs != null)
@@ -312,23 +311,23 @@ class _PlaylistSliver extends StatelessWidget {
             extra: [
               MenuAction(
                 Icons.remove_circle_outline_rounded,
-                'Remove from playlist',
+                context.l10n.removeFromPlaylist,
                 () => showUndo(
                   context,
-                  'Removed from playlist',
+                  context.l10n.removedFromPlaylist,
                   app.collections.removeFromPlaylist(id, refs[i]),
                 ),
               ),
             ],
             trailing: ReorderableDragStartListener(
               index: i,
-              child: const MouseRegion(
+              child: MouseRegion(
                 cursor: SystemMouseCursors.grab,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(4, 12, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
                   child: Icon(
                     Icons.drag_handle_rounded,
-                    semanticLabel: 'Reorder',
+                    semanticLabel: context.l10n.reorder,
                   ),
                 ),
               ),
@@ -349,8 +348,9 @@ class PlaylistMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final collections = context.app.collections;
+    final l10n = context.l10n;
     return PopupMenuButton<VoidCallback>(
-      tooltip: 'Playlist options',
+      tooltip: l10n.playlistOptions,
       useRootNavigator: true,
       icon: const Icon(Icons.more_vert_rounded),
       onSelected: (run) => run(),
@@ -360,24 +360,26 @@ class PlaylistMenu extends StatelessWidget {
             final name = collections.playlist(id)!.name;
             final next = await askName(
               context,
-              title: 'Rename playlist',
+              title: l10n.renamePlaylist,
               initial: name,
             );
             if (next == null || next == name) return;
             final undo = collections.renamePlaylist(id, next);
-            if (context.mounted) showUndo(context, 'Renamed to $next', undo);
+            if (context.mounted) {
+              showUndo(context, l10n.renamedTo(next), undo);
+            }
           },
-          child: const Text('Rename'),
+          child: Text(l10n.rename),
         ),
         PopupMenuItem(
           value: () {
             final name = collections.playlist(id)!.name;
             final messenger = context;
             final undo = collections.deletePlaylist(id);
-            showUndo(messenger, 'Deleted "$name"', undo);
+            showUndo(messenger, l10n.deletedPlaylist(name), undo);
             onDeleted?.call();
           },
-          child: const Text('Delete'),
+          child: Text(l10n.delete),
         ),
       ],
     );

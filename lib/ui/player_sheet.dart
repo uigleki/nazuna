@@ -10,6 +10,7 @@ import '../playback/queue.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'frozen.dart';
+import 'l10n.dart';
 import 'lyrics_view.dart';
 import 'motion.dart';
 import 'queue_view.dart';
@@ -319,7 +320,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     );
     final panel = _buildPanel();
     final top = IconButton(
-      tooltip: 'Close player',
+      tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
       icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
       color: onPlayerDim,
@@ -396,7 +397,7 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onHorizontalDragEnd: _onSwipeEnd,
                       child: Semantics(
                         image: true,
-                        label: 'Cover',
+                        label: context.l10n.cover,
                         child: const SizedBox.expand(),
                       ),
                     ),
@@ -738,7 +739,7 @@ class _PlayButtonState extends State<PlayButton>
       ),
     );
     return Tooltip(
-      message: playing ? 'Pause' : 'Play',
+      message: playing ? context.l10n.pause : context.l10n.play,
       child: AnimatedBuilder(
         animation: _shape,
         child: SizedBox.square(
@@ -800,7 +801,8 @@ class _PlayerIcon extends StatelessWidget {
 }
 
 List<Widget> _transport(
-  PlayerController player, {
+  PlayerController player,
+  AppLocalizations l10n, {
   required double play,
   required double skip,
 }) {
@@ -808,20 +810,20 @@ List<Widget> _transport(
   return [
     _PlayerIcon(
       Icons.shuffle_rounded,
-      label: queue.shuffle ? 'Shuffle is on' : 'Shuffle is off',
+      label: queue.shuffle ? l10n.shuffleOn : l10n.shuffleOff,
       on: queue.shuffle,
       onPressed: () => player.shuffle = !queue.shuffle,
     ),
     _PlayerIcon(
       Icons.skip_previous_rounded,
-      label: 'Previous',
+      label: l10n.previous,
       size: skip,
       onPressed: player.song == null ? null : player.previous,
     ),
     PlayButton(player: player, size: play),
     _PlayerIcon(
       Icons.skip_next_rounded,
-      label: 'Next',
+      label: l10n.next,
       size: skip,
       onPressed: queue.following == null ? null : player.next,
     ),
@@ -830,9 +832,9 @@ List<Widget> _transport(
           ? Icons.repeat_one_rounded
           : Icons.repeat_rounded,
       label: switch (queue.repeat) {
-        RepeatMode.off => 'Repeat is off',
-        RepeatMode.all => 'Repeating all',
-        RepeatMode.one => 'Repeating this song',
+        RepeatMode.off => l10n.repeatOff,
+        RepeatMode.all => l10n.repeatAll,
+        RepeatMode.one => l10n.repeatOne,
       },
       on: queue.repeat != RepeatMode.off,
       onPressed: player.cycleRepeat,
@@ -854,7 +856,9 @@ class FavoriteButton extends StatelessWidget {
         final song = this.song;
         final on = song != null && collections.isFavorite(song);
         return IconButton(
-          tooltip: on ? 'Remove from favorites' : 'Add to favorites',
+          tooltip: on
+              ? context.l10n.removeFromFavorites
+              : context.l10n.addToFavorites,
           onPressed: song == null
               ? null
               : () => collections.toggleFavorite(song),
@@ -891,11 +895,11 @@ class _PhoneMini extends StatelessWidget {
           children: [
             Expanded(
               child: song == null
-                  ? const Text('Nothing playing')
+                  ? Text(context.l10n.nothingPlaying)
                   : SongText(song, artistStyle: _dim),
             ),
             IconButton(
-              tooltip: player.playing ? 'Pause' : 'Play',
+              tooltip: player.playing ? context.l10n.pause : context.l10n.play,
               color: onPlayer,
               iconSize: 30,
               onPressed: player.toggle,
@@ -905,7 +909,7 @@ class _PhoneMini extends StatelessWidget {
             ),
             _PlayerIcon(
               Icons.skip_next_rounded,
-              label: 'Next',
+              label: context.l10n.next,
               size: 28,
               onPressed: player.queue.following == null ? null : player.next,
             ),
@@ -949,7 +953,7 @@ class _DesktopMini extends StatelessWidget {
                   children: [
                     Flexible(
                       child: song == null
-                          ? const Text('Nothing playing')
+                          ? Text(context.l10n.nothingPlaying)
                           : SongText(song, artistStyle: _dim),
                     ),
                     if (song != null) FavoriteButton(song: song),
@@ -966,7 +970,12 @@ class _DesktopMini extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         spacing: 6,
-                        children: _transport(player, play: 38, skip: 26),
+                        children: _transport(
+                          player,
+                          context.l10n,
+                          play: 38,
+                          skip: 26,
+                        ),
                       ),
                     ),
                     SizedBox(
@@ -988,13 +997,13 @@ class _DesktopMini extends StatelessWidget {
                   children: [
                     _PlayerIcon(
                       Icons.lyrics_outlined,
-                      label: 'Lyrics',
+                      label: context.l10n.lyrics,
                       size: 22,
                       onPressed: onLyrics,
                     ),
                     _PlayerIcon(
                       Icons.queue_music_rounded,
-                      label: 'Queue',
+                      label: context.l10n.queue,
                       onPressed: onQueue,
                     ),
                     if (box.maxWidth > 900) VolumeControl(player: player),
@@ -1034,7 +1043,7 @@ class _VolumeControlState extends State<VolumeControl> {
                 : volume < 0.5
                 ? Icons.volume_down_rounded
                 : Icons.volume_up_rounded,
-            label: volume == 0 ? 'Unmute' : 'Mute',
+            label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
             size: 22,
             onPressed: widget.player.toggleMute,
           ),
@@ -1053,7 +1062,7 @@ class _VolumeControlState extends State<VolumeControl> {
                 value: volume,
                 onChanged: widget.player.setVolume,
                 semanticFormatterCallback: (v) =>
-                    'Volume ${(v * 100).round()}%',
+                    context.l10n.volumePercent((v * 100).round()),
               ),
             ),
           ),
@@ -1138,8 +1147,13 @@ class _FullControls extends StatelessWidget {
               builder: (context, box) => Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: box.maxWidth < 290
-                    ? _transport(player, play: 58, skip: 30)
-                    : _transport(player, play: desktop ? 64 : 74, skip: 38),
+                    ? _transport(player, context.l10n, play: 58, skip: 30)
+                    : _transport(
+                        player,
+                        context.l10n,
+                        play: desktop ? 64 : 74,
+                        skip: 38,
+                      ),
               ),
             ),
           ),
@@ -1151,7 +1165,9 @@ class _FullControls extends StatelessWidget {
             children: [
               _PlayerIcon(
                 Icons.lyrics_outlined,
-                label: lyrics.lyrics == null ? 'No lyrics' : 'Lyrics',
+                label: lyrics.lyrics == null
+                    ? context.l10n.noLyrics
+                    : context.l10n.lyrics,
                 on: panel == PlayerPanel.lyrics,
                 onPressed: lyrics.lyrics == null
                     ? null
@@ -1159,13 +1175,13 @@ class _FullControls extends StatelessWidget {
               ),
               _PlayerIcon(
                 Icons.queue_music_rounded,
-                label: 'Queue',
+                label: context.l10n.queue,
                 on: panel == PlayerPanel.queue,
                 onPressed: () => onPanel(PlayerPanel.queue),
               ),
               _PlayerIcon(
                 asleep ? Icons.bedtime_rounded : Icons.bedtime_outlined,
-                label: 'Sleep timer',
+                label: context.l10n.sleepTimer,
                 on: asleep,
                 onPressed: () => showSleepTimer(context, player),
               ),

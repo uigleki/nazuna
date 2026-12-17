@@ -3,25 +3,11 @@ import 'package:path/path.dart' as p;
 
 import 'store.dart';
 
-enum Section {
-  songs('Songs'),
-  artists('Artists'),
-  albums('Albums'),
-  folders('Folders'),
-  playlists('Playlists');
+enum Section { songs, artists, albums, folders, playlists }
 
-  const Section(this.label);
-  final String label;
-}
+enum SongSort { title, artist, added }
 
-enum SongSort {
-  title('Title'),
-  artist('Artist'),
-  added('Recently added');
-
-  const SongSort(this.label);
-  final String label;
-}
+enum ThemeChoice { system, light, dark }
 
 class Settings extends ChangeNotifier {
   Settings(this._file);
@@ -36,6 +22,8 @@ class Settings extends ChangeNotifier {
   SongSort _sort = SongSort.title;
   double _volume = 1;
   String? _lyricsTree;
+  String? _language;
+  ThemeChoice _theme = ThemeChoice.system;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -52,6 +40,10 @@ class Settings extends ChangeNotifier {
 
   /// The folder Android lets the app read `.lrc` files from.
   String? get lyricsTree => _lyricsTree;
+
+  /// A language tag, or null to follow the system.
+  String? get language => _language;
+  ThemeChoice get theme => _theme;
 
   Future<void> load() async {
     final json = await _file.read();
@@ -75,6 +67,9 @@ class Settings extends ChangeNotifier {
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
     _lyricsTree = json['lyricsTree'] as String?;
+    _language = json['language'] as String?;
+    _theme =
+        ThemeChoice.values.asNameMap()[json['theme']] ?? ThemeChoice.system;
     notifyListeners();
   }
 
@@ -96,6 +91,8 @@ class Settings extends ChangeNotifier {
       'sort': _sort.name,
       'volume': _volume,
       'lyricsTree': _lyricsTree,
+      'language': _language,
+      'theme': _theme.name,
     });
   }
 
@@ -155,6 +152,17 @@ class Settings extends ChangeNotifier {
 
   set lyricsTree(String? value) {
     _lyricsTree = value;
+    _changed();
+  }
+
+  set language(String? value) {
+    if (value == _language) return;
+    _language = value;
+    _changed();
+  }
+
+  set theme(ThemeChoice value) {
+    _theme = value;
     _changed();
   }
 }

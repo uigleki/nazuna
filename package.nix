@@ -28,6 +28,7 @@ flutter.buildFlutterApplication {
       # keep-sorted start
       ./analysis_options.yaml
       ./assets/icon.svg
+      ./l10n.yaml
       ./lib
       ./linux
       ./pubspec.lock

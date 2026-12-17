@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
 import '../playback/player.dart';
+import 'l10n.dart';
 import 'motion.dart';
 import 'theme.dart';
 
@@ -104,10 +105,10 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final bar = Semantics(
       slider: true,
-      label: 'Position',
+      label: context.l10n.position,
       value: formatDuration(_player.duration * _progress),
-      increasedValue: 'Forward 10 seconds',
-      decreasedValue: 'Back 10 seconds',
+      increasedValue: context.l10n.forward10,
+      decreasedValue: context.l10n.back10,
       onIncrease: () => _nudge(10),
       onDecrease: () => _nudge(-10),
       child: LayoutBuilder(

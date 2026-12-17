@@ -6,6 +6,7 @@ import '../library/library.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'l10n.dart';
 import 'pages.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
@@ -52,7 +53,7 @@ void showUndo(BuildContext context, String text, VoidCallback undo) =>
     showMessage(
       context,
       text,
-      action: SnackBarAction(label: 'Undo', onPressed: undo),
+      action: SnackBarAction(label: context.l10n.undo, onPressed: undo),
     );
 
 /// A bottom sheet on phones and a dialog on the desktop.
@@ -107,15 +108,15 @@ Future<String?> askName(
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: InputDecoration(labelText: context.l10n.name),
           onSubmitted: (_) => done(),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
-          FilledButton(onPressed: done, child: const Text('Save')),
+          FilledButton(onPressed: done, child: Text(context.l10n.save)),
         ],
       );
     },
@@ -187,26 +188,27 @@ List<MenuAction> songActions(
   final app = context.app;
   final open = PageOpener.of(context);
   final favorite = app.collections.isFavorite(song);
+  final l10n = context.l10n;
   return [
-    MenuAction(Icons.playlist_play_rounded, 'Play next', () {
+    MenuAction(Icons.playlist_play_rounded, l10n.playNext, () {
       app.player.playNext([song]);
-      showMessage(context, 'Plays next');
+      showMessage(context, l10n.playsNext);
     }),
-    MenuAction(Icons.queue_music_rounded, 'Add to queue', () {
+    MenuAction(Icons.queue_music_rounded, l10n.addToQueue, () {
       app.player.addToQueue([song]);
-      showMessage(context, 'Added to the queue');
+      showMessage(context, l10n.addedToQueue);
     }),
     MenuAction(
       Icons.playlist_add_rounded,
-      'Add to playlist…',
+      l10n.addToPlaylistMenu,
       () => showAddToPlaylist(context, [song]),
     ),
     MenuAction(
       favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-      favorite ? 'Remove from favorites' : 'Add to favorites',
+      favorite ? l10n.removeFromFavorites : l10n.addToFavorites,
       () {
         final undo = app.collections.toggleFavorite(song);
-        if (favorite) showUndo(context, 'Removed from favorites', undo);
+        if (favorite) showUndo(context, l10n.removedFromFavorites, undo);
       },
     ),
     ...extra,
@@ -224,7 +226,7 @@ List<MenuAction> songActions(
       ),
     MenuAction(
       Icons.info_outline_rounded,
-      'Song info',
+      l10n.songInfo,
       () => showSongInfo(context, song),
     ),
   ];
@@ -376,7 +378,7 @@ class SongMenuButton extends StatelessWidget {
     if (resting) {
       return Semantics(
         button: true,
-        label: 'More',
+        label: context.l10n.more,
         onTap: open,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -394,7 +396,7 @@ class SongMenuButton extends StatelessWidget {
       );
     }
     return IconButton(
-      tooltip: 'More',
+      tooltip: context.l10n.more,
       color: tint,
       icon: icon,
       onPressed: open,
@@ -411,13 +413,13 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
       children: [
         ListTile(
           title: Text(
-            'Add to playlist',
+            context.l10n.addToPlaylist,
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
         ListTile(
           leading: const Icon(Icons.add_rounded),
-          title: const Text('New playlist'),
+          title: Text(context.l10n.newPlaylist),
           onTap: () => Navigator.pop(context, 'new'),
         ),
         for (final playlist in collections.playlists)
@@ -433,19 +435,20 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
   if (chosen == null || !context.mounted) return;
   if (chosen is Playlist) {
     final undo = collections.addToPlaylist(chosen.id, songs);
-    showUndo(context, 'Added to ${chosen.name}', undo);
+    showUndo(context, context.l10n.addedTo(chosen.name), undo);
     return;
   }
-  final name = await askName(context, title: 'New playlist');
+  final name = await askName(context, title: context.l10n.newPlaylist);
   if (name == null) return;
   collections.createPlaylist(name, songs);
-  if (context.mounted) showMessage(context, 'Added to $name');
+  if (context.mounted) showMessage(context, context.l10n.addedTo(name));
 }
 
 Future<void> showSongInfo(BuildContext context, Song song) {
   final open = PageOpener.of(context);
   return showPanel(context, (context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -473,11 +476,11 @@ Future<void> showSongInfo(BuildContext context, Song song) {
           children: [
             Text(song.title, style: theme.textTheme.titleLarge),
             const SizedBox(height: 12),
-            if (song.artist.isNotEmpty) row('Artist', song.artist),
-            if (song.album.isNotEmpty) row('Album', song.album),
-            if (song.date.isNotEmpty) row('Date', song.date),
-            row('Length', formatDuration(song.duration)),
-            row('File', song.path),
+            if (song.artist.isNotEmpty) row(l10n.infoArtist, song.artist),
+            if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
+            if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
+            row(l10n.infoLength, formatDuration(song.duration)),
+            row(l10n.infoFile, song.path),
             if (song.genres.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

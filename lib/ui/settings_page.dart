@@ -1,26 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/settings.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'folder_tree.dart';
+import 'l10n.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 
-const shortcutHelp = [
-  ('Space', 'Play or pause'),
-  ('← →', 'Seek 5 seconds'),
-  ('Ctrl ← →', 'Previous or next song'),
-  ('Ctrl ↑ ↓', 'Volume'),
-  ('M', 'Mute'),
-  ('S', 'Shuffle'),
-  ('R', 'Repeat'),
-  ('F', 'Favorite the current song'),
-  ('P', 'Open or close the player'),
-  ('L', 'Lyrics'),
-  ('Q', 'Queue'),
-  ('Ctrl F', 'Search'),
-  ('Ctrl 1 – 5', 'Go to a section'),
-  ('Esc', 'Back'),
+List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
+  ('Space', l10n.shortcutPlayPause),
+  ('← →', l10n.shortcutSeek),
+  ('Ctrl ← →', l10n.shortcutPreviousNext),
+  ('Ctrl ↑ ↓', l10n.shortcutVolume),
+  ('M', l10n.shortcutMute),
+  ('S', l10n.shortcutShuffle),
+  ('R', l10n.shortcutRepeat),
+  ('F', l10n.shortcutFavorite),
+  ('P', l10n.shortcutPlayer),
+  ('L', l10n.shortcutLyrics),
+  ('Q', l10n.shortcutQueue),
+  ('Ctrl F', l10n.shortcutSearch),
+  ('Ctrl 1 – 5', l10n.shortcutSection),
+  ('Esc', l10n.shortcutBack),
 ];
 
 class SettingsPage extends StatelessWidget {
@@ -32,6 +34,7 @@ class SettingsPage extends StatelessWidget {
     final settings = app.settings;
     final platform = app.platform;
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       child: Text(
@@ -41,7 +44,7 @@ class SettingsPage extends StatelessWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(l10n.settings),
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
       ),
@@ -54,7 +57,31 @@ class SettingsPage extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.only(bottom: bottomInset(context)),
               children: [
-                heading('Sections'),
+                heading(l10n.general),
+                _Choice(
+                  title: l10n.language,
+                  icon: Icons.language_rounded,
+                  value: settings.language == null
+                      ? null
+                      : languageOf(settings.language!),
+                  choices: {null: l10n.followSystem, ...languages},
+                  locales: {
+                    for (final tag in languages.keys) tag: localeFromTag(tag),
+                  },
+                  onChanged: (tag) => settings.language = tag,
+                ),
+                _Choice(
+                  title: l10n.theme,
+                  icon: Icons.brightness_6_rounded,
+                  value: settings.theme,
+                  choices: {
+                    ThemeChoice.system: l10n.followSystem,
+                    ThemeChoice.light: l10n.themeLight,
+                    ThemeChoice.dark: l10n.themeDark,
+                  },
+                  onChanged: (theme) => settings.theme = theme,
+                ),
+                heading(l10n.sections),
                 ReorderableListView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -67,22 +94,22 @@ class SettingsPage extends StatelessWidget {
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 24,
                         ),
-                        title: Text(section.label),
+                        title: Text(section.label(l10n)),
                         leading: Checkbox(
                           value: !settings.hidden.contains(section),
                           onChanged: (v) => settings.setHidden(section, !v!),
                         ),
                         trailing: ReorderableDragStartListener(
                           index: i,
-                          child: const Icon(
+                          child: Icon(
                             Icons.drag_handle_rounded,
-                            semanticLabel: 'Reorder',
+                            semanticLabel: l10n.reorder,
                           ),
                         ),
                       ),
                   ],
                 ),
-                heading('Library'),
+                heading(l10n.library),
                 if (platform is LinuxPlatform) ...[
                   for (final folder in platform.folders)
                     ListTile(
@@ -92,7 +119,7 @@ class SettingsPage extends StatelessWidget {
                       leading: const Icon(Icons.folder_rounded),
                       title: Text(folder),
                       trailing: IconButton(
-                        tooltip: 'Remove',
+                        tooltip: l10n.remove,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () {
                           final before = settings.folders;
@@ -102,7 +129,7 @@ class SettingsPage extends StatelessWidget {
                           ];
                           settings.setFolders(rest.isEmpty ? null : rest);
                           app.library.rescanSoon();
-                          showUndo(context, 'Removed $folder', () {
+                          showUndo(context, l10n.removedFolder(folder), () {
                             settings.setFolders(before);
                             app.library.rescanSoon();
                           });
@@ -112,7 +139,7 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                     leading: const Icon(Icons.add_rounded),
-                    title: const Text('Add a folder'),
+                    title: Text(l10n.addFolder),
                     onTap: () async {
                       final folder = await platform.pickFolder();
                       if (folder == null || platform.folders.contains(folder)) {
@@ -132,12 +159,11 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                     leading: const Icon(Icons.lyrics_outlined),
-                    title: const Text('Lyrics files'),
+                    title: Text(l10n.lyricsFiles),
                     subtitle: Text(
                       settings.lyricsTree == null
-                          ? 'Choose your music folder to show the .lrc files '
-                                'in it. Embedded lyrics need nothing.'
-                          : 'Reading .lrc files from the folder you chose',
+                          ? l10n.lyricsFilesHint
+                          : l10n.lyricsFilesChosen,
                     ),
                     onTap: () async {
                       final tree = await platform.pickLyricsFolder();
@@ -146,18 +172,16 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ],
                 if (platform is LinuxPlatform) ...[
-                  heading('Window'),
+                  heading(l10n.window),
                   SwitchListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                    title: const Text('Quit when the window closes'),
-                    subtitle: const Text(
-                      'Otherwise music keeps playing without a window',
-                    ),
+                    title: Text(l10n.quitOnClose),
+                    subtitle: Text(l10n.quitOnCloseHint),
                     value: settings.quitOnClose,
                     onChanged: (v) => settings.quitOnClose = v,
                   ),
-                  heading('Keyboard'),
-                  for (final (keys, action) in shortcutHelp)
+                  heading(l10n.keyboard),
+                  for (final (keys, action) in shortcutHelp(l10n))
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -174,7 +198,7 @@ class SettingsPage extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Text(action),
+                          Expanded(child: Text(action)),
                         ],
                       ),
                     ),
@@ -186,4 +210,59 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A setting with a few values, which shows the one it has.
+class _Choice<T> extends StatelessWidget {
+  const _Choice({
+    required this.title,
+    required this.icon,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+    this.locales = const {},
+  });
+
+  final String title;
+  final IconData icon;
+  final T value;
+  final Map<T, String> choices;
+  final ValueChanged<T> onChanged;
+
+  /// The languages labels are written in, where they differ from the app's.
+  final Map<T, Locale> locales;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(choices[value]!, locale: locales[value]),
+    onTap: () => showPanel<void>(
+      context,
+      (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            title: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          for (final MapEntry(key: choice, value: label) in choices.entries)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: Text(label, locale: locales[choice]),
+              selected: choice == value,
+              trailing: choice == value
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () {
+                Navigator.pop(context);
+                onChanged(choice);
+              },
+            ),
+          const SizedBox(height: 12),
+        ],
+      ),
+    ),
+  );
 }
