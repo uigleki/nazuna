@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/settings.dart';
 import '../library/lyrics.dart';
 import '../library/song.dart';
 import '../library/tags.dart';
@@ -17,13 +18,17 @@ import 'theme.dart';
 
 /// Loads the lyrics of whatever is playing.
 class LyricsController extends ChangeNotifier {
-  LyricsController(this._player, this._platform) {
+  LyricsController(this._player, this._platform, this._settings)
+    : _tree = _settings.lyricsTree {
     _player.addListener(_update);
+    _settings.addListener(_onSettings);
     _update();
   }
 
   final PlayerController _player;
   final AppPlatform _platform;
+  final Settings _settings;
+  String? _tree;
   Song? _song;
   Lyrics? _lyrics;
 
@@ -40,8 +45,9 @@ class LyricsController extends ChangeNotifier {
     if (song != null) unawaited(_load(song));
   }
 
-  /// Reads them again, after the lyrics folder was chosen.
-  void reload() {
+  void _onSettings() {
+    if (_tree == _settings.lyricsTree) return;
+    _tree = _settings.lyricsTree;
     _song = null;
     _update();
   }
@@ -71,6 +77,7 @@ class LyricsController extends ChangeNotifier {
   @override
   void dispose() {
     _player.removeListener(_update);
+    _settings.removeListener(_onSettings);
     super.dispose();
   }
 }
