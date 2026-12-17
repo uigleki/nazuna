@@ -28,8 +28,8 @@ class _NazunaAppState extends State<NazunaApp> {
 
   App get _app => widget.app;
 
-  (String?, ThemeChoice) get _currentLooks =>
-      (_app.settings.language, _app.settings.theme);
+  (String?, ThemeChoice, bool) get _currentLooks =>
+      (_app.settings.language, _app.settings.theme, _app.settings.coverColors);
 
   @override
   void initState() {
@@ -55,8 +55,8 @@ class _NazunaAppState extends State<NazunaApp> {
     child: ListenableBuilder(
       listenable: _app.artwork,
       builder: (context, _) {
-        final seed = _app.artwork.current?.seed;
-        final (language, theme) = _looks;
+        final (language, theme, coverColors) = _looks;
+        final seed = coverColors ? _app.artwork.current?.seed : null;
         return MaterialApp(
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,

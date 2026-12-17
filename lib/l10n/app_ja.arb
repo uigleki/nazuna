@@ -136,7 +136,7 @@
   "floatingSize": "文字サイズ",
   "floatingColor": "色",
   "floatingPreview": "歌詞はこのように表示されます",
-  "generalSummary": "言語とテーマ",
+  "generalSummary": "言語、テーマ、配色",
   "home": "ホーム",
   "homeSummary": "表示するセクションと並び順",
   "librarySummary": "音楽フォルダ、短いファイル、再スキャン",
@@ -164,5 +164,7 @@
   "hideShort": "短いファイルを隠す",
   "shorterThan": "{count, plural, other{{count} 秒未満}}",
   "rescan": "ライブラリを再スキャン",
-  "scanning": "スキャン中…"
+  "scanning": "スキャン中…",
+  "coverColors": "ジャケットから色を取る",
+  "coverColorsHint": "再生中の曲のジャケットでアプリを色付けする"
 }

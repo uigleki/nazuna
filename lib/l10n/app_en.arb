@@ -241,7 +241,7 @@
   "floatingSize": "Text size",
   "floatingColor": "Color",
   "floatingPreview": "This is how the lyrics look",
-  "generalSummary": "Language and theme",
+  "generalSummary": "Language, theme, and colors",
   "home": "Home",
   "homeSummary": "Which sections show, and in what order",
   "librarySummary": "Music folders, short files, and rescanning",
@@ -290,5 +290,7 @@
     }
   },
   "rescan": "Rescan the library",
-  "scanning": "Scanning…"
+  "scanning": "Scanning…",
+  "coverColors": "Colors from the cover",
+  "coverColorsHint": "Tint the app with the playing song's cover"
 }

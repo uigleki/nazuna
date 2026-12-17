@@ -251,6 +251,13 @@ class _CategoryPage extends StatelessWidget {
         },
         onChanged: (theme) => settings.theme = theme,
       ),
+      SwitchListTile(
+        secondary: const Icon(Icons.palette_outlined),
+        title: Text(l10n.coverColors),
+        subtitle: Text(l10n.coverColorsHint),
+        value: settings.coverColors,
+        onChanged: (v) => settings.coverColors = v,
+      ),
     ];
   }
 

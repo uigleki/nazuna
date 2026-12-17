@@ -136,7 +136,7 @@
   "floatingSize": "文字大小",
   "floatingColor": "顏色",
   "floatingPreview": "歌詞會顯示成這樣",
-  "generalSummary": "語言和主題",
+  "generalSummary": "語言、主題和配色",
   "home": "首頁",
   "homeSummary": "顯示哪些分類，以及它們的順序",
   "librarySummary": "音樂資料夾、過短的檔案和重新掃描",
@@ -164,5 +164,7 @@
   "hideShort": "隱藏過短的檔案",
   "shorterThan": "{count, plural, other{短於 {count} 秒}}",
   "rescan": "重新掃描音樂庫",
-  "scanning": "正在掃描…"
+  "scanning": "正在掃描…",
+  "coverColors": "跟隨封面取色",
+  "coverColorsHint": "用正在播放的歌曲封面為介面著色"
 }

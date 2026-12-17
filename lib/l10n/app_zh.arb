@@ -136,7 +136,7 @@
   "floatingSize": "文字大小",
   "floatingColor": "颜色",
   "floatingPreview": "歌词会显示成这样",
-  "generalSummary": "语言和主题",
+  "generalSummary": "语言、主题和配色",
   "home": "首页",
   "homeSummary": "显示哪些分类，以及它们的顺序",
   "librarySummary": "音乐文件夹、过短的文件和重新扫描",
@@ -164,5 +164,7 @@
   "hideShort": "隐藏过短的文件",
   "shorterThan": "{count, plural, other{短于 {count} 秒}}",
   "rescan": "重新扫描音乐库",
-  "scanning": "正在扫描…"
+  "scanning": "正在扫描…",
+  "coverColors": "跟随封面取色",
+  "coverColorsHint": "用正在播放的歌曲封面为界面着色"
 }
