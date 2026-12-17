@@ -147,6 +147,8 @@ class Library extends ChangeNotifier {
 
   void _watch(List<String> directories) {
     final wanted = directories.toSet();
+    // Files may have arrived between the scan and the watch.
+    if (!_watches.keys.toSet().containsAll(wanted)) _rescan();
     _watches.removeWhere((path, subscription) {
       if (wanted.contains(path)) return false;
       subscription.cancel();
@@ -222,6 +224,7 @@ class Library extends ChangeNotifier {
   @override
   void dispose() {
     _changes?.cancel();
+    _rescan.cancel();
     for (final watch in _watches.values) {
       watch.cancel();
     }

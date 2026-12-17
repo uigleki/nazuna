@@ -80,6 +80,11 @@ class Debouncer {
     });
   }
 
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
   /// Runs a pending action now.
   Future<void> flush() async {
     if (_timer == null) return;
