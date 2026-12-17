@@ -104,7 +104,7 @@ settle() {
 
 inside() {
   ps -o pgid= $$ | tr -d ' ' >"$state/inside"
-  export -p | grep -E " (XDG_RUNTIME_DIR|WAYLAND_DISPLAY|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=" >"$state/env"
+  export -p | grep -E " (XDG_RUNTIME_DIR|PIPEWIRE_RUNTIME_DIR|PULSE_RUNTIME_PATH|WAYLAND_DISPLAY|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=" >"$state/env"
   # Opened both ways, so that no end of file reaches either side.
   dart tool/virtual_mouse.dart <>"$state/mouse" 1<>"$state/mouse-done" 2>>"$state/sway.log" &
   flutter run --debug -d linux --pid-file "$state/flutter.pid" >"$log" 2>&1 </dev/null || true
@@ -120,6 +120,7 @@ stop() {
     while kill -0 -- "-$(<"$state/$group")" 2>/dev/null; do sleep 0.1; done
   done
   [[ -f $state/sink ]] && pactl unload-module "$(<"$state/sink")" || true
+  ! mountpoint -q "$state/run/doc" 2>/dev/null || fusermount3 -u -z "$state/run/doc"
   rm -f "$state"/{pid,inside,sink,env,flutter.pid}
   [[ ${1:-} != --wipe ]] || rm -rf "$state"
 }
