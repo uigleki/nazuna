@@ -23,6 +23,7 @@ void main() {
     File('${music.path}/plain.wav').writeAsBytesSync(_wav());
     library = Library(
       JsonFile('${temp.path}/library.json'),
+      JsonFile('${temp.path}/added.json'),
       FolderSource(music.path),
     );
     settings = Settings(JsonFile('${temp.path}/settings.json'));

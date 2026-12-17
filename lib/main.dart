@@ -24,6 +24,7 @@ Future<void> main() async {
 
   final settingsFile = data('settings.json');
   final collectionsFile = data('collections.json');
+  final addedFile = data('added.json');
   final settings = Settings(settingsFile);
   final collections = Collections(collectionsFile);
   await Future.wait([settings.load(), collections.load()]);
@@ -31,6 +32,7 @@ Future<void> main() async {
   final platform = AppPlatform.current(settings);
   final library = Library(
     JsonFile(p.join(dirs.cache, 'library.json')),
+    addedFile,
     platform,
   );
   library.addListener(() {
@@ -53,6 +55,7 @@ Future<void> main() async {
         await player.flush();
         await settingsFile.settled;
         await collectionsFile.settled;
+        await addedFile.settled;
       };
     player.addListener(() {
       // Without a window, the end of the queue is the end of the program.

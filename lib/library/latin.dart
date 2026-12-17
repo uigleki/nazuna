@@ -24,6 +24,18 @@ final _hiragana = _table('''
 ぁ a ぃ i ぅ u ぇ e ぉ o ゃ ya ゅ yu ょ yo ゎ wa ゕ ka ゖ ke
 ''');
 
+/// The kana that merge with each small one. Any other is only drawn out by it.
+const _joins = {
+  'ぁ': 'ふゔつくぐ',
+  'ぃ': 'ふゔつくぐうてで',
+  'ぅ': 'とど',
+  'ぇ': 'ふゔつくぐうしちじぢい',
+  'ぉ': 'ふゔつくぐう',
+  'ゃ': 'きぎしじちぢにひびぴみりふゔてで',
+  'ゅ': 'きぎしじちぢにひびぴみりふゔてで',
+  'ょ': 'きぎしじちぢにひびぴみりふゔてで',
+};
+
 final _letters = _table('''
 ß ss æ ae œ oe ø o đ d ð d þ th ł l ħ h ı i ŋ ng
 α a β b γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p
@@ -87,7 +99,14 @@ String _syllable(String kana, String small) {
   if (sound == null) return '$kana$small';
   if (small.isEmpty) return sound;
   final ending = _hiragana[small]!;
-  final stem = kana == 'う' ? 'w' : sound.substring(0, sound.length - 1);
+  if (!(_joins[small] ?? '').contains(kana)) return sound + ending;
+  final stem = switch (kana) {
+    'う' => 'w',
+    'い' => 'y',
+    'く' => 'kw',
+    'ぐ' => 'gw',
+    _ => sound.substring(0, sound.length - 1),
+  };
   final palatal = const {'sh', 'ch', 'j'}.contains(stem);
   return stem + (palatal && ending.length > 1 ? ending.substring(1) : ending);
 }

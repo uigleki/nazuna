@@ -26,6 +26,7 @@ void main() {
 
   Library library() => Library(
     JsonFile('${temp.path}/cache/library.json'),
+    JsonFile('${temp.path}/added.json'),
     FolderSource('${temp.path}/music'),
   );
 
@@ -51,6 +52,23 @@ void main() {
       '/music/a/deep/two.mp3',
       '/music/a/one.flac',
     ]);
+  });
+
+  test('a song that comes back keeps the time it was added', () async {
+    copy('song.flac', 'music/one.flac');
+    final first = library();
+    await first.start();
+    final added = first.songs.single.added;
+    File('${temp.path}/music/one.flac').renameSync('${temp.path}/away.flac');
+    await first.scanNow();
+    expect(first.songs, isEmpty);
+    first.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    File('${temp.path}/away.flac').renameSync('${temp.path}/music/two.flac');
+    final second = library();
+    addTearDown(second.dispose);
+    await second.start();
+    expect(second.songs.single.added, added);
   });
 
   test('leaves files unchanged', () {
@@ -284,6 +302,10 @@ void main() {
         ('きょう', 'kyou'),
         ('フェ', 'fe'),
         ('ウィンク', 'winku'),
+        ('イェーイ', 'yei'),
+        ('クァ', 'kwa'),
+        ('だぃすき', 'daisuki'),
+        ('もぅ', 'mou'),
         ('ヴァイオリン', 'vaiorin'),
         ('さよなら', 'sayonara'),
         ('人々', 'renren'),

@@ -37,7 +37,9 @@ class ScanRequest {
 }
 
 /// Scans in another isolate, sending partial results for slow first scans.
-Stream<ScanResult> scan(ScanRequest request) {
+///
+/// [added] holds when songs were first seen, by id.
+Stream<ScanResult> scan(ScanRequest request, Map<String, int> added) {
   final port = ReceivePort();
   late final StreamController<ScanResult> out;
   Isolate? isolate;
@@ -56,6 +58,7 @@ Stream<ScanResult> scan(ScanRequest request) {
       isolate = await Isolate.spawn(_entry, (
         port.sendPort,
         request,
+        added,
       ), onError: port.sendPort);
     },
     onCancel: () {
@@ -66,12 +69,13 @@ Stream<ScanResult> scan(ScanRequest request) {
   return out.stream;
 }
 
-void _entry((SendPort, ScanRequest) message) {
-  final (port, request) = message;
+void _entry((SendPort, ScanRequest, Map<String, int>) message) {
+  final (port, request, added) = message;
   final clock = Stopwatch()..start();
   port.send(
     scanSync(
       request,
+      added: added,
       onProgress: (songs) {
         if (clock.elapsedMilliseconds < 400) return;
         clock.reset();
@@ -83,6 +87,7 @@ void _entry((SendPort, ScanRequest) message) {
 
 ScanResult scanSync(
   ScanRequest request, {
+  Map<String, int> added = const {},
   void Function(List<Song> songs)? onProgress,
 }) {
   final directories = <String>[];
@@ -115,12 +120,13 @@ ScanResult scanSync(
       if (known != null && known.signature == signature) {
         songs.add(known);
       } else {
+        final tags = readTags(path, withPicture: true);
         songs.add(
           Song.fromTags(
-            tags: readTags(path, withPicture: true),
+            tags: tags,
             path: path,
             signature: signature,
-            added: known?.added ?? now,
+            added: known?.added ?? added[tags.audioId] ?? now,
           ),
         );
       }

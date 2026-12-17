@@ -37,7 +37,7 @@ void main() {
       JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
       final settings = Settings(file('settings'));
       final platform = FolderPlatform(settings, music.path);
-      final library = Library(file('library'), platform);
+      final library = Library(file('library'), file('added'), platform);
       await library.start();
       engine = FakeEngine();
       app = App(

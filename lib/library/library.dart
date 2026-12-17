@@ -35,14 +35,18 @@ abstract interface class MusicSource {
 }
 
 class Library extends ChangeNotifier {
-  Library(this._cache, this._source);
+  Library(this._cache, this._addedFile, this._source);
 
   final JsonFile _cache;
+
+  /// Outlives the cache, and keeps songs that are gone for now.
+  final JsonFile _addedFile;
   final MusicSource _source;
 
   List<Song> _songs = const [];
   Map<String, Song> _byPath = const {};
   Map<String, Song> _byId = const {};
+  Map<String, int> _added = {};
   bool _ready = false;
   bool _scanning = false;
   bool _again = false;
@@ -70,6 +74,9 @@ class Library extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (await _addedFile.read() case final Map<String, Object?> json) {
+      _added = json.cast<String, int>();
+    }
     final json = await _cache.read();
     if (json is List && json.isNotEmpty) {
       try {
@@ -95,7 +102,7 @@ class Library extends ChangeNotifier {
     notifyListeners();
     try {
       final request = await _source.request(_byPath);
-      await for (final result in scan(request)) {
+      await for (final result in scan(request, _added)) {
         // A partial rescan would make known songs vanish for a moment.
         if (!result.done && _ready) continue;
         final changed = !_same(result.songs);
@@ -103,6 +110,7 @@ class Library extends ChangeNotifier {
         if (result.done) {
           _ready = true;
           _watch(result.directories);
+          _remember();
           if (changed) {
             unawaited(_cache.write([for (final s in _songs) s.toJson()]));
           }
@@ -124,6 +132,16 @@ class Library extends ChangeNotifier {
       _again = false;
       _rescan();
     }
+  }
+
+  void _remember() {
+    final fresh = {
+      for (final s in _songs)
+        if (!_added.containsKey(s.id)) s.id: s.added,
+    };
+    if (fresh.isEmpty) return;
+    _added = {..._added, ...fresh};
+    unawaited(_addedFile.write(_added));
   }
 
   bool _same(List<Song> songs) =>
