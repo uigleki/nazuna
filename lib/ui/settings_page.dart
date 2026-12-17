@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
 import '../library/loudness.dart';
+import '../playback/equalizer.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'folder_tree.dart';
@@ -413,6 +414,22 @@ class _CategoryPage extends StatelessWidget {
         subtitle: Text(l10n.fadeOnPauseHint),
         value: settings.fades,
         onChanged: (v) => settings.fades = v,
+      ),
+      ListTile(
+        leading: const Icon(Icons.graphic_eq_rounded),
+        title: Text(l10n.equalizer),
+        subtitle: Text(
+          settings.equalizer.on
+              ? _presetName(l10n, settings.equalizer.preset)
+              : l10n.off,
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => PageOpener.of(context)(
+          _Page(
+            title: l10n.equalizer,
+            children: (context) => [_EqualizerView(settings: settings)],
+          ),
+        ),
       ),
       _Heading(l10n.replayGain),
       _Choice(
@@ -854,4 +871,161 @@ class _Choice<T> extends StatelessWidget {
       ),
     ),
   );
+}
+
+String _presetName(AppLocalizations l10n, EqualizerPreset? preset) =>
+    switch (preset) {
+      null => l10n.presetCustom,
+      EqualizerPreset.flat => l10n.presetFlat,
+      EqualizerPreset.bass => l10n.presetBass,
+      EqualizerPreset.treble => l10n.presetTreble,
+      EqualizerPreset.vocal => l10n.presetVocal,
+      EqualizerPreset.rock => l10n.presetRock,
+      EqualizerPreset.pop => l10n.presetPop,
+      EqualizerPreset.electronic => l10n.presetElectronic,
+      EqualizerPreset.jazz => l10n.presetJazz,
+      EqualizerPreset.classical => l10n.presetClassical,
+    };
+
+class _EqualizerView extends StatefulWidget {
+  const _EqualizerView({required this.settings});
+
+  final Settings settings;
+
+  @override
+  State<_EqualizerView> createState() => _EqualizerViewState();
+}
+
+class _EqualizerViewState extends State<_EqualizerView> {
+  /// The gains while a band is dragged, which only the engine hears of.
+  List<double>? _dragging;
+
+  Settings get _settings => widget.settings;
+
+  void _keep(Equalizer equalizer) {
+    _dragging = null;
+    _settings.equalizer = equalizer;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final kept = _settings.equalizer;
+    final gains = _dragging ?? kept.gains;
+    final shown = kept.copyWith(gains: gains);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.graphic_eq_rounded),
+          title: Text(l10n.equalizerOn),
+          subtitle: Text(l10n.equalizerHint),
+          value: kept.on,
+          onChanged: (on) => _keep(kept.copyWith(on: on)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in EqualizerPreset.values)
+                ChoiceChip(
+                  label: Text(_presetName(l10n, preset)),
+                  selected: shown.preset == preset,
+                  onSelected: (_) =>
+                      _keep(Equalizer(on: true, gains: preset.gains)),
+                ),
+              if (shown.preset == null)
+                ChoiceChip(
+                  label: Text(l10n.presetCustom),
+                  selected: true,
+                  onSelected: (_) {},
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: SizedBox(
+            height: 260,
+            child: Row(
+              children: [
+                for (final (i, band) in equalizerBands.indexed)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          _decibels(gains[i]),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Expanded(
+                          child: RotatedBox(
+                            quarterTurns: 3,
+                            child: SliderTheme(
+                              data: SliderThemeData(
+                                tickMarkShape: SliderTickMarkShape.noTickMark,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                              ),
+                              child: Slider(
+                                value: gains[i],
+                                min: -equalizerRange,
+                                max: equalizerRange,
+                                divisions: (equalizerRange * 4).round(),
+                                semanticFormatterCallback: (v) =>
+                                    '$band Hz ${l10n.decibels(_decibels(v))}',
+                                onChanged: (v) {
+                                  final next = [...gains]..[i] = v;
+                                  setState(() => _dragging = next);
+                                  context.app.player.previewEqualizer(
+                                    Equalizer(on: true, gains: next),
+                                  );
+                                },
+                                onChangeEnd: (v) => _keep(
+                                  Equalizer(
+                                    on: true,
+                                    gains: [...gains]..[i] = v,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          band < 1000 ? '$band' : '${band ~/ 1000}k',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: TextButton.icon(
+            onPressed: shown.preset == EqualizerPreset.flat
+                ? null
+                : () => _keep(kept.copyWith(gains: EqualizerPreset.flat.gains)),
+            icon: const Icon(Icons.restart_alt_rounded),
+            label: Text(l10n.reset),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _decibels(double db) =>
+      '${db > 0 ? '+' : ''}${db.toStringAsFixed(db == db.roundToDouble() ? 0 : 1)}';
 }

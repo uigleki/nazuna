@@ -10,6 +10,7 @@ import '../library/library.dart';
 import '../library/loudness.dart';
 import '../library/song.dart';
 import 'engine.dart';
+import 'equalizer.dart';
 import 'queue.dart';
 
 /// Joins the queue, the engine, and the saved session.
@@ -35,6 +36,7 @@ class PlayerController extends ChangeNotifier {
     settings.addListener(_onSettings);
     engine
       ..setVolume(settings.volume)
+      ..setEqualizer(settings.equalizer.applied)
       ..fades = settings.fades;
     if (_output != null) engine.setOutput(_output);
   }
@@ -465,8 +467,14 @@ class PlayerController extends ChangeNotifier {
   /// The outputs to choose from, besides the system's default.
   ValueListenable<List<AudioOutput>> get outputs => _engine.outputs;
 
+  /// Applies [equalizer] without keeping it, while it is being adjusted.
+  void previewEqualizer(Equalizer equalizer) =>
+      _engine.setEqualizer(equalizer.applied);
+
   void _onSettings() {
-    _engine.fades = settings.fades;
+    _engine
+      ..fades = settings.fades
+      ..setEqualizer(settings.equalizer.applied);
     if (settings.output != _output) {
       _output = settings.output;
       _engine.setOutput(_output);

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
+import 'equalizer.dart';
+
 /// One file handed to the engine. [token] identifies the queue entry, so the
 /// same file can appear twice.
 class EngineItem {
@@ -51,6 +53,9 @@ abstract interface class AudioEngine {
 
   Future<void> play();
   Future<void> pause();
+
+  /// [gains] in dB for [equalizerBands], or null for none.
+  Future<void> setEqualizer(List<double>? gains);
 
   /// Whether [play] and [pause] fade the sound in and out.
   set fades(bool on);
@@ -153,9 +158,18 @@ class MpvEngine implements AudioEngine {
 
   Future<void> _applyGain(String path) {
     final gain = _gains[path] ?? 1.0;
+    final equalizer = _equalizer;
     return player.setAudioEffects([
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
+      if (equalizer != null)
+        for (final (i, band) in equalizerBands.indexed)
+          EqualizerEffect(
+            frequency: band.toDouble(),
+            gain: equalizer[i],
+            width: 1,
+            widthType: EqualizerWidthType.o,
+          ),
     ]);
   }
 
@@ -233,6 +247,18 @@ class MpvEngine implements AudioEngine {
     // The kit's own method also forgets the media of a song just opened.
     await player.sendRawCommand(['playlist-clear']);
     if (item != null) await player.add(_media(item));
+  });
+
+  List<double>? _equalizer;
+
+  @override
+  Future<void> setEqualizer(List<double>? gains) => _gainLock(() async {
+    if (listEquals(gains, _equalizer)) return;
+    _equalizer = gains;
+    await _applyGain(await _openPath());
+    // Room for the bands raised the most, so they do not clip.
+    final top = gains?.fold(0.0, (top, g) => g > top ? g : top) ?? 0;
+    await player.setVolumeGain(-top);
   });
 
   @override

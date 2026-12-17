@@ -44,6 +44,9 @@ class FakeEngine implements AudioEngine {
   String? output;
   @override
   bool fades = true;
+  List<double>? equalizer;
+  @override
+  Future<void> setEqualizer(List<double>? gains) async => equalizer = gains;
 
   /// Ends the current song the way the real engine does.
   void finish() {

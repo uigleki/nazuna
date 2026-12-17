@@ -251,7 +251,7 @@
   "musicFolders": "Music folders",
   "musicFoldersHint": "Choose which folders the library includes",
   "playback": "Playback",
-  "playbackSummary": "Even out loudness with ReplayGain",
+  "playbackSummary": "Equalizer, fading, and volume leveling",
   "replayGain": "ReplayGain",
   "replayGainMode": "Volume leveling",
   "off": "Off",
@@ -269,7 +269,7 @@
       }
     }
   },
-  "playbackSummaryDesktop": "Volume leveling and output device",
+  "playbackSummaryDesktop": "Equalizer, volume leveling, and output device",
   "output": "Output",
   "outputDevice": "Output device",
   "outputMissing": "{name} (not connected)",
@@ -370,5 +370,20 @@
   },
   "sortYear": "Year",
   "fadeOnPause": "Fade on pause and play",
-  "fadeOnPauseHint": "Instead of stopping and starting abruptly"
+  "fadeOnPauseHint": "Instead of stopping and starting abruptly",
+  "equalizer": "Equalizer",
+  "equalizerOn": "Use the equalizer",
+  "equalizerHint": "Raised bands lower the volume as a whole, so nothing clips",
+  "preset": "Preset",
+  "presetCustom": "Custom",
+  "presetFlat": "Flat",
+  "presetBass": "Bass boost",
+  "presetTreble": "Treble boost",
+  "presetVocal": "Vocal",
+  "presetRock": "Rock",
+  "presetPop": "Pop",
+  "presetElectronic": "Electronic",
+  "presetJazz": "Jazz",
+  "presetClassical": "Classical",
+  "reset": "Reset"
 }

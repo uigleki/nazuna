@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../library/loudness.dart';
+import '../playback/equalizer.dart';
 import 'store.dart';
 
 enum Section { songs, artists, albums, folders, playlists }
@@ -53,6 +54,7 @@ class Settings extends ChangeNotifier {
   double _floatingSize = 20;
   int _floatingColor = floatingLyricsColors.first;
   ReplayGain _replayGain = const ReplayGain();
+  Equalizer _equalizer = const Equalizer();
   String? _output;
   int _shortest = 0;
   bool _coverColors = true;
@@ -111,6 +113,7 @@ class Settings extends ChangeNotifier {
   int get floatingColor => _floatingColor;
 
   ReplayGain get replayGain => _replayGain;
+  Equalizer get equalizer => _equalizer;
 
   /// Files shorter than this many seconds are left out of the library.
   int get shortest => _shortest;
@@ -167,6 +170,9 @@ class Settings extends ChangeNotifier {
     _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
     _shortest = shortestChoices.contains(shortest) ? shortest as int : 0;
+    if (json['equalizer'] case final Map<Object?, Object?> equalizer) {
+      _equalizer = Equalizer.fromJson(equalizer);
+    }
     if (json['replayGain'] case final Map<Object?, Object?> gain) {
       _replayGain = ReplayGain.fromJson(gain);
     }
@@ -203,6 +209,7 @@ class Settings extends ChangeNotifier {
         'color': _floatingColor,
       },
       'replayGain': _replayGain.toJson(),
+      'equalizer': _equalizer.toJson(),
       'output': _output,
       'shortest': _shortest,
       'coverColors': _coverColors,
@@ -357,6 +364,12 @@ class Settings extends ChangeNotifier {
   set output(String? value) {
     if (value == _output) return;
     _output = value;
+    _changed();
+  }
+
+  set equalizer(Equalizer value) {
+    if (value == _equalizer) return;
+    _equalizer = value;
     _changed();
   }
 
