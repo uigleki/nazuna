@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -55,6 +56,19 @@ class MainActivity : FlutterActivity() {
         contentResolver.registerContentObserver(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer,
         )
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Some phones hold an app at 60 Hz until it asks for more.
+        val screen = display ?: return
+        val now = screen.mode
+        val best = screen.supportedModes
+            .filter {
+                it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
     }
 
     override fun onDestroy() {
