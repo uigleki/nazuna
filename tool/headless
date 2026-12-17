@@ -78,11 +78,19 @@ C
   settle
 }
 
-# Waits until the screen has stopped changing for a moment.
+# Waits until the window fills the screen, which is black where it doesn't,
+# then for the screen to stop changing, which it never does while something
+# moves.
 settle() {
-  local last="" now until=$((SECONDS + 20))
+  local size last="" now until=$((SECONDS + 20))
+  size=$(<"$state/size")
+  until [[ $(grim -g "$((${size%x*} - 1)),$((${size#*x} - 1)) 1x1" -t ppm - | tail -c 3 | od -An -tx1) != " 00 00 00" ]]; do
+    ((SECONDS < until)) || die "The window does not fill the screen."
+    sleep 0.2
+  done
+  until=$((SECONDS + 3))
   while ((SECONDS < until)); do
-    now=$(env -u WAYLAND_DEBUG grim - | cksum)
+    now=$(grim - | cksum)
     [[ $now != "$last" ]] || return 0
     last=$now
     sleep 0.5
@@ -138,6 +146,7 @@ restart) signal USR2 ;;
 size)
   swaymsg -q "output HEADLESS-1 mode $1@60Hz"
   echo "$1" >"$state/size"
+  settle
   ;;
 shot) grim "$1" ;;
 click) mouse click "$1" "$2" "${3:-left}" ;;
