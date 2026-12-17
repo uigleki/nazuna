@@ -95,6 +95,10 @@ class _PlayerSheetState extends State<PlayerSheet>
   Artwork? _to;
   PlayerPanel _shown = PlayerPanel.none;
 
+  /// Counts panels opened from closed, which start over rather than fade
+  /// from what was last shown.
+  int _openings = 0;
+
   SheetController get _sheet => widget.controller;
   PlayerController get _player => _app.player;
 
@@ -140,7 +144,10 @@ class _PlayerSheetState extends State<PlayerSheet>
     final wanted = _wantedPanel;
     setState(() {
       // The old panel stays while it fades out.
-      if (wanted != PlayerPanel.none) _shown = wanted;
+      if (wanted != PlayerPanel.none) {
+        if (wanted != _shown && _panel.value < 0.01) _openings++;
+        _shown = wanted;
+      }
     });
     final to = wanted == PlayerPanel.none ? 0.0 : 1.0;
     if (_panel.target == to) return;
@@ -488,6 +495,7 @@ class _PlayerSheetState extends State<PlayerSheet>
             ),
           );
     return AnimatedSwitcher(
+      key: ValueKey(_openings),
       duration: const Duration(milliseconds: 260),
       child: child,
     );
