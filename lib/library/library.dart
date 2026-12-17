@@ -13,8 +13,8 @@ import 'sort.dart';
 
 /// A named set of songs: an artist, an album, or a folder.
 class SongGroup {
-  SongGroup(this.name, this.subtitle, this.songs)
-    : sortKey = sortKeyOf(name, chinese: !songs.every((s) => s.japanese));
+  SongGroup(this.name, this.subtitle, this.songs, {String? sortName})
+    : sortKey = sortKeyOf(sortName ?? name);
 
   final String name;
   final String subtitle;
@@ -175,12 +175,15 @@ class Library extends ChangeNotifier {
   List<SongGroup> get artists => _artists ??= _group(
     (s) => [for (final a in s.artists) (a, a)],
     (songs) => _count(songs.length),
+    // The tag covers everyone on the song at once.
+    sortName: (s) => s.artists.length == 1 ? s.artistSort : null,
   );
 
   List<SongGroup> get albums => _albums ??= _group(
     (s) => s.album.isEmpty ? const [] : [(s.albumKey, s.album)],
     (songs) => songs.first.albumKey.$2,
     order: _byTrack,
+    sortName: (s) => s.albumSort,
   );
 
   List<SongGroup> get folders => _folders ??= _group(
@@ -203,6 +206,7 @@ class Library extends ChangeNotifier {
     Iterable<(K, String)> Function(Song) keys,
     String Function(List<Song>) subtitle, {
     int Function(Song, Song)? order,
+    String? Function(Song)? sortName,
   }) {
     final names = <K, String>{};
     final groups = <K, List<Song>>{};
@@ -218,6 +222,9 @@ class Library extends ChangeNotifier {
           names[key]!,
           subtitle(songs),
           order == null ? songs : (songs..sort(order)),
+          sortName: sortName == null
+              ? null
+              : songs.map(sortName).nonNulls.firstOrNull,
         ),
     ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
   }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/library/sort.dart';
+import 'package:nazuna/ui/sections.dart';
 
 import 'support.dart';
 
@@ -223,28 +225,27 @@ void main() {
   });
 
   group('search', () {
-    Song tagged(String title, {String artist = '', bool chinese = true}) =>
-        Song(
-          id: title,
-          path: '/$title',
-          signature: '',
-          title: title,
-          artist: artist,
-          artists: [artist],
-          album: '',
-          albumArtist: '',
-          genres: const [],
-          languages: const [],
-          track: 0,
-          disc: 0,
-          date: '',
-          duration: Duration.zero,
-          gain: 1,
-          cover: null,
-          search: searchKey([title, artist], chinese: chinese),
-          sortKey: sortKeyOf(title, chinese: chinese),
-          added: 0,
-        );
+    Song tagged(String title, {String artist = ''}) => Song(
+      id: title,
+      path: '/$title',
+      signature: '',
+      title: title,
+      artist: artist,
+      artists: [artist],
+      album: '',
+      albumArtist: '',
+      genres: const [],
+      languages: const [],
+      track: 0,
+      disc: 0,
+      date: '',
+      duration: Duration.zero,
+      gain: 1,
+      cover: null,
+      search: searchKey([title, artist]),
+      sortKey: sortKeyOf(title),
+      added: 0,
+    );
 
     final songs = [
       tagged('夜、萤火虫和你', artist: 'AniFace'),
@@ -252,7 +253,7 @@ void main() {
       tagged('ＬＩＦＥ'),
       tagged('ﾀﾞｰｸ'),
       tagged('所念皆星河', artist: 'CMJ'),
-      tagged('夜に駆ける', chinese: false),
+      tagged('夜に駆ける'),
     ];
     List<String> find(String q) =>
         searchSongs(songs, q).map((s) => s.title).toList();
@@ -271,36 +272,86 @@ void main() {
       expect(find('snjxh'), ['所念皆星河']);
       expect(find('xinghe cmj'), ['所念皆星河']);
       expect(find('夜'), hasLength(2));
+      expect(find('yeni'), ['夜に駆ける']);
+    });
+
+    test('spells other scripts with plain letters', () {
+      for (final (text, latin) in const [
+        ('ツギハギスタッカート', 'tsugihagisutakkato'),
+        ('ティアドロップス', 'tiadoroppusu'),
+        ('しゃちょう', 'shachou'),
+        ('マッチ', 'matchi'),
+        ('きょう', 'kyou'),
+        ('フェ', 'fe'),
+        ('ウィンク', 'winku'),
+        ('ヴァイオリン', 'vaiorin'),
+        ('さよなら', 'sayonara'),
+        ('人々', 'renren'),
+        ('한국', 'hanguk'),
+        ('Straße', 'strasse'),
+        ('βios', 'bios'),
+      ]) {
+        expect(searchKey([text]).split('\n'), contains(latin));
+      }
     });
   });
 
   group('sorting', () {
-    test('reads each script its own way', () {
-      const japanese = {'夢笑顔'};
+    test('files every script under the letters that spell it', () {
       final names = [
-        '夢笑顔', 'ガーデン', 'かもめ', 'きみ', 'ァ', '海棠仙', 'Hello', 'Éclair', //
-        'Track 10', 'Track 2', '10', '9', '한국',
-      ];
-      String key(String n) => sortKeyOf(n, chinese: !japanese.contains(n));
-      names.sort((a, b) => key(a).compareTo(key(b)));
-      expect(names, [
-        '9', '10', 'Éclair', '海棠仙', 'Hello', 'Track 2', 'Track 10', //
-        'ァ', 'ガーデン', 'かもめ', 'きみ', '夢笑顔', '한국',
-      ]);
+        'さよなら', '夢笑顔', '海棠仙', 'Hello', 'Éclair', 'βios', '한국', //
+        'Track 10', 'Track 2', '10', '9', 'Øre', 'Борис',
+      ]..sort((a, b) => sortKeyOf(a).compareTo(sortKeyOf(b)));
       expect(
-        [for (final n in names) letterOf(key(n))],
+        [for (final n in names) '${letterOf(sortKeyOf(n))} $n'],
         [
-          '#', '#', 'E', 'H', 'H', 'T', 'T', 'あ', 'か', 'か', 'か', '漢', '한', //
+          '# 9', '# 10', 'B βios', 'B Борис', 'E Éclair', 'H 海棠仙', //
+          'H 한국', 'H Hello', 'M 夢笑顔', 'O Øre', 'S さよなら',
+          'T Track 2', 'T Track 10',
         ],
       );
+    });
+
+    test('follows the sort tags of titles, artists, and albums', () async {
+      List<int> frame(String id, String text) {
+        final data = utf8.encode(text);
+        return [...id.codeUnits, 0, 0, 0, data.length + 1, 0, 0, 3, ...data];
+      }
+
+      final frames = [
+        ...frame('TIT2', '夢笑顔'), ...frame('TSOT', 'ゆめえがお'), //
+        ...frame('TPE1', 'The Beatles'), ...frame('TSOP', 'Beatles, The'),
+        ...frame('TALB', '青'), ...frame('TSOA', 'あお'),
+      ];
+      copy('song.mp3', 'music/tagged.mp3');
+      final file = File('${temp.path}/music/tagged.mp3');
+      final bytes = file.readAsBytesSync();
+      final old = bytes[6] << 21 | bytes[7] << 14 | bytes[8] << 7 | bytes[9];
+      file.writeAsBytesSync([
+        ...'ID3'.codeUnits, 4, 0, 0, 0, 0, //
+        frames.length >> 7, frames.length & 0x7F, ...frames,
+        ...bytes.skip(old + 10),
+      ]);
+      final lib = library();
+      addTearDown(lib.dispose);
+      await lib.start();
+      final song = lib.songs.single;
+      expect(
+        (song.title, song.artist, song.album),
+        ('夢笑顔', 'The Beatles', '青'),
+      );
+      expect(letterOf(song.sortKey), 'Y');
+      expect(letterOf(lib.artists.single.sortKey), 'B');
+      expect(letterOf(lib.albums.single.sortKey), 'A');
+      expect(letterOf(sortSongs(lib.songs, SongSort.artist).keys!.single), 'B');
+      expect(Song.fromJson(song.toJson()).artistSort, 'Beatles, The');
     });
 
     test('copes with empty, symbol, and multi-line names', () {
       expect(letterOf(sortKeyOf('')), '#');
       expect(letterOf(sortKeyOf('「打上花火」')), '#');
       expect(letterOf(sortKeyOf('A\nB')), 'A');
-      expect(letterOf(sortKeyOf('ー')), '#');
-      expect(letterOf(sortKeyOf('んー')), 'わ');
+      expect(letterOf(sortKeyOf('っ')), '#');
     });
   });
 

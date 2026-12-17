@@ -136,7 +136,6 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
                     ),
                     child: Text(
                       letter(fraction),
-                      locale: const Locale('ja'),
                       style: TextStyle(
                         color: colors.onPrimaryContainer,
                         fontSize: 26,

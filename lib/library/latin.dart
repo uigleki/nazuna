@@ -1,0 +1,93 @@
+import 'package:lpinyin/lpinyin.dart';
+
+final _han = RegExp(r'\p{Script=Han}', unicode: true);
+final _repeated = RegExp(r'(\p{Script=Han})々', unicode: true);
+final _katakana = RegExp('[\u30A1-\u30F6]');
+final _kana = RegExp('([\u3041-\u3096])([ぁぃぅぇぉゃゅょ]?)ー*');
+final _hangul = RegExp('[\uAC00-\uD7A3]');
+final _doubled = RegExp('っ+([a-z]?)');
+
+Map<String, String> _table(String pairs) {
+  final parts = pairs.trim().split(RegExp(r'\s+'));
+  return {for (var i = 0; i < parts.length; i += 2) parts[i]: parts[i + 1]};
+}
+
+final _hiragana = _table('''
+あ a い i う u え e お o か ka き ki く ku け ke こ ko
+が ga ぎ gi ぐ gu げ ge ご go さ sa し shi す su せ se そ so
+ざ za じ ji ず zu ぜ ze ぞ zo た ta ち chi つ tsu て te と to
+だ da ぢ ji づ zu で de ど do な na に ni ぬ nu ね ne の no
+は ha ひ hi ふ fu へ he ほ ho ば ba び bi ぶ bu べ be ぼ bo
+ぱ pa ぴ pi ぷ pu ぺ pe ぽ po ま ma み mi む mu め me も mo
+や ya ゆ yu よ yo ら ra り ri る ru れ re ろ ro
+わ wa ゐ i ゑ e を wo ん n ゔ vu
+ぁ a ぃ i ぅ u ぇ e ぉ o ゃ ya ゅ yu ょ yo ゎ wa ゕ ka ゖ ke
+''');
+
+final _letters = _table('''
+ß ss æ ae œ oe ø o đ d ð d þ th ł l ħ h ı i ŋ ng
+α a β b γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p
+ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o
+а a б b в v г g д d е e ж zh з z и i к k л l м m н n о o п p
+р r с s т t у u ф f х kh ц ts ч ch ш sh щ shch ы y э e ю yu я ya
+і i є ye ґ g
+''')..addAll(const {'ъ': '', 'ь': ''});
+final _letter = RegExp('[${_letters.keys.join()}]');
+
+const _initials = [
+  'g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', //
+  'jj', 'ch', 'k', 't', 'p', 'h',
+];
+const _vowels = [
+  'a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', //
+  'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i',
+];
+const _finals = [
+  '', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', //
+  'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't',
+];
+
+/// Spells [folded] text with the letters a plain keyboard has. Kanji are
+/// always spelled as pinyin, because their Japanese reading cannot be told
+/// from the characters alone.
+String toLatin(String folded) => _spell(
+  _han.hasMatch(folded)
+      ? PinyinHelper.getPinyinE(
+          _repeat(folded),
+          separator: '',
+          defPinyin: ' ',
+          format: PinyinFormat.WITHOUT_TONE,
+        ).toLowerCase()
+      : folded,
+);
+
+/// Like [toLatin], with only the first letter of each kanji. Null without any.
+String? toInitials(String folded) => _han.hasMatch(folded)
+    ? _spell(PinyinHelper.getShortPinyin(_repeat(folded)).toLowerCase())
+    : null;
+
+String _repeat(String text) =>
+    text.replaceAllMapped(_repeated, (m) => '${m[1]}${m[1]}');
+
+String _spell(String text) => text
+    .replaceAllMapped(
+      _katakana,
+      (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0x60),
+    )
+    .replaceAllMapped(_kana, (m) => _syllable(m[1]!, m[2]!))
+    .replaceAllMapped(_doubled, (m) => '${m[1] == 'c' ? 't' : m[1]}${m[1]}')
+    .replaceAllMapped(_hangul, (m) {
+      final at = m[0]!.codeUnitAt(0) - 0xAC00;
+      return _initials[at ~/ 588] + _vowels[at % 588 ~/ 28] + _finals[at % 28];
+    })
+    .replaceAllMapped(_letter, (m) => _letters[m[0]]!);
+
+String _syllable(String kana, String small) {
+  final sound = _hiragana[kana];
+  if (sound == null) return '$kana$small';
+  if (small.isEmpty) return sound;
+  final ending = _hiragana[small]!;
+  final stem = kana == 'う' ? 'w' : sound.substring(0, sound.length - 1);
+  final palatal = const {'sh', 'ch', 'j'}.contains(stem);
+  return stem + (palatal && ending.length > 1 ? ending.substring(1) : ending);
+}

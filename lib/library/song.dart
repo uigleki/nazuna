@@ -24,6 +24,8 @@ class Song {
     required this.cover,
     required this.search,
     required this.sortKey,
+    this.artistSort,
+    this.albumSort,
     required this.added,
   });
 
@@ -40,7 +42,6 @@ class Song {
     final album = tags.first('ALBUM') ?? '';
     final albumArtist = tags.first('ALBUMARTIST') ?? '';
     final genres = tags.list('GENRE');
-    final chinese = !_isJapanese(languages);
     return Song(
       id: tags.audioId!,
       path: path,
@@ -69,9 +70,10 @@ class Song {
           albumArtist,
           ...genres,
         }.where((f) => f.isNotEmpty),
-        chinese: chinese,
       ),
-      sortKey: sortKeyOf(tags.first('TITLESORT') ?? title, chinese: chinese),
+      sortKey: sortKeyOf(tags.first('TITLESORT') ?? title),
+      artistSort: tags.first('ARTISTSORT'),
+      albumSort: tags.first('ALBUMSORT'),
       added: added,
     );
   }
@@ -98,6 +100,8 @@ class Song {
       cover: j['cover'] as String?,
       search: j['search']! as String,
       sortKey: j['sortKey']! as String,
+      artistSort: j['artistSort'] as String?,
+      albumSort: j['albumSort'] as String?,
       added: j['added']! as int,
     );
   }
@@ -132,16 +136,14 @@ class Song {
   final String search;
   final String sortKey;
 
+  /// The names to sort [artist] and [album] by, where the tags give one.
+  final String? artistSort;
+  final String? albumSort;
+
   /// When the app first saw the file, in milliseconds since the epoch.
   final int added;
 
   String get folder => p.dirname(path);
-
-  /// Japanese names share the characters but are not read as pinyin.
-  bool get japanese => _isJapanese(languages);
-
-  static bool _isJapanese(List<String> languages) =>
-      languages.any((l) => languageCode(l) == 'ja');
 
   /// Album identity: same name and same album artist.
   (String, String) get albumKey =>
@@ -166,6 +168,8 @@ class Song {
     'cover': cover,
     'search': search,
     'sortKey': sortKey,
+    'artistSort': artistSort,
+    'albumSort': albumSort,
     'added': added,
   };
 

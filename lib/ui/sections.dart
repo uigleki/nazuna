@@ -239,17 +239,13 @@ SortedSongs sortSongs(List<Song> songs, SongSort sort) =>
         keys: [for (final s in songs) s.sortKey],
       ),
       SongSort.artist => () {
-        final japanese = <String, bool>{};
+        final names = <String, String?>{};
         for (final s in songs) {
-          japanese.update(
-            s.artist,
-            (all) => all && s.japanese,
-            ifAbsent: () => s.japanese,
-          );
+          names[s.artist] ??= s.artistSort;
         }
         final keys = {
-          for (final MapEntry(key: artist, :value) in japanese.entries)
-            artist: sortKeyOf(artist, chinese: !value),
+          for (final MapEntry(key: artist, value: name) in names.entries)
+            artist: sortKeyOf(name ?? artist),
         };
         final out = _stable(
           songs,
