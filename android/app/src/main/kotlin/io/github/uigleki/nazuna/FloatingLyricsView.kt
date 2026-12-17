@@ -85,7 +85,7 @@ class FloatingLyricsView(
             visibility = GONE
             background = GradientDrawable().apply {
                 cornerRadius = dp(24f)
-                setColor(0x99000000.toInt())
+                setColor(0xCC000000.toInt())
             }
         }
         fun button(icon: Int, label: Int, action: () -> Unit) = ImageButton(context).apply {
@@ -186,9 +186,15 @@ class FloatingLyricsView(
         )
     }
 
+    /** The room the lyrics move in. The control bar is left out, so showing it doesn't move them. */
     private fun room(): Pair<Int, Int> {
         val (areaWidth, areaHeight) = area()
-        return Pair(max(0, areaWidth - params.width), max(0, areaHeight - windowHeight()))
+        val bar = if (controls.visibility == VISIBLE) {
+            controls.height + (controls.layoutParams as LayoutParams).topMargin
+        } else {
+            0
+        }
+        return Pair(max(0, areaWidth - params.width), max(0, areaHeight - windowHeight() + bar))
     }
 
     private fun windowHeight(): Int {
@@ -207,7 +213,8 @@ class FloatingLyricsView(
         params.width = width
         val (roomX, roomY) = room()
         val x = (roomX * state.x).roundToInt()
-        val y = (roomY * state.y).roundToInt()
+        // Near the bottom, the control bar pushes the window up to stay on screen.
+        val y = min((roomY * state.y).roundToInt(), max(0, area().second - windowHeight()))
         if (!widthChanged && x == params.x && y == params.y) return
         params.x = x
         params.y = y
@@ -233,7 +240,11 @@ class FloatingLyricsView(
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
-                if (!dragging && hypot(dx, dy) > slop) dragging = true
+                if (!dragging && hypot(dx, dy) > slop) {
+                    dragging = true
+                    removeCallbacks(hideControls)
+                    controls.visibility = GONE
+                }
                 if (dragging) drag(dx, dy, save = false)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
