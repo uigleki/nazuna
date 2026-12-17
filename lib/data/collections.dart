@@ -5,6 +5,7 @@ import 'store.dart';
 
 /// Points at a song by its audio, so it survives renames, moves, and retags.
 /// The path tells copies apart and covers a file whose audio was replaced.
+/// Compared by identity, since a playlist may hold the same song twice.
 class SongRef {
   const SongRef(this.id, this.path);
 
@@ -33,8 +34,7 @@ class Playlist {
       Playlist(id: id, name: name ?? this.name, songs: songs ?? this.songs);
 }
 
-/// Favorites and playlists. Every state is immutable, so undo is putting an
-/// earlier one back.
+/// Favorites and playlists.
 class Collections extends ChangeNotifier {
   Collections(this._file);
 
@@ -65,19 +65,6 @@ class Collections extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Applies [change] and returns a function that undoes it.
-  VoidCallback _change(VoidCallback change) {
-    final favorites = _favorites;
-    final playlists = _playlists;
-    change();
-    _changed();
-    return () {
-      _favorites = favorites;
-      _playlists = playlists;
-      _changed();
-    };
-  }
-
   void _changed() {
     notifyListeners();
     _file.write({
@@ -93,56 +80,117 @@ class Collections extends ChangeNotifier {
     });
   }
 
-  VoidCallback toggleFavorite(Song song) => _change(() {
-    _favorites = {..._favorites};
-    if (_favorites.remove(song.id) == null) {
-      _favorites[song.id] = SongRef.of(song);
+  /// Returns a function that undoes it, as all edits here do. Undoing leaves
+  /// alone whatever else changed since.
+  VoidCallback toggleFavorite(Song song) {
+    final refs = _favorites.values.toList();
+    final at = refs.indexWhere((r) => r.id == song.id);
+    if (at < 0) {
+      _setFavorites([...refs, SongRef.of(song)]);
+      return () => _setFavorites(
+        _favorites.values.where((r) => r.id != song.id).toList(),
+      );
     }
-  });
+    final ref = refs.removeAt(at);
+    _setFavorites(refs);
+    return () {
+      if (_favorites.containsKey(ref.id)) return;
+      _setFavorites(_insert(_favorites.values, at, ref));
+    };
+  }
+
+  void _setFavorites(List<SongRef> refs) {
+    _favorites = {for (final r in refs) r.id: r};
+    _changed();
+  }
+
+  static List<T> _insert<T>(Iterable<T> items, int at, T item) {
+    final out = items.toList();
+    return out..insert(at.clamp(0, out.length), item);
+  }
 
   Playlist createPlaylist(String name, [List<Song> songs = const []]) {
-    final id = _playlists.fold(0, (max, p) => p.id > max ? p.id : max) + 1;
     final playlist = Playlist(
-      id: id,
+      id: _freshId(),
       name: name,
       songs: songs.map(SongRef.of).toList(),
     );
-    _change(() => _playlists = [..._playlists, playlist]);
+    _setPlaylists([..._playlists, playlist]);
     return playlist;
   }
 
-  VoidCallback _edit(int id, Playlist Function(Playlist) edit) => _change(() {
-    _playlists = [for (final p in _playlists) p.id == id ? edit(p) : p];
-  });
+  int _freshId() => _playlists.fold(0, (max, p) => p.id > max ? p.id : max) + 1;
 
-  VoidCallback renamePlaylist(int id, String name) =>
-      _edit(id, (p) => p.copyWith(name: name));
+  void _setPlaylists(List<Playlist> playlists) {
+    _playlists = playlists;
+    _changed();
+  }
 
-  VoidCallback deletePlaylist(int id) =>
-      _change(() => _playlists = _playlists.where((p) => p.id != id).toList());
+  void _edit(int id, Playlist Function(Playlist) edit) =>
+      _setPlaylists([for (final p in _playlists) p.id == id ? edit(p) : p]);
 
-  VoidCallback movePlaylist(int from, int to) => _change(() {
-    _playlists = List.of(_playlists);
-    _playlists.insert(to, _playlists.removeAt(from));
-  });
+  void _editSongs(int id, List<SongRef> Function(List<SongRef>) edit) =>
+      _edit(id, (p) => p.copyWith(songs: edit(p.songs)));
 
-  VoidCallback addToPlaylist(int id, List<Song> songs) => _edit(
-    id,
-    (p) => p.copyWith(songs: [...p.songs, ...songs.map(SongRef.of)]),
-  );
+  VoidCallback renamePlaylist(int id, String name) {
+    final before = playlist(id)!.name;
+    _edit(id, (p) => p.copyWith(name: name));
+    return () => _edit(id, (p) => p.copyWith(name: before));
+  }
 
-  VoidCallback removeFromPlaylist(int id, SongRef ref) => _edit(
-    id,
-    (p) => p.copyWith(songs: p.songs.where((r) => !identical(r, ref)).toList()),
-  );
+  VoidCallback deletePlaylist(int id) {
+    final at = _playlists.indexWhere((p) => p.id == id);
+    final deleted = _playlists[at];
+    _setPlaylists(_playlists.where((p) => p.id != id).toList());
+    return () {
+      // A playlist made since may have taken the number.
+      final back = playlist(id) == null
+          ? deleted
+          : Playlist(id: _freshId(), name: deleted.name, songs: deleted.songs);
+      _setPlaylists(_insert(_playlists, at, back));
+    };
+  }
+
+  VoidCallback movePlaylist(int from, int to) {
+    final id = _playlists[from].id;
+    void place(int at) {
+      final moved = playlist(id);
+      if (moved == null) return;
+      _setPlaylists(_insert(_playlists.where((p) => p.id != id), at, moved));
+    }
+
+    place(to);
+    return () => place(from);
+  }
+
+  VoidCallback addToPlaylist(int id, List<Song> songs) {
+    final added = songs.map(SongRef.of).toSet();
+    _editSongs(id, (refs) => [...refs, ...added]);
+    return () => _editSongs(
+      id,
+      (refs) => refs.where((r) => !added.contains(r)).toList(),
+    );
+  }
+
+  VoidCallback removeFromPlaylist(int id, SongRef ref) {
+    final at = playlist(id)!.songs.indexOf(ref);
+    _editSongs(id, (refs) => refs.where((r) => r != ref).toList());
+    return () => _editSongs(id, (refs) => _insert(refs, at, ref));
+  }
 
   /// Moves [ref] to sit before [before], or last when that is null.
-  VoidCallback moveInPlaylist(int id, SongRef ref, SongRef? before) =>
-      _edit(id, (p) {
-        final songs = p.songs.where((r) => !identical(r, ref)).toList();
-        final at = before == null
-            ? songs.length
-            : songs.indexWhere((r) => identical(r, before));
-        return p.copyWith(songs: songs..insert(at, ref));
-      });
+  VoidCallback moveInPlaylist(int id, SongRef ref, SongRef? before) {
+    final from = playlist(id)!.songs.indexOf(ref);
+    _editSongs(id, (refs) {
+      final rest = refs.where((r) => r != ref).toList();
+      final at = before == null ? rest.length : rest.indexOf(before);
+      return _insert(rest, at, ref);
+    });
+    return () => _editSongs(
+      id,
+      (refs) => refs.contains(ref)
+          ? _insert(refs.where((r) => r != ref), from, ref)
+          : refs,
+    );
+  }
 }

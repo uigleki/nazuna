@@ -168,6 +168,40 @@ void main() {
     expect(collections.playlists.first.name, 'A');
   });
 
+  test('undo leaves later edits alone', () {
+    final collections = Collections(JsonFile('${temp.path}/c.json'));
+    final a = song('a');
+    final b = song('b');
+    final mix = collections.createPlaylist('Mix', [a, b, a]).id;
+    List<String> songs() => [
+      for (final r in collections.playlist(mix)!.songs) r.id,
+    ];
+
+    final unlike = collections.toggleFavorite(a);
+    final restore = collections.removeFromPlaylist(
+      mix,
+      collections.playlist(mix)!.songs[2],
+    );
+    expect(songs(), ['a', 'b']);
+    collections.toggleFavorite(b);
+    final takeBack = collections.addToPlaylist(mix, [b]);
+    final rename = collections.renamePlaylist(mix, 'New');
+    unlike();
+    expect(collections.favorites.map((r) => r.id), ['b']);
+    restore();
+    expect(songs(), ['a', 'b', 'a', 'b']);
+    takeBack();
+    expect(songs(), ['a', 'b', 'a']);
+    rename();
+    expect(collections.playlist(mix)!.name, 'Mix');
+
+    final undelete = collections.deletePlaylist(mix);
+    final other = collections.createPlaylist('Other');
+    undelete();
+    expect(collections.playlists.map((p) => p.name), ['Mix', 'Other']);
+    expect(collections.playlist(other.id)!.name, 'Other');
+  });
+
   group('search', () {
     Song tagged(String title, {String artist = '', bool chinese = true}) =>
         Song(
