@@ -229,5 +229,7 @@
   "importMissing": "有 {count} 首不在音樂庫中",
   "importedNothing": "「{name}」中的歌都不在音樂庫裡",
   "importFailed": "無法讀取播放清單：{reason}",
-  "exportFailed": "無法儲存播放清單：{reason}"
+  "exportFailed": "無法儲存播放清單：{reason}",
+  "skipSilence": "跳過靜音",
+  "skipSilenceHint": "歌曲開頭的靜音，以及中間較長的空白"
 }

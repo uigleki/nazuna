@@ -61,6 +61,19 @@ void main() {
     expect(engine.current!.gain, 1);
   });
 
+  test('skips silence once asked, and still after a restart', () async {
+    final file = JsonFile('${temp.path}/settings.json');
+    settings = Settings(file);
+    final (_, engine) = open();
+    expect(engine.skipSilence, isFalse);
+    settings.skipSilence = true;
+    expect(engine.skipSilence, isTrue);
+    await file.settled;
+    settings = Settings(JsonFile(file.path));
+    await settings.load();
+    expect(open().$2.skipSilence, isTrue);
+  });
+
   test('counts songs heard to the middle, and those left early', () async {
     final stats = PlayStats(JsonFile('${temp.path}/stats.json'));
     final (player, engine) = open(stats: stats);

@@ -48,6 +48,10 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setEqualizer(List<double>? gains) async => equalizer = gains;
 
+  bool skipSilence = false;
+  @override
+  Future<void> setSkipSilence(bool on) async => skipSilence = on;
+
   /// Ends the current song the way the real engine does.
   void finish() {
     final item = next;

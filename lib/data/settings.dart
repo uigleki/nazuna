@@ -62,6 +62,7 @@ class Settings extends ChangeNotifier {
   double _lyricsScale = 1;
   bool _keepScreenOn = false;
   bool _fades = true;
+  bool _skipSilence = false;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -98,6 +99,7 @@ class Settings extends ChangeNotifier {
 
   /// Whether pausing and playing fade the sound out and in.
   bool get fades => _fades;
+  bool get skipSilence => _skipSilence;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -166,6 +168,7 @@ class Settings extends ChangeNotifier {
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
     _fades = json['fades'] != false;
+    _skipSilence = json['skipSilence'] == true;
     final scale = (json['lyricsScale'] as num?)?.toDouble();
     _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
@@ -217,6 +220,7 @@ class Settings extends ChangeNotifier {
       'lyricsScale': _lyricsScale,
       'keepScreenOn': _keepScreenOn,
       'fades': _fades,
+      'skipSilence': _skipSilence,
     });
   }
 
@@ -328,6 +332,12 @@ class Settings extends ChangeNotifier {
   set fades(bool value) {
     if (value == _fades) return;
     _fades = value;
+    _changed();
+  }
+
+  set skipSilence(bool value) {
+    if (value == _skipSilence) return;
+    _skipSilence = value;
     _changed();
   }
 

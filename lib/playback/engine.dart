@@ -59,6 +59,10 @@ abstract interface class AudioEngine {
 
   /// Whether [play] and [pause] fade the sound in and out.
   set fades(bool on);
+
+  /// Whether silence is cut from the start of songs, and long silence cut
+  /// short elsewhere.
+  Future<void> setSkipSilence(bool on);
   Future<void> seek(Duration position);
 
   /// [volume] runs from 0 to 1.
@@ -160,6 +164,7 @@ class MpvEngine implements AudioEngine {
     final gain = _gains[path] ?? 1.0;
     final equalizer = _equalizer;
     return player.setAudioEffects([
+      if (_skipSilence) _silence,
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
       if (equalizer != null)
@@ -172,6 +177,19 @@ class MpvEngine implements AudioEngine {
           ),
     ]);
   }
+
+  /// Quieter than -60 dBFS is silence. Silence at the start goes, and longer
+  /// than 2 s elsewhere is cut to 2 s, since only at the end of the file is
+  /// it known to be the end of the song. The original times are kept, so
+  /// the position skips over what is cut rather than falls behind.
+  static const _silence = SilenceremoveEffect(
+    startPeriods: 1,
+    startThreshold: 0.001,
+    stopPeriods: -1,
+    stopThreshold: 0.001,
+    stopDuration: Duration(seconds: 2),
+    timestamp: SilenceremoveTimestamp.copy,
+  );
 
   /// mpv lists the devices of every driver it has, the one it uses first.
   void _onDevices(List<Device> devices) {
@@ -259,6 +277,15 @@ class MpvEngine implements AudioEngine {
     // Room for the bands raised the most, so they do not clip.
     final top = gains?.fold(0.0, (top, g) => g > top ? g : top) ?? 0;
     await player.setVolumeGain(-top);
+  });
+
+  bool _skipSilence = false;
+
+  @override
+  Future<void> setSkipSilence(bool on) => _gainLock(() async {
+    if (on == _skipSilence) return;
+    _skipSilence = on;
+    await _applyGain(await _openPath());
   });
 
   @override

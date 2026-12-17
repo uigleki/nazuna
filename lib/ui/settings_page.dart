@@ -415,6 +415,13 @@ class _CategoryPage extends StatelessWidget {
         value: settings.fades,
         onChanged: (v) => settings.fades = v,
       ),
+      SwitchListTile(
+        secondary: const Icon(Icons.fast_forward_rounded),
+        title: Text(l10n.skipSilence),
+        subtitle: Text(l10n.skipSilenceHint),
+        value: settings.skipSilence,
+        onChanged: (v) => settings.skipSilence = v,
+      ),
       ListTile(
         leading: const Icon(Icons.graphic_eq_rounded),
         title: Text(l10n.equalizer),

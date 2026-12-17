@@ -37,6 +37,7 @@ class PlayerController extends ChangeNotifier {
     engine
       ..setVolume(settings.volume)
       ..setEqualizer(settings.equalizer.applied)
+      ..setSkipSilence(settings.skipSilence)
       ..fades = settings.fades;
     if (_output != null) engine.setOutput(_output);
   }
@@ -474,7 +475,8 @@ class PlayerController extends ChangeNotifier {
   void _onSettings() {
     _engine
       ..fades = settings.fades
-      ..setEqualizer(settings.equalizer.applied);
+      ..setEqualizer(settings.equalizer.applied)
+      ..setSkipSilence(settings.skipSilence);
     if (settings.output != _output) {
       _output = settings.output;
       _engine.setOutput(_output);
