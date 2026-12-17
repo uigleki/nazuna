@@ -65,6 +65,9 @@ class PlayerController extends ChangeNotifier {
   /// since was removed by the user.
   Set<String> _known = const {};
   bool _restoring = false;
+
+  /// Whether to play on after a failure, which itself stops the engine.
+  bool _playOn = false;
   int _failures = 0;
 
   Duration _anchor = Duration.zero;
@@ -128,6 +131,7 @@ class PlayerController extends ChangeNotifier {
     final entry = queue.current;
     if (entry == null) return;
     _stopAfterCurrent = false;
+    _playOn = play;
     _loaded.clear();
     _queuedNext = null;
     _setAnchor(position, running: false);
@@ -167,10 +171,14 @@ class PlayerController extends ChangeNotifier {
       return shuffleSongs(library.songs, isLibrary: true);
     }
     if (_loaded.isEmpty) return _load(play: true);
+    _playOn = true;
     await _engine.play();
   }
 
-  Future<void> pause() => _engine.pause();
+  Future<void> pause() {
+    _playOn = false;
+    return _engine.pause();
+  }
 
   Future<void> next() async {
     if (!queue.skipToNext()) return;
@@ -339,11 +347,14 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _load(play: true);
+    await _load(play: _playOn);
   }
 
   void _onPlaying() {
-    if (playing) _finished = false;
+    if (playing) {
+      _finished = false;
+      _playOn = true;
+    }
     _setAnchor(position, running: playing);
     _positionSaver?.cancel();
     _positionSaver = playing

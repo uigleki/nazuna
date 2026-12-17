@@ -135,6 +135,18 @@ void main() {
     player.dispose();
   });
 
+  test('a broken song does not start a paused player', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs);
+    await player.pause();
+    await player.next();
+    engine.fail();
+    await pumpEventQueue();
+    expect(player.song, library.songs[2]);
+    expect(player.playing, isFalse);
+    player.dispose();
+  });
+
   test('skips broken songs but not forever', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);
