@@ -358,7 +358,7 @@ class _CategoryPage extends StatelessWidget {
             ),
           ),
         ),
-      _Heading(l10n.songs),
+      if (platform is LinuxPlatform) _Heading(l10n.songs),
       _Choice(
         title: l10n.hideShort,
         icon: Icons.timer_off_outlined,
@@ -465,7 +465,6 @@ class _CategoryPage extends StatelessWidget {
           if (tree != null) settings.lyricsTree = tree;
         },
       ),
-      _Heading(l10n.floatingLyrics),
       SwitchListTile(
         secondary: const Icon(Icons.subtitles_outlined),
         title: Text(l10n.floatingLyrics),
@@ -728,14 +727,11 @@ class _DecibelsState extends State<_Decibels> {
     return ListTile(
       enabled: widget.enabled,
       leading: Icon(widget.icon),
-      title: Text(widget.title),
-      trailing: SizedBox(
-        width: 64,
-        child: Text(
-          label,
-          textAlign: TextAlign.end,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+      title: Row(
+        children: [
+          Expanded(child: Text(widget.title)),
+          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        ],
       ),
       subtitle: SliderTheme(
         data: SliderThemeData(tickMarkShape: SliderTickMarkShape.noTickMark),
