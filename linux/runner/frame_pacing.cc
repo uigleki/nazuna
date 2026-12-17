@@ -18,7 +18,6 @@
 #include "frame_pacing.h"
 
 #include <dlfcn.h>
-#include <gdk/gdkwayland.h>
 #include <wayland-client.h>
 #include <wayland-egl-core.h>
 
@@ -221,15 +220,8 @@ wl_egl_window_create(struct wl_surface* target, int width, int height) {
   static auto real =
       reinterpret_cast<struct wl_egl_window* (*)(struct wl_surface*, int, int)>(
           dlsym(RTLD_NEXT, "wl_egl_window_create"));
-  // The app always fills its window. Told so, the compositor doesn't have to
-  // blend every frame with the GTK window below.
-  struct wl_region* region =
-      wl_compositor_create_region(gdk_wayland_display_get_wl_compositor(
-          gdk_display_get_default()));
-  wl_region_add(region, 0, 0, INT32_MAX, INT32_MAX);
-  wl_surface_set_opaque_region(target, region);
-  wl_region_destroy(region);
-
+  // No opaque region: a compositor stops sending frame callbacks to the GTK
+  // window it would hide, and GTK holds pointer motion until the next one.
   surface = target;
   egl_window = real(target, width, height);
   return egl_window;
