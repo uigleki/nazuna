@@ -78,8 +78,9 @@ class Library extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Finds hidden songs as well, which a queue or a playlist keeps.
   Song? resolve(SongRef ref) {
-    final there = _byPath[ref.path];
+    final there = _scanned[ref.path];
     return there != null && there.id == ref.id ? there : _byId[ref.id] ?? there;
   }
 
@@ -168,13 +169,14 @@ class Library extends ChangeNotifier {
       songs.every((s) => _scanned[s.path]?.signature == s.signature);
 
   void _set(List<Song> songs) {
-    _scanned = {for (final s in songs) s.path: s};
+    final all = List.of(songs)..sort(_byTitle);
+    _scanned = {for (final s in all) s.path: s};
+    _byId = {for (final s in all.reversed) s.id: s};
     _songs = [
-      for (final s in songs)
+      for (final s in all)
         if (s.duration == Duration.zero || s.duration >= _shortest) s,
-    ]..sort(_byTitle);
+    ];
     _byPath = {for (final s in _songs) s.path: s};
-    _byId = {for (final s in _songs.reversed) s.id: s};
     _artists = _albums = _folders = null;
   }
 

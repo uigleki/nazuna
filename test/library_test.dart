@@ -169,9 +169,11 @@ void main() {
     addTearDown(first.dispose);
     await first.start();
     expect(first.songs, hasLength(2));
+    final ref = SongRef.of(first.songs.first);
     first.shortest = const Duration(seconds: 1);
     expect(first.songs, isEmpty);
-    expect(first.byPath('${temp.path}/music/one.flac'), isNull);
+    expect(first.byPath(ref.path), isNull);
+    expect(first.resolve(ref)?.path, ref.path);
     await first.scanNow();
     first.shortest = Duration.zero;
     expect(first.songs, hasLength(2));
