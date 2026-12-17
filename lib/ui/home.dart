@@ -304,6 +304,7 @@ class _PhoneHomeState extends State<_PhoneHome> {
                   // A narrow window has no other way to reach the pages
                   // whose titles have slid out of view.
                   scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                    scrollbars: false,
                     dragDevices: {
                       ...ScrollConfiguration.of(context).dragDevices,
                       PointerDeviceKind.mouse,
