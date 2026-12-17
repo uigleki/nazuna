@@ -21,6 +21,16 @@ class HomeController {
     text.clear();
     query.value = '';
   }
+
+  void show(Section to, List<Section> visible) {
+    if (covered(visible)) clear();
+    section.value = to;
+  }
+
+  /// Whether search results cover the open section, for want of a visible
+  /// Songs section to show them in.
+  bool covered(List<Section> visible) =>
+      query.value.trim().isNotEmpty && !visible.contains(Section.songs);
 }
 
 const _sectionIcons = {
@@ -43,9 +53,6 @@ class HomePage extends StatelessWidget {
       listenable: app.settings,
       builder: (context, _) {
         final sections = app.settings.visibleSections;
-        if (!sections.contains(home.section.value)) {
-          home.section.value = sections.first;
-        }
         return Scaffold(
           resizeToAvoidBottomInset: false,
           backgroundColor: Theme.of(context).colorScheme.surface,
@@ -78,7 +85,10 @@ class SearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         onChanged: (text) {
           home.query.value = text;
-          if (text.isNotEmpty) home.section.value = Section.songs;
+          final visible = context.app.settings.visibleSections;
+          if (text.isNotEmpty && visible.contains(Section.songs)) {
+            home.section.value = Section.songs;
+          }
         },
         decoration: InputDecoration(
           hintText: 'Search',
@@ -247,7 +257,8 @@ class _PhoneHomeState extends State<_PhoneHome> {
                                 label: section.label,
                                 index: i,
                                 pages: _pages,
-                                onTap: () => home.section.value = section,
+                                onTap: () =>
+                                    home.show(section, widget.sections),
                               ),
                           ],
                         ),
@@ -271,17 +282,34 @@ class _PhoneHomeState extends State<_PhoneHome> {
               ),
             ),
             Expanded(
-              child: PageView(
-                controller: _pages,
-                onPageChanged: (i) => home.section.value = widget.sections[i],
-                children: [
-                  for (final section in widget.sections)
-                    SectionView(
-                      section: section,
-                      query: home.query,
-                      bottom: bar + 66,
-                    ),
-                ],
+              child: ValueListenableBuilder(
+                valueListenable: home.query,
+                builder: (context, _, pages) {
+                  final covered = home.covered(widget.sections);
+                  return Stack(
+                    children: [
+                      Offstage(offstage: covered, child: pages),
+                      if (covered)
+                        SectionView(
+                          section: Section.songs,
+                          query: home.query,
+                          bottom: bar + 66,
+                        ),
+                    ],
+                  );
+                },
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: (i) => home.section.value = widget.sections[i],
+                  children: [
+                    for (final section in widget.sections)
+                      SectionView(
+                        section: section,
+                        query: home.query,
+                        bottom: bar + 66,
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -378,64 +406,71 @@ class _DesktopHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    return ValueListenableBuilder(
-      valueListenable: home.section,
-      builder: (context, section, _) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 20, 12),
-            child: Row(
-              spacing: 10,
-              children: [
-                Text(
-                  section.label,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
+    return ListenableBuilder(
+      listenable: Listenable.merge([home.section, home.query]),
+      builder: (context, _) {
+        final section = home.covered(app.settings.visibleSections)
+            ? Section.songs
+            : home.section.value;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 20, 12),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Text(
+                    section.label,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                if (section == Section.songs)
-                  ListenableBuilder(
-                    listenable: app.library,
-                    builder: (context, _) => Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        '${app.library.songs.length}',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  if (section == Section.songs)
+                    ListenableBuilder(
+                      listenable: app.library,
+                      builder: (context, _) => Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          '${app.library.songs.length}',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    spacing: 10,
-                    children: [
-                      if (section == Section.songs) const SortButton(),
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 260),
-                          child: SearchField(home: home),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      spacing: 10,
+                      children: [
+                        if (section == Section.songs) const SortButton(),
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 260),
+                            child: SearchField(home: home),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const ShuffleButton(),
-              ],
+                  const ShuffleButton(),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: SectionView(
-              key: ValueKey(section),
-              section: section,
-              query: home.query,
-              bottom: bottomInset(context),
+            Expanded(
+              child: SectionView(
+                key: ValueKey(section),
+                section: section,
+                query: home.query,
+                bottom: bottomInset(context),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

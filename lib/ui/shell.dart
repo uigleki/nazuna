@@ -65,6 +65,8 @@ class ShellState extends State<Shell>
     WidgetsBinding.instance.addObserver(this);
     sheet.addListener(_syncBack);
     _app.player.addListener(_onPlayer);
+    _app.settings.addListener(_leaveHidden);
+    _leaveHidden();
     FocusManager.instance.addListener(_keepFocus);
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, 'Could not play "$title"');
@@ -84,6 +86,7 @@ class ShellState extends State<Shell>
     _keys.dispose();
     _problems?.cancel();
     _app.player.removeListener(_onPlayer);
+    _app.settings.removeListener(_leaveHidden);
     sheet.dispose();
     super.dispose();
   }
@@ -105,6 +108,13 @@ class ShellState extends State<Shell>
     sheet
       ..collapse()
       ..open.jump(0);
+  }
+
+  void _leaveHidden() {
+    final visible = _app.settings.visibleSections;
+    if (!visible.contains(_home.section.value)) {
+      _home.section.value = visible.first;
+    }
   }
 
   // --- Back ----------------------------------------------------------------
@@ -172,14 +182,21 @@ class ShellState extends State<Shell>
     );
   }
 
-  void _goTo(Section section) {
+  void _goHome() {
     sheet.collapse();
     _navigator.currentState!.popUntil((route) => route.isFirst);
-    _home.section.value = section;
+  }
+
+  void _goTo(Section section) {
+    _goHome();
+    _home.show(section, _app.settings.visibleSections);
   }
 
   void _search() {
-    _goTo(Section.songs);
+    _goHome();
+    if (_app.settings.visibleSections.contains(Section.songs)) {
+      _home.section.value = Section.songs;
+    }
     _home.focus.requestFocus();
     _home.text.selection = TextSelection(
       baseOffset: 0,

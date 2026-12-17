@@ -13,6 +13,7 @@ import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/wave_bar.dart';
 
 import 'support.dart';
@@ -204,6 +205,30 @@ void main() {
     expect(jumps, hasLength(1));
     await stop(tester);
   });
+
+  for (final (name, size) in const [
+    ('phone', Size(412, 892)),
+    ('desktop', Size(1920, 1080)),
+  ]) {
+    testWidgets('search works on a $name with Songs hidden', (tester) async {
+      await start(tester, size);
+      await tester.runAsync(() async {
+        app.settings.setHidden(Section.songs, true);
+      });
+      await tester.pump(const Duration(seconds: 1));
+      final results = find.byType(SongRow).hitTestable();
+      expect(results, findsNothing);
+      await tester.enterText(find.byType(TextField), '夜明け');
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, findsNWidgets(2));
+      await tester.tap(find.text('Albums').hitTestable());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, findsNothing);
+      expect(find.widgetWithText(TextField, '夜明け'), findsNothing);
+      await stop(tester);
+    });
+  }
 
   testWidgets('reduced motion opens without a spring', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
