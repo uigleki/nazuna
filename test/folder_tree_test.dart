@@ -62,6 +62,13 @@ void main() {
     expect(state('two'), isTrue);
     expect(state('anime'), isNull);
     expect(state('Internal storage'), isNull);
+    await check('two');
+    expect(state('anime'), isFalse);
+    await check('one');
+    await check('two');
+    expect(state('Internal storage'), isTrue);
+    expect(settings.includesFolder('$root/Sync/anime/B'), isTrue);
+    await check('one');
     await check('anime');
     expect(state('anime'), isTrue);
     expect(state('one'), isTrue);

@@ -15,13 +15,25 @@ class _Folder {
 
   late final int songs = children.values.fold(own, (sum, c) => sum + c.songs);
 
-  /// Null when only some of the songs are included.
+  /// Null when only part of it is included, counting what may be added later.
   bool? included(Settings settings) {
+    final states = {
+      settings.includesFolder(path),
+      for (final child in children.values) child.included(settings),
+    };
+    return states.length == 1 ? states.single : null;
+  }
+
+  /// Takes on the state of its folders once they all agree.
+  void settle(Settings settings) {
     final states = {
       if (own > 0) settings.includesFolder(path),
       for (final child in children.values) child.included(settings),
     };
-    return states.length == 1 ? states.single : null;
+    final value = states.length == 1 ? states.single : null;
+    if (value != null && settings.includesFolder(path) != value) {
+      settings.setFolderIncluded(path, value);
+    }
   }
 }
 
@@ -93,18 +105,24 @@ class _FolderTreeState extends State<FolderTree> {
     }
   });
 
-  Iterable<Widget> _rows(_Folder folder, int depth) sync* {
+  Iterable<Widget> _rows(_Folder folder, List<_Folder> parents) sync* {
     final included = folder.included(widget.settings);
     final open = _open.contains(folder.path);
     final leaf = folder.children.isEmpty;
     void toggle() {
       widget.settings.setFolderIncluded(folder.path, included != true);
+      for (final parent in parents.reversed) {
+        parent.settle(widget.settings);
+      }
       widget.onChanged();
     }
 
     yield ListTile(
       key: ValueKey(folder.path),
-      contentPadding: EdgeInsets.only(left: 12 + 20.0 * depth, right: 24),
+      contentPadding: EdgeInsets.only(
+        left: 12 + 20.0 * parents.length,
+        right: 24,
+      ),
       horizontalTitleGap: 8,
       leading: Row(
         mainAxisSize: MainAxisSize.min,
@@ -133,11 +151,11 @@ class _FolderTreeState extends State<FolderTree> {
     );
     if (!open) return;
     for (final child in folder.children.values.toList()..sort(_byName)) {
-      yield* _rows(child, depth + 1);
+      yield* _rows(child, [...parents, folder]);
     }
   }
 
   @override
   Widget build(BuildContext context) =>
-      Column(children: [for (final root in _roots) ..._rows(root, 0)]);
+      Column(children: [for (final root in _roots) ..._rows(root, const [])]);
 }
