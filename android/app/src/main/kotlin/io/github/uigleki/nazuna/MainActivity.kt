@@ -287,10 +287,8 @@ class MainActivity : FlutterActivity() {
                 result.success(uri?.toString())
             }
             OPEN_PLAYLIST -> if (uri == null) result.success(null) else background(result) {
-                val text = contentResolver.openInputStream(uri)!!.use {
-                    it.readBytes().toString(Charsets.UTF_8)
-                }
-                mapOf("name" to displayName(uri), "text" to text)
+                val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                mapOf("name" to displayName(uri), "bytes" to bytes)
             }
             SAVE_PLAYLIST -> {
                 val text = saving!!

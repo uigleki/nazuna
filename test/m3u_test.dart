@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/m3u.dart';
 import 'package:nazuna/library/song.dart';
@@ -39,5 +41,37 @@ void main() {
     );
     expect(read.songs, [b, a, c, c, c]);
     expect(read.missing, 4);
+  });
+
+  test('reads files in UTF-8, UTF-16, and Windows code pages', () {
+    const text = '/music/Beyoncé/Halo – Live.mp3';
+    expect(decodeM3u(utf8.encode(text)), text);
+    expect(decodeM3u([0xEF, 0xBB, 0xBF, ...utf8.encode(text)]), text);
+    expect(
+      decodeM3u([
+        0xFF,
+        0xFE,
+        for (final c in text.codeUnits) ...[c & 0xFF, c >> 8],
+      ]),
+      text,
+    );
+    expect(
+      decodeM3u([
+        0xFE,
+        0xFF,
+        for (final c in text.codeUnits) ...[c >> 8, c & 0xFF],
+      ]),
+      text,
+    );
+    expect(
+      decodeM3u([
+        ...'/music/Beyonc'.codeUnits,
+        0xE9,
+        ...'/Halo '.codeUnits,
+        0x96,
+        ...' Live.mp3'.codeUnits,
+      ]),
+      text,
+    );
   });
 }

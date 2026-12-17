@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../data/settings.dart';
 import '../data/store.dart';
 import '../library/library.dart';
+import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
 import 'floating_lyrics.dart';
@@ -114,7 +115,7 @@ class LinuxPlatform extends AppPlatform {
     final bytes = await File(path).readAsBytes();
     return (
       name: p.basenameWithoutExtension(path),
-      text: utf8.decode(bytes, allowMalformed: true),
+      text: decodeM3u(bytes),
       folder: p.dirname(path),
     );
   }
@@ -257,13 +258,13 @@ class AndroidPlatform extends AppPlatform {
 
   @override
   Future<PlaylistFile?> openPlaylist() async {
-    final file = await _channel.invokeMapMethod<String, String?>(
+    final file = await _channel.invokeMapMethod<String, Object?>(
       'openPlaylist',
     );
     if (file == null) return null;
     return (
-      name: p.basenameWithoutExtension(file['name'] ?? ''),
-      text: file['text']!,
+      name: p.basenameWithoutExtension(file['name'] as String? ?? ''),
+      text: decodeM3u(file['bytes']! as Uint8List),
       folder: null,
     );
   }

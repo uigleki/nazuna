@@ -1,6 +1,38 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 
 import 'song.dart';
+
+/// The text of a playlist file. Plain .m3u files from Windows are often in
+/// its code page, Windows-1252 in the West, and some in UTF-16.
+String decodeM3u(List<int> bytes) {
+  if (bytes case [0xFF, 0xFE, ...]) return _utf16(bytes.skip(2), little: true);
+  if (bytes case [0xFE, 0xFF, ...]) return _utf16(bytes.skip(2), little: false);
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    return String.fromCharCodes([
+      for (final b in bytes) b >= 0x80 && b < 0xA0 ? _cp1252[b - 0x80] : b,
+    ]);
+  }
+}
+
+String _utf16(Iterable<int> bytes, {required bool little}) {
+  final list = bytes.toList();
+  return String.fromCharCodes([
+    for (var i = 0; i + 1 < list.length; i += 2)
+      little ? list[i] | list[i + 1] << 8 : list[i] << 8 | list[i + 1],
+  ]);
+}
+
+/// Windows-1252 from 0x80 to 0x9F, where it differs from Latin-1.
+const _cp1252 = [
+  0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
+  0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
+  0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+  0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178,
+];
 
 /// An extended M3U playlist of [songs], by their absolute paths.
 String writeM3u(List<Song> songs) {
