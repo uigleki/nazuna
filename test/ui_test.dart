@@ -302,6 +302,18 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('hiding the keyboard leaves the search field', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'search');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('search'));
+    await stop(tester);
+  });
+
   testWidgets('a mouse drags the pages of a narrow window', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.tap(find.text('Artists').hitTestable());

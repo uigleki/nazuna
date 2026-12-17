@@ -152,6 +152,21 @@ class ShellState extends State<Shell>
     }
   }
 
+  double _keyboard = 0;
+
+  /// Android hides the keyboard on back without taking the focus from the
+  /// field, which would go on blinking with nothing to type with.
+  @override
+  void didChangeMetrics() {
+    final keyboard = View.of(context).viewInsets.bottom;
+    if (keyboard == 0 && _keyboard > 0) {
+      final field = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>();
+      if (field != null) FocusManager.instance.primaryFocus?.unfocus();
+    }
+    _keyboard = keyboard;
+  }
+
   /// The sheet is gone once nothing is left to play, so it must not keep
   /// covering the library.
   void _onPlayer() {
