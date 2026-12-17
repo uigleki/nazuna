@@ -139,7 +139,6 @@ class _WaveBarState extends State<WaveBar> with TickerProviderStateMixin {
             onHorizontalDragUpdate: (d) =>
                 _scrubTo(d.localPosition.dx, box.maxWidth),
             onHorizontalDragEnd: (_) => _release(),
-            onHorizontalDragCancel: _cancel,
             child: CustomPaint(
               size: Size(box.maxWidth, 28),
               painter: _WavePainter(this),
