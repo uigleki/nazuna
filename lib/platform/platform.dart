@@ -47,7 +47,16 @@ abstract class AppPlatform implements MusicSource {
 
   /// Opens a web page in the browser.
   Future<void> openUrl(String url);
+
+  /// Asks for a playlist file. Its folder is known where relative paths in
+  /// it can be followed.
+  Future<PlaylistFile?> openPlaylist();
+
+  /// Asks where to save a playlist file, and returns whether it was saved.
+  Future<bool> savePlaylist(String name, String text);
 }
+
+typedef PlaylistFile = ({String name, String text, String? folder});
 
 class LinuxPlatform extends AppPlatform {
   LinuxPlatform(this._settings);
@@ -88,6 +97,28 @@ class LinuxPlatform extends AppPlatform {
   }
 
   Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
+
+  @override
+  Future<PlaylistFile?> openPlaylist() async {
+    final path = await _channel.invokeMethod<String>('openPlaylist');
+    if (path == null) return null;
+    final bytes = await File(path).readAsBytes();
+    return (
+      name: p.basenameWithoutExtension(path),
+      text: utf8.decode(bytes, allowMalformed: true),
+      folder: p.dirname(path),
+    );
+  }
+
+  @override
+  Future<bool> savePlaylist(String name, String text) async {
+    final path = await _channel.invokeMethod<String>('savePlaylist', {
+      'name': '$name.m3u8',
+    });
+    if (path == null) return false;
+    await File(path).writeAsString(text);
+    return true;
+  }
 
   @override
   Future<void> openUrl(String url) async {
@@ -214,6 +245,27 @@ class AndroidPlatform extends AppPlatform {
 
   Future<String?> pickLyricsFolder() =>
       _channel.invokeMethod<String>('pickLyricsFolder');
+
+  @override
+  Future<PlaylistFile?> openPlaylist() async {
+    final file = await _channel.invokeMapMethod<String, String?>(
+      'openPlaylist',
+    );
+    if (file == null) return null;
+    return (
+      name: p.basenameWithoutExtension(file['name'] ?? ''),
+      text: file['text']!,
+      folder: null,
+    );
+  }
+
+  @override
+  Future<bool> savePlaylist(String name, String text) async =>
+      await _channel.invokeMethod<bool>('savePlaylist', {
+        'name': '$name.m3u8',
+        'text': text,
+      }) ??
+      false;
 
   @override
   Future<void> openUrl(String url) =>

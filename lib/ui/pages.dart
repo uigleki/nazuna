@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/collections.dart';
 import '../library/library.dart';
+import '../library/m3u.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
@@ -487,6 +488,24 @@ class PlaylistMenu extends StatelessWidget {
             }
           },
           child: Text(l10n.rename),
+        ),
+        PopupMenuItem(
+          value: () async {
+            final app = context.app;
+            final playlist = collections.playlist(id)!;
+            final songs = [
+              for (final (_, song) in resolveAll(app.library, playlist.songs))
+                song,
+            ];
+            final saved = await app.platform.savePlaylist(
+              playlist.name,
+              writeM3u(songs),
+            );
+            if (saved && context.mounted) {
+              showMessage(context, l10n.exportedPlaylist(playlist.name));
+            }
+          },
+          child: Text(l10n.exportPlaylist),
         ),
         PopupMenuItem(
           value: () {

@@ -42,7 +42,7 @@ static gboolean delete_event_cb(MyApplication* self) {
   return TRUE;
 }
 
-static void folder_chosen_cb(GtkNativeDialog* dialog, int response,
+static void path_chosen_cb(GtkNativeDialog* dialog, int response,
                              gpointer user_data) {
   g_autoptr(FlMethodCall) call = FL_METHOD_CALL(user_data);
   g_autofree gchar* path =
@@ -63,7 +63,34 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
         "Choose a music folder", self->window,
         GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, nullptr, nullptr);
-    g_signal_connect(dialog, "response", G_CALLBACK(folder_chosen_cb),
+    g_signal_connect(dialog, "response", G_CALLBACK(path_chosen_cb),
+                     g_object_ref(call));
+    gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
+    return;
+  }
+  if (strcmp(method, "openPlaylist") == 0 ||
+      strcmp(method, "savePlaylist") == 0) {
+    const gboolean save = strcmp(method, "savePlaylist") == 0;
+    GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+        save ? "Export playlist" : "Import playlist", self->window,
+        save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
+        nullptr, nullptr);
+    GtkFileFilter* filter = gtk_file_filter_new();
+    gtk_file_filter_set_name(filter, "M3U");
+    gtk_file_filter_add_pattern(filter, "*.m3u");
+    gtk_file_filter_add_pattern(filter, "*.m3u8");
+    gtk_file_filter_add_pattern(filter, "*.M3U");
+    gtk_file_filter_add_pattern(filter, "*.M3U8");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+    if (save) {
+      FlValue* args = fl_method_call_get_args(call);
+      FlValue* name = fl_value_lookup_string(args, "name");
+      gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog),
+                                                     TRUE);
+      gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),
+                                        fl_value_get_string(name));
+    }
+    g_signal_connect(dialog, "response", G_CALLBACK(path_chosen_cb),
                      g_object_ref(call));
     gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
     return;

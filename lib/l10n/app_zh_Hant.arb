@@ -221,5 +221,11 @@
   "presetElectronic": "電子",
   "presetJazz": "爵士",
   "presetClassical": "古典",
-  "reset": "重設"
+  "reset": "重設",
+  "exportPlaylist": "匯出…",
+  "exportedPlaylist": "已儲存「{name}」",
+  "importPlaylist": "匯入播放清單",
+  "importedPlaylist": "已匯入「{name}」，共 {count} 首",
+  "importMissing": "有 {count} 首不在音樂庫中",
+  "importedNothing": "「{name}」中的歌都不在音樂庫裡"
 }

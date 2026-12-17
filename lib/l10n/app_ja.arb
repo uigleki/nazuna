@@ -221,5 +221,11 @@
   "presetElectronic": "エレクトロニック",
   "presetJazz": "ジャズ",
   "presetClassical": "クラシック",
-  "reset": "リセット"
+  "reset": "リセット",
+  "exportPlaylist": "書き出す…",
+  "exportedPlaylist": "「{name}」を保存しました",
+  "importPlaylist": "プレイリストを読み込む",
+  "importedPlaylist": "「{name}」を {count} 曲で読み込みました",
+  "importMissing": "{count} 曲がライブラリにありません",
+  "importedNothing": "「{name}」の曲はどれもライブラリにありません"
 }

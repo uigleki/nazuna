@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
 import '../library/library.dart';
+import '../library/m3u.dart';
 import '../library/search.dart';
 import '../library/song.dart';
 import '../library/sort.dart';
@@ -179,6 +180,32 @@ class _SectionViewState extends State<SectionView>
     }
   }
 
+  Future<void> _import(BuildContext context, App app) async {
+    final l10n = context.l10n;
+    final open = PageOpener.of(context);
+    final file = await app.platform.openPlaylist();
+    if (file == null || !context.mounted) return;
+    final name = file.name.isEmpty ? l10n.newPlaylist : file.name;
+    final (:songs, :missing) = readM3u(
+      file.text,
+      app.library.songs,
+      folder: file.folder,
+    );
+    if (songs.isEmpty) {
+      showMessage(context, l10n.importedNothing(name));
+      return;
+    }
+    final playlist = app.collections.createPlaylist(name, songs);
+    showMessage(
+      context,
+      [
+        l10n.importedPlaylist(name, songs.length),
+        if (missing > 0) l10n.importMissing(missing),
+      ].join('\n'),
+    );
+    open(GroupPage.playlist(playlist.id));
+  }
+
   List<Widget> _noMatches(BuildContext context) => [
     SliverFillRemaining(
       hasScrollBody: false,
@@ -271,6 +298,11 @@ class _SectionViewState extends State<SectionView>
               if (name == null) return;
               open(GroupPage.playlist(collections.createPlaylist(name).id));
             },
+          ),
+          _GroupRow(
+            leading: icon(Icons.file_open_rounded),
+            title: l10n.importPlaylist,
+            onTap: () => _import(context, app),
           ),
         ],
       ),

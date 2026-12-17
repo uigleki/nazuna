@@ -385,5 +385,42 @@
   "presetElectronic": "Electronic",
   "presetJazz": "Jazz",
   "presetClassical": "Classical",
-  "reset": "Reset"
+  "reset": "Reset",
+  "exportPlaylist": "Export…",
+  "exportedPlaylist": "Saved {name}",
+  "@exportedPlaylist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importPlaylist": "Import a playlist",
+  "importedPlaylist": "{count, plural, =1{Imported {name} with 1 song} other{Imported {name} with {count} songs}}",
+  "@importedPlaylist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importMissing": "{count, plural, =1{1 song was not found in your library} other{{count} songs were not found in your library}}",
+  "@importMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importedNothing": "None of the songs in {name} are in your library",
+  "@importedNothing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
