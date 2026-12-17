@@ -49,7 +49,11 @@ Future<void> main() async {
   if (platform is LinuxPlatform) {
     platform
       ..keepsPlayingWhenClosed = (() => player.playing && !settings.quitOnClose)
-      ..beforeQuit = player.flush;
+      ..beforeQuit = () async {
+        await player.flush();
+        await settingsFile.settled;
+        await collectionsFile.settled;
+      };
     player.addListener(() {
       // Without a window, the end of the queue is the end of the program.
       if (platform.hidden && player.finished) platform.quit();
