@@ -16,8 +16,7 @@ Native changes under `linux/` need `stop` and `start`, not `reload`.
 - **Scrollbar thumb:** it takes a press only while shown, so `scroll X Y down 1` and `scroll X Y up 1` right before the `drag`.
   It sits 6 px from the right edge and starts just under the header: about (406, 85) at 412x892, (1175, 100) at 1180x760.
   `scroll X Y up 400` reaches the top of the list.
-- **Tabs:** at phone width a mouse cannot bring back a tab that scrolled out of view.
-  `size 1180x760` gives the sidebar.
+- **Tabs:** at phone width, a title that slid out of view is reached by a sideways `drag` across the page.
 - After `stop --wipe` every song has the same added time, so “Recently added” shows title order.
 
 ## Probes
