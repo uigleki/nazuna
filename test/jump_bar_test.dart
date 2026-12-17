@@ -1,0 +1,48 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/ui/jump_bar.dart';
+
+void main() {
+  testWidgets('dragging the thumb shows the letter until the finger leaves', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: JumpBar(
+            controller: scroll,
+            bottom: 100,
+            letter: (f) => f < 0.5 ? 'first' : 'second',
+            child: ListView.builder(
+              controller: scroll,
+              itemExtent: 60,
+              itemCount: 500,
+              itemBuilder: (context, i) => Text('row $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final cancel in [false, true]) {
+      scroll.jumpTo(0);
+      scroll.jumpTo(1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final finger = await tester.startGesture(const Offset(795, 20));
+      await tester.pump();
+      await finger.moveBy(const Offset(0, 20));
+      await tester.pump();
+      expect(find.text('first'), findsOneWidget);
+      await finger.moveBy(const Offset(0, 600));
+      await tester.pump();
+      expect(find.text('second'), findsOneWidget);
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+      cancel ? await finger.cancel() : await finger.up();
+      await tester.pump();
+      expect(find.text('second'), findsNothing);
+      await tester.pumpAndSettle();
+    }
+  });
+}

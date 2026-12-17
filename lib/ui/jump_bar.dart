@@ -1,0 +1,155 @@
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// A scrollbar that shows what the list has reached while its thumb is dragged.
+class JumpBar extends RawScrollbar {
+  const JumpBar({
+    super.key,
+    required ScrollController super.controller,
+    required super.child,
+    required this.bottom,
+    this.letter,
+  }) : super(
+         interactive: true,
+         thickness: 6,
+         radius: const Radius.circular(3),
+         minThumbLength: 48,
+         fadeDuration: const Duration(milliseconds: 300),
+         timeToFade: const Duration(milliseconds: 900),
+       );
+
+  /// Space covered by what floats above the list.
+  final double bottom;
+
+  /// What to show at a fraction of the way down. Null for an unsorted list.
+  final String Function(double fraction)? letter;
+
+  @override
+  RawScrollbarState<JumpBar> createState() => _JumpBarState();
+}
+
+class _JumpBarState extends RawScrollbarState<JumpBar> {
+  static const _bubble = 56.0;
+
+  /// Where the finger is, or null while the thumb is not held.
+  final _finger = ValueNotifier<double?>(null);
+  bool _hover = false;
+
+  @override
+  void dispose() {
+    _finger.dispose();
+    super.dispose();
+  }
+
+  @override
+  void updateScrollbarPainter() {
+    final colors = Theme.of(context).colorScheme;
+    scrollbarPainter
+      ..color = _finger.value != null
+          ? colors.primary
+          : colors.onSurface.withValues(alpha: _hover ? 0.6 : 0.3)
+      ..textDirection = Directionality.of(context)
+      ..thickness = widget.thickness!
+      ..radius = widget.radius
+      ..crossAxisMargin = 2
+      ..minLength = widget.minThumbLength
+      ..padding = EdgeInsets.only(bottom: widget.bottom)
+      ..ignorePointer = !enableGestures;
+  }
+
+  @override
+  void handleThumbPressStart(Offset localPosition) {
+    super.handleThumbPressStart(localPosition);
+    _hold(localPosition.dy);
+  }
+
+  @override
+  void handleThumbPressUpdate(Offset localPosition) {
+    super.handleThumbPressUpdate(localPosition);
+    _hold(localPosition.dy);
+  }
+
+  @override
+  void handleHover(PointerHoverEvent event) {
+    super.handleHover(event);
+    _setHover(isPointerOverThumb(event.position, event.kind));
+  }
+
+  @override
+  void handleHoverExit(PointerExitEvent event) {
+    super.handleHoverExit(event);
+    _setHover(false);
+  }
+
+  void _setHover(bool hover) {
+    if (hover == _hover) return;
+    _hover = hover;
+    updateScrollbarPainter();
+  }
+
+  void _hold(double? y) {
+    _finger.value = y;
+    updateScrollbarPainter();
+  }
+
+  // The base class reports no end when a drag is cancelled.
+  void _release(PointerEvent _) {
+    if (_finger.value != null) _hold(null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerUp: _release,
+    onPointerCancel: _release,
+    child: LayoutBuilder(
+      builder: (context, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          super.build(context),
+          ListenableBuilder(
+            listenable: Listenable.merge([_finger, widget.controller]),
+            builder: (context, _) {
+              final y = _finger.value;
+              final letter = widget.letter;
+              if (y == null || letter == null) return const SizedBox();
+              final position = widget.controller!.position;
+              final fraction = (position.pixels / position.maxScrollExtent)
+                  .clamp(0.0, 1.0);
+              final colors = Theme.of(context).colorScheme;
+              return Positioned(
+                right: 56,
+                top: (y - _bubble / 2).clamp(
+                  0.0,
+                  (box.maxHeight - widget.bottom - _bubble).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
+                ),
+                child: IgnorePointer(
+                  child: Container(
+                    width: _bubble,
+                    height: _bubble,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      letter(fraction),
+                      locale: const Locale('ja'),
+                      style: TextStyle(
+                        color: colors.onPrimaryContainer,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}

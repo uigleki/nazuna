@@ -7,6 +7,7 @@ import '../library/sort.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'jump_bar.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 import 'song_list.dart';
@@ -63,11 +64,10 @@ class _SectionViewState extends State<SectionView>
           }
           if (library.songs.isEmpty) return EmptyLibrary(app: app);
         }
-        return Scrollbar(
+        return JumpBar(
           controller: _scroll,
-          interactive: true,
-          thickness: 6,
-          radius: const Radius.circular(3),
+          bottom: widget.bottom,
+          letter: _letter(app),
           child: CustomScrollView(
             controller: _scroll,
             slivers: [
@@ -80,6 +80,24 @@ class _SectionViewState extends State<SectionView>
     );
   }
 
+  String Function(double fraction)? _letter(App app) {
+    final library = app.library;
+    final keys = switch (widget.section) {
+      Section.songs when widget.query.value.trim().isEmpty => sortSongs(
+        library.songs,
+        app.settings.sort,
+      ).keys,
+      Section.artists => [for (final g in library.artists) g.sortKey],
+      Section.albums => [for (final g in library.albums) g.sortKey],
+      Section.folders => [for (final g in library.folders) g.sortKey],
+      _ => null,
+    };
+    if (keys == null || keys.isEmpty) return null;
+    return (fraction) => letterOf(
+      keys[(fraction * keys.length).floor().clamp(0, keys.length - 1)],
+    );
+  }
+
   List<Widget> _slivers(BuildContext context, App app) {
     final library = app.library;
     final open = PageOpener.of(context);
@@ -87,7 +105,7 @@ class _SectionViewState extends State<SectionView>
       case Section.songs:
         final query = widget.query.value;
         final songs = query.trim().isEmpty
-            ? sortSongs(library.songs, app.settings.sort)
+            ? sortSongs(library.songs, app.settings.sort).songs
             : searchSongs(library.songs, query);
         if (songs.isEmpty) {
           return [
@@ -208,25 +226,42 @@ class _SectionViewState extends State<SectionView>
   static String _count(int n) => n == 1 ? '1 song' : '$n songs';
 }
 
-final _sorted = Expando<Map<SongSort, List<Song>>>();
+/// Songs in order, with the key each was sorted by unless that was the date.
+typedef SortedSongs = ({List<Song> songs, List<String>? keys});
+
+final _sorted = Expando<Map<SongSort, SortedSongs>>();
 
 /// Sorted copies are kept for as long as the library list itself.
-List<Song> sortSongs(List<Song> songs, SongSort sort) {
-  if (sort == SongSort.title) return songs;
-  return (_sorted[songs] ??= {})[sort] ??= switch (sort) {
-    SongSort.artist => () {
-      final keys = {
-        for (final artist in {for (final s in songs) s.artist})
-          artist: sortKeyOf(artist),
-      };
-      return _stable(
-        songs,
-        (a, b) => keys[a.artist]!.compareTo(keys[b.artist]!),
-      );
-    }(),
-    _ => _stable(songs, (a, b) => b.added.compareTo(a.added)),
-  };
-}
+SortedSongs sortSongs(List<Song> songs, SongSort sort) =>
+    (_sorted[songs] ??= {})[sort] ??= switch (sort) {
+      SongSort.title => (
+        songs: songs,
+        keys: [for (final s in songs) s.sortKey],
+      ),
+      SongSort.artist => () {
+        final japanese = <String, bool>{};
+        for (final s in songs) {
+          japanese.update(
+            s.artist,
+            (all) => all && s.japanese,
+            ifAbsent: () => s.japanese,
+          );
+        }
+        final keys = {
+          for (final MapEntry(key: artist, :value) in japanese.entries)
+            artist: sortKeyOf(artist, chinese: !value),
+        };
+        final out = _stable(
+          songs,
+          (a, b) => keys[a.artist]!.compareTo(keys[b.artist]!),
+        );
+        return (songs: out, keys: [for (final s in out) keys[s.artist]!]);
+      }(),
+      SongSort.added => (
+        songs: _stable(songs, (a, b) => b.added.compareTo(a.added)),
+        keys: null,
+      ),
+    };
 
 /// Keeps title order among equals.
 List<Song> _stable(List<Song> songs, int Function(Song, Song) compare) {
