@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import 'store.dart';
 
@@ -30,7 +31,7 @@ class Settings extends ChangeNotifier {
   List<Section> _order = List.of(Section.values);
   Set<Section> _hidden = {};
   List<String>? _folders;
-  Set<String> _excluded = {};
+  Map<String, bool> _folderRules = {};
   bool _quitOnClose = false;
   SongSort _sort = SongSort.title;
   double _volume = 1;
@@ -45,7 +46,6 @@ class Settings extends ChangeNotifier {
 
   /// Null until the user picks folders.
   List<String>? get folders => _folders;
-  Set<String> get excluded => _excluded;
   bool get quitOnClose => _quitOnClose;
   SongSort get sort => _sort;
   double get volume => _volume;
@@ -67,7 +67,10 @@ class Settings extends ChangeNotifier {
     };
     if (visibleSections.isEmpty) _hidden = {};
     _folders = strings('folders');
-    _excluded = {...?strings('excluded')};
+    _folderRules = {
+      for (final f in strings('excluded') ?? const <String>[]) f: false,
+      for (final f in strings('included') ?? const <String>[]) f: true,
+    };
     _quitOnClose = json['quitOnClose'] == true;
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
@@ -81,7 +84,14 @@ class Settings extends ChangeNotifier {
       'order': [for (final s in _order) s.name],
       'hidden': [for (final s in _hidden) s.name],
       'folders': _folders,
-      'excluded': _excluded.toList(),
+      for (final (key, value) in const [
+        ('excluded', false),
+        ('included', true),
+      ])
+        key: [
+          for (final rule in _folderRules.entries)
+            if (rule.value == value) rule.key,
+        ],
       'quitOnClose': _quitOnClose,
       'sort': _sort.name,
       'volume': _volume,
@@ -108,9 +118,23 @@ class Settings extends ChangeNotifier {
     _changed();
   }
 
-  void setExcluded(String folder, bool excluded) {
-    _excluded = {..._excluded};
-    excluded ? _excluded.add(folder) : _excluded.remove(folder);
+  /// Whether Android's library takes in [folder]. The nearest folder the user
+  /// set decides, so new folders follow the one they appear in.
+  bool includesFolder(String folder) {
+    for (var at = folder; ; at = p.dirname(at)) {
+      final rule = _folderRules[at];
+      if (rule != null) return rule;
+      if (at == p.dirname(at)) return true;
+    }
+  }
+
+  /// Applies to everything inside [folder] as well.
+  void setFolderIncluded(String folder, bool included) {
+    _folderRules = {
+      for (final MapEntry(:key, :value) in _folderRules.entries)
+        if (key != folder && !p.isWithin(folder, key)) key: value,
+    };
+    if (includesFolder(folder) != included) _folderRules[folder] = included;
     _changed();
   }
 

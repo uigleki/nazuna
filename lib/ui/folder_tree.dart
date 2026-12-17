@@ -1,0 +1,143 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../data/settings.dart';
+
+class _Folder {
+  _Folder(this.path, this.name);
+
+  final String path;
+  final String name;
+  final children = <String, _Folder>{};
+
+  /// Songs directly inside.
+  int own = 0;
+
+  late final int songs = children.values.fold(own, (sum, c) => sum + c.songs);
+
+  /// Null when only some of the songs are included.
+  bool? included(Settings settings) {
+    final states = {
+      if (own > 0) settings.includesFolder(path),
+      for (final child in children.values) child.included(settings),
+    };
+    return states.length == 1 ? states.single : null;
+  }
+}
+
+/// The folders that hold music, to choose which ones the library takes in.
+class FolderTree extends StatefulWidget {
+  const FolderTree({
+    super.key,
+    required this.folders,
+    required this.settings,
+    required this.onChanged,
+  });
+
+  /// How many songs each folder holds directly.
+  final Map<String, int> folders;
+  final Settings settings;
+  final VoidCallback onChanged;
+
+  @override
+  State<FolderTree> createState() => _FolderTreeState();
+}
+
+class _FolderTreeState extends State<FolderTree> {
+  static final _volume = RegExp(r'^/storage/(emulated/\d+|[^/]+)');
+
+  final _open = <String>{};
+  late List<_Folder> _roots = _build();
+
+  @override
+  void didUpdateWidget(FolderTree oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.folders, widget.folders)) _roots = _build();
+  }
+
+  List<_Folder> _build() {
+    final roots = <String, _Folder>{};
+    for (final MapEntry(key: path, value: songs) in widget.folders.entries) {
+      final volume = _volume.firstMatch(path);
+      final root = volume?[0] ?? '/';
+      var folder = roots[root] ??= _Folder(root, switch (volume?[1]) {
+        null => '/',
+        final id when id.startsWith('emulated/') => 'Internal storage',
+        final id => 'SD card ($id)',
+      });
+      if (path != root) {
+        for (final name in p.split(p.relative(path, from: root))) {
+          final parent = folder;
+          folder = parent.children[name] ??= _Folder(
+            p.join(parent.path, name),
+            name,
+          );
+        }
+      }
+      folder.own = songs;
+    }
+    final out = roots.values.toList()..sort(_byName);
+    if (out.length == 1) _open.add(out.single.path);
+    return out;
+  }
+
+  static int _byName(_Folder a, _Folder b) =>
+      a.name.toLowerCase().compareTo(b.name.toLowerCase());
+
+  void _toggleOpen(_Folder folder) => setState(() {
+    if (_open.remove(folder.path)) return;
+    // A folder with a single way in is not worth a tap of its own.
+    for (var at = folder; ; at = at.children.values.single) {
+      _open.add(at.path);
+      if (at.own > 0 || at.children.length != 1) break;
+    }
+  });
+
+  Iterable<Widget> _rows(_Folder folder, int depth) sync* {
+    final included = folder.included(widget.settings);
+    final open = _open.contains(folder.path);
+    final leaf = folder.children.isEmpty;
+    void toggle() {
+      widget.settings.setFolderIncluded(folder.path, included != true);
+      widget.onChanged();
+    }
+
+    yield ListTile(
+      key: ValueKey(folder.path),
+      contentPadding: EdgeInsets.only(left: 12 + 20.0 * depth, right: 24),
+      horizontalTitleGap: 8,
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 24,
+            child: leaf
+                ? null
+                : AnimatedRotation(
+                    turns: open ? 0.25 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: const Icon(Icons.chevron_right_rounded),
+                  ),
+          ),
+          Checkbox(
+            tristate: true,
+            value: included,
+            semanticLabel: folder.name,
+            onChanged: (_) => toggle(),
+          ),
+        ],
+      ),
+      title: Text(folder.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: Text('${folder.songs}'),
+      onTap: leaf ? toggle : () => _toggleOpen(folder),
+    );
+    if (!open) return;
+    for (final child in folder.children.values.toList()..sort(_byName)) {
+      yield* _rows(child, depth + 1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(children: [for (final root in _roots) ..._rows(root, 0)]);
+}

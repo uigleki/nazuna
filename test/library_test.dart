@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/scanner.dart';
@@ -301,5 +302,25 @@ void main() {
       expect(letterOf(sortKeyOf('ー')), '#');
       expect(letterOf(sortKeyOf('んー')), 'わ');
     });
+  });
+
+  test('a folder follows the nearest one that was set', () async {
+    final dir = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = JsonFile('${dir.path}/settings.json');
+    final settings = Settings(file);
+    settings.setFolderIncluded('/s/anime', false);
+    expect(settings.includesFolder('/s/anime/new/CDs'), isFalse);
+    expect(settings.includesFolder('/s/anime2'), isTrue);
+    settings.setFolderIncluded('/s/anime/ost', true);
+    expect(settings.includesFolder('/s/anime/ost/1'), isTrue);
+    expect(settings.includesFolder('/s/anime'), isFalse);
+    await file.settled;
+    final again = Settings(JsonFile(file.path));
+    await again.load();
+    expect(again.includesFolder('/s/anime/ost'), isTrue);
+    expect(again.includesFolder('/s/anime/other'), isFalse);
+    again.setFolderIncluded('/s', true);
+    expect(again.includesFolder('/s/anime/other'), isTrue);
   });
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../platform/platform.dart';
 import 'app_scope.dart';
+import 'folder_tree.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 
@@ -123,22 +124,11 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ],
                 if (platform is AndroidPlatform) ...[
-                  for (final folder in {
-                    ...platform.foundFolders,
-                    ...settings.excluded,
-                  }.toList()..sort())
-                    CheckboxListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                      ),
-                      secondary: const Icon(Icons.folder_rounded),
-                      title: Text(folder),
-                      value: !settings.excluded.contains(folder),
-                      onChanged: (v) {
-                        settings.setExcluded(folder, !v!);
-                        app.library.rescanSoon();
-                      },
-                    ),
+                  FolderTree(
+                    folders: platform.foundFolders,
+                    settings: settings,
+                    onChanged: app.library.rescanSoon,
+                  ),
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                     leading: const Icon(Icons.lyrics_outlined),

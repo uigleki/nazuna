@@ -131,8 +131,9 @@ class AndroidPlatform extends AppPlatform {
 
   final Settings _settings;
 
-  /// Folders found by the last query, including excluded ones.
-  List<String> foundFolders = const [];
+  /// How many songs the last query found in each folder, including excluded
+  /// ones.
+  Map<String, int> foundFolders = const {};
 
   @override
   Future<Object?> _onCall(MethodCall call) async {
@@ -142,15 +143,21 @@ class AndroidPlatform extends AppPlatform {
 
   @override
   Future<ScanRequest> request(Map<String, Song> known) async {
-    final files = await _channel.invokeListMethod<String>('music');
-    if (files == null) throw const NoPermission();
-    foundFolders = {for (final f in files) p.dirname(f)}.toList()..sort();
+    final found = await _channel.invokeListMethod<String>('music');
+    if (found == null) throw const NoPermission();
+    final files = [
+      for (final f in found)
+        if (audioExtensions.contains(p.extension(f).toLowerCase())) f,
+    ];
+    final folders = <String, int>{};
+    for (final f in files) {
+      folders.update(p.dirname(f), (n) => n + 1, ifAbsent: () => 1);
+    }
+    foundFolders = folders;
     return ScanRequest(
       files: [
         for (final f in files)
-          if (!_settings.excluded.contains(p.dirname(f)) &&
-              audioExtensions.contains(p.extension(f).toLowerCase()))
-            f,
+          if (_settings.includesFolder(p.dirname(f))) f,
       ]..sort(),
       known: known,
     );
