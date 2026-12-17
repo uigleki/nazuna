@@ -135,5 +135,14 @@
   "floatingLockedHint": "触摸会穿透到下方的应用",
   "floatingSize": "文字大小",
   "floatingColor": "颜色",
-  "floatingPreview": "歌词会显示成这样"
+  "floatingPreview": "歌词会显示成这样",
+  "generalSummary": "语言和主题",
+  "home": "首页",
+  "homeSummary": "显示哪些分类，以及它们的顺序",
+  "librarySummary": "从哪里读取音乐",
+  "lyricsSummary": "歌词文件和桌面歌词",
+  "windowSummary": "关闭窗口时的行为",
+  "keyboardSummary": "不用鼠标也能控制播放",
+  "musicFolders": "音乐文件夹",
+  "musicFoldersHint": "选择音乐库包含哪些文件夹"
 }

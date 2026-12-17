@@ -25,214 +25,397 @@ List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
   ('Esc', l10n.shortcutBack),
 ];
 
-class SettingsPage extends StatelessWidget {
+enum _Category {
+  general(Icons.tune_rounded),
+  home(Icons.home_rounded),
+  library(Icons.library_music_rounded),
+  lyrics(Icons.lyrics_rounded),
+  window(Icons.web_asset_rounded),
+  keyboard(Icons.keyboard_rounded);
+
+  const _Category(this.icon);
+
+  final IconData icon;
+
+  String title(AppLocalizations l10n) => switch (this) {
+    general => l10n.general,
+    home => l10n.home,
+    library => l10n.library,
+    lyrics => l10n.lyrics,
+    window => l10n.window,
+    keyboard => l10n.keyboard,
+  };
+
+  String summary(AppLocalizations l10n) => switch (this) {
+    general => l10n.generalSummary,
+    home => l10n.homeSummary,
+    library => l10n.librarySummary,
+    lyrics => l10n.lyricsSummary,
+    window => l10n.windowSummary,
+    keyboard => l10n.keyboardSummary,
+  };
+
+  static List<_Category> on(AppPlatform platform) => [
+    general,
+    home,
+    library,
+    if (platform is AndroidPlatform) lyrics,
+    if (platform is LinuxPlatform) ...[window, keyboard],
+  ];
+}
+
+/// The categories, each opening its own page, or beside it when there is
+/// room for both.
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  _Category? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final categories = _Category.on(context.app.platform);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final split = constraints.maxWidth >= 760;
+        final selected = _selected ?? categories.first;
+        final list = _Page(
+          title: l10n.settings,
+          children: (context) => [
+            for (final category in categories)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: split ? 12 : 0),
+                child: ListTile(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: split ? 12 : 24,
+                  ),
+                  shape: split
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        )
+                      : null,
+                  leading: Icon(category.icon),
+                  title: Text(category.title(l10n)),
+                  subtitle: Text(category.summary(l10n)),
+                  selected: split && category == selected,
+                  selectedColor: colors.onSecondaryContainer,
+                  selectedTileColor: colors.secondaryContainer,
+                  onTap: split
+                      ? () => setState(() => _selected = category)
+                      : () => PageOpener.of(context)(
+                          _CategoryPage(category: category),
+                        ),
+                ),
+              ),
+          ],
+        );
+        if (!split) return list;
+        return Row(
+          children: [
+            SizedBox(width: 300, child: list),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: _CategoryPage(
+                key: ValueKey(selected),
+                category: selected,
+                beside: true,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A page of settings, following every change to them.
+class _Page extends StatelessWidget {
+  const _Page({
+    required this.title,
+    required this.children,
+    this.beside = false,
+  });
+
+  final String title;
+  final List<Widget> Function(BuildContext context) children;
+
+  /// Shown beside the list it was chosen from, so there is nothing to go
+  /// back to.
+  final bool beside;
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final settings = app.settings;
-    final platform = app.platform;
     final colors = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      child: Text(
-        text,
-        style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
-      ),
-    );
     return Scaffold(
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        title: Text(l10n.settings),
+        title: Text(title),
+        automaticallyImplyLeading: !beside,
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
       ),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([settings, app.library]),
-        builder: (context, _) => Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: EdgeInsets.only(bottom: bottomInset(context)),
-              children: [
-                heading(l10n.general),
-                _Choice(
-                  title: l10n.language,
-                  icon: Icons.language_rounded,
-                  value: settings.language == null
-                      ? null
-                      : languageOf(settings.language!),
-                  choices: {null: l10n.followSystem, ...languages},
-                  locales: {
-                    for (final tag in languages.keys) tag: localeFromTag(tag),
-                  },
-                  onChanged: (tag) => settings.language = tag,
-                ),
-                _Choice(
-                  title: l10n.theme,
-                  icon: Icons.brightness_6_rounded,
-                  value: settings.theme,
-                  choices: {
-                    ThemeChoice.system: l10n.followSystem,
-                    ThemeChoice.light: l10n.themeLight,
-                    ThemeChoice.dark: l10n.themeDark,
-                  },
-                  onChanged: (theme) => settings.theme = theme,
-                ),
-                heading(l10n.sections),
-                ReorderableListView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  onReorderItem: settings.moveSection,
-                  children: [
-                    for (final (i, section) in settings.order.indexed)
-                      ListTile(
-                        key: ValueKey(section),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                        ),
-                        title: Text(section.label(l10n)),
-                        leading: Checkbox(
-                          value: !settings.hidden.contains(section),
-                          onChanged: (v) => settings.setHidden(section, !v!),
-                        ),
-                        trailing: ReorderableDragStartListener(
-                          index: i,
-                          child: Icon(
-                            Icons.drag_handle_rounded,
-                            semanticLabel: l10n.reorder,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                heading(l10n.library),
-                if (platform is LinuxPlatform) ...[
-                  for (final folder in platform.folders)
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                      ),
-                      leading: const Icon(Icons.folder_rounded),
-                      title: Text(folder),
-                      trailing: IconButton(
-                        tooltip: l10n.remove,
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          final before = settings.folders;
-                          final rest = [
-                            for (final f in platform.folders)
-                              if (f != folder) f,
-                          ];
-                          settings.setFolders(rest.isEmpty ? null : rest);
-                          app.library.rescanSoon();
-                          showUndo(context, l10n.removedFolder(folder), () {
-                            settings.setFolders(before);
-                            app.library.rescanSoon();
-                          });
-                        },
-                      ),
-                    ),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                    leading: const Icon(Icons.add_rounded),
-                    title: Text(l10n.addFolder),
-                    onTap: () async {
-                      final folder = await platform.pickFolder();
-                      if (folder == null || platform.folders.contains(folder)) {
-                        return;
-                      }
-                      settings.setFolders([...platform.folders, folder]);
-                      app.library.rescanSoon();
-                    },
-                  ),
-                ],
-                if (platform is AndroidPlatform) ...[
-                  FolderTree(
-                    folders: platform.foundFolders,
-                    settings: settings,
-                    onChanged: app.library.rescanSoon,
-                  ),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                    leading: const Icon(Icons.lyrics_outlined),
-                    title: Text(l10n.lyricsFiles),
-                    subtitle: Text(
-                      settings.lyricsTree == null
-                          ? l10n.lyricsFilesHint
-                          : l10n.lyricsFilesChosen,
-                    ),
-                    onTap: () async {
-                      final tree = await platform.pickLyricsFolder();
-                      if (tree != null) settings.lyricsTree = tree;
-                    },
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                    secondary: const Icon(Icons.subtitles_outlined),
-                    title: Text(l10n.floatingLyrics),
-                    subtitle: Text(l10n.floatingLyricsHint),
-                    value: settings.floatingLyrics,
-                    onChanged: (on) => on
-                        ? platform.floatingLyrics.turnOn()
-                        : settings.floatingLyrics = false,
-                  ),
-                  if (settings.floatingLyrics) ...[
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                      ),
-                      secondary: const Icon(Icons.lock_outline_rounded),
-                      title: Text(l10n.floatingLocked),
-                      subtitle: Text(l10n.floatingLockedHint),
-                      value: settings.floatingLocked,
-                      onChanged: (v) => settings.floatingLocked = v,
-                    ),
-                    _FloatingLook(settings: settings),
-                  ],
-                ],
-                if (platform is LinuxPlatform) ...[
-                  heading(l10n.window),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                    title: Text(l10n.quitOnClose),
-                    subtitle: Text(l10n.quitOnCloseHint),
-                    value: settings.quitOnClose,
-                    onChanged: (v) => settings.quitOnClose = v,
-                  ),
-                  heading(l10n.keyboard),
-                  for (final (keys, action) in shortcutHelp(l10n))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 120,
-                            child: Text(
-                              keys,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Text(action)),
-                        ],
-                      ),
-                    ),
-                ],
-              ],
+      body: ListTileTheme(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([app.settings, app.library]),
+          builder: (context, _) => Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: EdgeInsets.only(bottom: bottomInset(context)),
+                children: children(context),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.primary,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+class _CategoryPage extends StatelessWidget {
+  const _CategoryPage({super.key, required this.category, this.beside = false});
+
+  final _Category category;
+  final bool beside;
+
+  @override
+  Widget build(BuildContext context) => _Page(
+    title: category.title(context.l10n),
+    beside: beside,
+    children: (context) => switch (category) {
+      _Category.general => _general(context),
+      _Category.home => _home(context),
+      _Category.library => _library(context),
+      _Category.lyrics => _lyrics(context),
+      _Category.window => _window(context),
+      _Category.keyboard => _keyboard(context),
+    },
+  );
+
+  List<Widget> _general(BuildContext context) {
+    final settings = context.app.settings;
+    final l10n = context.l10n;
+    return [
+      _Choice(
+        title: l10n.language,
+        icon: Icons.language_rounded,
+        value: settings.language == null
+            ? null
+            : languageOf(settings.language!),
+        choices: {null: l10n.followSystem, ...languages},
+        locales: {for (final tag in languages.keys) tag: localeFromTag(tag)},
+        onChanged: (tag) => settings.language = tag,
+      ),
+      _Choice(
+        title: l10n.theme,
+        icon: Icons.brightness_6_rounded,
+        value: settings.theme,
+        choices: {
+          ThemeChoice.system: l10n.followSystem,
+          ThemeChoice.light: l10n.themeLight,
+          ThemeChoice.dark: l10n.themeDark,
+        },
+        onChanged: (theme) => settings.theme = theme,
+      ),
+    ];
+  }
+
+  List<Widget> _home(BuildContext context) {
+    final settings = context.app.settings;
+    final l10n = context.l10n;
+    return [
+      _Heading(l10n.sections),
+      ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorderItem: settings.moveSection,
+        children: [
+          for (final (i, section) in settings.order.indexed)
+            ListTile(
+              key: ValueKey(section),
+              title: Text(section.label(l10n)),
+              leading: Checkbox(
+                value: !settings.hidden.contains(section),
+                onChanged: (v) => settings.setHidden(section, !v!),
+              ),
+              trailing: ReorderableDragStartListener(
+                index: i,
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  semanticLabel: l10n.reorder,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _library(BuildContext context) {
+    final app = context.app;
+    final settings = app.settings;
+    final platform = app.platform;
+    final l10n = context.l10n;
+    return [
+      if (platform is LinuxPlatform) ...[
+        _Heading(l10n.musicFolders),
+        for (final folder in platform.folders)
+          ListTile(
+            leading: const Icon(Icons.folder_rounded),
+            title: Text(folder),
+            trailing: IconButton(
+              tooltip: l10n.remove,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () {
+                final before = settings.folders;
+                final rest = [
+                  for (final f in platform.folders)
+                    if (f != folder) f,
+                ];
+                settings.setFolders(rest.isEmpty ? null : rest);
+                app.library.rescanSoon();
+                showUndo(context, l10n.removedFolder(folder), () {
+                  settings.setFolders(before);
+                  app.library.rescanSoon();
+                });
+              },
+            ),
+          ),
+        ListTile(
+          leading: const Icon(Icons.add_rounded),
+          title: Text(l10n.addFolder),
+          onTap: () async {
+            final folder = await platform.pickFolder();
+            if (folder == null || platform.folders.contains(folder)) return;
+            settings.setFolders([...platform.folders, folder]);
+            app.library.rescanSoon();
+          },
+        ),
+      ],
+      if (platform is AndroidPlatform)
+        ListTile(
+          leading: const Icon(Icons.folder_rounded),
+          title: Text(l10n.musicFolders),
+          subtitle: Text(l10n.musicFoldersHint),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => PageOpener.of(context)(
+            _Page(
+              title: l10n.musicFolders,
+              children: (context) => [
+                FolderTree(
+                  folders: platform.foundFolders,
+                  settings: settings,
+                  onChanged: app.library.rescanSoon,
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _lyrics(BuildContext context) {
+    final settings = context.app.settings;
+    final platform = context.app.platform as AndroidPlatform;
+    final l10n = context.l10n;
+    return [
+      ListTile(
+        leading: const Icon(Icons.lyrics_outlined),
+        title: Text(l10n.lyricsFiles),
+        subtitle: Text(
+          settings.lyricsTree == null
+              ? l10n.lyricsFilesHint
+              : l10n.lyricsFilesChosen,
+        ),
+        onTap: () async {
+          final tree = await platform.pickLyricsFolder();
+          if (tree != null) settings.lyricsTree = tree;
+        },
+      ),
+      _Heading(l10n.floatingLyrics),
+      SwitchListTile(
+        secondary: const Icon(Icons.subtitles_outlined),
+        title: Text(l10n.floatingLyrics),
+        subtitle: Text(l10n.floatingLyricsHint),
+        value: settings.floatingLyrics,
+        onChanged: (on) => on
+            ? platform.floatingLyrics.turnOn()
+            : settings.floatingLyrics = false,
+      ),
+      if (settings.floatingLyrics) ...[
+        SwitchListTile(
+          secondary: const Icon(Icons.lock_outline_rounded),
+          title: Text(l10n.floatingLocked),
+          subtitle: Text(l10n.floatingLockedHint),
+          value: settings.floatingLocked,
+          onChanged: (v) => settings.floatingLocked = v,
+        ),
+        _FloatingLook(settings: settings),
+      ],
+    ];
+  }
+
+  List<Widget> _window(BuildContext context) {
+    final settings = context.app.settings;
+    final l10n = context.l10n;
+    return [
+      SwitchListTile(
+        secondary: const Icon(Icons.logout_rounded),
+        title: Text(l10n.quitOnClose),
+        subtitle: Text(l10n.quitOnCloseHint),
+        value: settings.quitOnClose,
+        onChanged: (v) => settings.quitOnClose = v,
+      ),
+    ];
+  }
+
+  List<Widget> _keyboard(BuildContext context) => [
+    const SizedBox(height: 8),
+    for (final (keys, action) in shortcutHelp(context.l10n))
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 120,
+              child: Text(
+                keys,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            Expanded(child: Text(action)),
+          ],
+        ),
+      ),
+  ];
 }
 
 /// The floating lyrics' size and color, with a line drawn the way the window
@@ -393,7 +576,6 @@ class _Choice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
     leading: Icon(icon),
     title: Text(title),
     subtitle: Text(choices[value]!, locale: locales[value]),

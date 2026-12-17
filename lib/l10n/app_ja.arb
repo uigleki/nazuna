@@ -135,5 +135,14 @@
   "floatingLockedHint": "タップは下のアプリに届きます",
   "floatingSize": "文字サイズ",
   "floatingColor": "色",
-  "floatingPreview": "歌詞はこのように表示されます"
+  "floatingPreview": "歌詞はこのように表示されます",
+  "generalSummary": "言語とテーマ",
+  "home": "ホーム",
+  "homeSummary": "表示するセクションと並び順",
+  "librarySummary": "音楽を読み込む場所",
+  "lyricsSummary": "歌詞ファイルとフローティング歌詞",
+  "windowSummary": "ウィンドウを閉じたときの動作",
+  "keyboardSummary": "マウスを使わずに再生を操作",
+  "musicFolders": "音楽フォルダ",
+  "musicFoldersHint": "ライブラリに含めるフォルダを選択"
 }

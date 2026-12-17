@@ -135,5 +135,14 @@
   "floatingLockedHint": "觸控會穿透到下方的應用程式",
   "floatingSize": "文字大小",
   "floatingColor": "顏色",
-  "floatingPreview": "歌詞會顯示成這樣"
+  "floatingPreview": "歌詞會顯示成這樣",
+  "generalSummary": "語言和主題",
+  "home": "首頁",
+  "homeSummary": "顯示哪些分類，以及它們的順序",
+  "librarySummary": "從哪裡讀取音樂",
+  "lyricsSummary": "歌詞檔案和桌面歌詞",
+  "windowSummary": "關閉視窗時的行為",
+  "keyboardSummary": "不用滑鼠也能控制播放",
+  "musicFolders": "音樂資料夾",
+  "musicFoldersHint": "選擇音樂庫包含哪些資料夾"
 }
