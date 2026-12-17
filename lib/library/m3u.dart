@@ -41,10 +41,11 @@ String writeM3u(List<Song> songs) {
         : byPath[p.normalize(p.join(folder, path))];
     if (exact != null) return exact;
     // The candidate sharing the most folders with the entry, from the file
-    // up.
+    // up, and at least the folder holding it if the entry names one: names
+    // like 01.flac are in every album.
     final parts = p.split(path.toLowerCase());
     Song? best;
-    var most = 0;
+    var most = parts.length > 1 ? 1 : 0;
     for (final song in byName[parts.last] ?? const <Song>[]) {
       final own = p.split(song.path.toLowerCase());
       var shared = 0;

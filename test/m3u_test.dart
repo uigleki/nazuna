@@ -31,11 +31,13 @@ void main() {
       'file:///music/Pop/C.mp3\n'
       'file://localhost/music/Pop/C%2Emp3\n'
       'file:///music/Pop/%E0%A4%A.mp3\n'
-      'gone.flac\n',
+      'gone.flac\n'
+      'D/01.flac\n'
+      '/elsewhere/E/01.flac\n',
       library,
       folder: '/music/Pop',
     );
     expect(read.songs, [b, a, c, c, c]);
-    expect(read.missing, 2);
+    expect(read.missing, 4);
   });
 }
