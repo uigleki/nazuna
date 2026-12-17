@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -305,25 +306,35 @@ List<SongGroup> searchGroups(
 final _groupKeys = Expando<String>();
 
 /// Items whose key, made by [searchKey], matches every term of [query]. Those
-/// with a line starting with the query come first, above all the first line.
+/// with a line starting with the query come first, above all the first line,
+/// and those with a term only matched loosely come last.
 List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
   final terms = searchTerms(query);
   if (terms.isEmpty) return items;
   final whole = terms.join(' ');
-  final ranked = <(int, int, T)>[];
+  final ranked = <(int, int, int, T)>[];
   for (final (i, item) in items.indexed) {
     final key = keyOf(item);
-    if (!terms.every(key.contains)) continue;
+    final loose = _looseness(key, terms);
+    if (loose == null) continue;
     final lines = key.split('\n');
-    final rank = lines.first.startsWith(whole)
+    final rank = loose > 0
+        ? 3
+        : lines.first.startsWith(whole)
         ? 0
         : lines.any((line) => line.startsWith(whole))
         ? 1
         : 2;
-    ranked.add((rank, i, item));
+    ranked.add((rank, loose, i, item));
   }
-  ranked.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-  return [for (final (_, _, item) in ranked) item];
+  ranked.sort(
+    (a, b) => a.$1 != b.$1
+        ? a.$1 - b.$1
+        : a.$2 != b.$2
+        ? a.$2 - b.$2
+        : a.$3 - b.$3,
+  );
+  return [for (final (_, _, _, item) in ranked) item];
 }
 
 /// The places in [items] of those matching every term of [query], in order.
@@ -331,6 +342,60 @@ List<int> filter<T>(List<T> items, String query, String Function(T) keyOf) {
   final terms = searchTerms(query);
   return [
     for (final (i, item) in items.indexed)
-      if (terms.every(keyOf(item).contains)) i,
+      if (_looseness(keyOf(item), terms) != null) i,
   ];
+}
+
+/// How loosely [key] holds every term: null if one is missing, 0 if each is
+/// there as typed, and more the further apart the letters of the others lie.
+int? _looseness(String key, List<String> terms) {
+  var total = 0;
+  for (final term in terms) {
+    if (key.contains(term)) continue;
+    int? best;
+    for (final line in key.split('\n')) {
+      final spread = _spread(line, term);
+      if (spread != null && (best == null || spread < best)) best = spread;
+    }
+    if (best == null) return null;
+    total += 1 + best;
+  }
+  return total;
+}
+
+/// How far apart the letters of [term] lie in [line], in order, as fzf
+/// matches them: the gaps between them, less a little for each letter that
+/// starts a word. Null where they aren't all there, or so far apart that
+/// they would match nearly anything.
+int? _spread(String line, String term) {
+  if (term.length < 2) return null;
+  var t = 0;
+  var end = -1;
+  for (var i = 0; i < line.length; i++) {
+    if (line.codeUnitAt(i) == term.codeUnitAt(t) && ++t == term.length) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return null;
+  // Back from the end for the tightest start.
+  var start = end;
+  t = term.length - 1;
+  for (var i = end; i >= 0; i--) {
+    if (line.codeUnitAt(i) == term.codeUnitAt(t) && --t < 0) {
+      start = i;
+      break;
+    }
+  }
+  var starts = 0;
+  t = 0;
+  for (var i = start; i <= end && t < term.length; i++) {
+    if (line.codeUnitAt(i) != term.codeUnitAt(t)) continue;
+    t++;
+    if (i == 0 || line.codeUnitAt(i - 1) == 0x20) starts++;
+  }
+  // Letters that start words may be far apart, as in an abbreviation.
+  final gaps = end - start + 1 - term.length;
+  if (gaps > term.length - 2 + starts * 2) return null;
+  return math.max(0, gaps * 2 - starts);
 }

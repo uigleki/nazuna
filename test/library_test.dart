@@ -356,6 +356,21 @@ void main() {
       expect(found('none'), isEmpty);
     });
 
+    test('finds letters typed in order with some left out, after the rest', () {
+      final more = [
+        ...songs,
+        tagged('Alone', artist: 'Alan Walker'),
+        tagged('Walking'),
+      ];
+      List<String> loose(String q) =>
+          searchSongs(more, q).map((s) => s.title).toList();
+      expect(loose('alwk'), ['Alone']);
+      expect(loose('walk'), ['Walking', 'Alone']);
+      expect(loose('cafdm'), ['Café Del Mar']);
+      expect(loose('yeni'), ['夜に駆ける']);
+      expect(filter(more, 'alwk', (s) => s.search), [6]);
+    });
+
     test('finds Chinese by pinyin and by initials', () {
       expect(find('yinghuochong'), ['夜、萤火虫和你']);
       expect(find('snjxh'), ['所念皆星河']);
