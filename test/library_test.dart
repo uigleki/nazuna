@@ -10,6 +10,7 @@ import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/library/sort.dart';
+import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/ui/sections.dart';
 
 import 'support.dart';
@@ -107,6 +108,32 @@ void main() {
 
     File('${temp.path}/music/x.ogg').deleteSync();
     await until(() => lib.songs.length == 2);
+  });
+
+  test('shows songs while they are found once access is given', () async {
+    const count = 1500;
+    for (var i = 0; i < count; i++) {
+      copy('song.mp3', 'music/$i.mp3');
+    }
+    final source = _LockedSource('${temp.path}/music');
+    final lib = Library(
+      JsonFile('${temp.path}/cache/library.json'),
+      JsonFile('${temp.path}/added.json'),
+      source,
+    );
+    addTearDown(lib.dispose);
+    await lib.start();
+    expect(lib.error, isA<NoPermission>());
+    expect(lib.ready, isTrue);
+    source.locked = false;
+    final seen = <(bool ready, int songs)>{};
+    lib.addListener(() {
+      if (lib.error == null) seen.add((lib.ready, lib.songs.length));
+    });
+    await lib.scanNow();
+    expect(seen.first, (false, 0));
+    expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
+    expect(seen.last, (true, count));
   });
 
   test('keeps the songs of a folder that is away for now', () async {
@@ -396,4 +423,16 @@ void main() {
     again.setFolderIncluded('/s', true);
     expect(again.includesFolder('/s/anime/other'), isTrue);
   });
+}
+
+class _LockedSource extends FolderSource {
+  _LockedSource(super.folder);
+
+  bool locked = true;
+
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) {
+    if (locked) throw const NoPermission();
+    return super.request(known);
+  }
 }

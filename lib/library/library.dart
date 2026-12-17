@@ -99,12 +99,18 @@ class Library extends ChangeNotifier {
       return;
     }
     _scanning = true;
+    final known = _songs.isNotEmpty;
     notifyListeners();
     try {
       final request = await _source.request(_byPath);
+      if (_error != null) {
+        _error = null;
+        _ready = known;
+        notifyListeners();
+      }
       await for (final result in scan(request, _added)) {
         // A partial rescan would make known songs vanish for a moment.
-        if (!result.done && _ready) continue;
+        if (!result.done && known) continue;
         final changed = !_same(result.songs);
         if (changed) _set(result.songs);
         if (result.done) {
@@ -117,7 +123,6 @@ class Library extends ChangeNotifier {
         }
         if (changed || result.done) notifyListeners();
       }
-      _error = null;
     } on Exception catch (e) {
       _error = e;
       _ready = true;
