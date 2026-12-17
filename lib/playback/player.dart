@@ -57,6 +57,10 @@ class PlayerController extends ChangeNotifier {
   /// The entry behind each token still in the engine.
   final _loaded = <int, QueueEntry>{};
   QueueEntry? _queuedNext;
+
+  /// The songs the queue was last compared with. One missing from the queue
+  /// since was removed by the user.
+  Set<String> _known = const {};
   bool _restoring = false;
   int _failures = 0;
 
@@ -361,7 +365,11 @@ class PlayerController extends ChangeNotifier {
   void _onLibrary() {
     if (_restoring || !library.ready || library.scanning) return;
     final before = queue.items.length;
-    queue.sync((s) => library.resolve(SongRef.of(s)), library.songs);
+    queue.sync((s) => library.resolve(SongRef.of(s)), [
+      for (final s in library.songs)
+        if (!_known.contains(s.id)) s,
+    ]);
+    _known = {for (final s in library.songs) s.id};
     if (queue.items.length != before) _queueChanged();
     if (_loaded.isNotEmpty) _syncNext();
   }
@@ -421,6 +429,7 @@ class PlayerController extends ChangeNotifier {
     final at = await _positionFile.read();
     if (saved is! Map || queue.items.isNotEmpty) return;
     _restoring = true;
+    _known = {for (final s in library.songs) s.id};
     final refs = (saved['songs'] as List).map(SongRef.fromJson).toList();
     final natural = (saved['natural'] as List).cast<int>();
     final songs = <Song>[];

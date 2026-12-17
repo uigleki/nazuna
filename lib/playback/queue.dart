@@ -215,9 +215,9 @@ class PlayQueue {
     _nextRound = null;
   }
 
-  /// Follows a library change. [resolve] returns the current version of a
+  /// Follows a library change that brought [fresh] songs. [resolve] returns the current version of a
   /// song, or null when its file is gone. The current song stays either way.
-  void sync(Song? Function(Song) resolve, List<Song> library) {
+  void sync(Song? Function(Song) resolve, List<Song> fresh) {
     final entry = current;
     final gone = <QueueEntry>{};
     for (final e in items) {
@@ -236,7 +236,7 @@ class PlayQueue {
     if (entry != null) index = items.indexOf(entry);
     if (!isLibrary || items.isEmpty) return;
     final have = {for (final e in items) e.song.path};
-    for (final song in library) {
+    for (final song in fresh) {
       if (have.contains(song.path)) continue;
       final added = QueueEntry(song);
       _natural.add(added);

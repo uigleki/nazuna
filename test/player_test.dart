@@ -86,6 +86,27 @@ void main() {
     player.dispose();
   });
 
+  test('only songs new to the library join its queue', () async {
+    final (first, _) = open();
+    await library.scanNow();
+    await first.playSongs(library.songs, isLibrary: true);
+    final removed = first.queue.items[2].song;
+    first.removeFromQueue(2);
+    await first.flush();
+    first.dispose();
+
+    final (player, _) = open();
+    await player.restore();
+    final music = '${temp.path}/music';
+    File('test/fixtures/song.ogg').copySync('$music/new.ogg');
+    await library.scanNow();
+    final paths = [for (final e in player.queue.items) e.song.path];
+    expect(paths, hasLength(3));
+    expect(paths, contains('$music/new.ogg'));
+    expect(paths, isNot(contains(removed.path)));
+    player.dispose();
+  });
+
   test('the sleep timer can let the song finish', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);
