@@ -87,6 +87,29 @@ void main() {
     await until(() => lib.songs.length == 2);
   });
 
+  test('keeps the songs of a folder that is away for now', () async {
+    copy('song.flac', 'disk/one.flac');
+    copy('song.mp3', 'disk/deep/two.mp3');
+    copy('song.ogg', 'music/here.ogg');
+    Link('${temp.path}/music/disk').createSync('${temp.path}/disk');
+    final lib = library();
+    addTearDown(lib.dispose);
+    await lib.start();
+    expect(lib.songs, hasLength(3));
+
+    Directory('${temp.path}/disk').renameSync('${temp.path}/away');
+    await lib.scanNow();
+    expect(lib.songs, hasLength(3));
+    Directory('${temp.path}/music').renameSync('${temp.path}/gone');
+    await lib.scanNow();
+    expect(lib.songs, hasLength(3));
+
+    Directory('${temp.path}/gone').renameSync('${temp.path}/music');
+    Link('${temp.path}/music/disk').deleteSync();
+    await lib.scanNow();
+    expect(lib.songs, hasLength(1));
+  });
+
   test('starts from the cache', () async {
     copy('song.flac', 'music/one.flac');
     final first = library();

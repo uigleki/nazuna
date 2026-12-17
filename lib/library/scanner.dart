@@ -87,14 +87,19 @@ ScanResult scanSync(
 }) {
   final directories = <String>[];
   final paths = <String>[];
+  final unreadable = <String>[];
   if (request.files case final files?) {
     paths.addAll(files);
   } else {
     for (final root in request.roots) {
-      _walk(root, {}, directories, paths);
+      _walk(root, {}, directories, paths, unreadable);
     }
   }
-  final songs = <Song>[];
+  // A disk that is not mounted right now takes nothing out of the library.
+  final songs = [
+    for (final song in request.known.values)
+      if (unreadable.any((d) => p.isWithin(d, song.path))) song,
+  ];
   final seen = <String>{};
   final now = DateTime.now().millisecondsSinceEpoch;
   for (final path in paths) {
@@ -138,6 +143,7 @@ void _walk(
   Set<String> ancestors,
   List<String> directories,
   List<String> files,
+  List<String> unreadable,
 ) {
   final String real;
   final List<String> names;
@@ -149,6 +155,7 @@ void _walk(
         entity.path,
     ]..sort();
   } on FileSystemException {
+    unreadable.add(directory);
     return;
   }
   directories.add(directory);
@@ -156,10 +163,13 @@ void _walk(
     if (p.basename(path).startsWith('.')) continue;
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
-      _walk(path, {...ancestors, real}, directories, files);
+      _walk(path, {...ancestors, real}, directories, files, unreadable);
     } else if (type == FileSystemEntityType.file &&
         audioExtensions.contains(p.extension(path).toLowerCase())) {
       files.add(path);
+    } else if (type == FileSystemEntityType.notFound &&
+        FileSystemEntity.isLinkSync(path)) {
+      unreadable.add(path);
     }
   }
 }
