@@ -46,6 +46,8 @@ class MainActivity : FlutterActivity() {
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         engine ?: FlutterEngine(context.applicationContext).also {
+            // Dart calls the floating lyrics as soon as it starts.
+            FloatingLyrics(context, it.dartExecutor.binaryMessenger)
             it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             engine = it
         }
@@ -74,7 +76,21 @@ class MainActivity : FlutterActivity() {
         window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
     }
 
+    override fun onStart() {
+        super.onStart()
+        FloatingLyrics.instance?.let {
+            it.activity = this
+            it.setForeground(true)
+        }
+    }
+
+    override fun onStop() {
+        FloatingLyrics.instance?.setForeground(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        FloatingLyrics.instance?.let { if (it.activity === this) it.activity = null }
         contentResolver.unregisterContentObserver(observer)
         picking?.success(null)
         picking = null
@@ -192,6 +208,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, names, results)
+        if (code == FloatingLyrics.ASK_NOTIFICATIONS) FloatingLyrics.instance?.showNotification()
         if (code != ASK_PERMISSION) return
         asked = true
         musicChanged()

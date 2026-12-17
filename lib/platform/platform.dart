@@ -11,6 +11,7 @@ import '../data/store.dart';
 import '../library/library.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
+import 'floating_lyrics.dart';
 
 const _channel = MethodChannel('nazuna/platform');
 
@@ -134,6 +135,8 @@ class AndroidPlatform extends AppPlatform {
   /// How many songs the last query found in each folder, including excluded
   /// ones.
   Map<String, int> foundFolders = const {};
+
+  late final FloatingLyrics floatingLyrics;
 
   /// The per-app language Android last had, on Android 13 and later.
   String? _appLanguage;

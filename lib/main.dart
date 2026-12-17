@@ -8,6 +8,7 @@ import 'data/settings.dart';
 import 'data/store.dart';
 import 'library/library.dart';
 import 'platform/display_binding.dart';
+import 'platform/floating_lyrics.dart';
 import 'platform/media_session.dart';
 import 'platform/platform.dart';
 import 'playback/engine.dart';
@@ -47,7 +48,14 @@ Future<void> main() async {
     queueFile: data('queue.json'),
     positionFile: data('position.json'),
   );
-  final covers = Covers(dirs.cache);
+  final app = App(
+    settings: settings,
+    collections: collections,
+    library: library,
+    player: player,
+    covers: Covers(dirs.cache),
+    platform: platform,
+  );
 
   if (platform is LinuxPlatform) {
     platform
@@ -68,12 +76,14 @@ Future<void> main() async {
       quit: platform.quit,
       coverFile: () async {
         final song = player.song;
-        return song == null ? null : covers.export(song);
+        return song == null ? null : app.covers.export(song);
       },
     );
     unawaited(mpris.start());
-  } else {
+  } else if (platform is AndroidPlatform) {
     AndroidMediaSession(engine.player, player, collections).start();
+    platform.floatingLyrics = FloatingLyrics(settings, player, app.lyrics)
+      ..start();
   }
 
   unawaited(() async {
@@ -91,16 +101,5 @@ Future<void> main() async {
     await player.restore();
   }());
 
-  runApp(
-    NazunaApp(
-      app: App(
-        settings: settings,
-        collections: collections,
-        library: library,
-        player: player,
-        covers: covers,
-        platform: platform,
-      ),
-    ),
-  );
+  runApp(NazunaApp(app: app));
 }

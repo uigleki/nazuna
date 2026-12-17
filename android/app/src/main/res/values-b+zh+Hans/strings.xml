@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_lyrics">桌面歌词</string>
+    <string name="floating_lyrics_locked">桌面歌词已锁定</string>
+    <string name="floating_lyrics_unlock">点按即可解锁</string>
+    <string name="floating_lyrics_previous">上一首</string>
+    <string name="floating_lyrics_play">播放</string>
+    <string name="floating_lyrics_pause">暂停</string>
+    <string name="floating_lyrics_next">下一首</string>
+    <string name="floating_lyrics_lock">锁定</string>
+    <string name="floating_lyrics_close">关闭</string>
+</resources>

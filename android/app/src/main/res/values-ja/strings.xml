@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_lyrics">フローティング歌詞</string>
+    <string name="floating_lyrics_locked">フローティング歌詞をロック中</string>
+    <string name="floating_lyrics_unlock">タップしてロックを解除</string>
+    <string name="floating_lyrics_previous">前へ</string>
+    <string name="floating_lyrics_play">再生</string>
+    <string name="floating_lyrics_pause">一時停止</string>
+    <string name="floating_lyrics_next">次へ</string>
+    <string name="floating_lyrics_lock">ロック</string>
+    <string name="floating_lyrics_close">閉じる</string>
+</resources>
