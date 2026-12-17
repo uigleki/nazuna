@@ -259,8 +259,10 @@ class _GroupPageState extends State<GroupPage> {
 
     final play = Padding(
       padding: EdgeInsets.fromLTRB(desktop ? 24 : 20, 0, 20, 12),
-      child: Row(
+      child: Wrap(
         spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           FilledButton.icon(
             onPressed: songs.isEmpty
