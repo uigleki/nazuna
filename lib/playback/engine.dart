@@ -112,6 +112,13 @@ class MpvEngine implements AudioEngine {
       _last = _last.catchError((_) {}).then((_) => action());
 
   final _gains = <String, double>{};
+  Future<void> _lastGain = Future.value();
+
+  /// Keeps a gain change and the load hook from reading the open file before
+  /// the other applies its gain. Apart from [_serial], whose commands may wait
+  /// on the hook.
+  Future<void> _gainLock(Future<void> Function() action) =>
+      _lastGain = _lastGain.catchError((_) {}).then((_) => action());
 
   Media _media(EngineItem item, [Duration? start]) {
     _gains[item.path] = item.gain;
@@ -128,7 +135,7 @@ class MpvEngine implements AudioEngine {
   /// at the seam.
   Future<void> _onHook(MpvHookEvent event) async {
     try {
-      await _applyGain(await _openPath());
+      await _gainLock(() async => _applyGain(await _openPath()));
     } finally {
       await player.continueHook(event.id);
     }
@@ -158,6 +165,26 @@ class MpvEngine implements AudioEngine {
         if (d.name.startsWith('$driver/'))
           (name: d.name, description: d.description),
     ];
+    _applyOutput();
+  }
+
+  String? _wantedOutput;
+  String _output = Device.auto.name;
+
+  /// Some drivers play nothing on a device that is gone, so the default
+  /// stands in until it is back.
+  Future<void> _applyOutput() async {
+    final wanted = _wantedOutput;
+    final name = _outputs.value.any((o) => o.name == wanted)
+        ? wanted!
+        : Device.auto.name;
+    if (name == _output) return;
+    _output = name;
+    try {
+      await player.setAudioDevice(Device(name: name, description: name));
+    } on Object catch (e) {
+      debugPrint('Could not switch the audio output to $name: $e');
+    }
   }
 
   static int? _tokenAt(Playlist playlist) =>
@@ -206,7 +233,7 @@ class MpvEngine implements AudioEngine {
   });
 
   @override
-  Future<void> setGain(String path, double gain) => _serial(() async {
+  Future<void> setGain(String path, double gain) => _gainLock(() async {
     if (_gains[path] == gain) return;
     _gains[path] = gain;
     if (await _openPath() == path) await _applyGain(path);
@@ -224,9 +251,11 @@ class MpvEngine implements AudioEngine {
   @override
   ValueListenable<List<AudioOutput>> get outputs => _outputs;
   @override
-  Future<void> setOutput(String? name) => player.setAudioDevice(
-    name == null ? Device.auto : Device(name: name, description: name),
-  );
+  Future<void> setOutput(String? name) {
+    _wantedOutput = name;
+    return _applyOutput();
+  }
+
   @override
   Future<void> stop() => _serial(player.stop);
 
