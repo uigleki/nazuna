@@ -201,10 +201,19 @@ class ShellState extends State<Shell>
   bool get _ownsBack =>
       sheet.isOpen && (ModalRoute.of(context)?.isCurrent ?? true);
 
+  /// Some Android skins end a back swipe with a back press of its own, and
+  /// only then cancel the swipe. The page the swipe began to close would
+  /// otherwise wait for an end that never comes, and keep ignoring touches.
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (backEvent.isButtonEvent) {
+      final pages = _navigator.currentState;
+      if (pages != null && pages.userGestureInProgress) {
+        pages.didStopUserGesture();
+      }
+    }
     if (!_ownsBack) return false;
-    _peeking = true;
+    _peeking = !backEvent.isButtonEvent;
     return true;
   }
 
@@ -221,6 +230,7 @@ class ShellState extends State<Shell>
 
   @override
   void handleCancelBackGesture() {
+    if (!_peeking) return;
     _peeking = false;
     sheet.expand();
   }
@@ -230,7 +240,15 @@ class ShellState extends State<Shell>
   void _open(Widget page) {
     sheet.collapse();
     _navigator.currentState!.push(
-      MaterialPageRoute<void>(builder: (_) => page),
+      MaterialPageRoute<void>(
+        // A back swipe over the player closes the player, not the page too.
+        builder: (_) => ListenableBuilder(
+          listenable: sheet,
+          builder: (context, child) =>
+              PopScope(canPop: !sheet.isOpen, child: child!),
+          child: page,
+        ),
+      ),
     );
   }
 

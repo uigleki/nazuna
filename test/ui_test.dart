@@ -13,6 +13,7 @@ import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
+import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/selection.dart';
@@ -135,27 +136,50 @@ void main() {
     await stop(tester);
   });
 
+  // As some Android skins send it: a back press of its own ends the swipe,
+  // and then the swipe is cancelled.
+  Future<void> pressedMidSwipe(WidgetTester tester) async {
+    final back = backGesture(tester);
+    await back('startBackGesture', 0);
+    await back('updateBackGestureProgress', 0.4);
+    await tester.pump(const Duration(milliseconds: 100));
+    await back('startBackGesture', 0, true);
+    await back('commitBackGesture');
+    await back('updateBackGestureProgress', 0.2);
+    await back('cancelBackGesture');
+    await frames(tester, 250);
+  }
+
+  testWidgets('a back press in the middle of a swipe closes the player', (
+    tester,
+  ) async {
+    final open = await start(tester, const Size(412, 892));
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await frames(tester, 250);
+    await pressedMidSwipe(tester);
+    expect(open.value, 0);
+    await stop(tester);
+  });
+
+  testWidgets('a back press in the middle of a swipe leaves a page usable', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    await tester.tap(find.byIcon(Icons.settings_rounded));
+    await frames(tester, 250);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await pressedMidSwipe(tester);
+    expect(find.byType(SettingsPage), findsNothing);
+    final pages = tester.state<NavigatorState>(find.byType(Navigator).last);
+    expect(pages.userGestureInProgress, isFalse);
+    await stop(tester);
+  });
+
   testWidgets('the back gesture previews, cancels, and collapses', (
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
-    Future<void> back(String method, [double? progress]) =>
-        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-          'flutter/backgesture',
-          const StandardMethodCodec().encodeMethodCall(
-            MethodCall(
-              method,
-              progress == null
-                  ? null
-                  : {
-                      'touchOffset': [5.0, 400.0],
-                      'progress': progress,
-                      'swipeEdge': 0,
-                    },
-            ),
-          ),
-          (_) {},
-        );
+    final back = backGesture(tester);
     tester.state<ShellState>(find.byType(Shell)).sheet.expand();
     await frames(tester, 250);
     expect(open.value, 1);
@@ -360,3 +384,23 @@ void main() {
     });
   }
 }
+
+Future<void> Function(String method, [double? progress, bool button])
+backGesture(WidgetTester tester) =>
+    (method, [progress, button = false]) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/backgesture',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(
+              method,
+              progress == null
+                  ? null
+                  : {
+                      'touchOffset': button ? null : [5.0, 400.0],
+                      'progress': progress,
+                      'swipeEdge': 0,
+                    },
+            ),
+          ),
+          (_) {},
+        );
