@@ -8,16 +8,15 @@ import 'store.dart';
 class SongStats {
   const SongStats({this.plays = 0, this.skips = 0, this.last});
 
-  factory SongStats.fromJson(Object? json) {
-    final [plays, skips, last] = json! as List;
-    return SongStats(
-      plays: plays! as int,
-      skips: skips! as int,
-      last: last == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(last as int),
-    );
-  }
+  /// Null for anything but what [toJson] writes.
+  static SongStats? fromJson(Object? json) => switch (json) {
+    [final int plays, final int skips, final int? last] => SongStats(
+      plays: plays,
+      skips: skips,
+      last: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last),
+    ),
+    _ => null,
+  };
 
   final int plays;
   final int skips;
@@ -48,7 +47,11 @@ class PlayStats extends ChangeNotifier {
     if (json is! Map) return;
     _stats = {
       for (final MapEntry(:key, :value) in json.entries)
-        key as String: SongStats.fromJson(value),
+        if ((key, SongStats.fromJson(value)) case (
+          final String id,
+          final stats?,
+        ))
+          id: stats,
     };
     notifyListeners();
   }

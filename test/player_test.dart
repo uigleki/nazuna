@@ -88,6 +88,17 @@ void main() {
     player.dispose();
   });
 
+  test('keeps the play counts it can read from a damaged file', () async {
+    final [a, b, ...] = library.songs;
+    File('${temp.path}/stats.json').writeAsStringSync(
+      '{"${a.id}": [3, 1, null], "${b.id}": [1, 2], "x": ["1", 0, null]}',
+    );
+    final stats = PlayStats(JsonFile('${temp.path}/stats.json'));
+    await stats.load();
+    expect(stats.of(a).plays, 3);
+    expect(stats.of(b).plays, 0);
+  });
+
   test('restores the queue, the song, and the position, paused', () async {
     expect(library.songs, hasLength(3));
     final (first, _) = open();
