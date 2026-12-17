@@ -9,7 +9,7 @@ nix run                        # Linux
 nix develop -c flutter build apk --release   # Android 11 or later
 ```
 
-The release APK is signed with the debug key.
+The release APK needs a [signing key](https://docs.flutter.dev/deployment/android#sign-the-app) in `android/key.properties`.
 
 In the dev shell, `flutter test` runs the tests, and two probes check what they cannot:
 
