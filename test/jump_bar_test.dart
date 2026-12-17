@@ -45,4 +45,38 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+
+  testWidgets('the list may shrink to one screen during a drag', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    Widget list(int count) => MaterialApp(
+      home: Scaffold(
+        body: JumpBar(
+          controller: scroll,
+          bottom: 0,
+          letter: (f) => '${(f * count).floor()}',
+          child: ListView.builder(
+            controller: scroll,
+            itemExtent: 60,
+            itemCount: count,
+            itemBuilder: (context, i) => const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(list(500));
+    scroll.jumpTo(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final finger = await tester.startGesture(const Offset(795, 20));
+    await finger.moveBy(const Offset(0, 50));
+    await tester.pump();
+    await tester.pumpWidget(list(2));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
 }

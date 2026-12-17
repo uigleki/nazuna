@@ -113,8 +113,10 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
               final letter = widget.letter;
               if (y == null || letter == null) return const SizedBox();
               final position = widget.controller!.position;
-              final fraction = (position.pixels / position.maxScrollExtent)
-                  .clamp(0.0, 1.0);
+              final extent = position.maxScrollExtent;
+              final fraction = extent > 0
+                  ? (position.pixels / extent).clamp(0.0, 1.0)
+                  : 0.0;
               final colors = Theme.of(context).colorScheme;
               return Positioned(
                 right: 56,
