@@ -18,8 +18,6 @@ Native changes under `linux/` need `stop` and `start`, not `reload`.
   `scroll X Y up 400` reaches the top of the list.
 - **Tabs:** at phone width a mouse cannot bring back a tab that scrolled out of view.
   `size 1180x760` gives the sidebar.
-- **Keys:** `key` and `type` drop keystrokes now and then.
-  Check text fields with a `shot` and repeat what is missing; the search field's ✕ clears it.
 - After `stop --wipe` every song has the same added time, so “Recently added” shows title order.
 
 ## Probes
