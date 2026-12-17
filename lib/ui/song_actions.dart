@@ -354,7 +354,8 @@ class SongMenuButton extends StatelessWidget {
 
   /// Drawn as just its icon, which looks the same as the button at rest and
   /// is much cheaper to build, for the many rows that pass under a dragged
-  /// scrollbar. It still opens the menu when tapped.
+  /// scrollbar. Only for a mouse, which hovers before it clicks and so gets
+  /// the full button, with its ripple and tooltip, by the time it presses.
   final bool resting;
 
   @override
@@ -378,6 +379,7 @@ class SongMenuButton extends StatelessWidget {
         label: 'More',
         onTap: open,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: open,
           child: SizedBox.square(
             dimension:

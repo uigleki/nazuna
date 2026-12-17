@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/song.dart';
@@ -119,7 +120,11 @@ class _SongRowState extends State<SongRow> {
                   SongMenuButton(
                     song: song,
                     extra: widget.extra,
-                    resting: desktop && !_hover && !_focus,
+                    resting:
+                        desktop &&
+                        !_hover &&
+                        !_focus &&
+                        RendererBinding.instance.mouseTracker.mouseIsConnected,
                   ),
                   ?widget.trailing,
                 ],
