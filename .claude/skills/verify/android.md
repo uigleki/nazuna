@@ -6,4 +6,6 @@ After it reboots, plug in USB and run `adb tcpip 5555`, then `adb connect` to th
 - Wake: `adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard`.
 - Install: `adb install -r build/app/outputs/flutter-apk/app-release.apk`; if it waits, `adb exec-out screencap -p` and `adb shell input tap` the confirmation yourself.
 - Music sits where the user's own phone keeps it, under `/sdcard/syncthing/`.
+  Files pushed with adb stay pending, which hides them from the app, until `adb shell content call --uri content://media --method scan_volume --arg external_primary`.
 - See it with `adb exec-out screencap -p > FILE.png`, drive it with `adb shell input tap|swipe`, and read `adb logcat`.
+  `screenrecord` crashes on this phone; take `screencap` in a loop instead.
