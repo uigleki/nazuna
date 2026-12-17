@@ -128,5 +128,12 @@
   "back10": "10 秒巻き戻し",
   "internalStorage": "内部ストレージ",
   "sdCard": "SD カード（{id}）",
-  "currentLine": "現在の行"
+  "currentLine": "現在の行",
+  "floatingLyrics": "フローティング歌詞",
+  "floatingLyricsHint": "他のアプリの上に歌詞を表示",
+  "floatingLocked": "ロック",
+  "floatingLockedHint": "タップは下のアプリに届きます",
+  "floatingSize": "文字サイズ",
+  "floatingColor": "色",
+  "floatingPreview": "歌詞はこのように表示されます"
 }

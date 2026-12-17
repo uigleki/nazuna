@@ -233,5 +233,12 @@
       }
     }
   },
-  "currentLine": "Current line"
+  "currentLine": "Current line",
+  "floatingLyrics": "Floating lyrics",
+  "floatingLyricsHint": "Show lyrics over other apps",
+  "floatingLocked": "Locked",
+  "floatingLockedHint": "Touches go through to the app below",
+  "floatingSize": "Text size",
+  "floatingColor": "Color",
+  "floatingPreview": "This is how the lyrics look"
 }

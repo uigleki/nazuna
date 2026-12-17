@@ -170,6 +170,29 @@ class SettingsPage extends StatelessWidget {
                       if (tree != null) settings.lyricsTree = tree;
                     },
                   ),
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    secondary: const Icon(Icons.subtitles_outlined),
+                    title: Text(l10n.floatingLyrics),
+                    subtitle: Text(l10n.floatingLyricsHint),
+                    value: settings.floatingLyrics,
+                    onChanged: (on) => on
+                        ? platform.floatingLyrics.turnOn()
+                        : settings.floatingLyrics = false,
+                  ),
+                  if (settings.floatingLyrics) ...[
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                      ),
+                      secondary: const Icon(Icons.lock_outline_rounded),
+                      title: Text(l10n.floatingLocked),
+                      subtitle: Text(l10n.floatingLockedHint),
+                      value: settings.floatingLocked,
+                      onChanged: (v) => settings.floatingLocked = v,
+                    ),
+                    _FloatingLook(settings: settings),
+                  ],
                 ],
                 if (platform is LinuxPlatform) ...[
                   heading(l10n.window),
@@ -206,6 +229,142 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The floating lyrics' size and color, with a line drawn the way the window
+/// draws it, which is hidden while the app is open.
+class _FloatingLook extends StatelessWidget {
+  const _FloatingLook({required this.settings});
+
+  final Settings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final color = Color(settings.floatingColor);
+    final style = TextStyle(
+      fontSize: settings.floatingSize,
+      fontWeight: FontWeight.w700,
+      height: 1.3,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(l10n.floatingSize),
+              Expanded(
+                child: Slider(
+                  min: floatingLyricsSizes.min,
+                  max: floatingLyricsSizes.max,
+                  divisions: (floatingLyricsSizes.max - floatingLyricsSizes.min)
+                      .round(),
+                  label: settings.floatingSize.round().toString(),
+                  value: settings.floatingSize,
+                  onChanged: (v) => settings.floatingSize = v,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Text(l10n.floatingColor),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final value in floatingLyricsColors)
+                      _Swatch(
+                        color: Color(value),
+                        selected: value == settings.floatingColor,
+                        onTap: () => settings.floatingColor = value,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  l10n.floatingPreview,
+                  textAlign: TextAlign.center,
+                  style: style.copyWith(
+                    foreground: Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeJoin = StrokeJoin.round
+                      ..strokeWidth = (settings.floatingSize * 0.1).clamp(
+                        2,
+                        double.infinity,
+                      )
+                      ..color = const Color(0xB3000000),
+                  ),
+                ),
+                Text(
+                  l10n.floatingPreview,
+                  textAlign: TextAlign.center,
+                  style: style.copyWith(color: color),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? colors.primary : colors.outlineVariant,
+              width: selected ? 3 : 1,
+            ),
+          ),
+          child: selected
+              ? const Icon(Icons.check_rounded, color: Color(0xFF000000))
+              : null,
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
 import '../library/song.dart';
+import '../platform/platform.dart';
 import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'app_scope.dart';
@@ -1181,6 +1182,19 @@ class _FullControls extends StatelessWidget {
                 on: asleep,
                 onPressed: () => showSleepTimer(context, player),
               ),
+              if (context.app.platform case final AndroidPlatform platform)
+                ListenableBuilder(
+                  listenable: context.app.settings,
+                  builder: (context, _) {
+                    final on = context.app.settings.floatingLyrics;
+                    return _PlayerIcon(
+                      on ? Icons.subtitles_rounded : Icons.subtitles_outlined,
+                      label: context.l10n.floatingLyrics,
+                      on: on,
+                      onPressed: platform.floatingLyrics.toggle,
+                    );
+                  },
+                ),
               if (desktop) VolumeControl(player: player, width: 120),
             ],
           ),

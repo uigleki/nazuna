@@ -128,5 +128,12 @@
   "back10": "倒轉 10 秒",
   "internalStorage": "內部儲存空間",
   "sdCard": "SD 卡（{id}）",
-  "currentLine": "目前歌詞"
+  "currentLine": "目前歌詞",
+  "floatingLyrics": "桌面歌詞",
+  "floatingLyricsHint": "在其他應用程式上方顯示歌詞",
+  "floatingLocked": "鎖定",
+  "floatingLockedHint": "觸控會穿透到下方的應用程式",
+  "floatingSize": "文字大小",
+  "floatingColor": "顏色",
+  "floatingPreview": "歌詞會顯示成這樣"
 }
