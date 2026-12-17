@@ -44,11 +44,13 @@ class Tags {
   String? get pictureId {
     final data = picture;
     if (data == null) return null;
-    return md5.convert([
-      ...utf8.encode('${data.length}:'),
-      ...data.take(_sample),
-      ...data.skip(math.max(_sample, data.length - _sample)),
-    ]).toString();
+    final start = math.min(_sample, data.length);
+    final end = math.max(start, data.length - _sample);
+    final sample = BytesBuilder(copy: false)
+      ..add(utf8.encode('${data.length}:'))
+      ..add(Uint8List.sublistView(data, 0, start))
+      ..add(Uint8List.sublistView(data, end));
+    return md5.convert(sample.takeBytes()).toString();
   }
 
   String? first(String key) => fields[key]?.first;
