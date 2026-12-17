@@ -42,6 +42,10 @@ abstract interface class AudioEngine {
     required bool play,
   });
   Future<void> setNext(EngineItem? item);
+
+  /// Changes the gain of [path], at once where it is playing.
+  Future<void> setGain(String path, double gain);
+
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position);
@@ -112,20 +116,25 @@ class MpvEngine implements AudioEngine {
   /// at the seam.
   Future<void> _onHook(MpvHookEvent event) async {
     try {
-      // The kit's copy of the playlist may lag behind a song just opened.
-      final path = await player.getRawProperty('path') ?? '';
-      final gain =
-          _gains[path.startsWith('file:')
-              ? Uri.parse(path).toFilePath()
-              : path] ??
-          1.0;
-      await player.setAudioEffects([
-        if (gain != 1.0)
-          AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
-      ]);
+      await _applyGain(await _openPath());
     } finally {
       await player.continueHook(event.id);
     }
+  }
+
+  /// The file mpv has open. The kit's copy of the playlist may lag behind a
+  /// song just opened.
+  Future<String> _openPath() async {
+    final path = await player.getRawProperty('path') ?? '';
+    return path.startsWith('file:') ? Uri.parse(path).toFilePath() : path;
+  }
+
+  Future<void> _applyGain(String path) {
+    final gain = _gains[path] ?? 1.0;
+    return player.setAudioEffects([
+      if (gain != 1.0)
+        AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
+    ]);
   }
 
   static int? _tokenAt(Playlist playlist) =>
@@ -171,6 +180,13 @@ class MpvEngine implements AudioEngine {
     // The kit's own method also forgets the media of a song just opened.
     await player.sendRawCommand(['playlist-clear']);
     if (item != null) await player.add(_media(item));
+  });
+
+  @override
+  Future<void> setGain(String path, double gain) => _serial(() async {
+    if (_gains[path] == gain) return;
+    _gains[path] = gain;
+    if (await _openPath() == path) await _applyGain(path);
   });
 
   @override

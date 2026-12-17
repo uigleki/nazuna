@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
+import '../library/loudness.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'folder_tree.dart';
@@ -29,6 +30,7 @@ enum _Category {
   general(Icons.tune_rounded),
   home(Icons.home_rounded),
   library(Icons.library_music_rounded),
+  playback(Icons.graphic_eq_rounded),
   lyrics(Icons.lyrics_rounded),
   window(Icons.web_asset_rounded),
   keyboard(Icons.keyboard_rounded);
@@ -41,6 +43,7 @@ enum _Category {
     general => l10n.general,
     home => l10n.home,
     library => l10n.library,
+    playback => l10n.playback,
     lyrics => l10n.lyrics,
     window => l10n.window,
     keyboard => l10n.keyboard,
@@ -50,6 +53,7 @@ enum _Category {
     general => l10n.generalSummary,
     home => l10n.homeSummary,
     library => l10n.librarySummary,
+    playback => l10n.playbackSummary,
     lyrics => l10n.lyricsSummary,
     window => l10n.windowSummary,
     keyboard => l10n.keyboardSummary,
@@ -59,6 +63,7 @@ enum _Category {
     general,
     home,
     library,
+    playback,
     if (platform is AndroidPlatform) lyrics,
     if (platform is LinuxPlatform) ...[window, keyboard],
   ];
@@ -213,6 +218,7 @@ class _CategoryPage extends StatelessWidget {
       _Category.general => _general(context),
       _Category.home => _home(context),
       _Category.library => _library(context),
+      _Category.playback => _playback(context),
       _Category.lyrics => _lyrics(context),
       _Category.window => _window(context),
       _Category.keyboard => _keyboard(context),
@@ -339,6 +345,50 @@ class _CategoryPage extends StatelessWidget {
             ),
           ),
         ),
+    ];
+  }
+
+  List<Widget> _playback(BuildContext context) {
+    final settings = context.app.settings;
+    final gain = settings.replayGain;
+    final on = gain.mode != ReplayGainMode.off;
+    final l10n = context.l10n;
+    return [
+      _Heading(l10n.replayGain),
+      _Choice(
+        title: l10n.replayGainMode,
+        icon: Icons.equalizer_rounded,
+        value: gain.mode,
+        choices: {
+          ReplayGainMode.off: l10n.replayGainOff,
+          ReplayGainMode.track: l10n.replayGainTrack,
+          ReplayGainMode.album: l10n.replayGainAlbum,
+        },
+        onChanged: (mode) => settings.replayGain = gain.copyWith(mode: mode),
+      ),
+      _Decibels(
+        title: l10n.preamp,
+        icon: Icons.volume_up_rounded,
+        value: gain.preamp,
+        enabled: on,
+        onChanged: (db) => settings.replayGain = gain.copyWith(preamp: db),
+      ),
+      _Decibels(
+        title: l10n.untaggedGain,
+        icon: Icons.label_off_outlined,
+        value: gain.untagged,
+        enabled: on,
+        onChanged: (db) => settings.replayGain = gain.copyWith(untagged: db),
+      ),
+      SwitchListTile(
+        secondary: const Icon(Icons.vertical_align_top_rounded),
+        title: Text(l10n.preventClipping),
+        subtitle: Text(l10n.preventClippingHint),
+        value: gain.preventClipping,
+        onChanged: on
+            ? (v) => settings.replayGain = gain.copyWith(preventClipping: v)
+            : null,
+      ),
     ];
   }
 
@@ -548,6 +598,72 @@ class _Swatch extends StatelessWidget {
           child: selected
               ? const Icon(Icons.check_rounded, color: Color(0xFF000000))
               : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// A gain in dB, set once the slider is let go, since every change is heard
+/// at once.
+class _Decibels extends StatefulWidget {
+  const _Decibels({
+    required this.title,
+    required this.icon,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String title;
+  final IconData icon;
+  final double value;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_Decibels> createState() => _DecibelsState();
+}
+
+class _DecibelsState extends State<_Decibels> {
+  double? _dragging;
+
+  static String _format(double db) {
+    final text = db.toStringAsFixed(db.roundToDouble() == db ? 0 : 1);
+    return db > 0 ? '+$text' : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _dragging ?? widget.value;
+    final label = context.l10n.decibels(_format(value));
+    return ListTile(
+      enabled: widget.enabled,
+      leading: Icon(widget.icon),
+      title: Text(widget.title),
+      trailing: SizedBox(
+        width: 64,
+        child: Text(
+          label,
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+      subtitle: SliderTheme(
+        data: SliderThemeData(tickMarkShape: SliderTickMarkShape.noTickMark),
+        child: Slider(
+          min: -replayGainRange,
+          max: replayGainRange,
+          divisions: (replayGainRange * 4).round(),
+          label: label,
+          value: value,
+          onChanged: widget.enabled
+              ? (v) => setState(() => _dragging = v)
+              : null,
+          onChangeEnd: (v) {
+            setState(() => _dragging = null);
+            widget.onChanged(v);
+          },
         ),
       ),
     );

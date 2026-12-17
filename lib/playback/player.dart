@@ -6,6 +6,7 @@ import '../data/collections.dart';
 import '../data/settings.dart';
 import '../data/store.dart';
 import '../library/library.dart';
+import '../library/loudness.dart';
 import '../library/song.dart';
 import 'engine.dart';
 import 'queue.dart';
@@ -29,6 +30,7 @@ class PlayerController extends ChangeNotifier {
     ];
     engine.playing.addListener(_onPlaying);
     library.addListener(_onLibrary);
+    settings.addListener(_onSettings);
     engine.setVolume(settings.volume);
   }
 
@@ -39,6 +41,7 @@ class PlayerController extends ChangeNotifier {
   final JsonFile _queueFile;
   final JsonFile _positionFile;
   late final List<StreamSubscription<Object?>> _subscriptions;
+  late ReplayGain _replayGain = settings.replayGain;
 
   late final _saveQueue = Debouncer(const Duration(milliseconds: 500), () {
     return _queueFile.write({
@@ -146,7 +149,11 @@ class PlayerController extends ChangeNotifier {
     final token = ++_token;
     _loaded[token] = entry;
     final song = entry.song;
-    return EngineItem(token: token, path: song.path, gain: song.gain);
+    return EngineItem(
+      token: token,
+      path: song.path,
+      gain: song.loudness.factor(_replayGain),
+    );
   }
 
   Future<void> _syncNext() async {
@@ -402,6 +409,15 @@ class PlayerController extends ChangeNotifier {
     if (_loaded.isNotEmpty) _syncNext();
   }
 
+  void _onSettings() {
+    if (settings.replayGain == _replayGain) return;
+    _replayGain = settings.replayGain;
+    for (final entry in _loaded.values.toSet()) {
+      final song = entry.song;
+      _engine.setGain(song.path, song.loudness.factor(_replayGain));
+    }
+  }
+
   // --- Sleep timer -------------------------------------------------------
 
   DateTime? get sleepAt => _sleepAt;
@@ -511,6 +527,7 @@ class PlayerController extends ChangeNotifier {
     }
     _engine.playing.removeListener(_onPlaying);
     library.removeListener(_onLibrary);
+    settings.removeListener(_onSettings);
     _sleep?.cancel();
     _positionSaver?.cancel();
     super.dispose();

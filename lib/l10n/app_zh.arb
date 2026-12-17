@@ -144,5 +144,17 @@
   "windowSummary": "关闭窗口时的行为",
   "keyboardSummary": "不用鼠标也能控制播放",
   "musicFolders": "音乐文件夹",
-  "musicFoldersHint": "选择音乐库包含哪些文件夹"
+  "musicFoldersHint": "选择音乐库包含哪些文件夹",
+  "playback": "播放",
+  "playbackSummary": "用 ReplayGain 均衡响度",
+  "replayGain": "ReplayGain",
+  "replayGainMode": "音量均衡",
+  "replayGainOff": "关闭",
+  "replayGainTrack": "按单曲",
+  "replayGainAlbum": "按专辑，保留专辑内的响度差异",
+  "preamp": "前置放大",
+  "untaggedGain": "无标签歌曲的增益",
+  "preventClipping": "防止削波",
+  "preventClippingHint": "在峰值会失真时降低增益",
+  "decibels": "{value} dB"
 }

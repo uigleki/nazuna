@@ -144,5 +144,17 @@
   "windowSummary": "關閉視窗時的行為",
   "keyboardSummary": "不用滑鼠也能控制播放",
   "musicFolders": "音樂資料夾",
-  "musicFoldersHint": "選擇音樂庫包含哪些資料夾"
+  "musicFoldersHint": "選擇音樂庫包含哪些資料夾",
+  "playback": "播放",
+  "playbackSummary": "用 ReplayGain 平衡響度",
+  "replayGain": "ReplayGain",
+  "replayGainMode": "音量平衡",
+  "replayGainOff": "關閉",
+  "replayGainTrack": "按單曲",
+  "replayGainAlbum": "按專輯，保留專輯內的響度差異",
+  "preamp": "前置放大",
+  "untaggedGain": "無標籤歌曲的增益",
+  "preventClipping": "防止削波",
+  "preventClippingHint": "在峰值會失真時降低增益",
+  "decibels": "{value} dB"
 }

@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 
+import 'loudness.dart';
 import 'search.dart';
 import 'sort.dart';
 import 'tags.dart';
@@ -20,7 +21,7 @@ class Song {
     required this.disc,
     required this.date,
     required this.duration,
-    required this.gain,
+    required this.loudness,
     required this.cover,
     required this.search,
     required this.sortKey,
@@ -59,7 +60,7 @@ class Song {
       disc: _leading(tags.first('DISCNUMBER')),
       date: tags.first('DATE') ?? '',
       duration: tags.duration,
-      gain: tags.gain,
+      loudness: tags.loudness,
       cover: tags.pictureId,
       search: searchKey(
         {
@@ -96,7 +97,7 @@ class Song {
       disc: j['disc']! as int,
       date: j['date']! as String,
       duration: Duration(microseconds: j['duration']! as int),
-      gain: (j['gain']! as num).toDouble(),
+      loudness: Loudness.fromJson(j['loudness']! as List<Object?>),
       cover: j['cover'] as String?,
       search: j['search']! as String,
       sortKey: j['sortKey']! as String,
@@ -128,7 +129,7 @@ class Song {
   final int disc;
   final String date;
   final Duration duration;
-  final double gain;
+  final Loudness loudness;
 
   /// Identifies the picture. Null without one.
   final String? cover;
@@ -164,7 +165,7 @@ class Song {
     'disc': disc,
     'date': date,
     'duration': duration.inMicroseconds,
-    'gain': gain,
+    'loudness': loudness.toJson(),
     'cover': cover,
     'search': search,
     'sortKey': sortKey,

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../library/loudness.dart';
 import 'store.dart';
 
 enum Section { songs, artists, albums, folders, playlists }
@@ -42,6 +43,7 @@ class Settings extends ChangeNotifier {
   (double, double) _floatingPosition = (0.5, 0.2);
   double _floatingSize = 20;
   int _floatingColor = floatingLyricsColors.first;
+  ReplayGain _replayGain = const ReplayGain();
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -75,6 +77,8 @@ class Settings extends ChangeNotifier {
 
   /// The current line's color, as ARGB.
   int get floatingColor => _floatingColor;
+
+  ReplayGain get replayGain => _replayGain;
 
   Future<void> load() async {
     final json = await _file.read();
@@ -114,6 +118,9 @@ class Settings extends ChangeNotifier {
       );
       _floatingColor = floating['color'] as int? ?? _floatingColor;
     }
+    if (json['replayGain'] case final Map<Object?, Object?> gain) {
+      _replayGain = ReplayGain.fromJson(gain);
+    }
     notifyListeners();
   }
 
@@ -145,6 +152,7 @@ class Settings extends ChangeNotifier {
         'size': _floatingSize,
         'color': _floatingColor,
       },
+      'replayGain': _replayGain.toJson(),
     });
   }
 
@@ -245,6 +253,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set replayGain(ReplayGain value) {
+    if (value == _replayGain) return;
+    _replayGain = value;
     _changed();
   }
 }

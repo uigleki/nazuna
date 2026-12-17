@@ -6,6 +6,7 @@ import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
+import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song.dart';
@@ -287,7 +288,7 @@ void main() {
       disc: 0,
       date: '',
       duration: Duration.zero,
-      gain: 1,
+      loudness: const Loudness(),
       cover: null,
       search: searchKey([title, artist]),
       sortKey: sortKeyOf(title),

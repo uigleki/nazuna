@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:nazuna/library/library.dart';
+import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/platform/platform.dart';
@@ -38,6 +39,7 @@ class FakeEngine implements AudioEngine {
   EngineItem? next;
   Duration loadedAt = Duration.zero;
   double volume = 1;
+  final gains = <String, double>{};
 
   /// Ends the current song the way the real engine does.
   void finish() {
@@ -82,6 +84,8 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setNext(EngineItem? item) async => next = item;
   @override
+  Future<void> setGain(String path, double gain) async => gains[path] = gain;
+  @override
   Future<void> play() async => _playing.value = true;
   @override
   Future<void> pause() async => _playing.value = false;
@@ -111,7 +115,7 @@ Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
       disc: 0,
       date: '',
       duration: duration,
-      gain: 1,
+      loudness: const Loudness(),
       cover: null,
       search: name,
       sortKey: name,

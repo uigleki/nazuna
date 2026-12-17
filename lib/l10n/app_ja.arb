@@ -144,5 +144,17 @@
   "windowSummary": "ウィンドウを閉じたときの動作",
   "keyboardSummary": "マウスを使わずに再生を操作",
   "musicFolders": "音楽フォルダ",
-  "musicFoldersHint": "ライブラリに含めるフォルダを選択"
+  "musicFoldersHint": "ライブラリに含めるフォルダを選択",
+  "playback": "再生",
+  "playbackSummary": "ReplayGain で音量をそろえる",
+  "replayGain": "ReplayGain",
+  "replayGainMode": "音量の均一化",
+  "replayGainOff": "オフ",
+  "replayGainTrack": "曲ごと",
+  "replayGainAlbum": "アルバムごと（アルバム内の音量差を保つ）",
+  "preamp": "プリアンプ",
+  "untaggedGain": "タグのない曲のゲイン",
+  "preventClipping": "クリッピングを防ぐ",
+  "preventClippingHint": "ピークが歪む場合はゲインを抑える",
+  "decibels": "{value} dB"
 }

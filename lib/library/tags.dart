@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'loudness.dart';
+
 /// What the app reads from a music file. Text is kept exactly as tagged.
 class Tags {
   final fields = <String, List<String>>{};
@@ -64,8 +66,7 @@ class Tags {
         if (part.trim().isNotEmpty) part.trim(),
   ];
 
-  /// Linear gain from the ReplayGain track tags, limited by the tagged peak.
-  double get gain {
+  Loudness get loudness {
     double? number(String key) {
       final text = first(key);
       if (text == null) return null;
@@ -73,17 +74,20 @@ class Tags {
       return match == null ? null : double.parse(match[0]!);
     }
 
-    var db = number('REPLAYGAIN_TRACK_GAIN');
-    if (db == null) {
-      final r128 = number('R128_TRACK_GAIN');
+    double? gain(String scope) {
+      final db = number('REPLAYGAIN_${scope}_GAIN');
+      if (db != null) return db;
+      final r128 = number('R128_${scope}_GAIN');
       // R128 tags are Q7.8 relative to -23 LUFS; ReplayGain 2 uses -18.
-      if (r128 != null) db = r128 / 256 + 5;
+      return r128 == null ? null : r128 / 256 + 5;
     }
-    if (db == null) return 1;
-    final gain = math.pow(10, db / 20).toDouble();
-    // Without a peak tag, assume a full-scale peak.
-    final peak = number('REPLAYGAIN_TRACK_PEAK') ?? 1.0;
-    return peak > 0 ? math.min(gain, 1 / peak) : gain;
+
+    return Loudness(
+      trackGain: gain('TRACK'),
+      trackPeak: number('REPLAYGAIN_TRACK_PEAK'),
+      albumGain: gain('ALBUM'),
+      albumPeak: number('REPLAYGAIN_ALBUM_PEAK'),
+    );
   }
 }
 

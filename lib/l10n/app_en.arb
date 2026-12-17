@@ -249,5 +249,24 @@
   "windowSummary": "What closing the window does",
   "keyboardSummary": "Control playback without the mouse",
   "musicFolders": "Music folders",
-  "musicFoldersHint": "Choose which folders the library includes"
+  "musicFoldersHint": "Choose which folders the library includes",
+  "playback": "Playback",
+  "playbackSummary": "Even out loudness with ReplayGain",
+  "replayGain": "ReplayGain",
+  "replayGainMode": "Volume leveling",
+  "replayGainOff": "Off",
+  "replayGainTrack": "By song",
+  "replayGainAlbum": "By album, keeping its own dynamics",
+  "preamp": "Pre-amplification",
+  "untaggedGain": "Gain for untagged songs",
+  "preventClipping": "Prevent clipping",
+  "preventClippingHint": "Lowers the gain where peaks would distort",
+  "decibels": "{value} dB",
+  "@decibels": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }
