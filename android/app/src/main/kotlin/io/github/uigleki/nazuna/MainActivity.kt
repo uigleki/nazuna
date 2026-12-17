@@ -1,4 +1,4 @@
-package dev.nazuna.nazuna
+package io.github.uigleki.nazuna
 
 import android.Manifest
 import android.content.Context

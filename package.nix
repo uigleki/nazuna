@@ -62,22 +62,22 @@ flutter.buildFlutterApplication {
 
   postInstall = ''
     install -Dm644 assets/icon.svg \
-      $out/share/icons/hicolor/scalable/apps/dev.nazuna.nazuna.svg
+      $out/share/icons/hicolor/scalable/apps/io.github.uigleki.nazuna.svg
   '';
 
   desktopItems = [
     (makeDesktopItem {
-      name = "dev.nazuna.nazuna";
+      name = "io.github.uigleki.nazuna";
       desktopName = "Nazuna";
       genericName = "Music Player";
       exec = "nazuna";
-      icon = "dev.nazuna.nazuna";
+      icon = "io.github.uigleki.nazuna";
       categories = [
         "AudioVideo"
         "Audio"
         "Player"
       ];
-      startupWMClass = "dev.nazuna.nazuna";
+      startupWMClass = "io.github.uigleki.nazuna";
     })
   ];
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.nazuna.nazuna"
+    namespace = "io.github.uigleki.nazuna"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.nazuna.nazuna"
+        applicationId = "io.github.uigleki.nazuna"
         minSdk = 30
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

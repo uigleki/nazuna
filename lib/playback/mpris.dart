@@ -76,7 +76,7 @@ class Mpris extends DBusObject {
   DBusObjectPath get _trackId => DBusObjectPath(
     _player.song == null
         ? '/org/mpris/MediaPlayer2/TrackList/NoTrack'
-        : '/dev/nazuna/track/${_player.song!.id}',
+        : '/io/github/uigleki/nazuna/track/${_player.song!.id}',
   );
 
   /// Everything but the position, which must not be announced as it runs.
@@ -128,7 +128,7 @@ class Mpris extends DBusObject {
     'CanRaise': DBusBoolean(true),
     'HasTrackList': DBusBoolean(false),
     'Identity': DBusString('Nazuna'),
-    'DesktopEntry': DBusString('dev.nazuna.nazuna'),
+    'DesktopEntry': DBusString('io.github.uigleki.nazuna'),
   };
 
   Map<String, DBusValue> _all(String interface) => switch (interface) {
