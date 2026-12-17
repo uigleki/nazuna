@@ -64,6 +64,7 @@ class ShellState extends State<Shell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     sheet.addListener(_syncBack);
+    _app.player.addListener(_onPlayer);
     FocusManager.instance.addListener(_keepFocus);
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, 'Could not play "$title"');
@@ -82,6 +83,7 @@ class ShellState extends State<Shell>
     FocusManager.instance.removeListener(_keepFocus);
     _keys.dispose();
     _problems?.cancel();
+    _app.player.removeListener(_onPlayer);
     sheet.dispose();
     super.dispose();
   }
@@ -94,6 +96,15 @@ class ShellState extends State<Shell>
     } else {
       _app.player.flush();
     }
+  }
+
+  /// The sheet is gone once nothing is left to play, so it must not keep
+  /// covering the library.
+  void _onPlayer() {
+    if (_app.player.song != null || !sheet.isOpen) return;
+    sheet
+      ..collapse()
+      ..open.jump(0);
   }
 
   // --- Back ----------------------------------------------------------------

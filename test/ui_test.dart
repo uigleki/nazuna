@@ -13,6 +13,7 @@ import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:nazuna/ui/wave_bar.dart';
 
 import 'support.dart';
 
@@ -167,6 +168,40 @@ void main() {
     await back('commitBackGesture');
     await frames(tester, 250);
     expect(open.value, 0);
+    await stop(tester);
+  });
+
+  testWidgets('emptying the queue brings the library back', (tester) async {
+    final open = await start(tester, const Size(412, 892));
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Artists').hitTestable(), findsNothing);
+    while (app.player.queue.items.isNotEmpty) {
+      app.player.removeFromQueue(0);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(open.value, 0);
+    expect(find.text('Artists').hitTestable(), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('a long press on the progress bar seeks on release', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    final jumps = <Duration>[];
+    app.player.jumps.listen(jumps.add);
+    final bar = find.byType(WaveBar).hitTestable().first;
+    final finger = await tester.startGesture(tester.getCenter(bar));
+    await tester.pump(const Duration(milliseconds: 300));
+    await finger.up();
+    await tester.pump();
+    expect(jumps, hasLength(1));
     await stop(tester);
   });
 
