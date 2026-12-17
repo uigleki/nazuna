@@ -64,7 +64,7 @@ void main() {
     await first.scanNow();
     expect(first.songs, isEmpty);
     first.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await until(File('${temp.path}/added.json').existsSync);
     File('${temp.path}/away.flac').renameSync('${temp.path}/music/two.flac');
     final second = library();
     addTearDown(second.dispose);
@@ -134,6 +134,8 @@ void main() {
     expect(seen.first, (false, 0));
     expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
     expect(seen.last, (true, count));
+    await until(File('${temp.path}/cache/library.json').existsSync);
+    await until(File('${temp.path}/added.json').existsSync);
   });
 
   test('keeps the songs of a folder that is away for now', () async {
