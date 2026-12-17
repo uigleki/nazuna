@@ -172,5 +172,7 @@
   "version": "バージョン {version}",
   "sourceCode": "ソースコード",
   "licenses": "オープンソースライセンス",
-  "licensesHint": "Nazuna は AGPL-3.0 のフリーソフトウェアです"
+  "licensesHint": "Nazuna は AGPL-3.0 のフリーソフトウェアです",
+  "pureBlack": "ダークテーマを純粋な黒にする",
+  "pureBlackHint": "OLED 画面で電力を節約"
 }

@@ -172,5 +172,7 @@
   "version": "版本 {version}",
   "sourceCode": "原始碼",
   "licenses": "開放原始碼授權",
-  "licensesHint": "Nazuna 是以 AGPL-3.0 授權的自由軟體"
+  "licensesHint": "Nazuna 是以 AGPL-3.0 授權的自由軟體",
+  "pureBlack": "純黑深色主題",
+  "pureBlackHint": "在 OLED 螢幕上更省電"
 }

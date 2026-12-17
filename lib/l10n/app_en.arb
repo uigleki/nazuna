@@ -305,5 +305,7 @@
   },
   "sourceCode": "Source code",
   "licenses": "Open source licenses",
-  "licensesHint": "Nazuna is free software under the AGPL-3.0"
+  "licensesHint": "Nazuna is free software under the AGPL-3.0",
+  "pureBlack": "Pure black dark theme",
+  "pureBlackHint": "Saves power on OLED screens"
 }

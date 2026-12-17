@@ -50,6 +50,7 @@ class Settings extends ChangeNotifier {
   String? _output;
   int _shortest = 0;
   bool _coverColors = true;
+  bool _pureBlack = false;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -73,6 +74,9 @@ class Settings extends ChangeNotifier {
 
   /// Whether the playing song's cover colors the app.
   bool get coverColors => _coverColors;
+
+  /// Whether the dark theme uses black instead of dark gray.
+  bool get pureBlack => _pureBlack;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -135,6 +139,7 @@ class Settings extends ChangeNotifier {
     }
     _output = json['output'] as String?;
     _coverColors = json['coverColors'] != false;
+    _pureBlack = json['pureBlack'] == true;
     final shortest = json['shortest'];
     _shortest = shortestChoices.contains(shortest) ? shortest as int : 0;
     if (json['replayGain'] case final Map<Object?, Object?> gain) {
@@ -175,6 +180,7 @@ class Settings extends ChangeNotifier {
       'output': _output,
       'shortest': _shortest,
       'coverColors': _coverColors,
+      'pureBlack': _pureBlack,
     });
   }
 
@@ -275,6 +281,12 @@ class Settings extends ChangeNotifier {
   set floatingColor(int value) {
     if (value == _floatingColor) return;
     _floatingColor = value;
+    _changed();
+  }
+
+  set pureBlack(bool value) {
+    if (value == _pureBlack) return;
+    _pureBlack = value;
     _changed();
   }
 
