@@ -160,6 +160,8 @@ class _SelectableSongsState extends State<SelectableSongs> {
           info.childPaintTransform,
           Offset.zero & info.childSize,
         );
+        // A page scaled away in a transition has no area.
+        if (!area.isFinite || area.width < 24) return const SizedBox.shrink();
         return Positioned(
           left: area.left + 12,
           width: area.width - 24,
