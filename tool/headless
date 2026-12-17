@@ -161,7 +161,8 @@ scroll)
   [[ $3 != up ]] || steps=-$steps
   mouse scroll "$1" "$2" "$steps"
   ;;
-key) wtype -k "$1" ;;
-type) wtype -- "$*" ;;
+# Keys sent right after wtype makes its keyboard get lost.
+key) wtype -s 300 -k "$1" ;;
+type) wtype -s 300 -- "$*" ;;
 run) "$@" ;;
 esac
