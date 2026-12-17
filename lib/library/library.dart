@@ -100,6 +100,7 @@ class Library extends ChangeNotifier {
     }
     _scanning = true;
     final known = _songs.isNotEmpty;
+    var unsaved = false;
     notifyListeners();
     try {
       final request = await _source.request(_byPath);
@@ -113,11 +114,12 @@ class Library extends ChangeNotifier {
         if (!result.done && known) continue;
         final changed = !_same(result.songs);
         if (changed) _set(result.songs);
+        unsaved |= changed;
         if (result.done) {
           _ready = true;
           _watch(result.directories);
           _remember();
-          if (changed) {
+          if (unsaved) {
             unawaited(_cache.write([for (final s in _songs) s.toJson()]));
           }
         }
