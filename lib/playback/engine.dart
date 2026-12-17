@@ -134,6 +134,11 @@ class MpvEngine implements AudioEngine {
 
   Media _media(EngineItem item, [Duration? start]) {
     _gains[item.path] = item.gain;
+    if (start == null || start == Duration.zero) {
+      _resumed.remove(item.path);
+    } else {
+      _resumed.add(item.path);
+    }
     return Media(
       Uri.file(item.path).toString(),
       start: start == Duration.zero ? null : start,
@@ -147,7 +152,7 @@ class MpvEngine implements AudioEngine {
   /// at the seam.
   Future<void> _onHook(MpvHookEvent event) async {
     try {
-      await _gainLock(() async => _applyGain(await _openPath()));
+      await _gainLock(() async => _applyGain(await _openPath(), start: true));
     } finally {
       await player.continueHook(event.id);
     }
@@ -160,11 +165,15 @@ class MpvEngine implements AudioEngine {
     return path.startsWith('file:') ? Uri.parse(path).toFilePath() : path;
   }
 
-  Future<void> _applyGain(String path) {
+  /// [start] is for a file just opened: mpv rebuilds the chain at a seek, and
+  /// would then trim from wherever it lands as if it were the start.
+  Future<void> _applyGain(String path, {bool start = false}) {
     final gain = _gains[path] ?? 1.0;
     final equalizer = _equalizer;
+    _trimsStart = start && _skipSilence && !_resumed.contains(path);
     return player.setAudioEffects([
-      if (_skipSilence) _silence,
+      if (_skipSilence)
+        _trimsStart ? _silence.copyWith(startPeriods: 1) : _silence,
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
       if (equalizer != null)
@@ -183,7 +192,6 @@ class MpvEngine implements AudioEngine {
   /// it known to be the end of the song. The original times are kept, so
   /// the position skips over what is cut rather than falls behind.
   static const _silence = SilenceremoveEffect(
-    startPeriods: 1,
     startThreshold: 0.001,
     stopPeriods: -1,
     stopThreshold: 0.001,
@@ -280,6 +288,10 @@ class MpvEngine implements AudioEngine {
   });
 
   bool _skipSilence = false;
+  bool _trimsStart = false;
+
+  /// Files opened part way through, whose start is not to be trimmed.
+  final _resumed = <String>{};
 
   @override
   Future<void> setSkipSilence(bool on) => _gainLock(() async {
@@ -332,8 +344,12 @@ class MpvEngine implements AudioEngine {
     await player.setVolume(_volume * 100);
   });
   @override
-  Future<void> seek(Duration position) =>
-      _serial(() => player.seek(position, exact: true));
+  Future<void> seek(Duration position) => _serial(() async {
+    if (_trimsStart) {
+      await _gainLock(() async => _applyGain(await _openPath()));
+    }
+    await player.seek(position, exact: true);
+  });
   @override
   Future<void> setVolume(double volume) {
     _volume = volume;
