@@ -13,7 +13,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('nazuna');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = JsonFile('${dir.path}/settings.json');
-    final settings = Settings(file)
+    Settings(file)
       ..floatingLyrics = true
       ..floatingLocked = true
       ..floatingPosition = (1, 0.25)
