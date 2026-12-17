@@ -120,6 +120,23 @@ void main() {
     player.dispose();
   });
 
+  test('follows a seek made outside the app while paused', () async {
+    final (player, _) = open();
+    await player.playSongs(library.songs);
+    await player.pause();
+    final jumps = <Duration>[];
+    player.jumps.listen(jumps.add);
+    var told = 0;
+    player
+      ..addListener(() => told++)
+      ..followSeek(const Duration(milliseconds: 400));
+    await pumpEventQueue();
+    expect(player.position, const Duration(milliseconds: 400));
+    expect(jumps, [const Duration(milliseconds: 400)]);
+    expect(told, 1);
+    player.dispose();
+  });
+
   test('the sleep timer can let the song finish', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);

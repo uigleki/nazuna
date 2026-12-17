@@ -205,14 +205,25 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> seek(Duration to) async {
-    final end = duration;
-    if (to < Duration.zero) to = Duration.zero;
-    if (end > Duration.zero && to > end) to = end;
+    to = _within(to);
     if (_loaded.isEmpty) return _load(play: false, position: to);
+    followSeek(to);
+    await _engine.seek(to);
+  }
+
+  Duration _within(Duration to) {
+    if (to < Duration.zero) return Duration.zero;
+    final end = duration;
+    return end > Duration.zero && to > end ? end : to;
+  }
+
+  /// Follows a seek that the engine makes or made by itself.
+  void followSeek(Duration to) {
+    if (_loaded.isEmpty) return;
+    to = _within(to);
     _setAnchor(to, running: playing);
     _jumps.add(to);
     notifyListeners();
-    await _engine.seek(to);
     _savePosition();
   }
 

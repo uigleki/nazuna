@@ -20,6 +20,10 @@ class AndroidMediaSession {
           _player.next();
         case MediaSessionCommandPrevious():
           _player.previous();
+        case MediaSessionCommandSeekTo(:final position):
+          _player.followSeek(position);
+        case MediaSessionCommandSeekBy(:final offset):
+          _player.followSeek(_player.position + offset);
         case MediaSessionCommandLike():
           final song = _player.song;
           if (song != null) _collections.toggleFavorite(song);
