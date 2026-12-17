@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
@@ -300,6 +301,14 @@ class _PhoneHomeState extends State<_PhoneHome> {
                 },
                 child: PageView(
                   controller: _pages,
+                  // A narrow window has no other way to reach the pages
+                  // whose titles have slid out of view.
+                  scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: {
+                      ...ScrollConfiguration.of(context).dragDevices,
+                      PointerDeviceKind.mouse,
+                    },
+                  ),
                   onPageChanged: (i) => home.section.value = widget.sections[i],
                   children: [
                     for (final section in widget.sections)

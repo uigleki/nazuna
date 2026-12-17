@@ -230,6 +230,24 @@ void main() {
     });
   }
 
+  testWidgets('a mouse drags the pages of a narrow window', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.tap(find.text('Artists').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(pages.page, 1);
+    await tester.dragFrom(
+      const Offset(100, 400),
+      const Offset(300, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(pages.page, 0);
+    await stop(tester);
+  });
+
   testWidgets('reduced motion opens without a spring', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
