@@ -345,18 +345,24 @@ class SongMenuButton extends StatelessWidget {
     required this.song,
     this.color,
     this.extra = const [],
+    this.resting = false,
   });
 
   final Song song;
   final Color? color;
   final List<MenuAction> extra;
 
+  /// Drawn as just its icon, which looks the same as the button at rest and
+  /// is much cheaper to build, for the many rows that pass under a dragged
+  /// scrollbar. It still opens the menu when tapped.
+  final bool resting;
+
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'More',
-    color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-    icon: const Icon(Icons.more_vert_rounded),
-    onPressed: () {
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const icon = Icon(Icons.more_vert_rounded);
+    final tint = color ?? theme.colorScheme.onSurfaceVariant;
+    void open() {
       final box = context.findRenderObject()! as RenderBox;
       showSongMenu(
         context,
@@ -364,8 +370,34 @@ class SongMenuButton extends StatelessWidget {
         at: box.localToGlobal(box.size.center(Offset.zero)),
         extra: extra,
       );
-    },
-  );
+    }
+
+    if (resting) {
+      return Semantics(
+        button: true,
+        label: 'More',
+        onTap: open,
+        child: GestureDetector(
+          onTap: open,
+          child: SizedBox.square(
+            dimension:
+                kMinInteractiveDimension +
+                theme.visualDensity.baseSizeAdjustment.dx,
+            child: IconTheme.merge(
+              data: IconThemeData(color: tint),
+              child: icon,
+            ),
+          ),
+        ),
+      );
+    }
+    return IconButton(
+      tooltip: 'More',
+      color: tint,
+      icon: icon,
+      onPressed: open,
+    );
+  }
 }
 
 Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {

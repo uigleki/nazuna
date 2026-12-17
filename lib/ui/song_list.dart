@@ -32,6 +32,7 @@ class SongRow extends StatefulWidget {
 
 class _SongRowState extends State<SongRow> {
   bool _hover = false;
+  bool _focus = false;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +54,7 @@ class _SongRowState extends State<SongRow> {
           child: InkWell(
             onTap: widget.onTap,
             onHover: (v) => setState(() => _hover = v),
+            onFocusChange: (v) => setState(() => _focus = v),
             child: Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Row(
@@ -114,7 +116,11 @@ class _SongRowState extends State<SongRow> {
                       ),
                     ),
                   ],
-                  SongMenuButton(song: song, extra: widget.extra),
+                  SongMenuButton(
+                    song: song,
+                    extra: widget.extra,
+                    resting: desktop && !_hover && !_focus,
+                  ),
                   ?widget.trailing,
                 ],
               ),

@@ -248,6 +248,21 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a touch on a row menu of a wide window opens it', (
+    tester,
+  ) async {
+    await start(tester, const Size(1920, 1080));
+    final playing = app.player.song;
+    final row = find.byType(SongRow).at(1);
+    await tester.tap(
+      find.descendant(of: row, matching: find.byIcon(Icons.more_vert_rounded)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Play next'), findsOneWidget);
+    expect(app.player.song, playing);
+    await stop(tester);
+  });
+
   testWidgets('reduced motion opens without a spring', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
