@@ -34,7 +34,9 @@ class ReplayGain {
   /// The gain of songs without tags, in dB.
   final double untagged;
 
-  /// Whether the tagged peak caps the gain.
+  /// Whether the tagged peak caps the gain. Songs without a peak tag are
+  /// left uncapped, since assuming a full-scale peak would keep any gain
+  /// from raising them.
   final bool preventClipping;
 
   ReplayGain copyWith({
@@ -112,9 +114,12 @@ class Loudness {
         : (trackGain, trackPeak);
     final db = gain == null ? settings.untagged : gain + settings.preamp;
     final factor = math.pow(10, db / 20).toDouble();
-    if (!settings.preventClipping) return factor;
-    // Without a peak tag, assume a full-scale peak.
-    final top = peak != null && peak > 0 ? peak : 1.0;
-    return math.min(factor, 1 / top);
+    if (!settings.preventClipping ||
+        gain == null ||
+        peak == null ||
+        peak <= 0) {
+      return factor;
+    }
+    return math.min(factor, 1 / peak);
   }
 }

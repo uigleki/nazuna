@@ -75,7 +75,7 @@ void main() {
             .loudness
             .factor(const ReplayGain());
     expect(gain('+20 dB', '0.5'), 2);
-    expect(gain('+6 dB'), 1);
+    expect(gain('+6 dB'), closeTo(2, 0.01));
     expect(gain('-20.0 dB', '1.0'), closeTo(0.1, 1e-9));
     expect(Tags().loudness.factor(const ReplayGain()), 1);
   });
@@ -104,6 +104,8 @@ void main() {
 
     const quiet = ReplayGain(untagged: -4, preamp: 5);
     expect(db(Tags().loudness.factor(quiet)), closeTo(-4, 1e-9));
+    const loud = ReplayGain(untagged: 6);
+    expect(db(Tags().loudness.factor(loud)), closeTo(6, 1e-9));
   });
 
   /// Rewrites a fixture's bytes into a file of its own.
