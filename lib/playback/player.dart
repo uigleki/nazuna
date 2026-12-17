@@ -56,7 +56,10 @@ class PlayerController extends ChangeNotifier {
 
   /// The entry behind each token still in the engine.
   final _loaded = <int, QueueEntry>{};
-  QueueEntry? _queuedNext;
+
+  /// What the engine was told to play next. The file may be renamed or
+  /// retagged while it waits.
+  (QueueEntry, String, String)? _queuedNext;
 
   /// The songs the queue was last compared with. One missing from the queue
   /// since was removed by the user.
@@ -144,8 +147,11 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _syncNext() async {
     final next = _stopAfterCurrent ? null : queue.upcoming;
-    if (next != null && identical(next, _queuedNext)) return;
-    _queuedNext = next;
+    final queued = next == null
+        ? null
+        : (next, next.song.path, next.song.signature);
+    if (queued != null && queued == _queuedNext) return;
+    _queuedNext = queued;
     await _engine.setNext(next == null ? null : _item(next));
   }
 

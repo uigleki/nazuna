@@ -107,6 +107,19 @@ void main() {
     player.dispose();
   });
 
+  test('hands the engine the new path of a renamed next song', () async {
+    final (player, engine) = open();
+    await library.scanNow();
+    await player.playSongs(library.songs);
+    final next = File(engine.next!.path);
+    final to = '${temp.path}/music/renamed${next.path.split('/').last}';
+    next.renameSync(to);
+    await library.scanNow();
+    await pumpEventQueue();
+    expect(engine.next!.path, to);
+    player.dispose();
+  });
+
   test('the sleep timer can let the song finish', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);
