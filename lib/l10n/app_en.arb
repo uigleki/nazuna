@@ -367,5 +367,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sortYear": "Year"
 }

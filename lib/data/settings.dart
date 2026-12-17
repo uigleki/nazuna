@@ -8,6 +8,8 @@ enum Section { songs, artists, albums, folders, playlists }
 
 enum SongSort { title, artist, added }
 
+enum AlbumSort { title, artist, year, added }
+
 enum ThemeChoice { system, light, dark }
 
 /// The colors the floating lyrics offer for the current line.
@@ -40,6 +42,7 @@ class Settings extends ChangeNotifier {
   Map<String, bool> _folderRules = {};
   bool _quitOnClose = false;
   SongSort _sort = SongSort.title;
+  AlbumSort _albumSort = AlbumSort.title;
   double _volume = 1;
   String? _lyricsTree;
   String? _language;
@@ -68,6 +71,7 @@ class Settings extends ChangeNotifier {
   List<String>? get folders => _folders;
   bool get quitOnClose => _quitOnClose;
   SongSort get sort => _sort;
+  AlbumSort get albumSort => _albumSort;
   double get volume => _volume;
 
   /// The folder Android lets the app read `.lrc` files from.
@@ -130,6 +134,8 @@ class Settings extends ChangeNotifier {
     };
     _quitOnClose = json['quitOnClose'] == true;
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
+    _albumSort =
+        AlbumSort.values.asNameMap()[json['albumSort']] ?? AlbumSort.title;
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
     _lyricsTree = json['lyricsTree'] as String?;
     _language = json['language'] as String?;
@@ -178,6 +184,7 @@ class Settings extends ChangeNotifier {
         ],
       'quitOnClose': _quitOnClose,
       'sort': _sort.name,
+      'albumSort': _albumSort.name,
       'volume': _volume,
       'lyricsTree': _lyricsTree,
       'language': _language,
@@ -246,6 +253,11 @@ class Settings extends ChangeNotifier {
 
   set sort(SongSort value) {
     _sort = value;
+    _changed();
+  }
+
+  set albumSort(AlbumSort value) {
+    _albumSort = value;
     _changed();
   }
 

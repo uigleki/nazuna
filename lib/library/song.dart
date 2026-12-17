@@ -187,3 +187,11 @@ String? languageCode(String tag) =>
       'ko' || 'kor' || 'korean' || '한국어' => 'ko',
       _ => null,
     };
+
+final _year = RegExp(r'\d{4}');
+
+/// The year a date tag starts with, which may be all it holds.
+int? yearOf(String date) => switch (_year.matchAsPrefix(date)) {
+  final match? => int.parse(match[0]!),
+  null => null,
+};

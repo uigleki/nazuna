@@ -95,14 +95,19 @@ class _SectionViewState extends State<SectionView>
     final keys = switch (widget.section) {
       Section.songs => sortSongs(library.songs, app.settings.sort).keys,
       Section.artists => [for (final g in library.artists) g.sortKey],
-      Section.albums => [for (final g in library.albums) g.sortKey],
+      Section.albums => sortAlbums(library.albums, app.settings.albumSort).keys,
       Section.folders => [for (final g in library.folders) g.sortKey],
       _ => null,
     };
     if (keys == null || keys.isEmpty) return null;
-    return (fraction) => letterOf(
-      keys[(fraction * keys.length).floor().clamp(0, keys.length - 1)],
-    );
+    final years =
+        widget.section == Section.albums &&
+        app.settings.albumSort == AlbumSort.year;
+    return (fraction) {
+      final key =
+          keys[(fraction * keys.length).floor().clamp(0, keys.length - 1)];
+      return years ? key : letterOf(key);
+    };
   }
 
   bool get _searching => widget.query.value.trim().isNotEmpty;
@@ -141,7 +146,7 @@ class _SectionViewState extends State<SectionView>
         ];
       case Section.albums:
         final groups = _groups(
-          library.albums,
+          sortAlbums(library.albums, app.settings.albumSort).albums,
           also: (g) => g.songs.first.albumKey.$2,
         );
         if (groups.isEmpty) return _noMatches(context);
@@ -311,6 +316,44 @@ class _SectionViewState extends State<SectionView>
   }
 }
 
+/// Albums in order, with what each was sorted by unless that was the date
+/// it was added.
+typedef SortedAlbums = ({List<SongGroup> albums, List<String>? keys});
+
+final _sortedAlbums = Expando<Map<AlbumSort, SortedAlbums>>();
+
+SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
+    (_sortedAlbums[albums] ??= {})[sort] ??= switch (sort) {
+      AlbumSort.title => (
+        albums: albums,
+        keys: [for (final g in albums) g.sortKey],
+      ),
+      AlbumSort.artist => () {
+        final keys = {
+          for (final g in albums) g: sortKeyOf(g.songs.first.albumKey.$2),
+        };
+        final out = _stable(albums, (a, b) => keys[a]!.compareTo(keys[b]!));
+        return (albums: out, keys: [for (final g in out) keys[g]!]);
+      }(),
+      AlbumSort.year => () {
+        int? year(SongGroup g) => yearOf(g.songs.first.date);
+        // The newest first, and those without a year last.
+        final out = _stable(
+          albums,
+          (a, b) => (year(b) ?? -1).compareTo(year(a) ?? -1),
+        );
+        return (albums: out, keys: [for (final g in out) '${year(g) ?? '#'}']);
+      }(),
+      AlbumSort.added => () {
+        int added(SongGroup g) =>
+            g.songs.fold(0, (latest, s) => s.added > latest ? s.added : latest);
+        return (
+          albums: _stable(albums, (a, b) => added(b).compareTo(added(a))),
+          keys: null,
+        );
+      }(),
+    };
+
 /// Songs in order, with the key each was sorted by unless that was the date.
 typedef SortedSongs = ({List<Song> songs, List<String>? keys});
 
@@ -345,9 +388,9 @@ SortedSongs sortSongs(List<Song> songs, SongSort sort) =>
     };
 
 /// Keeps title order among equals.
-List<Song> _stable(List<Song> songs, int Function(Song, Song) compare) {
-  final at = {for (final (i, s) in songs.indexed) s: i};
-  return List.of(songs)..sort((a, b) {
+List<T> _stable<T extends Object>(List<T> items, int Function(T, T) compare) {
+  final at = {for (final (i, s) in items.indexed) s: i};
+  return List.of(items)..sort((a, b) {
     final order = compare(a, b);
     return order != 0 ? order : at[a]! - at[b]!;
   });

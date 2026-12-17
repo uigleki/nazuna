@@ -161,12 +161,16 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
                 ),
                 child: IgnorePointer(
                   child: Container(
-                    width: _bubble,
-                    height: _bubble,
+                    constraints: const BoxConstraints(
+                      minWidth: _bubble,
+                      minHeight: _bubble,
+                      maxHeight: _bubble,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: colors.primaryContainer,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(_bubble / 2),
                     ),
                     child: Text(
                       letter(fraction),

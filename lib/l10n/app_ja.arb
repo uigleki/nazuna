@@ -203,5 +203,6 @@
   "searchAlbums": "アルバムを検索",
   "searchFolders": "フォルダを検索",
   "searchPlaylists": "プレイリストを検索",
-  "searchIn": "「{name}」内を検索"
+  "searchIn": "「{name}」内を検索",
+  "sortYear": "年"
 }

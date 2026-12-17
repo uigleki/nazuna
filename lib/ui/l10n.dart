@@ -85,6 +85,15 @@ extension SectionLabel on Section {
   };
 }
 
+extension AlbumSortLabel on AlbumSort {
+  String label(AppLocalizations l10n) => switch (this) {
+    AlbumSort.title => l10n.sortTitle,
+    AlbumSort.artist => l10n.sortArtist,
+    AlbumSort.year => l10n.sortYear,
+    AlbumSort.added => l10n.sortAdded,
+  };
+}
+
 extension SongSortLabel on SongSort {
   String label(AppLocalizations l10n) => switch (this) {
     SongSort.title => l10n.sortTitle,

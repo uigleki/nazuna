@@ -203,5 +203,6 @@
   "searchAlbums": "搜尋專輯",
   "searchFolders": "搜尋資料夾",
   "searchPlaylists": "搜尋播放清單",
-  "searchIn": "在「{name}」中搜尋"
+  "searchIn": "在「{name}」中搜尋",
+  "sortYear": "年份"
 }

@@ -185,6 +185,16 @@ class Library extends ChangeNotifier {
     return order != 0 ? order : a.path.compareTo(b.path);
   }
 
+  /// Oldest album first, then each album in its own order. Songs without a
+  /// date or an album come last.
+  static int _byRelease(Song a, Song b) {
+    final years = (yearOf(a.date) ?? 9999).compareTo(yearOf(b.date) ?? 9999);
+    if (years != 0) return years;
+    if (a.album.isEmpty != b.album.isEmpty) return a.album.isEmpty ? 1 : -1;
+    final albums = a.album.compareTo(b.album);
+    return albums != 0 ? albums : _byTrack(a, b);
+  }
+
   static int _byTrack(Song a, Song b) {
     if (a.disc != b.disc) return a.disc - b.disc;
     if (a.track != b.track) return a.track - b.track;
@@ -217,6 +227,7 @@ class Library extends ChangeNotifier {
 
   List<SongGroup> get artists => _artists ??= _group(
     (s) => [for (final a in s.artists) (a, a)],
+    order: _byRelease,
     // The tag covers everyone on the song at once.
     sortName: (s) => s.artists.length == 1 ? s.artistSort : null,
   );

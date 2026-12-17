@@ -124,22 +124,48 @@ class ShuffleButton extends StatelessWidget {
 }
 
 class SortButton extends StatelessWidget {
-  const SortButton({super.key});
+  const SortButton({super.key, required this.section});
+
+  final Section section;
+
+  /// Whether [section] can be sorted in more than one way.
+  static bool sorts(Section section) =>
+      section == Section.songs || section == Section.albums;
 
   @override
   Widget build(BuildContext context) {
     final settings = context.app.settings;
-    return PopupMenuButton<SongSort>(
-      tooltip: context.l10n.sort,
+    final l10n = context.l10n;
+    PopupMenuButton<T> menu<T>(
+      T current,
+      List<T> choices,
+      String Function(T) label,
+      void Function(T) choose,
+    ) => PopupMenuButton<T>(
+      tooltip: l10n.sort,
       useRootNavigator: true,
       icon: const Icon(Icons.sort_rounded),
-      initialValue: settings.sort,
-      onSelected: (sort) => settings.sort = sort,
+      initialValue: current,
+      onSelected: choose,
       itemBuilder: (_) => [
-        for (final sort in SongSort.values)
-          PopupMenuItem(value: sort, child: Text(sort.label(context.l10n))),
+        for (final choice in choices)
+          PopupMenuItem(value: choice, child: Text(label(choice))),
       ],
     );
+    return switch (section) {
+      Section.albums => menu(
+        settings.albumSort,
+        AlbumSort.values,
+        (sort) => sort.label(l10n),
+        (sort) => settings.albumSort = sort,
+      ),
+      _ => menu(
+        settings.sort,
+        SongSort.values,
+        (sort) => sort.label(l10n),
+        (sort) => settings.sort = sort,
+      ),
+    };
   }
 }
 
@@ -253,8 +279,8 @@ class _PhoneHomeState extends State<_PhoneHome> {
                   ),
                   ValueListenableBuilder(
                     valueListenable: home.section,
-                    builder: (_, section, _) => section == Section.songs
-                        ? const SortButton()
+                    builder: (_, section, _) => SortButton.sorts(section)
+                        ? SortButton(section: section)
                         : const SizedBox.shrink(),
                   ),
                   IconButton(
@@ -433,7 +459,8 @@ class _DesktopHome extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.end,
                       spacing: 10,
                       children: [
-                        if (section == Section.songs) const SortButton(),
+                        if (SortButton.sorts(section))
+                          SortButton(section: section),
                         Flexible(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 260),
