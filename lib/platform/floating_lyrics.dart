@@ -24,6 +24,9 @@ class FloatingLyrics {
   var _sent = (position: Duration.zero, playing: false);
   final _sinceSent = Stopwatch();
 
+  /// The player corrects its clock from the engine without notifying.
+  Timer? _drift;
+
   void start() {
     _channel.setMethodCallHandler(_onCall);
     _settings.addListener(_configure);
@@ -104,6 +107,12 @@ class FloatingLyrics {
         : _sent.position;
     final off = (expected - _player.position).inMilliseconds.abs();
     if (_player.playing != _sent.playing || off > 250) _sendPlayback();
+    if (_player.playing) {
+      _drift ??= Timer.periodic(const Duration(seconds: 2), (_) => _onPlayer());
+    } else {
+      _drift?.cancel();
+      _drift = null;
+    }
   }
 
   void _sendPlayback() {
