@@ -8,6 +8,7 @@ import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
+import 'menu.dart';
 import 'selection.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
@@ -470,64 +471,53 @@ class PlaylistMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final collections = context.app.collections;
     final l10n = context.l10n;
-    return PopupMenuButton<VoidCallback>(
+    return MenuButton(
       tooltip: l10n.playlistOptions,
-      useRootNavigator: true,
-      icon: const Icon(Icons.more_vert_rounded),
-      onSelected: (run) => run(),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: () async {
-            final name = collections.playlist(id)!.name;
-            final next = await askName(
-              context,
-              title: l10n.renamePlaylist,
-              initial: name,
+      icon: Icons.more_vert_rounded,
+      items: [
+        MenuEntry(l10n.rename, icon: Icons.edit_rounded, () async {
+          final name = collections.playlist(id)!.name;
+          final next = await askName(
+            context,
+            title: l10n.renamePlaylist,
+            initial: name,
+          );
+          if (next == null || next == name) return;
+          final undo = collections.renamePlaylist(id, next);
+          if (context.mounted) {
+            showUndo(context, l10n.renamedTo(next), undo);
+          }
+        }),
+        MenuEntry(l10n.exportPlaylist, icon: Icons.save_alt_rounded, () async {
+          final app = context.app;
+          final playlist = collections.playlist(id)!;
+          final songs = [
+            for (final (_, song) in resolveAll(app.library, playlist.songs))
+              song,
+          ];
+          final bool saved;
+          try {
+            saved = await app.platform.savePlaylist(
+              playlist.name,
+              writeM3u(songs),
             );
-            if (next == null || next == name) return;
-            final undo = collections.renamePlaylist(id, next);
+          } on Exception catch (error) {
             if (context.mounted) {
-              showUndo(context, l10n.renamedTo(next), undo);
+              showMessage(context, l10n.exportFailed(reasonOf(error)));
             }
-          },
-          child: Text(l10n.rename),
-        ),
-        PopupMenuItem(
-          value: () async {
-            final app = context.app;
-            final playlist = collections.playlist(id)!;
-            final songs = [
-              for (final (_, song) in resolveAll(app.library, playlist.songs))
-                song,
-            ];
-            final bool saved;
-            try {
-              saved = await app.platform.savePlaylist(
-                playlist.name,
-                writeM3u(songs),
-              );
-            } on Exception catch (error) {
-              if (context.mounted) {
-                showMessage(context, l10n.exportFailed(reasonOf(error)));
-              }
-              return;
-            }
-            if (saved && context.mounted) {
-              showMessage(context, l10n.exportedPlaylist(playlist.name));
-            }
-          },
-          child: Text(l10n.exportPlaylist),
-        ),
-        PopupMenuItem(
-          value: () {
-            final name = collections.playlist(id)!.name;
-            final messenger = context;
-            final undo = collections.deletePlaylist(id);
-            showUndo(messenger, l10n.deletedPlaylist(name), undo);
-            onDeleted?.call();
-          },
-          child: Text(l10n.delete),
-        ),
+            return;
+          }
+          if (saved && context.mounted) {
+            showMessage(context, l10n.exportedPlaylist(playlist.name));
+          }
+        }),
+        MenuEntry(l10n.delete, icon: Icons.delete_outline_rounded, () {
+          final name = collections.playlist(id)!.name;
+          final messenger = context;
+          final undo = collections.deletePlaylist(id);
+          showUndo(messenger, l10n.deletedPlaylist(name), undo);
+          onDeleted?.call();
+        }),
       ],
     );
   }

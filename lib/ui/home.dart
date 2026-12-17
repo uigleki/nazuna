@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/settings.dart';
 import 'app_scope.dart';
 import 'l10n.dart';
+import 'menu.dart';
 import 'pages.dart';
 import 'sections.dart';
 import 'selection.dart';
@@ -140,20 +141,21 @@ class SortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.app.settings;
     final l10n = context.l10n;
-    PopupMenuButton<T> menu<T>(
+    Widget menu<T>(
       T current,
       List<T> choices,
       String Function(T) label,
       void Function(T) choose,
-    ) => PopupMenuButton<T>(
+    ) => MenuButton(
       tooltip: l10n.sort,
-      useRootNavigator: true,
-      icon: const Icon(Icons.sort_rounded),
-      initialValue: current,
-      onSelected: choose,
-      itemBuilder: (_) => [
+      icon: Icons.sort_rounded,
+      items: [
         for (final choice in choices)
-          PopupMenuItem(value: choice, child: Text(label(choice))),
+          MenuEntry.choice(
+            label(choice),
+            () => choose(choice),
+            checked: choice == current,
+          ),
       ],
     );
     return switch (section) {

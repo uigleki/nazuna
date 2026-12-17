@@ -8,6 +8,7 @@ import '../data/collections.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'l10n.dart';
+import 'menu.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 
@@ -277,24 +278,27 @@ class _SelectableSongsState extends State<SelectableSongs> {
                               },
                               icon: const Icon(Icons.playlist_add_rounded),
                             ),
-                            PopupMenuButton<VoidCallback>(
+                            MenuButton(
                               tooltip: l10n.more,
-                              icon: const Icon(Icons.more_vert_rounded),
-                              onSelected: (run) => run(),
-                              itemBuilder: (context) => [
+                              icon: Icons.more_vert_rounded,
+                              items: [
                                 if (!roomy)
-                                  _item(
-                                    Icons.select_all_rounded,
+                                  MenuEntry(
                                     l10n.selectAll,
                                     pickAll,
+                                    icon: Icons.select_all_rounded,
                                   ),
-                                _item(Icons.play_arrow_rounded, l10n.play, () {
-                                  app.player.playSongs(_picked);
-                                  _selection.clear();
-                                }),
-                                _item(
-                                  Icons.favorite_border_rounded,
+                                MenuEntry(
+                                  l10n.play,
+                                  icon: Icons.play_arrow_rounded,
+                                  () {
+                                    app.player.playSongs(_picked);
+                                    _selection.clear();
+                                  },
+                                ),
+                                MenuEntry(
                                   l10n.addToFavorites,
+                                  icon: Icons.favorite_border_rounded,
                                   () {
                                     final songs = _picked;
                                     _done(
@@ -304,9 +308,9 @@ class _SelectableSongsState extends State<SelectableSongs> {
                                   },
                                 ),
                                 if (playlist != null && refs != null)
-                                  _item(
-                                    Icons.remove_circle_outline_rounded,
+                                  MenuEntry(
                                     l10n.removeFromPlaylist,
+                                    icon: Icons.remove_circle_outline_rounded,
                                     () => _done(
                                       l10n.removedFromPlaylist,
                                       app.collections.removeFromPlaylist(
@@ -333,20 +337,4 @@ class _SelectableSongsState extends State<SelectableSongs> {
       ),
     );
   }
-
-  PopupMenuItem<VoidCallback> _item(
-    IconData icon,
-    String label,
-    VoidCallback run,
-  ) => PopupMenuItem(
-    value: run,
-    height: 42,
-    child: Row(
-      spacing: 14,
-      children: [
-        Icon(icon, size: 20),
-        Flexible(child: Text(label)),
-      ],
-    ),
-  );
 }
