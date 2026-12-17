@@ -34,7 +34,10 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
   /// Where the finger is, or null while the thumb is not held.
   final _finger = ValueNotifier<double?>(null);
   bool _hover = false;
-  final _sinceMove = Stopwatch();
+
+  /// The offset at the last jump, and the time since then.
+  double _jumpedTo = 0;
+  final _sinceJump = Stopwatch();
 
   @override
   void dispose() {
@@ -89,12 +92,18 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
   }
 
   bool _jumping() =>
-      _finger.value != null && _sinceMove.elapsedMilliseconds < 120;
+      _finger.value != null &&
+      _sinceJump.isRunning &&
+      _sinceJump.elapsedMilliseconds < 120;
 
   void _hold(double? y) {
-    _sinceMove
-      ..reset()
-      ..start();
+    final position = widget.controller!.position;
+    final moved = (position.pixels - _jumpedTo).abs();
+    if (_finger.value == null || moved > position.viewportDimension / 2) {
+      _jumpedTo = position.pixels;
+      _sinceJump.reset();
+      _finger.value == null ? _sinceJump.stop() : _sinceJump.start();
+    }
     _finger.value = y;
     updateScrollbarPainter();
   }

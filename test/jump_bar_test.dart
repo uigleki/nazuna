@@ -84,6 +84,9 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 150)),
     );
     expect(deferred(), isFalse, reason: 'the finger rests');
+    await finger.moveBy(const Offset(30, 0));
+    await finger.moveBy(const Offset(0, 2));
+    expect(deferred(), isFalse, reason: 'the same rows stay in view');
     await finger.moveBy(const Offset(0, 100));
     expect(deferred(), isTrue);
     await finger.up();
