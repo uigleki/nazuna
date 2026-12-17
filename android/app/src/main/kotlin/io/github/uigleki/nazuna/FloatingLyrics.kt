@@ -84,6 +84,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     private var foreground = false
     private var screenOn = app.getSystemService(PowerManager::class.java).isInteractive
     private var asking: MethodChannel.Result? = null
+    private var resumed = false
     private var askNotificationsLater = false
     private var view: FloatingLyricsView? = null
 
@@ -123,7 +124,6 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         if (value) {
             asking?.success(Settings.canDrawOverlays(app))
             asking = null
-            if (askNotificationsLater) askNotifications()
             showNotification()
         }
         sync()
@@ -224,18 +224,28 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
 
     // --- The notification that unlocks ------------------------------------
 
+    /** The system aborts a permission request made before the activity resumes. */
+    fun setResumed(value: Boolean) {
+        resumed = value
+        if (value && askNotificationsLater) askNotifications()
+    }
+
+    fun notificationsAnswered(results: IntArray) {
+        if (results.isNotEmpty()) prefs.edit().putBoolean("askedNotifications", true).apply()
+        showNotification()
+    }
+
     private fun askNotifications() {
         if (Build.VERSION.SDK_INT < 33) return
         val permission = Manifest.permission.POST_NOTIFICATIONS
         if (app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return
         if (prefs.getBoolean("askedNotifications", false)) return
         val activity = activity
-        if (!foreground || activity == null) {
+        if (!resumed || activity == null) {
             askNotificationsLater = true
             return
         }
         askNotificationsLater = false
-        prefs.edit().putBoolean("askedNotifications", true).apply()
         activity.requestPermissions(arrayOf(permission), ASK_NOTIFICATIONS)
     }
 

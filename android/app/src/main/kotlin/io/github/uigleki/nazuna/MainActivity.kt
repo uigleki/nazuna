@@ -84,6 +84,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onPause() {
+        FloatingLyrics.instance?.setResumed(false)
+        super.onPause()
+    }
+
     override fun onStop() {
         FloatingLyrics.instance?.setForeground(false)
         super.onStop()
@@ -105,6 +110,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        FloatingLyrics.instance?.setResumed(true)
         // The permission may have changed in the system settings.
         musicChanged()
     }
@@ -208,7 +214,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, names, results)
-        if (code == FloatingLyrics.ASK_NOTIFICATIONS) FloatingLyrics.instance?.showNotification()
+        if (code == FloatingLyrics.ASK_NOTIFICATIONS) {
+            FloatingLyrics.instance?.notificationsAnswered(results)
+        }
         if (code != ASK_PERMISSION) return
         asked = true
         musicChanged()
