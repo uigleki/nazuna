@@ -403,7 +403,7 @@ class _TitleTab extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 22,
                   height: 1.2,
                   fontWeight: FontWeight.w700,
                   color: color.withValues(alpha: 0.32 + 0.68 * near),
