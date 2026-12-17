@@ -1,5 +1,7 @@
 // Plays through the motions that must never drop a frame, and prints how long
 // the frames took. Run with `flutter run --profile -t tool/frame_probe.dart`.
+// ignore_for_file: avoid_print
+
 import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
@@ -9,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nazuna/main.dart' as app;
 import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/ui/jump_bar.dart';
 import 'package:nazuna/ui/shell.dart';
 
 const _tick = Duration(milliseconds: 4);
@@ -29,7 +32,8 @@ Future<void> main() async {
   final library = shell!.app.library;
   final view = PlatformDispatcher.instance.views.first;
   final size = view.physicalSize / view.devicePixelRatio;
-  stdout.writeln(
+  // Android shows what is printed in logcat, but not stdout.
+  print(
     '${size.width}x${size.height} at ${view.display.refreshRate} Hz, ${library.songs.length} songs',
   );
 
@@ -50,6 +54,30 @@ Future<void> main() async {
       await _wait(700);
     }
   });
+
+  ScrollPosition? list;
+  RenderBox? bar;
+  void findBar(Element e) {
+    if (list == null && e.widget is JumpBar) {
+      list = (e.widget as JumpBar).controller!.position;
+      bar = e.findRenderObject()! as RenderBox;
+    }
+    e.visitChildElements(findBar);
+  }
+
+  shell!.visitChildElements(findBar);
+  final thumb = bar!.localToGlobal(Offset(bar!.size.width - 5, 24));
+  final bottom = Offset(thumb.dx, size.height * 0.75);
+  await _measure('drag the scrollbar', () async {
+    // The thumb takes a press only while it shows.
+    list!.jumpTo(0);
+    list!.jumpTo(1);
+    await _wait(300);
+    await drag(thumb, bottom, 1500);
+    await _wait(300);
+    await drag(bottom, thumb, 1500);
+  });
+  list!.jumpTo(0);
 
   final timed = library.songs.indexWhere((s) => s.title == 'Alone');
   await player.playSongs(library.songs, start: timed < 0 ? 0 : timed);
@@ -135,11 +163,10 @@ Future<void> _measure(String name, Future<void> Function() run) async {
   final rate = gaps.isEmpty
       ? 0
       : 1000 * gaps.length / gaps.reduce((a, b) => a + b);
-  stdout
-    ..writeln(
-      '$name: ${frames.length} frames, $late late, '
-      '${rate.toStringAsFixed(0)} fps while moving',
-    )
-    ..writeln(row('build ', (f) => f.buildDuration))
-    ..writeln(row('raster', (f) => f.rasterDuration));
+  print(
+    '$name: ${frames.length} frames, $late late, '
+    '${rate.toStringAsFixed(0)} fps while moving',
+  );
+  print(row('build ', (f) => f.buildDuration));
+  print(row('raster', (f) => f.rasterDuration));
 }
