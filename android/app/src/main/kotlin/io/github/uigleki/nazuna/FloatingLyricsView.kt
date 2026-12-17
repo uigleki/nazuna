@@ -27,7 +27,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The floating lyrics window: two lines and a control bar a tap shows. */
+/**
+ * The floating lyrics window: two lines, and a control bar a tap shows. The bar is a window of
+ * its own, since some systems animate a window that changes size from where it was before it
+ * last moved.
+ */
 @SuppressLint("ViewConstructor")
 class FloatingLyricsView(
     context: Context,
@@ -55,13 +59,29 @@ class FloatingLyricsView(
     }
     private val insetTypes get() = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
 
+    /** Kept in place while hidden, and out of the way of touches. */
+    private val barParams = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        fitInsetsTypes = insetTypes
+        isFitInsetsIgnoringVisibility = true
+        alpha = 0f
+    }
+
     private val first = LineView(context)
     private val second = LineView(context).apply { ellipsize = true }
     private val controls = LinearLayout(context)
     private val playButton: ImageButton
     private var playButtonShowsPause = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val hideControls = Runnable { controls.visibility = GONE }
+    private val hideControls = Runnable { setControls(false) }
+    private val controlsShown get() = controls.visibility == VISIBLE
     private val tick = Runnable { update() }
     private var shownLine = -2
 
@@ -83,7 +103,7 @@ class FloatingLyricsView(
         controls.apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER
-            visibility = GONE
+            visibility = INVISIBLE
             background = GradientDrawable().apply {
                 cornerRadius = dp(24f)
                 setColor(0xCC000000.toInt())
@@ -97,7 +117,7 @@ class FloatingLyricsView(
             controls.addView(this, LayoutParams(size, size))
             setOnClickListener {
                 action()
-                showControls()
+                setControls(true)
             }
         }
         button(R.drawable.ic_floating_previous, R.string.floating_lyrics_previous) {
@@ -110,20 +130,17 @@ class FloatingLyricsView(
             state.command("next")
         }
         button(R.drawable.ic_floating_lock, R.string.floating_lyrics_lock) {
-            controls.visibility = GONE
+            setControls(false)
             state.lock(true)
         }
         button(R.drawable.ic_floating_close, R.string.floating_lyrics_close) { state.close() }
-        addView(
-            controls,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(4f).roundToInt()
-            },
-        )
         restyle()
         relock()
         addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) place()
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                place()
+                if (controlsShown) syncBar(true)
+            }
         }
     }
 
@@ -133,12 +150,15 @@ class FloatingLyricsView(
     fun show() {
         place(attached = false)
         windows.addView(this, params)
+        placeBar()
+        windows.addView(controls, barParams)
         retime()
     }
 
     fun hide() {
         removeCallbacks(tick)
         removeCallbacks(hideControls)
+        windows.removeView(controls)
         windows.removeView(this)
     }
 
@@ -154,7 +174,7 @@ class FloatingLyricsView(
 
     fun relock() {
         if (state.locked) {
-            controls.visibility = GONE
+            setControls(false)
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             // From Android 12, a more opaque window keeps touches from the app below.
             params.alpha = if (Build.VERSION.SDK_INT >= 31) {
@@ -196,18 +216,13 @@ class FloatingLyricsView(
         )
     }
 
-    /** The room the lyrics move in. The control bar is left out, so showing it doesn't move them. */
+    /** The room the lyrics move in. */
     private fun room(): Pair<Int, Int> {
         val (areaWidth, areaHeight) = area()
-        val bar = if (controls.visibility == VISIBLE) {
-            controls.height + (controls.layoutParams as LayoutParams).topMargin
-        } else {
-            0
-        }
-        return Pair(max(0, areaWidth - params.width), max(0, areaHeight - windowHeight() + bar))
+        return Pair(max(0, areaWidth - params.width), max(0, areaHeight - lyricsHeight()))
     }
 
-    private fun windowHeight(): Int {
+    private fun lyricsHeight(): Int {
         if (height > 0) return height
         measure(
             MeasureSpec.makeMeasureSpec(params.width, MeasureSpec.EXACTLY),
@@ -223,17 +238,53 @@ class FloatingLyricsView(
         params.width = width
         val (roomX, roomY) = room()
         val x = (roomX * state.x).roundToInt()
-        // Near the bottom, the control bar pushes the window up to stay on screen.
-        val y = min((roomY * state.y).roundToInt(), max(0, area().second - windowHeight()))
+        val y = (roomY * state.y).roundToInt()
         if (!widthChanged && x == params.x && y == params.y) return
         params.x = x
         params.y = y
         if (attached) windows.updateViewLayout(this, params)
     }
 
+    /** Under the lyrics, or over them where the screen ends first. */
+    private fun placeBar() {
+        if (controls.measuredWidth == 0) {
+            controls.measure(
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            )
+        }
+        val gap = dp(4f).roundToInt()
+        val bar = controls.measuredHeight
+        val below = params.y + lyricsHeight() + gap
+        barParams.x = params.x + (params.width - controls.measuredWidth) / 2
+        barParams.y = if (below + bar <= area().second) below else max(0, params.y - gap - bar)
+    }
+
+    /** Shows the bar for a while, or hides it. */
+    private fun setControls(shown: Boolean) {
+        removeCallbacks(hideControls)
+        val wanted = shown && !state.locked
+        if (wanted) postDelayed(hideControls, CONTROLS_SHOWN)
+        syncBar(wanted)
+    }
+
+    private fun syncBar(shown: Boolean) {
+        val x = barParams.x
+        val y = barParams.y
+        if (shown) placeBar()
+        if (shown == controlsShown && x == barParams.x && y == barParams.y) return
+        controls.visibility = if (shown) VISIBLE else INVISIBLE
+        val untouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        barParams.flags = if (shown) barParams.flags and untouchable.inv() else barParams.flags or untouchable
+        // From Android 12, only a clear window lets touches through to another app.
+        barParams.alpha = if (shown) 1f else 0f
+        if (controls.isAttachedToWindow) windows.updateViewLayout(controls, barParams)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
         place()
+        if (controlsShown) syncBar(true)
     }
 
     // --- Touch ------------------------------------------------------------
@@ -252,8 +303,7 @@ class FloatingLyricsView(
                 val dy = event.rawY - downY
                 if (!dragging && hypot(dx, dy) > slop) {
                     dragging = true
-                    removeCallbacks(hideControls)
-                    controls.visibility = GONE
+                    setControls(false)
                 }
                 if (dragging) drag(dx, dy, save = false)
             }
@@ -285,22 +335,11 @@ class FloatingLyricsView(
         val wasDragging = dragging
         follow(event)
         if (event.actionMasked == MotionEvent.ACTION_UP && !wasDragging && !dragging) {
-            if (controls.visibility == VISIBLE) {
-                removeCallbacks(hideControls)
-                controls.visibility = GONE
-            } else {
-                showControls()
-            }
+            setControls(!controlsShown)
         }
         return true
     }
 
-    private fun showControls() {
-        if (state.locked) return
-        controls.visibility = VISIBLE
-        removeCallbacks(hideControls)
-        postDelayed(hideControls, CONTROLS_SHOWN)
-    }
 
     // --- Time -------------------------------------------------------------
 
