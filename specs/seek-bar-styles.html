@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Seek bar styles at phone size</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; background: #111; color: #eee; }
+  header { padding: 20px 24px 0; max-width: 900px; }
+  header p { opacity: .7; margin: 6px 0 0; line-height: 1.5; }
+  .controls { padding: 12px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .phones { display: flex; gap: 24px; padding: 0 24px 24px; flex-wrap: wrap; }
+  .phone { width: 392px; border-radius: 36px; padding: 28px 26px; position: relative; overflow: hidden; box-shadow: 0 0 0 8px #000, 0 0 0 9px #333; }
+  .phone .bg { position: absolute; inset: -40px; filter: blur(40px); z-index: 0; }
+  .phone > *:not(.bg) { position: relative; z-index: 1; }
+  .dark .bg { background: radial-gradient(circle at 30% 30%, #6b3a8a, transparent 60%), radial-gradient(circle at 80% 70%, #1f5a7a, transparent 60%), #2a2030; filter: blur(40px) brightness(.7); }
+  .light .bg { background: radial-gradient(circle at 30% 30%, #e7c8f2, transparent 60%), radial-gradient(circle at 80% 70%, #c3e3f2, transparent 60%), #f3eef6; }
+  .dark { color: #f5f5f7; } .light { color: #1c1b1f; }
+  h2 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+  p.note { margin: 0 0 8px; opacity: .65; font-size: 11.5px; line-height: 1.4; }
+  canvas { width: 100%; height: 32px; display: block; cursor: pointer; touch-action: none; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .row { margin-bottom: 20px; }
+  .old { opacity: .55; }
+</style>
+<header>
+  <h1 style="margin:0;font-size:20px">Seek bar styles at phone size (fake data)</h1>
+  <p>Each phone is 392 px wide. Click or drag to seek; the bar thickens while held, as today's does. The silence skipped is 0:00–0:03 and 3:47–4:00: in every style it is drawn as a thin, faint line, so the shape covers only the part with sound.</p>
+</header>
+<div class="controls">
+  <label>Speed <select id="speed"><option value="1">1×</option><option value="4">4×</option><option value="16" selected>16×</option></select></label>
+</div>
+<div class="phones" id="phones"></div>
+<script>
+const DUR = 240, START = 3, END = 227, N = 1000;
+function section(t) {
+  const s = [[0,3,'sil'],[3,18,'intro'],[18,50,'verse'],[50,80,'chorus'],[80,112,'verse'],[112,142,'chorus'],[142,165,'bridge'],[165,205,'chorus'],[205,227,'outro'],[227,240,'sil']];
+  return s.find(([a,b]) => t >= a && t < b) || s[s.length-1];
+}
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Fake loudness in dB, then mapped from -40..0 dB onto the bar's height.
+const loud = [], mood = [];
+for (let i = 0; i < N; i++) {
+  const t = i / N * DUR, [a, b, k] = section(t), f = (t - a) / (b - a);
+  let db = {sil:-90, intro:-22+8*f, verse:-14, chorus:-6, bridge:-26, outro:-6-30*f}[k];
+  db += 4 * rnd() + 2 * Math.sin(t * 9) - 3;
+  loud.push(Math.max(0, Math.min(1, (db + 40) / 40)));
+  const c = {sil:[0,0,0], intro:[.3,.4,.8], verse:[.7,.5,.3], chorus:[.9,.4,.6], bridge:[.2,.5,.9], outro:[.6,.4,.5]}[k];
+  mood.push(c.map(v => Math.max(0, Math.min(1, v * (.85 + .3 * rnd())))));
+}
+const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+let pos = 40, grip = 0, held = false;
+
+const ink = (light, a = 1) => light ? `rgba(28,27,31,${a})` : `rgba(245,245,247,${a})`;
+const accent = light => light ? '#6a2f90' : '#e3b8ff';
+const dimA = light => light ? .38 : .3;
+const rgb = (c, a = 1) => `rgba(${c[0]*255|0},${c[1]*255|0},${c[2]*255|0},${a})`;
+const moodAt = t => mood[Math.min(N - 1, Math.max(0, Math.floor(t / DUR * N)))];
+function level(t, span) {
+  const a = Math.max(0, Math.floor((t - span) / DUR * N)), b = Math.min(N - 1, Math.ceil((t + span) / DUR * N));
+  let l = 0; for (let i = a; i <= b; i++) l = Math.max(l, loud[i]); return l;
+}
+const X = (t, w) => t / DUR * w;
+
+// The skipped ends: a thin faint line with round caps.
+function silentEnds(g, w, h, light, inset = 2) {
+  g.save(); g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = ink(light, light ? .22 : .18);
+  const y = h / 2, s = X(START, w), e = X(END, w);
+  g.beginPath(); g.moveTo(inset, y); g.lineTo(s - 4, y); g.moveTo(e + 4, y); g.lineTo(w - inset, y); g.stroke();
+  g.restore();
+}
+
+// Old mockup: a hard rectangle, hatched ends, a square pointer.
+function moodOld(g, w, h, light) {
+  const top = 8, bh = h - 16;
+  for (let i = 0; i < N; i++) { g.fillStyle = rgb(mood[i]); g.fillRect(i / N * w, top, w / N + .6, bh); }
+  g.fillStyle = light ? 'rgba(243,238,246,.75)' : 'rgba(30,24,36,.75)';
+  g.fillRect(0, top, X(START, w), bh); g.fillRect(X(END, w), top, w - X(END, w), bh);
+  g.fillStyle = ink(light); g.fillRect(X(pos, w) - 1.5, 2, 3, h - 4);
+}
+
+function moodGradient(g, w) {
+  const grad = g.createLinearGradient(X(START, w), 0, X(END, w), 0);
+  for (let i = 0; i <= 300; i++) grad.addColorStop(i / 300, rgb(moodAt(START + i / 300 * (END - START))));
+  return grad;
+}
+
+// A pill over the part with sound, a rounded handle with a gap around it.
+function moodPill(g, w, h, light, shaded) {
+  const thick = 10 + 6 * grip, y = h / 2, s = X(START, w), e = X(END, w), x = X(pos, w);
+  silentEnds(g, w, h, light);
+  const gap = 4, hw = 4;
+  g.save();
+  g.beginPath(); g.roundRect(s, y - thick / 2, e - s, thick, thick / 2);
+  g.clip();
+  g.fillStyle = moodGradient(g, w); g.fillRect(s, 0, e - s, h);
+  if (shaded) {
+    const sh = g.createLinearGradient(0, y - thick / 2, 0, y + thick / 2);
+    sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(.45, 'rgba(255,255,255,.12)'); sh.addColorStop(1, 'rgba(0,0,0,.4)');
+    g.fillStyle = sh; g.fillRect(s, 0, e - s, h);
+  }
+  g.globalCompositeOperation = 'destination-out';
+  g.fillRect(x - hw / 2 - gap, 0, hw + 2 * gap, h);
+  g.restore();
+  g.fillStyle = ink(light);
+  g.beginPath(); g.roundRect(x - hw / 2, y - (thick / 2 + 7), hw, thick + 14, hw / 2); g.fill();
+}
+
+// Bars over the part with sound; the edge between played and not cuts through a bar.
+function bars(g, w, h, light, colored) {
+  silentEnds(g, w, h, light);
+  const step = 4, bw = 2.5, x = X(pos, w), s = X(START, w), e = X(END, w);
+  const maxH = (h - 4) * (1 + .15 * grip) * .87;
+  const draw = played => {
+    for (let bx = Math.ceil(s / step) * step; bx + bw <= e; bx += step) {
+      const t = (bx + bw / 2) / w * DUR, bh = Math.max(2.5, level(t, DUR / w * step) * maxH);
+      g.fillStyle = colored ? rgb(moodAt(t), played ? 1 : dimA(light) + .05) : played ? accent(light) : ink(light, dimA(light));
+      g.beginPath(); g.roundRect(bx, (h - bh) / 2, bw, bh, 1.25); g.fill();
+    }
+  };
+  draw(false);
+  g.save(); g.beginPath(); g.rect(0, 0, x, h); g.clip();
+  g.clearRect(0, 0, x, h); silentEnds(g, w, h, light); draw(true);
+  g.restore();
+}
+
+function line(g, w, h, light) {
+  const y = h / 2, s = X(START, w), e = X(END, w), x = X(pos, w), sw = 5 * (1 + .5 * grip);
+  silentEnds(g, w, h, light, 3);
+  g.lineCap = 'round'; g.lineWidth = sw;
+  if (x + sw * 1.8 < e) { g.strokeStyle = ink(light, .24); g.beginPath(); g.moveTo(x + sw * 1.8, y); g.lineTo(e, y); g.stroke(); }
+  g.strokeStyle = ink(light); g.beginPath(); g.moveTo(s, y); g.lineTo(x, y); g.stroke();
+}
+
+const styles = [
+  ['Plain line', 'Today\'s bar, drawn over the part with sound.', line],
+  ['Moodbar', 'Rounded strip over the part with sound; a rounded handle with a gap on each side, as Material 3 sliders draw theirs.', (g,w,h,l) => moodPill(g,w,h,l,false)],
+  ['Waveform', 'Bars, height in dB; the edge moves a pixel at a time.', (g,w,h,l) => bars(g,w,h,l,false)],
+  ['Colored waveform', 'The same bars, colored by the moodbar.', (g,w,h,l) => bars(g,w,h,l,true)],
+];
+
+const phones = document.getElementById('phones'), canvases = [];
+for (const light of [false, true]) {
+  const ph = document.createElement('div'); ph.className = 'phone ' + (light ? 'light' : 'dark');
+  ph.innerHTML = '<div class="bg"></div>';
+  for (const [name, note, draw, old] of styles) {
+    const row = document.createElement('div'); row.className = 'row' + (old ? ' old' : '');
+    row.innerHTML = `<h2>${name}</h2><p class="note">${note}</p><canvas></canvas><div class="times"><span class="cur"></span><span>${fmt(DUR)}</span></div>`;
+    ph.appendChild(row);
+    const c = row.querySelector('canvas');
+    canvases.push({ c, draw, light, cur: row.querySelector('.cur') });
+    const seek = ev => { const r = c.getBoundingClientRect(); pos = Math.min(END - .5, Math.max(START, (ev.clientX - r.left) / r.width * DUR)); };
+    c.addEventListener('pointerdown', ev => { held = true; c.setPointerCapture(ev.pointerId); seek(ev); });
+    c.addEventListener('pointermove', ev => held && seek(ev));
+    c.addEventListener('pointerup', () => held = false);
+  }
+  phones.appendChild(ph);
+}
+const speed = document.getElementById('speed');
+let last = performance.now();
+function frame(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (!held) pos += dt * +speed.value;
+  if (pos >= END) pos = START;
+  grip += ((held ? 1 : 0) - grip) * Math.min(1, dt * 14);
+  for (const { c, draw, light, cur } of canvases) {
+    const d = devicePixelRatio, w = c.clientWidth, h = c.clientHeight;
+    c.width = w * d; c.height = h * d;
+    const g = c.getContext('2d'); g.scale(d, d);
+    draw(g, w, h, light); cur.textContent = fmt(pos);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>
