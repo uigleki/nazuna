@@ -14,6 +14,8 @@ import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 
@@ -231,6 +233,50 @@ void main() {
       await stop(tester);
     });
   }
+
+  testWidgets('a picked song is let go of on another page', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.longPress(find.byType(SongRow).first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isTrue);
+    await tester.tap(find.text('Artists').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isFalse);
+    final search = tester.widget<IgnorePointer>(
+      find
+          .ancestor(
+            of: find.byType(SearchField),
+            matching: find.byType(IgnorePointer),
+          )
+          .first,
+    );
+    expect(search.ignoring, isFalse);
+    await stop(tester);
+  });
+
+  testWidgets('searching a page lets go of the songs picked in it', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    await tester.ensureVisible(find.text('Albums'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Albums').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Album').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.longPress(find.byType(SongRow).first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isTrue);
+    await tester.tap(find.byIcon(Icons.search_rounded).last);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField).last, 'nothing like it');
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isFalse);
+    await stop(tester);
+  });
 
   testWidgets('a mouse drags the pages of a narrow window', (tester) async {
     await start(tester, const Size(412, 892));

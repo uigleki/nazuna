@@ -12,6 +12,10 @@ import 'song_actions.dart';
 
 /// What the search field and the section tabs share with the shortcuts.
 class HomeController {
+  HomeController() {
+    section.addListener(SongSelection.clearActive);
+  }
+
   final query = ValueNotifier('');
   final text = TextEditingController();
   final focus = FocusNode(debugLabel: 'search');

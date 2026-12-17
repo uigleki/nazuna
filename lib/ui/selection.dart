@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/collections.dart';
@@ -77,15 +78,27 @@ class SongSelection extends ChangeNotifier {
     } else if (identical(_active, this)) {
       _active = null;
     }
-    picking.value = _active != null;
+    _showPicking();
     notifyListeners();
+  }
+
+  /// [picking] is watched outside the lists, which may be in the middle of
+  /// building or unmounting when they change.
+  static void _showPicking() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.idle ||
+        scheduler.schedulerPhase == SchedulerPhase.postFrameCallbacks) {
+      picking.value = _active != null;
+    } else {
+      scheduler.addPostFrameCallback((_) => picking.value = _active != null);
+    }
   }
 
   @override
   void dispose() {
     if (identical(_active, this)) {
       _active = null;
-      picking.value = false;
+      _showPicking();
     }
     super.dispose();
   }
