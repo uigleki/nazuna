@@ -75,6 +75,14 @@ extension SectionLabel on Section {
     Section.folders => l10n.folders,
     Section.playlists => l10n.playlists,
   };
+
+  String searchHint(AppLocalizations l10n) => switch (this) {
+    Section.songs => l10n.searchSongs,
+    Section.artists => l10n.searchArtists,
+    Section.albums => l10n.searchAlbums,
+    Section.folders => l10n.searchFolders,
+    Section.playlists => l10n.searchPlaylists,
+  };
 }
 
 extension SongSortLabel on SongSort {

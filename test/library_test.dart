@@ -337,6 +337,25 @@ void main() {
       expect(find('ターク'), isEmpty);
     });
 
+    test('finds groups by their name or what else they are known by', () {
+      final albums = [
+        SongGroup('所念皆星河', [songs[4]]),
+        SongGroup('Night', [songs[5]]),
+      ];
+      List<String> found(String q) => [
+        for (final g in searchGroups(
+          albums,
+          q,
+          also: (g) => g.songs.first.artist,
+        ))
+          g.name,
+      ];
+      expect(found('snjxh'), ['所念皆星河']);
+      expect(found('cmj'), ['所念皆星河']);
+      expect(found('nigh'), ['Night']);
+      expect(found('none'), isEmpty);
+    });
+
     test('finds Chinese by pinyin and by initials', () {
       expect(find('yinghuochong'), ['夜、萤火虫和你']);
       expect(find('snjxh'), ['所念皆星河']);

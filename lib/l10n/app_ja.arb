@@ -197,5 +197,11 @@
   "clearedHistory": "再生履歴を消去しました",
   "selectedCount": "{count} 曲を選択",
   "selectAll": "すべて選択",
-  "addedFavorites": "{count} 曲をお気に入りに追加しました"
+  "addedFavorites": "{count} 曲をお気に入りに追加しました",
+  "searchSongs": "曲を検索",
+  "searchArtists": "アーティストを検索",
+  "searchAlbums": "アルバムを検索",
+  "searchFolders": "フォルダを検索",
+  "searchPlaylists": "プレイリストを検索",
+  "searchIn": "「{name}」内を検索"
 }

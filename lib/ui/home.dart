@@ -24,16 +24,6 @@ class HomeController {
     text.clear();
     query.value = '';
   }
-
-  void show(Section to, List<Section> visible) {
-    if (covered(visible)) clear();
-    section.value = to;
-  }
-
-  /// Whether search results cover the open section, for want of a visible
-  /// Songs section to show them in.
-  bool covered(List<Section> visible) =>
-      query.value.trim().isNotEmpty && !visible.contains(Section.songs);
 }
 
 const _sectionIcons = {
@@ -80,25 +70,19 @@ class SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ValueListenableBuilder(
-      valueListenable: home.query,
-      builder: (context, query, _) => TextField(
+    return ListenableBuilder(
+      listenable: Listenable.merge([home.query, home.section]),
+      builder: (context, _) => TextField(
         controller: home.text,
         focusNode: home.focus,
         textInputAction: TextInputAction.search,
-        onChanged: (text) {
-          home.query.value = text;
-          final visible = context.app.settings.visibleSections;
-          if (text.isNotEmpty && visible.contains(Section.songs)) {
-            home.section.value = Section.songs;
-          }
-        },
+        onChanged: (text) => home.query.value = text,
         decoration: InputDecoration(
-          hintText: context.l10n.search,
+          hintText: home.section.value.searchHint(context.l10n),
           filled: true,
           fillColor: colors.surfaceContainerHigh,
           prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: query.isEmpty
+          suffixIcon: home.query.value.isEmpty
               ? null
               : IconButton(
                   tooltip: context.l10n.clear,
@@ -260,8 +244,7 @@ class _PhoneHomeState extends State<_PhoneHome> {
                                 label: section.label(context.l10n),
                                 index: i,
                                 pages: _pages,
-                                onTap: () =>
-                                    home.show(section, widget.sections),
+                                onTap: () => home.section.value = section,
                               ),
                           ],
                         ),
@@ -285,43 +268,26 @@ class _PhoneHomeState extends State<_PhoneHome> {
               ),
             ),
             Expanded(
-              child: ValueListenableBuilder(
-                valueListenable: home.query,
-                builder: (context, _, pages) {
-                  final covered = home.covered(widget.sections);
-                  return Stack(
-                    children: [
-                      Offstage(offstage: covered, child: pages),
-                      if (covered)
-                        SectionView(
-                          section: Section.songs,
-                          query: home.query,
-                          bottom: bar + 66,
-                        ),
-                    ],
-                  );
-                },
-                child: PageView(
-                  controller: _pages,
-                  // A narrow window has no other way to reach the pages
-                  // whose titles have slid out of view.
-                  scrollBehavior: ScrollConfiguration.of(context).copyWith(
-                    scrollbars: false,
-                    dragDevices: {
-                      ...ScrollConfiguration.of(context).dragDevices,
-                      PointerDeviceKind.mouse,
-                    },
-                  ),
-                  onPageChanged: (i) => home.section.value = widget.sections[i],
-                  children: [
-                    for (final section in widget.sections)
-                      SectionView(
-                        section: section,
-                        query: home.query,
-                        bottom: bar + 66,
-                      ),
-                  ],
+              child: PageView(
+                controller: _pages,
+                // A narrow window has no other way to reach the pages
+                // whose titles have slid out of view.
+                scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: false,
+                  dragDevices: {
+                    ...ScrollConfiguration.of(context).dragDevices,
+                    PointerDeviceKind.mouse,
+                  },
                 ),
+                onPageChanged: (i) => home.section.value = widget.sections[i],
+                children: [
+                  for (final section in widget.sections)
+                    SectionView(
+                      section: section,
+                      query: home.query,
+                      bottom: bar + 66,
+                    ),
+                ],
               ),
             ),
           ],
@@ -430,11 +396,9 @@ class _DesktopHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     return ListenableBuilder(
-      listenable: Listenable.merge([home.section, home.query]),
+      listenable: home.section,
       builder: (context, _) {
-        final section = home.covered(app.settings.visibleSections)
-            ? Section.songs
-            : home.section.value;
+        final section = home.section.value;
         return Column(
           children: [
             Padding(

@@ -276,22 +276,50 @@ class Library extends ChangeNotifier {
 }
 
 /// Songs matching every term of [query], best matches first.
-List<Song> searchSongs(List<Song> songs, String query) {
+List<Song> searchSongs(List<Song> songs, String query) =>
+    search(songs, query, (s) => s.search);
+
+/// Groups whose name, or [also], matches every term of [query], best
+/// matches first.
+List<SongGroup> searchGroups(
+  List<SongGroup> groups,
+  String query, {
+  String Function(SongGroup)? also,
+}) => search(
+  groups,
+  query,
+  (g) => _groupKeys[g] ??= searchKey([g.name, ?also?.call(g)]),
+);
+
+final _groupKeys = Expando<String>();
+
+/// Items whose key, made by [searchKey], matches every term of [query]. Those
+/// with a line starting with the query come first, above all the first line.
+List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
   final terms = searchTerms(query);
-  if (terms.isEmpty) return songs;
+  if (terms.isEmpty) return items;
   final whole = terms.join(' ');
-  final ranked = <(int, int, Song)>[];
-  for (final (i, song) in songs.indexed) {
-    if (!terms.every(song.search.contains)) continue;
-    final lines = song.search.split('\n');
-    // The title and its pinyin come first in the key.
+  final ranked = <(int, int, T)>[];
+  for (final (i, item) in items.indexed) {
+    final key = keyOf(item);
+    if (!terms.every(key.contains)) continue;
+    final lines = key.split('\n');
     final rank = lines.first.startsWith(whole)
         ? 0
         : lines.any((line) => line.startsWith(whole))
         ? 1
         : 2;
-    ranked.add((rank, i, song));
+    ranked.add((rank, i, item));
   }
   ranked.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-  return [for (final (_, _, song) in ranked) song];
+  return [for (final (_, _, item) in ranked) item];
+}
+
+/// The places in [items] of those matching every term of [query], in order.
+List<int> filter<T>(List<T> items, String query, String Function(T) keyOf) {
+  final terms = searchTerms(query);
+  return [
+    for (final (i, item) in items.indexed)
+      if (terms.every(keyOf(item).contains)) i,
+  ];
 }

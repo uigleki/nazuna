@@ -354,5 +354,18 @@
         "type": "int"
       }
     }
+  },
+  "searchSongs": "Search songs",
+  "searchArtists": "Search artists",
+  "searchAlbums": "Search albums",
+  "searchFolders": "Search folders",
+  "searchPlaylists": "Search playlists",
+  "searchIn": "Search in {name}",
+  "@searchIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

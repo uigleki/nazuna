@@ -197,5 +197,11 @@
   "clearedHistory": "已清除播放記錄",
   "selectedCount": "已選 {count} 首",
   "selectAll": "全選",
-  "addedFavorites": "已將 {count} 首歌加入收藏"
+  "addedFavorites": "已將 {count} 首歌加入收藏",
+  "searchSongs": "搜尋歌曲",
+  "searchArtists": "搜尋演出者",
+  "searchAlbums": "搜尋專輯",
+  "searchFolders": "搜尋資料夾",
+  "searchPlaylists": "搜尋播放清單",
+  "searchIn": "在「{name}」中搜尋"
 }

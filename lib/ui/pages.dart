@@ -6,9 +6,9 @@ import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
+import 'selection.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
-import 'selection.dart';
 import 'song_list.dart';
 import 'theme.dart';
 
@@ -42,7 +42,7 @@ class _Content {
 enum StatsList { recent, most, skipped }
 
 /// A page of songs with one subject.
-class GroupPage extends StatelessWidget {
+class GroupPage extends StatefulWidget {
   const GroupPage._(this._kind, this._key);
 
   const GroupPage.artist(String name) : this._('Artist', name);
@@ -63,6 +63,29 @@ class GroupPage extends StatelessWidget {
 
   final String _kind;
   final Object? _key;
+
+  @override
+  State<GroupPage> createState() => _GroupPageState();
+}
+
+class _GroupPageState extends State<GroupPage> {
+  String get _kind => widget._kind;
+  Object? get _key => widget._key;
+
+  /// What the songs are narrowed to, while searching.
+  String? _query;
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _closeSearch() => setState(() {
+    _query = null;
+    _text.clear();
+  });
 
   _Content? _content(App app, AppLocalizations l10n) {
     final library = app.library;
@@ -101,13 +124,13 @@ class GroupPage extends StatelessWidget {
       case ('Stats', StatsList.recent):
         return _Content(
           title: l10n.recentlyPlayed,
-          songs: recent(app),
+          songs: GroupPage.recent(app),
           icon: Icons.history_rounded,
         );
       case ('Stats', StatsList.most):
         return _Content(
           title: l10n.mostPlayed,
-          songs: most(app),
+          songs: GroupPage.most(app),
           icon: Icons.trending_up_rounded,
         );
       case ('Stats', StatsList.skipped):
@@ -156,15 +179,21 @@ class GroupPage extends StatelessWidget {
 
   Widget _page(BuildContext context, App app, _Content content) {
     final id = _key;
-    final songs = content.songs;
-    final refs = content.refs;
-    final total = songs.fold(Duration.zero, (sum, s) => sum + s.duration);
+    final all = content.songs;
+    final query = _query ?? '';
+    final found = query.trim().isEmpty
+        ? null
+        : filter(all, query, (s) => s.search);
+    final songs = found == null ? all : [for (final i in found) all[i]];
+    final refs = found == null || content.refs == null
+        ? content.refs
+        : [for (final i in found) content.refs![i]];
+    final total = all.fold(Duration.zero, (sum, s) => sum + s.duration);
     final l10n = context.l10n;
     final desktop = isDesktop(context);
     final size = desktop ? 176.0 : 120.0;
     final colors = Theme.of(context).colorScheme;
-    final face =
-        songs.where((s) => s.hasCover).firstOrNull ?? songs.firstOrNull;
+    final face = all.where((s) => s.hasCover).firstOrNull ?? all.firstOrNull;
     final locale = face == null ? null : songLocale(face);
 
     final header = Padding(
@@ -211,9 +240,9 @@ class GroupPage extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   [
-                    if (_kind == 'Album') songs.first.albumKey.$2,
-                    l10n.songCount(songs.length),
-                    if (songs.isNotEmpty) formatDuration(total),
+                    if (_kind == 'Album') all.first.albumKey.$2,
+                    l10n.songCount(all.length),
+                    if (all.isNotEmpty) formatDuration(total),
                   ].join(' · '),
                   locale: locale,
                   maxLines: 2,
@@ -267,52 +296,93 @@ class GroupPage extends StatelessWidget {
       ),
     );
 
-    return SelectableSongs(
-      songs: songs,
-      playlist: id is int ? id : null,
-      refs: refs,
-      child: Scrollbar(
-        child: CustomScrollView(
-          primary: true,
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: colors.surface,
-              surfaceTintColor: Colors.transparent,
-              actions: [
-                if (id is int)
-                  PlaylistMenu(
-                    id: id,
-                    onDeleted: () {
-                      Navigator.of(context).pop();
+    final searching = _query != null;
+    return PopScope(
+      canPop: !searching,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _closeSearch();
+      },
+      child: SelectableSongs(
+        songs: songs,
+        playlist: id is int ? id : null,
+        refs: refs,
+        child: Scrollbar(
+          child: CustomScrollView(
+            primary: true,
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                backgroundColor: colors.surface,
+                surfaceTintColor: Colors.transparent,
+                title: searching
+                    ? TextField(
+                        controller: _text,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (text) => setState(() => _query = text),
+                        decoration: InputDecoration(
+                          hintText: l10n.searchIn(content.title),
+                          border: InputBorder.none,
+                        ),
+                      )
+                    : null,
+                actions: [
+                  if (searching)
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
+                      onPressed: _closeSearch,
+                      icon: const Icon(Icons.close_rounded),
+                    )
+                  else if (all.isNotEmpty)
+                    IconButton(
+                      tooltip: l10n.search,
+                      onPressed: () => setState(() => _query = ''),
+                      icon: const Icon(Icons.search_rounded),
+                    ),
+                  if (id is int && !searching)
+                    PlaylistMenu(
+                      id: id,
+                      onDeleted: () {
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                ],
+              ),
+              SliverToBoxAdapter(child: header),
+              SliverToBoxAdapter(child: play),
+              if (found != null && songs.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: l10n.noMatches,
+                    text: l10n.noMatchesText(query),
+                  ),
+                )
+              else if (songs.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: content.icon ?? Icons.queue_music_rounded,
+                    title: l10n.nothingHereYet,
+                    text: switch (_key) {
+                      null => l10n.favoritesEmpty,
+                      StatsList.skipped => l10n.oftenSkippedEmpty,
+                      StatsList() => l10n.recentlyPlayedEmpty,
+                      _ => l10n.playlistEmpty,
                     },
                   ),
-              ],
-            ),
-            SliverToBoxAdapter(child: header),
-            SliverToBoxAdapter(child: play),
-            if (songs.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  icon: content.icon ?? Icons.queue_music_rounded,
-                  title: l10n.nothingHereYet,
-                  text: switch (_key) {
-                    null => l10n.favoritesEmpty,
-                    StatsList.skipped => l10n.oftenSkippedEmpty,
-                    StatsList() => l10n.recentlyPlayedEmpty,
-                    _ => l10n.playlistEmpty,
-                  },
-                ),
-              )
-            else if (id is int && refs != null)
-              _PlaylistSliver(id: id, songs: songs, refs: refs)
-            else
-              SongSliver(songs: songs),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: bottomInset(context)),
-            ),
-          ],
+                )
+              else if (id is int && refs != null && found == null)
+                _PlaylistSliver(id: id, songs: songs, refs: refs)
+              else
+                SongSliver(songs: songs),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: bottomInset(context)),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
 import '../library/library.dart';
+import '../library/search.dart';
 import '../library/song.dart';
 import '../library/sort.dart';
 import '../platform/platform.dart';
@@ -11,8 +12,8 @@ import 'covers.dart';
 import 'jump_bar.dart';
 import 'l10n.dart';
 import 'pages.dart';
-import 'song_actions.dart';
 import 'selection.dart';
+import 'song_actions.dart';
 import 'song_list.dart';
 import 'theme.dart';
 
@@ -90,11 +91,9 @@ class _SectionViewState extends State<SectionView>
 
   String Function(double fraction)? _letter(App app) {
     final library = app.library;
+    if (_searching) return null;
     final keys = switch (widget.section) {
-      Section.songs when widget.query.value.trim().isEmpty => sortSongs(
-        library.songs,
-        app.settings.sort,
-      ).keys,
+      Section.songs => sortSongs(library.songs, app.settings.sort).keys,
       Section.artists => [for (final g in library.artists) g.sortKey],
       Section.albums => [for (final g in library.albums) g.sortKey],
       Section.folders => [for (final g in library.folders) g.sortKey],
@@ -105,6 +104,13 @@ class _SectionViewState extends State<SectionView>
       keys[(fraction * keys.length).floor().clamp(0, keys.length - 1)],
     );
   }
+
+  bool get _searching => widget.query.value.trim().isNotEmpty;
+
+  List<SongGroup> _groups(
+    List<SongGroup> groups, {
+    String Function(SongGroup)? also,
+  }) => searchGroups(groups, widget.query.value, also: also);
 
   List<Song> _songs(App app) {
     final query = widget.query.value;
@@ -119,41 +125,41 @@ class _SectionViewState extends State<SectionView>
     final l10n = context.l10n;
     switch (widget.section) {
       case Section.songs:
-        final query = widget.query.value;
         final songs = _songs(app);
-        if (songs.isEmpty) {
-          return [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.search_off_rounded,
-                title: l10n.noMatches,
-                text: l10n.noMatchesText(query),
-              ),
-            ),
-          ];
-        }
-        return [SongSliver(songs: songs, isLibrary: query.trim().isEmpty)];
+        if (songs.isEmpty) return _noMatches(context);
+        return [SongSliver(songs: songs, isLibrary: !_searching)];
       case Section.artists:
+        final groups = _groups(library.artists);
+        if (groups.isEmpty) return _noMatches(context);
         return [
           _GroupSliver(
-            groups: library.artists,
+            groups: groups,
             subtitle: (g) => l10n.songCount(g.songs.length),
             round: true,
             onTap: (g) => open(GroupPage.artist(g.name)),
           ),
         ];
       case Section.albums:
+        final groups = _groups(
+          library.albums,
+          also: (g) => g.songs.first.albumKey.$2,
+        );
+        if (groups.isEmpty) return _noMatches(context);
         return [
           _AlbumGrid(
-            groups: library.albums,
+            groups: groups,
             onTap: (g) => open(GroupPage.album(g.songs.first.albumKey)),
           ),
         ];
       case Section.folders:
+        final groups = _groups(
+          library.folders,
+          also: (g) => p.dirname(g.songs.first.folder),
+        );
+        if (groups.isEmpty) return _noMatches(context);
         return [
           _GroupSliver(
-            groups: library.folders,
+            groups: groups,
             subtitle: (g) =>
                 '${l10n.songCount(g.songs.length)} · '
                 '${p.dirname(g.songs.first.folder)}',
@@ -162,8 +168,50 @@ class _SectionViewState extends State<SectionView>
           ),
         ];
       case Section.playlists:
-        return _playlists(context, app);
+        return _searching
+            ? _foundPlaylists(context, app)
+            : _playlists(context, app);
     }
+  }
+
+  List<Widget> _noMatches(BuildContext context) => [
+    SliverFillRemaining(
+      hasScrollBody: false,
+      child: EmptyState(
+        icon: Icons.search_off_rounded,
+        title: context.l10n.noMatches,
+        text: context.l10n.noMatchesText(widget.query.value),
+      ),
+    ),
+  ];
+
+  List<Widget> _foundPlaylists(BuildContext context, App app) {
+    final open = PageOpener.of(context);
+    final found = search(
+      app.collections.playlists,
+      widget.query.value,
+      (playlist) => searchKey([playlist.name]),
+    );
+    if (found.isEmpty) return _noMatches(context);
+    return [
+      SliverList.list(
+        children: [
+          for (final playlist in found)
+            if (resolveAll(app.library, playlist.songs) case final songs)
+              _GroupRow(
+                leading: CoverBox(
+                  songs.firstOrNull?.$2,
+                  covers: app.covers,
+                  size: 50,
+                ),
+                title: playlist.name,
+                subtitle: context.l10n.songCount(songs.length),
+                onTap: () => open(GroupPage.playlist(playlist.id)),
+                trailing: PlaylistMenu(id: playlist.id),
+              ),
+        ],
+      ),
+    ];
   }
 
   List<Widget> _playlists(BuildContext context, App app) {

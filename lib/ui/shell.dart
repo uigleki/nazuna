@@ -241,7 +241,7 @@ class ShellState extends State<Shell>
 
   void _goTo(Section section) {
     _goHome();
-    _home.show(section, _app.settings.visibleSections);
+    _home.section.value = section;
   }
 
   void _search() {

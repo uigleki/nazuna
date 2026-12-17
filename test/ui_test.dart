@@ -212,22 +212,22 @@ void main() {
     ('phone', Size(412, 892)),
     ('desktop', Size(1920, 1080)),
   ]) {
-    testWidgets('search works on a $name with Songs hidden', (tester) async {
+    testWidgets('search narrows the open section on a $name', (tester) async {
       await start(tester, size);
-      await tester.runAsync(() async {
-        app.settings.setHidden(Section.songs, true);
-      });
+      await tester.ensureVisible(find.text('Albums'));
       await tester.pump(const Duration(seconds: 1));
-      final results = find.byType(SongRow).hitTestable();
-      expect(results, findsNothing);
-      await tester.enterText(find.byType(TextField), '夜明け');
-      await tester.pump(const Duration(seconds: 1));
-      expect(results, findsNWidgets(2));
       await tester.tap(find.text('Albums').hitTestable());
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
-      expect(results, findsNothing);
-      expect(find.widgetWithText(TextField, '夜明け'), findsNothing);
+      final album = find.text('Album').hitTestable();
+      expect(album, findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'nothing like it');
+      await tester.pump(const Duration(seconds: 1));
+      expect(album, findsNothing);
+      expect(find.byType(SongRow).hitTestable(), findsNothing);
+      await tester.enterText(find.byType(TextField), 'albu');
+      await tester.pump(const Duration(seconds: 1));
+      expect(album, findsOneWidget);
       await stop(tester);
     });
   }
