@@ -8,6 +8,7 @@ import 'covers.dart';
 import 'l10n.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
+import 'selection.dart';
 import 'song_list.dart';
 import 'theme.dart';
 
@@ -266,46 +267,53 @@ class GroupPage extends StatelessWidget {
       ),
     );
 
-    return Scrollbar(
-      child: CustomScrollView(
-        primary: true,
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            backgroundColor: colors.surface,
-            surfaceTintColor: Colors.transparent,
-            actions: [
-              if (id is int)
-                PlaylistMenu(
-                  id: id,
-                  onDeleted: () {
-                    Navigator.of(context).pop();
+    return SelectableSongs(
+      songs: songs,
+      playlist: id is int ? id : null,
+      refs: refs,
+      child: Scrollbar(
+        child: CustomScrollView(
+          primary: true,
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              backgroundColor: colors.surface,
+              surfaceTintColor: Colors.transparent,
+              actions: [
+                if (id is int)
+                  PlaylistMenu(
+                    id: id,
+                    onDeleted: () {
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            ),
+            SliverToBoxAdapter(child: header),
+            SliverToBoxAdapter(child: play),
+            if (songs.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: content.icon ?? Icons.queue_music_rounded,
+                  title: l10n.nothingHereYet,
+                  text: switch (_key) {
+                    null => l10n.favoritesEmpty,
+                    StatsList.skipped => l10n.oftenSkippedEmpty,
+                    StatsList() => l10n.recentlyPlayedEmpty,
+                    _ => l10n.playlistEmpty,
                   },
                 ),
-            ],
-          ),
-          SliverToBoxAdapter(child: header),
-          SliverToBoxAdapter(child: play),
-          if (songs.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: content.icon ?? Icons.queue_music_rounded,
-                title: l10n.nothingHereYet,
-                text: switch (_key) {
-                  null => l10n.favoritesEmpty,
-                  StatsList.skipped => l10n.oftenSkippedEmpty,
-                  StatsList() => l10n.recentlyPlayedEmpty,
-                  _ => l10n.playlistEmpty,
-                },
-              ),
-            )
-          else if (id is int && refs != null)
-            _PlaylistSliver(id: id, songs: songs, refs: refs)
-          else
-            SongSliver(songs: songs),
-          SliverPadding(padding: EdgeInsets.only(bottom: bottomInset(context))),
-        ],
+              )
+            else if (id is int && refs != null)
+              _PlaylistSliver(id: id, songs: songs, refs: refs)
+            else
+              SongSliver(songs: songs),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: bottomInset(context)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -343,6 +351,7 @@ class _PlaylistSliver extends StatelessWidget {
           type: MaterialType.transparency,
           child: SongRow(
             song: songs[i],
+            index: i,
             current: app.player.song?.path == songs[i].path,
             playing: app.player.playing,
             onTap: () => app.player.playSongs(songs, start: i),
@@ -353,7 +362,7 @@ class _PlaylistSliver extends StatelessWidget {
                 () => showUndo(
                   context,
                   context.l10n.removedFromPlaylist,
-                  app.collections.removeFromPlaylist(id, refs[i]),
+                  app.collections.removeFromPlaylist(id, {refs[i]}),
                 ),
               ),
             ],

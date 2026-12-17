@@ -9,6 +9,7 @@ import 'frozen.dart';
 import 'home.dart';
 import 'l10n.dart';
 import 'player_sheet.dart';
+import 'selection.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
 import 'theme.dart';
@@ -189,6 +190,7 @@ class ShellState extends State<Shell>
       sheet.collapse();
       return true;
     }
+    if (SongSelection.clearActive()) return true;
     if (_pages.depth > 1) {
       _navigator.currentState!.maybePop();
       return true;

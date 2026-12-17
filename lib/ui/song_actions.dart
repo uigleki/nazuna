@@ -319,18 +319,23 @@ class SongMenuRegion extends StatelessWidget {
     required this.song,
     required this.child,
     this.extra = const [],
+    this.onLongPress,
   });
 
   final Song song;
   final Widget child;
   final List<MenuAction> extra;
 
+  /// Done instead of opening the menu on a long press.
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     onSecondaryTapUp: (d) =>
         showSongMenu(context, song, at: d.globalPosition, extra: extra),
-    onLongPressStart: (d) =>
-        showSongMenu(context, song, at: d.globalPosition, extra: extra),
+    onLongPressStart: (d) => onLongPress != null
+        ? onLongPress!()
+        : showSongMenu(context, song, at: d.globalPosition, extra: extra),
     supportedDevices: const {
       PointerDeviceKind.touch,
       PointerDeviceKind.mouse,

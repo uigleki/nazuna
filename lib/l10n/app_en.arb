@@ -337,5 +337,22 @@
   "infoLastPlayed": "Last played",
   "forgetHistory": "Clear play history",
   "forgetHistoryHint": "Forget how often and when each song was played or skipped",
-  "clearedHistory": "Cleared the play history"
+  "clearedHistory": "Cleared the play history",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectAll": "Select all",
+  "addedFavorites": "{count, plural, =1{Added 1 song to favorites} other{Added {count} songs to favorites}}",
+  "@addedFavorites": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

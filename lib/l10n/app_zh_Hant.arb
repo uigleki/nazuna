@@ -194,5 +194,8 @@
   "infoLastPlayed": "上次播放",
   "forgetHistory": "清除播放記錄",
   "forgetHistoryHint": "忘記每首歌的播放、跳過次數和時間",
-  "clearedHistory": "已清除播放記錄"
+  "clearedHistory": "已清除播放記錄",
+  "selectedCount": "已選 {count} 首",
+  "selectAll": "全選",
+  "addedFavorites": "已將 {count} 首歌加入收藏"
 }

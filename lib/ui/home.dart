@@ -6,6 +6,7 @@ import 'app_scope.dart';
 import 'l10n.dart';
 import 'pages.dart';
 import 'sections.dart';
+import 'selection.dart';
 import 'settings_page.dart';
 import 'song_actions.dart';
 
@@ -347,12 +348,23 @@ class _PhoneHomeState extends State<_PhoneHome> {
           left: 12,
           right: 12,
           bottom: keyboard > 0 ? keyboard + 10 : bar,
-          child: Row(
-            spacing: 10,
-            children: [
-              Expanded(child: SearchField(home: home)),
-              const ShuffleButton(),
-            ],
+          child: ValueListenableBuilder(
+            valueListenable: SongSelection.picking,
+            builder: (context, picking, child) => IgnorePointer(
+              ignoring: picking,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: picking ? 0 : 1,
+                child: child,
+              ),
+            ),
+            child: Row(
+              spacing: 10,
+              children: [
+                Expanded(child: SearchField(home: home)),
+                const ShuffleButton(),
+              ],
+            ),
           ),
         ),
       ],

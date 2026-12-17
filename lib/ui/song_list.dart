@@ -1,9 +1,11 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'selection.dart';
 import 'song_actions.dart';
 import 'theme.dart';
 
@@ -11,6 +13,7 @@ class SongRow extends StatefulWidget {
   const SongRow({
     super.key,
     required this.song,
+    this.index,
     required this.current,
     required this.playing,
     required this.onTap,
@@ -21,6 +24,9 @@ class SongRow extends StatefulWidget {
   static const height = 66.0;
 
   final Song song;
+
+  /// Its place in a list whose songs can be picked together.
+  final int? index;
   final bool current;
   final bool playing;
   final VoidCallback onTap;
@@ -41,26 +47,62 @@ class _SongRowState extends State<SongRow> {
     final colors = Theme.of(context).colorScheme;
     final desktop = isDesktop(context);
     final cover = CoverBox(song, covers: context.app.covers, size: 50);
+    final index = widget.index;
+    final selection = index == null ? null : SelectableSongs.of(context);
+    final selecting = selection?.active ?? false;
+    final picked = selection?.contains(index!) ?? false;
     return SongMenuRegion(
       song: song,
       extra: widget.extra,
+      onLongPress: selection == null ? null : () => selection.toggle(index!),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Material(
-          color: widget.current
+          color: picked
+              ? colors.primaryContainer
+              : widget.current
               ? colors.secondaryContainer
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: widget.onTap,
+            onTap: () {
+              if (selection != null) {
+                final keys = HardwareKeyboard.instance;
+                if (keys.isShiftPressed) return selection.extend(index!);
+                if (keys.isControlPressed || selecting) {
+                  return selection.toggle(index!);
+                }
+              }
+              widget.onTap();
+            },
             onHover: (v) => setState(() => _hover = v),
             onFocusChange: (v) => setState(() => _focus = v),
             child: Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Row(
                 children: [
-                  if (widget.current || (_hover && desktop))
+                  if (picked)
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        cover,
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.check_rounded,
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (!selecting &&
+                      (widget.current || (_hover && desktop)))
                     Stack(
                       alignment: Alignment.center,
                       children: [
@@ -89,7 +131,9 @@ class _SongRowState extends State<SongRow> {
                     child: SongText(
                       song,
                       titleStyle: TextStyle(
-                        color: widget.current
+                        color: picked
+                            ? colors.onPrimaryContainer
+                            : widget.current
                             ? colors.onSecondaryContainer
                             : colors.onSurface,
                         fontWeight: widget.current ? FontWeight.w700 : null,
@@ -236,6 +280,7 @@ class SongSliver extends StatelessWidget {
         itemCount: songs.length,
         itemBuilder: (context, i) => SongRow(
           song: songs[i],
+          index: i,
           current: songs[i].path == current,
           playing: playing,
           extra: extra?.call(i) ?? const [],

@@ -99,6 +99,17 @@ class Collections extends ChangeNotifier {
     };
   }
 
+  VoidCallback addFavorites(List<Song> songs) {
+    final added = {
+      for (final song in songs)
+        if (!_favorites.containsKey(song.id)) song.id: SongRef.of(song),
+    };
+    _setFavorites([..._favorites.values, ...added.values]);
+    return () => _setFavorites(
+      _favorites.values.where((r) => !added.containsKey(r.id)).toList(),
+    );
+  }
+
   void _setFavorites(List<SongRef> refs) {
     _favorites = {for (final r in refs) r.id: r};
     _changed();
@@ -186,10 +197,18 @@ class Collections extends ChangeNotifier {
     );
   }
 
-  VoidCallback removeFromPlaylist(int id, SongRef ref) {
-    final at = playlist(id)!.songs.indexOf(ref);
-    _editSongs(id, (refs) => refs.where((r) => r != ref).toList());
-    return () => _editSongs(id, (refs) => _insert(refs, at, ref));
+  VoidCallback removeFromPlaylist(int id, Set<SongRef> removed) {
+    final before = playlist(id)!.songs;
+    _editSongs(id, (refs) => refs.where((r) => !removed.contains(r)).toList());
+    return () => _editSongs(id, (refs) {
+      final out = refs.toList();
+      for (final (at, ref) in before.indexed) {
+        if (removed.contains(ref) && !out.contains(ref)) {
+          out.insert(at.clamp(0, out.length), ref);
+        }
+      }
+      return out;
+    });
   }
 
   /// Moves [ref] to sit before [before], or last when that is null.

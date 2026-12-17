@@ -271,10 +271,9 @@ void main() {
     ];
 
     final unlike = collections.toggleFavorite(a);
-    final restore = collections.removeFromPlaylist(
-      mix,
+    final restore = collections.removeFromPlaylist(mix, {
       collections.playlist(mix)!.songs[2],
-    );
+    });
     expect(songs(), ['a', 'b']);
     collections.toggleFavorite(b);
     final takeBack = collections.addToPlaylist(mix, [b]);

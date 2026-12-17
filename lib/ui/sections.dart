@@ -12,6 +12,7 @@ import 'jump_bar.dart';
 import 'l10n.dart';
 import 'pages.dart';
 import 'song_actions.dart';
+import 'selection.dart';
 import 'song_list.dart';
 import 'theme.dart';
 
@@ -69,7 +70,7 @@ class _SectionViewState extends State<SectionView>
           }
           if (library.songs.isEmpty) return EmptyLibrary(app: app);
         }
-        return JumpBar(
+        final list = JumpBar(
           controller: _scroll,
           bottom: widget.bottom,
           letter: _letter(app),
@@ -81,6 +82,8 @@ class _SectionViewState extends State<SectionView>
             ],
           ),
         );
+        if (widget.section != Section.songs) return list;
+        return SelectableSongs(songs: _songs(app), child: list);
       },
     );
   }
@@ -103,6 +106,13 @@ class _SectionViewState extends State<SectionView>
     );
   }
 
+  List<Song> _songs(App app) {
+    final query = widget.query.value;
+    return query.trim().isEmpty
+        ? sortSongs(app.library.songs, app.settings.sort).songs
+        : searchSongs(app.library.songs, query);
+  }
+
   List<Widget> _slivers(BuildContext context, App app) {
     final library = app.library;
     final open = PageOpener.of(context);
@@ -110,9 +120,7 @@ class _SectionViewState extends State<SectionView>
     switch (widget.section) {
       case Section.songs:
         final query = widget.query.value;
-        final songs = query.trim().isEmpty
-            ? sortSongs(library.songs, app.settings.sort).songs
-            : searchSongs(library.songs, query);
+        final songs = _songs(app);
         if (songs.isEmpty) {
           return [
             SliverFillRemaining(
