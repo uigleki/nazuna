@@ -5,6 +5,7 @@ import '../library/loudness.dart';
 import '../playback/equalizer.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
+import 'tokens.dart';
 import 'folder_tree.dart';
 import 'l10n.dart';
 import 'pages.dart';
@@ -95,21 +96,24 @@ class _SettingsPageState extends State<SettingsPage> {
     final categories = _Category.on(context.app.platform);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final split = constraints.maxWidth >= 760;
+        // Material 3's list-detail layout, in two panes from an expanded
+        // window up.
+        final split =
+            WindowClass.of(constraints.maxWidth).index >=
+            WindowClass.expanded.index;
         final selected = _selected ?? categories.first;
         final list = _Page(
           title: l10n.settings,
           children: (context) => [
             for (final category in categories)
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: split ? 12 : 0),
+                padding: EdgeInsets.symmetric(horizontal: split ? Space.m : 0),
                 child: ListTile(
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: split ? 12 : 24,
-                  ),
                   shape: split
-                      ? RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      ? const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(
+                            Radius.circular(Corner.large),
+                          ),
                         )
                       : null,
                   leading: Icon(category.icon),
@@ -130,7 +134,8 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!split) return list;
         return Row(
           children: [
-            SizedBox(width: 300, child: list),
+            // Material 3's fixed width for the first of two panes.
+            SizedBox(width: 360, child: list),
             const VerticalDivider(width: 1),
             Expanded(
               child: _CategoryPage(
@@ -173,18 +178,17 @@ class _Page extends StatelessWidget {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
       ),
-      body: ListTileTheme(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: ListenableBuilder(
-          listenable: Listenable.merge([app.settings, app.library]),
-          builder: (context, _) => Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                padding: EdgeInsets.only(bottom: bottomInset(context)),
-                children: children(context),
-              ),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([app.settings, app.library]),
+        builder: (context, _) => Align(
+          alignment: AlignmentDirectional.topStart,
+          // Material 3's widest pane of the medium window class, past which
+          // lines of settings grow too long to read.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: ListView(
+              padding: EdgeInsets.only(bottom: bottomInset(context)),
+              children: children(context),
             ),
           ),
         ),
@@ -200,12 +204,11 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+    padding: const EdgeInsets.fromLTRB(Space.l, Space.xl, Space.l, Space.s),
     child: Text(
       text,
-      style: TextStyle(
+      style: context.text.titleSmall!.copyWith(
         color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -619,23 +622,30 @@ class _CategoryPage extends StatelessWidget {
   static const _source = 'github.com/uigleki/nazuna';
 
   List<Widget> _keyboard(BuildContext context) => [
-    const SizedBox(height: 8),
-    for (final (keys, action) in shortcutHelp(context.l10n))
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 120,
-              child: Text(
-                keys,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+    Padding(
+      padding: const EdgeInsets.all(Space.l),
+      child: Table(
+        columnWidths: const {0: IntrinsicColumnWidth()},
+        children: [
+          for (final (keys, action) in shortcutHelp(context.l10n))
+            TableRow(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: Space.xl,
+                    bottom: Space.m,
+                  ),
+                  child: Text(keys, style: context.text.labelLarge),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.m),
+                  child: Text(action, style: context.text.bodyLarge),
+                ),
+              ],
             ),
-            Expanded(child: Text(action)),
-          ],
-        ),
+        ],
       ),
+    ),
   ];
 }
 
@@ -657,7 +667,7 @@ class _FloatingLook extends StatelessWidget {
       height: 1.3,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+      padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.xl, Space.l),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -680,11 +690,9 @@ class _FloatingLook extends StatelessWidget {
           Row(
             children: [
               Text(l10n.floatingColor),
-              const SizedBox(width: 16),
+              const SizedBox(width: Space.l),
               Expanded(
                 child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
                   children: [
                     for (final value in floatingLyricsColors)
                       _Swatch(
@@ -697,12 +705,12 @@ class _FloatingLook extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.l),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            padding: const EdgeInsets.all(Space.l),
             decoration: BoxDecoration(
               color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Corner.medium),
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -754,21 +762,32 @@ class _Swatch extends StatelessWidget {
       selected: selected,
       child: InkResponse(
         onTap: onTap,
-        radius: 22,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? colors.primary : colors.outlineVariant,
-              width: selected ? 3 : 1,
+        child: SizedBox.square(
+          dimension: Sizes.target,
+          child: Center(
+            child: Container(
+              width: Sizes.target - Space.s,
+              height: Sizes.target - Space.s,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? colors.primary : colors.outlineVariant,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: selected
+                  ? Icon(
+                      Icons.check_rounded,
+                      color:
+                          ThemeData.estimateBrightnessForColor(color) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
+                    )
+                  : null,
             ),
           ),
-          child: selected
-              ? const Icon(Icons.check_rounded, color: Color(0xFF000000))
-              : null,
         ),
       ),
     );
@@ -868,13 +887,9 @@ class _Choice<T> extends StatelessWidget {
       (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: Text(title, style: Theme.of(context).textTheme.titleLarge),
-          ),
+          PanelTitle(title),
           for (final MapEntry(key: choice, value: label) in choices.entries)
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               title: Text(label, locale: locales[choice]),
               selected: choice == value,
               trailing: choice == value
@@ -885,7 +900,6 @@ class _Choice<T> extends StatelessWidget {
                 onChanged(choice);
               },
             ),
-          const SizedBox(height: 12),
         ],
       ),
     ),
@@ -944,10 +958,13 @@ class _EqualizerViewState extends State<_EqualizerView> {
           onChanged: (on) => _keep(kept.copyWith(on: on)),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.l,
+            vertical: Space.s,
+          ),
           child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: Space.s,
+            runSpacing: Space.s,
             children: [
               for (final preset in EqualizerPreset.values)
                 ChoiceChip(
@@ -966,9 +983,10 @@ class _EqualizerViewState extends State<_EqualizerView> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsets.fromLTRB(Space.s, Space.s, Space.s, 0),
+          // Sliders five targets long, between their labels.
           child: SizedBox(
-            height: 260,
+            height: 5 * Sizes.target + 2 * Space.xxl,
             child: Row(
               children: [
                 for (final (i, band) in equalizerBands.indexed)
@@ -977,8 +995,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                       children: [
                         Text(
                           _decibels(gains[i]),
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: context.text.bodySmall!.copyWith(
                             color: colors.onSurfaceVariant,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -990,7 +1007,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                               data: SliderThemeData(
                                 tickMarkShape: SliderTickMarkShape.noTickMark,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
+                                  horizontal: Space.m,
                                 ),
                               ),
                               child: Slider(
@@ -1019,8 +1036,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                         ),
                         Text(
                           band < 1000 ? '$band' : '${band ~/ 1000}k',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: context.text.bodySmall!.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
                         ),
@@ -1032,7 +1048,12 @@ class _EqualizerViewState extends State<_EqualizerView> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(
+            Space.s,
+            Space.s,
+            Space.s,
+            Space.l,
+          ),
           child: TextButton.icon(
             onPressed: shown.preset == EqualizerPreset.flat
                 ? null

@@ -417,7 +417,7 @@ class ShellState extends State<Shell>
           child: Scaffold(
             resizeToAvoidBottomInset: false,
             // Shows through as the page dims behind the player.
-            backgroundColor: Colors.black,
+            backgroundColor: Theme.of(context).colorScheme.scrim,
             body: AnnotatedRegion(
               value:
                   (dark

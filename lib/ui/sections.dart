@@ -570,7 +570,7 @@ class _AlbumGrid extends StatelessWidget {
         final width = constraints.crossAxisExtent - gap * 2;
         final side = (width - gap * (columns - 1)) / columns;
         return SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: gap),
+          padding: EdgeInsets.fromLTRB(gap, Space.s, gap, 0),
           sliver: SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,

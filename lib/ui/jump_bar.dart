@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'tokens.dart';
+
 /// A scrollbar that shows what the list has reached while its thumb is dragged.
 class JumpBar extends RawScrollbar {
   const JumpBar({
@@ -10,10 +12,11 @@ class JumpBar extends RawScrollbar {
     required this.bottom,
     this.letter,
   }) : super(
+         // Material's scrollbar.
          interactive: true,
-         thickness: 6,
-         radius: const Radius.circular(3),
-         minThumbLength: 48,
+         thickness: Space.s,
+         radius: const Radius.circular(Space.xs),
+         minThumbLength: Sizes.target,
          fadeDuration: const Duration(milliseconds: 300),
          timeToFade: const Duration(milliseconds: 900),
        );
@@ -31,7 +34,7 @@ class JumpBar extends RawScrollbar {
 }
 
 class _JumpBarState extends RawScrollbarState<JumpBar> {
-  static const _bubble = 56.0;
+  static const _bubble = Sizes.fab;
 
   /// Where the finger is, or null while the thumb is not held.
   final _finger = ValueNotifier<double?>(null);
@@ -53,7 +56,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
     scrollbarPainter
       ..color = _finger.value != null
           ? colors.primary
-          : colors.onSurface.withValues(alpha: _hover ? 0.6 : 0.3)
+          : colors.onSurface.withValues(alpha: _hover ? 0.5 : 0.3)
       ..textDirection = Directionality.of(context)
       ..thickness = widget.thickness!
       ..radius = widget.radius
@@ -166,7 +169,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
                       minHeight: _bubble,
                       maxHeight: _bubble,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.l),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: colors.primaryContainer,
@@ -174,10 +177,8 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
                     ),
                     child: Text(
                       letter(fraction),
-                      style: TextStyle(
+                      style: context.text.headlineSmall!.copyWith(
                         color: colors.onPrimaryContainer,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

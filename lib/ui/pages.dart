@@ -14,13 +14,14 @@ import 'sheet_layout.dart';
 import 'song_actions.dart';
 import 'song_list.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 double bottomInset(BuildContext context) {
   final playing = context.app.player.song != null;
   final bottom = MediaQuery.viewPaddingOf(context).bottom;
   return playing
       ? SheetLayout.inset(MediaQuery.sizeOf(context), bottom)
-      : bottom + 8;
+      : bottom + Space.s;
 }
 
 /// What an artist, album, folder, genre, or playlist page shows.
@@ -193,16 +194,19 @@ class _GroupPageState extends State<GroupPage> {
         : [for (final i in found) content.refs![i]];
     final total = all.fold(Duration.zero, (sum, s) => sum + s.duration);
     final l10n = context.l10n;
-    final desktop = isDesktop(context);
-    final size = desktop ? 176.0 : 120.0;
+    final window = WindowClass.of(MediaQuery.sizeOf(context).width);
+    final compact = window == WindowClass.compact;
+    final margin = window.margin;
+    final size = compact ? 128.0 : 192.0;
+    final radius = compact ? Corner.large : Corner.extraLarge;
     final colors = Theme.of(context).colorScheme;
     final face = all.where((s) => s.hasCover).firstOrNull ?? all.firstOrNull;
     final locale = face == null ? null : songLocale(face);
 
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(desktop ? 24 : 20, 8, 20, 18),
+      padding: EdgeInsets.fromLTRB(margin, Space.s, margin, Space.l),
       child: Row(
-        spacing: 20,
+        spacing: margin,
         children: [
           if (content.icon != null)
             Container(
@@ -210,11 +214,11 @@ class _GroupPageState extends State<GroupPage> {
               height: size,
               decoration: BoxDecoration(
                 color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(radius),
               ),
               child: Icon(
                 content.icon,
-                size: size * 0.4,
+                size: Space.xxxl,
                 color: colors.onPrimaryContainer,
               ),
             )
@@ -223,7 +227,7 @@ class _GroupPageState extends State<GroupPage> {
               face,
               covers: app.covers,
               size: size,
-              radius: content.round ? size / 2 : 22,
+              radius: content.round ? size / 2 : radius,
             ),
           Expanded(
             child: Column(
@@ -234,13 +238,11 @@ class _GroupPageState extends State<GroupPage> {
                   locale: locale,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: desktop ? 34 : 24,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: compact
+                      ? context.text.headlineSmall
+                      : context.text.headlineLarge,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: Space.xs),
                 Text(
                   [
                     if (_kind == 'Album') all.first.albumKey.$2,
@@ -250,7 +252,9 @@ class _GroupPageState extends State<GroupPage> {
                   locale: locale,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: colors.onSurfaceVariant),
+                  style: context.text.bodyMedium!.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -260,10 +264,10 @@ class _GroupPageState extends State<GroupPage> {
     );
 
     final play = Padding(
-      padding: EdgeInsets.fromLTRB(desktop ? 24 : 20, 0, 20, 12),
+      padding: EdgeInsets.fromLTRB(margin, 0, margin, Space.s),
       child: Wrap(
-        spacing: 10,
-        runSpacing: 8,
+        spacing: Space.s,
+        runSpacing: Space.s,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           FilledButton.icon(
@@ -445,8 +449,8 @@ class _PlaylistSliver extends StatelessWidget {
               index: i,
               child: MouseRegion(
                 cursor: SystemMouseCursors.grab,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
+                child: SizedBox.square(
+                  dimension: Sizes.target,
                   child: Icon(
                     Icons.drag_handle_rounded,
                     semanticLabel: context.l10n.reorder,
@@ -542,20 +546,22 @@ class EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(Space.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
+            Icon(icon, size: Space.xxxl, color: theme.colorScheme.primary),
+            const SizedBox(height: Space.l),
             Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.s),
             Text(
               text,
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium!.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-            if (action != null) ...[const SizedBox(height: 20), action!],
+            if (action != null) ...[const SizedBox(height: Space.xl), action!],
           ],
         ),
       ),

@@ -202,8 +202,12 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: Sizes.listItem,
+    // The leading image starts at the window margin.
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.s),
+      padding: EdgeInsets.symmetric(
+        horizontal:
+            WindowClass.of(MediaQuery.sizeOf(context).width).margin - Space.s,
+      ),
       child: Material(
         color: color ?? Colors.transparent,
         borderRadius: BorderRadius.circular(Corner.large),

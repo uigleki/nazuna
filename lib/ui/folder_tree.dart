@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
 import 'l10n.dart';
+import 'tokens.dart';
 
 class _Folder {
   _Folder(this.path, this.name, {this.volume});
@@ -131,16 +132,17 @@ class _FolderTreeState extends State<FolderTree> {
 
     yield ListTile(
       key: ValueKey(folder.path),
-      contentPadding: EdgeInsets.only(
-        left: 12 + 20.0 * parents.length,
-        right: 24,
+      // Each level in by the width of the chevron that opens it.
+      contentPadding: EdgeInsetsDirectional.only(
+        start: Space.l + Sizes.icon * parents.length,
+        end: Space.xl,
       ),
-      horizontalTitleGap: 8,
+      horizontalTitleGap: Space.s,
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 24,
+            width: Sizes.icon,
             child: leaf
                 ? null
                 : AnimatedRotation(

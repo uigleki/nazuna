@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/collections.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
+import 'tokens.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'pages.dart';
@@ -175,12 +176,18 @@ class _SelectableSongsState extends State<SelectableSongs> {
           Offset.zero & info.childSize,
         );
         // A page scaled away in a transition has no area.
-        if (!area.isFinite || area.width < 24) return const SizedBox.shrink();
+        final margin = WindowClass.of(area.width).margin;
+        if (!area.isFinite || area.width < 2 * margin) {
+          return const SizedBox.shrink();
+        }
         return Positioned(
-          left: area.left + 12,
-          width: area.width - 24,
+          left: area.left + margin,
+          width: area.width - 2 * margin,
           bottom:
-              info.overlaySize.height - area.bottom + bottomInset(context) + 4,
+              info.overlaySize.height -
+              area.bottom +
+              bottomInset(context) +
+              Space.l,
           child: ListenableBuilder(
             listenable: _selection,
             builder: (context, _) => _bar(context),
@@ -208,23 +215,24 @@ class _SelectableSongsState extends State<SelectableSongs> {
         child: AnimatedOpacity(
           duration: motion,
           opacity: shown ? 1 : 0,
+          // Material 3 Expressive's vibrant floating toolbar, no wider than a
+          // compact window.
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 600),
               child: Material(
-                color: colors.secondaryContainer,
-                elevation: 3,
+                color: colors.primaryContainer,
+                elevation: 6,
                 shape: const StadiumBorder(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
+                child: Container(
+                  height: Sizes.bar,
+                  padding: const EdgeInsets.symmetric(horizontal: Space.s),
                   child: IconTheme(
-                    data: IconThemeData(color: colors.onSecondaryContainer),
+                    data: IconThemeData(color: colors.onPrimaryContainer),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final roomy = constraints.maxWidth >= 440;
+                        // Room for the count beside six buttons.
+                        final roomy = constraints.maxWidth >= 7 * Sizes.target;
                         void pickAll() =>
                             _selection.pickAll(widget.songs.length);
                         return Row(
@@ -240,9 +248,8 @@ class _SelectableSongsState extends State<SelectableSongs> {
                                 l10n.selectedCount(_selection.length),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.onSecondaryContainer,
-                                  fontWeight: FontWeight.w600,
+                                style: context.text.titleMedium!.copyWith(
+                                  color: colors.onPrimaryContainer,
                                 ),
                               ),
                             ),

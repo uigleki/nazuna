@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../library/song.dart';
 import '../library/tags.dart';
 import '../playback/player.dart';
+import 'tokens.dart';
 
 /// Reads covers out of music files, keeping small ones on disk.
 class Covers {
@@ -182,7 +183,7 @@ class CoverBox extends StatelessWidget {
     super.key,
     required this.covers,
     required this.size,
-    this.radius = 10,
+    this.radius = Corner.small,
   });
 
   final Song? song;
@@ -193,8 +194,9 @@ class CoverBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final song = this.song;
+    final colors = Theme.of(context).colorScheme;
     final (a, b) = song == null
-        ? (Colors.grey.shade600, Colors.grey.shade800)
+        ? (colors.surfaceContainerHighest, colors.surfaceContainerHighest)
         : placeholderColors(song);
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(
@@ -207,7 +209,7 @@ class CoverBox extends StatelessWidget {
       child: Center(
         child: Icon(
           Icons.music_note_rounded,
-          color: Colors.white70,
+          color: song == null ? colors.onSurfaceVariant : Colors.white70,
           size: size * 0.42,
         ),
       ),
