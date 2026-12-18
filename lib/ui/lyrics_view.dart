@@ -16,6 +16,7 @@ import '../playback/player.dart';
 import 'l10n.dart';
 import 'motion.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 /// Loads the lyrics of whatever is playing.
 class LyricsController extends ChangeNotifier {
@@ -89,13 +90,19 @@ class LyricsView extends StatelessWidget {
     required this.song,
     required this.lyrics,
     required this.player,
-    this.fontSize = 25,
+    required this.style,
+    required this.plainStyle,
   });
 
   final Song song;
   final Lyrics lyrics;
   final PlayerController player;
-  final double fontSize;
+
+  /// The type of timed lyrics, which are sung along to.
+  final TextStyle style;
+
+  /// The type of lyrics without times, which are read.
+  final TextStyle plainStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +114,7 @@ class LyricsView extends StatelessWidget {
               lyrics: lyrics,
               player: player,
               locale: locale,
-              fontSize: fontSize,
+              style: style,
             )
           : ShaderMask(
               blendMode: BlendMode.dstIn,
@@ -125,18 +132,16 @@ class LyricsView extends StatelessWidget {
               child: ListView.builder(
                 key: ObjectKey(lyrics),
                 padding: const EdgeInsets.symmetric(
-                  vertical: 56,
-                  horizontal: 6,
+                  vertical: Space.xxxl,
+                  horizontal: _LinePadding.horizontal,
                 ),
                 itemCount: lyrics.lines.length,
-                itemBuilder: (context, i) => Text(
-                  lyrics.lines[i].text,
-                  locale: locale,
-                  style: TextStyle(
-                    fontSize: fontSize * 0.72,
-                    height: 1.7,
-                    fontWeight: FontWeight.w500,
-                    color: context.onPlayer.withValues(alpha: 0.88),
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s),
+                  child: Text(
+                    lyrics.lines[i].text,
+                    locale: locale,
+                    style: plainStyle.copyWith(color: context.onPlayer),
                   ),
                 ),
               ),
@@ -237,8 +242,8 @@ class _Line {
 }
 
 abstract final class _LinePadding {
-  static const horizontal = 6.0;
-  static const vertical = 9.0;
+  static const horizontal = Space.s;
+  static const vertical = Space.s;
 }
 
 class _TimedLyrics extends StatefulWidget {
@@ -247,13 +252,13 @@ class _TimedLyrics extends StatefulWidget {
     required this.lyrics,
     required this.player,
     required this.locale,
-    required this.fontSize,
+    required this.style,
   });
 
   final Lyrics lyrics;
   final PlayerController player;
   final Locale? locale;
-  final double fontSize;
+  final TextStyle style;
 
   @override
   State<_TimedLyrics> createState() => _TimedLyricsState();
@@ -324,10 +329,9 @@ class _TimedLyricsState extends State<_TimedLyrics>
   /// Lays the lines out for [viewport] and places them all at once, unless
   /// nothing changed.
   void _layOut(Size viewport) {
+    // Bold, as lyrics sung along to are in other players.
     final style = DefaultTextStyle.of(context).style.merge(
-      TextStyle(
-        fontSize: widget.fontSize,
-        height: 1.32,
+      widget.style.copyWith(
         fontWeight: FontWeight.w700,
         color: context.onPlayer,
       ),
@@ -349,7 +353,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
                 text: text,
                 locale: widget.locale,
                 style: text.isEmpty
-                    ? style.copyWith(fontSize: widget.fontSize * 0.5)
+                    ? style.copyWith(fontSize: style.fontSize! / 2)
                     : style,
               ),
               textDirection: Directionality.of(context),
@@ -731,7 +735,7 @@ class _LyricsPainter extends CustomPainter {
               size.width * line.scale,
               line.height * line.scale,
             ),
-            Radius.circular(14 * line.scale),
+            Radius.circular(Corner.medium * line.scale),
           ),
           Paint()
             ..color = state._ink.withValues(alpha: 0.12 * line.hover * light),

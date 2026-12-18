@@ -65,15 +65,11 @@ ThemeData appTheme(
 ThemeData playerTheme(Color? seed, Brightness brightness) =>
     appTheme(seed, brightness);
 
-/// The ink on the player, from the brightness of the theme around it.
+/// The ink on the player, from the theme its cover seeds.
 extension PlayerInk on BuildContext {
-  bool get _lightPlayer => Theme.of(this).brightness == Brightness.light;
+  Color get onPlayer => Theme.of(this).colorScheme.onSurface;
 
-  Color get onPlayer =>
-      _lightPlayer ? const Color(0xFF17161A) : const Color(0xFFF5F5F7);
-
-  Color get onPlayerDim =>
-      _lightPlayer ? const Color(0xB817161A) : const Color(0xB3F5F5F7);
+  Color get onPlayerDim => Theme.of(this).colorScheme.onSurfaceVariant;
 }
 
 /// The locale that makes CJK text use the glyphs of the song's language.

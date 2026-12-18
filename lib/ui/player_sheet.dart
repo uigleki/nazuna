@@ -93,6 +93,8 @@ class _PlayerSheetState extends State<PlayerSheet>
 
   _Backdrop? _backdrop;
   bool _light = false;
+  Color _empty = const Color(0x00000000);
+  Color _shadow = const Color(0x00000000);
   Artwork? _from;
   Artwork? _to;
   PlayerPanel _shown = PlayerPanel.none;
@@ -327,6 +329,8 @@ class _PlayerSheetState extends State<PlayerSheet>
       Theme.of(context).brightness,
     );
     _light = theme.brightness == Brightness.light;
+    _empty = theme.colorScheme.surfaceContainerHighest;
+    _shadow = theme.colorScheme.shadow;
     final mini = RepaintBoundary(
       child: mode == SheetMode.desktop
           ? _DesktopMini(
@@ -475,6 +479,9 @@ class _PlayerSheetState extends State<PlayerSheet>
     SheetMode.landscape => context.text.titleLarge!,
   };
 
+  TextStyle _scaled(TextStyle style) =>
+      style.copyWith(fontSize: style.fontSize! * _app.settings.lyricsScale);
+
   void _openPanel(PlayerPanel panel) {
     _sheet.panel = panel;
     _sheet.expand();
@@ -494,8 +501,12 @@ class _PlayerSheetState extends State<PlayerSheet>
               song: song,
               lyrics: lyrics,
               player: _player,
-              fontSize:
-                  _lyricsStyle(context).fontSize! * _app.settings.lyricsScale,
+              style: _scaled(_lyricsStyle(context)),
+              plainStyle: _scaled(
+                _mode == SheetMode.landscape
+                    ? context.text.titleMedium!
+                    : context.text.titleLarge!,
+              ),
             ),
           );
     return AnimatedSwitcher(
@@ -616,12 +627,8 @@ class _SheetPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(l.radius));
     if (l.open < 1) {
-      canvas.drawShadow(
-        Path()..addRRect(shape),
-        const Color(0xFF000000),
-        10,
-        false,
-      );
+      // Material 3's level 3, as other floating bars are.
+      canvas.drawShadow(Path()..addRRect(shape), state._shadow, 6, false);
     }
     _paintBackdrop(canvas, shape);
     if (state._swipe.value == 0) {
@@ -640,9 +647,7 @@ class _SheetPainter extends CustomPainter {
     final backdrop = state._backdrop;
     final paint = Paint();
     if (to == null || backdrop == null) {
-      paint.color = state._light
-          ? const Color(0xFFE6E3E9)
-          : const Color(0xFF26242A);
+      paint.color = state._empty;
     } else {
       paint.shader = backdrop.draw(
         size: shape.outerRect.size,
