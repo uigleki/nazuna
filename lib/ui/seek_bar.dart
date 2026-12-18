@@ -393,25 +393,21 @@ class _BarPainter extends CustomPainter {
     );
   }
 
-  static const _arrowWidth = 12.0, _arrowHeight = 7.0, _line = 2.5;
+  static const _head = 9.0, _line = 2.5;
 
-  Path _pointer(Size size, double x, {double grow = 0}) {
-    final half = _arrowWidth / 2 + grow;
-    return Path()
-      ..moveTo(x - half, -grow)
-      ..lineTo(x + half, -grow)
-      ..lineTo(x, _arrowHeight + grow * 1.6)
-      ..close()
-      ..addRRect(
-        RRect.fromLTRBR(
-          x - _line / 2 - grow,
-          0,
-          x + _line / 2 + grow,
-          size.height,
-          Radius.circular(_line / 2 + grow),
-        ),
-      );
-  }
+  Path _pointer(Size size, double x, {double grow = 0}) => Path()
+    ..addOval(
+      Rect.fromCircle(center: Offset(x, _head / 2), radius: _head / 2 + grow),
+    )
+    ..addRRect(
+      RRect.fromLTRBR(
+        x - _line / 2 - grow,
+        0,
+        x + _line / 2 + grow,
+        size.height,
+        Radius.circular(_line / 2 + grow),
+      ),
+    );
 
   /// Leaves a gap around the pointer at [x].
   void _clearForPointer(Canvas canvas, Size size, double x) => canvas.clipPath(
@@ -422,7 +418,7 @@ class _BarPainter extends CustomPainter {
     ),
   );
 
-  /// A line through the waveform, capped with an arrow as in audio editors.
+  /// A pin: a line through the waveform with a round head.
   void _paintPointer(Canvas canvas, Size size, double x) => canvas.drawPath(
     _pointer(size, x),
     Paint()
