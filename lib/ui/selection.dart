@@ -13,16 +13,14 @@ import 'menu.dart';
 import 'pages.dart';
 import 'song_actions.dart';
 
-/// The songs of one list picked to act on together, by their place in it,
-/// since a playlist may hold a song twice.
+/// The songs of one list picked to act on together, by their place in it, since a playlist may hold a song twice.
 class SongSelection extends ChangeNotifier {
   SongSelection._();
 
   /// Only one list is picked from at a time, so that going back can clear it.
   static SongSelection? _active;
 
-  /// Whether some list is being picked from, for bars the selection's own
-  /// bar takes the place of.
+  /// Whether some list is being picked from, for bars the selection's own bar takes the place of.
   static final picking = ValueNotifier(false);
 
   /// Clears the selection in use, if any.
@@ -84,8 +82,7 @@ class SongSelection extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [picking] is watched outside the lists, which may be in the middle of
-  /// building or unmounting when they change.
+  /// [picking] is watched outside the lists, which may be in the middle of building or unmounting when they change.
   static void _showPicking() {
     final scheduler = SchedulerBinding.instance;
     if (scheduler.schedulerPhase == SchedulerPhase.idle ||
@@ -111,8 +108,7 @@ class _Scope extends InheritedNotifier<SongSelection> {
     : super(notifier: selection);
 }
 
-/// Lets the songs below be picked by a long press, or Ctrl and Shift clicks,
-/// and shows what can be done with them.
+/// Lets the songs below be picked by a long press, or Ctrl and Shift clicks, and shows what can be done with them.
 class SelectableSongs extends StatefulWidget {
   const SelectableSongs({
     super.key,

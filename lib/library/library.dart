@@ -71,7 +71,8 @@ class Library extends ChangeNotifier {
 
   Song? byPath(String path) => _byPath[path];
 
-  /// Songs shorter than this are left out. Those of unknown length stay.
+  /// Songs shorter than this are left out.
+  /// Those of unknown length stay.
   set shortest(Duration value) {
     if (value == _shortest) return;
     _shortest = value;
@@ -186,8 +187,8 @@ class Library extends ChangeNotifier {
     return order != 0 ? order : a.path.compareTo(b.path);
   }
 
-  /// Oldest album first, then each album in its own order. Songs without a
-  /// date or an album come last.
+  /// Oldest album first, then each album in its own order.
+  /// Songs without a date or an album come last.
   static int _byRelease(Song a, Song b) {
     final years = (yearOf(a.date) ?? 9999).compareTo(yearOf(b.date) ?? 9999);
     if (years != 0) return years;
@@ -290,8 +291,7 @@ class Library extends ChangeNotifier {
 List<Song> searchSongs(List<Song> songs, String query) =>
     search(songs, query, (s) => s.search);
 
-/// Groups whose name, or [also], matches every term of [query], best
-/// matches first.
+/// Groups whose name, or [also], matches every term of [query], best matches first.
 List<SongGroup> searchGroups(
   List<SongGroup> groups,
   String query, {
@@ -304,9 +304,8 @@ List<SongGroup> searchGroups(
 
 final _groupKeys = Expando<String>();
 
-/// Items whose key, made by [searchKey], matches every term of [query]. Those
-/// with a line starting with the query come first, above all the first line,
-/// and those with a term only matched loosely come last.
+/// Items whose key, made by [searchKey], matches every term of [query].
+/// Those with a line starting with the query come first, above all the first line, and those with a term only matched loosely come last.
 List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
   final terms = searchTerms(query);
   if (terms.isEmpty) return items;
@@ -345,8 +344,7 @@ List<int> filter<T>(List<T> items, String query, String Function(T) keyOf) {
   ];
 }
 
-/// How loosely [key] holds every term: null if one is missing, 0 if each is
-/// there as typed, and more the further apart the letters of the others lie.
+/// How loosely [key] holds every term: null if one is missing, 0 if each is there as typed, and more the further apart the letters of the others lie.
 int? _looseness(String key, List<String> terms) {
   var total = 0;
   for (final term in terms) {
@@ -362,10 +360,8 @@ int? _looseness(String key, List<String> terms) {
   return total;
 }
 
-/// How far apart the letters of [term] lie in [line], in order, as fzf
-/// matches them: the gaps between them, less a little for each letter that
-/// starts a word. Null where they aren't all there, or so far apart that
-/// they would match nearly anything.
+/// How far apart the letters of [term] lie in [line], in order, as fzf matches them: the gaps between them, less a little for each letter that starts a word.
+/// Null where they aren't all there, or so far apart that they would match nearly anything.
 int? _spread(String line, String term) {
   if (term.length < 2) return null;
   var t = 0;

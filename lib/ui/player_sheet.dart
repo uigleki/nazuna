@@ -35,8 +35,8 @@ class SheetController extends ChangeNotifier {
   bool calm = false;
   PlayerPanel? _panel;
 
-  /// What the user asked for. Null until then, so each layout can have its
-  /// own default.
+  /// What the user asked for.
+  /// Null until then, so each layout can have its own default.
   PlayerPanel? get panel => _panel;
   set panel(PlayerPanel? value) {
     _panel = value;
@@ -99,8 +99,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   Artwork? _to;
   PlayerPanel _shown = PlayerPanel.none;
 
-  /// Counts panels opened from closed, which start over rather than fade
-  /// from what was last shown.
+  /// Counts panels opened from closed, which start over rather than fade from what was last shown.
   int _openings = 0;
 
   SheetController get _sheet => widget.controller;
@@ -517,8 +516,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 }
 
-/// Fades a child, and takes it out of hit testing, animation, and the
-/// accessibility tree while it can't be seen.
+/// Fades a child, and takes it out of hit testing, animation, and the accessibility tree while it can't be seen.
 class _Faded extends StatelessWidget {
   const _Faded({required this.opacity, required this.child});
 
@@ -548,9 +546,8 @@ class _Faded extends StatelessWidget {
   }
 }
 
-/// The drifting colors behind the player. They are so soft that a tiny picture
-/// holds all of them, and filling the window from it takes a fraction of the
-/// time.
+/// The drifting colors behind the player.
+/// They are so soft that a tiny picture holds all of them, and filling the window from it takes a fraction of the time.
 class _Backdrop {
   _Backdrop._(this._colors, this._fill);
 
@@ -606,8 +603,7 @@ class _Backdrop {
   }
 }
 
-/// Draws the background and the covers, which change on every frame, without
-/// building or laying out widgets.
+/// Draws the background and the covers, which change on every frame, without building or laying out widgets.
 class _SheetPainter extends CustomPainter {
   _SheetPainter(this.state, this.l)
     : super(
@@ -726,8 +722,7 @@ class _SheetPainter extends CustomPainter {
 
 // --- Controls --------------------------------------------------------------
 
-/// The play button, Material 3 Expressive's filled toggle icon button: round
-/// while paused, square while playing.
+/// The play button, Material 3 Expressive's filled toggle icon button: round while paused, square while playing.
 class PlayButton extends StatefulWidget {
   const PlayButton({super.key, required this.player, required this.size});
 
@@ -832,7 +827,8 @@ class _PlayerIcon extends StatelessWidget {
   final ButtonSizeVariant size;
   final IconButtonWidthVariant width;
 
-  /// Whether a toggle is on. Null for plain buttons.
+  /// Whether a toggle is on.
+  /// Null for plain buttons.
   final bool? on;
 
   @override
@@ -854,8 +850,7 @@ class _PlayerIcon extends StatelessWidget {
   );
 }
 
-/// Shuffle, previous, play, next and repeat: a large play button between
-/// narrow large skip buttons, or all a size smaller where there is no room.
+/// Shuffle, previous, play, next and repeat: a large play button between narrow large skip buttons, or all a size smaller where there is no room.
 List<Widget> _transport(
   PlayerController player,
   AppLocalizations l10n, {

@@ -9,8 +9,8 @@ external void _requestTick();
 @Native<Int64 Function()>(symbol: 'nazuna_frame_time', isLeaf: true)
 external int _frameTime();
 
-/// Draws in step with the display on Linux, where the engine itself would stay
-/// at 60 frames a second. See `linux/runner/frame_pacing.cc`.
+/// Draws in step with the display on Linux, where the engine itself would stay at 60 frames a second.
+/// See `linux/runner/frame_pacing.cc`.
 class DisplayBinding extends WidgetsFlutterBinding {
   static void ensureInitialized() {
     Platform.isLinux

@@ -77,8 +77,7 @@ enum _Category {
   ];
 }
 
-/// The categories, each opening its own page, or beside it when there is
-/// room for both.
+/// The categories, each opening its own page, or beside it when there is room for both.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -161,8 +160,7 @@ class _Page extends StatelessWidget {
   final String title;
   final List<Widget> Function(BuildContext context) children;
 
-  /// Shown beside the list it was chosen from, so there is nothing to go
-  /// back to.
+  /// Shown beside the list it was chosen from, so there is nothing to go back to.
   final bool beside;
 
   @override
@@ -647,8 +645,7 @@ class _CategoryPage extends StatelessWidget {
   ];
 }
 
-/// The floating lyrics' size and color, with a line drawn the way the window
-/// draws it, which is hidden while the app is open.
+/// The floating lyrics' size and color, with a line drawn the way the window draws it, which is hidden while the app is open.
 class _FloatingLook extends StatelessWidget {
   const _FloatingLook({required this.settings});
 
@@ -792,8 +789,7 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// A gain in dB, set once the slider is let go, since every change is heard
-/// at once.
+/// A gain in dB, set once the slider is let go, since every change is heard at once.
 class _Decibels extends StatefulWidget {
   const _Decibels({
     required this.title,

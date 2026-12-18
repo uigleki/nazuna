@@ -21,12 +21,11 @@ class JumpBar extends RawScrollbar {
          timeToFade: const Duration(milliseconds: 900),
        );
 
-  /// Space covered by what floats above the list, which the list leaves
-  /// empty at its end.
+  /// Space covered by what floats above the list, which the list leaves empty at its end.
   final double bottom;
 
-  /// What to show for the row a fraction of the way down the list, which is
-  /// the one at the top of the view. Null for an unsorted list.
+  /// What to show for the row a fraction of the way down the list, which is the one at the top of the view.
+  /// Null for an unsorted list.
   final String Function(double fraction)? letter;
 
   @override
@@ -192,8 +191,8 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
   );
 }
 
-/// Holds back covers while the thumb races past them. The framework only does
-/// so for flings, as a dragged list reports no velocity.
+/// Holds back covers while the thumb races past them.
+/// The framework only does so for flings, as a dragged list reports no velocity.
 class _JumpPhysics extends ScrollPhysics {
   const _JumpPhysics(this.jumping, {super.parent});
 

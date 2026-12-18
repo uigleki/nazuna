@@ -4,8 +4,8 @@ import 'package:path/path.dart' as p;
 
 import 'song.dart';
 
-/// The text of a playlist file. Plain .m3u files from Windows are often in
-/// its code page, Windows-1252 in the West, and some in UTF-16.
+/// The text of a playlist file.
+/// Plain .m3u files from Windows are often in its code page, Windows-1252 in the West, and some in UTF-16.
 String decodeM3u(List<int> bytes) {
   if (bytes case [0xFF, 0xFE, ...]) return _utf16(bytes.skip(2), little: true);
   if (bytes case [0xFE, 0xFF, ...]) return _utf16(bytes.skip(2), little: false);
@@ -49,10 +49,8 @@ String writeM3u(List<Song> songs) {
   return out.toString();
 }
 
-/// The songs an M3U playlist lists, in its order, and how many of its entries
-/// are not in [library]. Relative entries are read from [folder] when it is
-/// known, and otherwise matched by the end of the path, as are absolute
-/// entries from another device.
+/// The songs an M3U playlist lists, in its order, and how many of its entries are not in [library].
+/// Relative entries are read from [folder] when it is known, and otherwise matched by the end of the path, as are absolute entries from another device.
 ({List<Song> songs, int missing}) readM3u(
   String text,
   List<Song> library, {
@@ -106,8 +104,7 @@ String writeM3u(List<Song> songs) {
   return (songs: songs, missing: missing);
 }
 
-/// The path of a file URL, whatever host it names, and as written where its
-/// escapes are broken.
+/// The path of a file URL, whatever host it names, and as written where its escapes are broken.
 String _pathOf(String url) {
   final path = url.substring('file://'.length);
   final start = path.indexOf('/');

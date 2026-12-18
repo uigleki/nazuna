@@ -48,8 +48,7 @@ class _NazunaAppState extends State<NazunaApp> {
     super.dispose();
   }
 
-  /// Settings change with every step of the volume, which must not rebuild
-  /// the themes.
+  /// Settings change with every step of the volume, which must not rebuild the themes.
   void _onSettings() {
     if (_currentLooks != _looks) setState(() => _looks = _currentLooks);
   }
@@ -154,8 +153,7 @@ class ShellState extends State<Shell>
 
   double _keyboard = 0;
 
-  /// Android hides the keyboard on back without taking the focus from the
-  /// field, which would go on blinking with nothing to type with.
+  /// Android hides the keyboard on back without taking the focus from the field, which would go on blinking with nothing to type with.
   @override
   void didChangeMetrics() {
     final keyboard = View.of(context).viewInsets.bottom;
@@ -167,8 +165,7 @@ class ShellState extends State<Shell>
     _keyboard = keyboard;
   }
 
-  /// The sheet is gone once nothing is left to play, so it must not keep
-  /// covering the library.
+  /// The sheet is gone once nothing is left to play, so it must not keep covering the library.
   void _onPlayer() {
     if (_app.player.song != null || !sheet.isOpen) return;
     sheet
@@ -216,9 +213,8 @@ class ShellState extends State<Shell>
   bool get _ownsBack =>
       sheet.isOpen && (ModalRoute.of(context)?.isCurrent ?? true);
 
-  /// Some Android skins end a back swipe with a back press of its own, and
-  /// only then cancel the swipe. The page the swipe began to close would
-  /// otherwise wait for an end that never comes, and keep ignoring touches.
+  /// Some Android skins end a back swipe with a back press of its own, and only then cancel the swipe.
+  /// The page the swipe began to close would otherwise wait for an end that never comes, and keep ignoring touches.
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
     if (backEvent.isButtonEvent) {
@@ -298,8 +294,7 @@ class ShellState extends State<Shell>
 
   // --- Keyboard ------------------------------------------------------------
 
-  /// Focus leaves this subtree when its holder is hidden or removed, and the
-  /// shortcuts would go with it.
+  /// Focus leaves this subtree when its holder is hidden or removed, and the shortcuts would go with it.
   void _keepFocus() {
     if (!mounted || _keys.hasFocus) return;
     if (ModalRoute.of(context)?.isCurrent ?? true) _keys.requestFocus();

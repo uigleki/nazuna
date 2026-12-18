@@ -108,8 +108,7 @@ class Settings extends ChangeNotifier {
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
 
-  /// Where the floating lyrics are, as a fraction of the room they can move in
-  /// on each axis.
+  /// Where the floating lyrics are, as a fraction of the room they can move in on each axis.
   (double, double) get floatingPosition => _floatingPosition;
 
   /// In sp.
@@ -251,8 +250,8 @@ class Settings extends ChangeNotifier {
     _changed();
   }
 
-  /// Whether Android's library takes in [folder]. The nearest folder the user
-  /// set decides, so new folders follow the one they appear in.
+  /// Whether Android's library takes in [folder].
+  /// The nearest folder the user set decides, so new folders follow the one they appear in.
   bool includesFolder(String folder) {
     for (var at = folder; ; at = p.dirname(at)) {
       final rule = _folderRules[at];

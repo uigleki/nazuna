@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
-/// Springs by feel. Ratios below 1 overshoot a little.
+/// Springs by feel.
+/// Ratios below 1 overshoot a little.
 abstract final class Springs {
   static final sheet = SpringDescription.withDampingRatio(
     mass: 1,
@@ -28,8 +29,7 @@ abstract final class Springs {
   );
 }
 
-/// A value that a finger can hold and a spring carries on from, always
-/// keeping its position and velocity.
+/// A value that a finger can hold and a spring carries on from, always keeping its position and velocity.
 class SpringValue extends ChangeNotifier implements ValueListenable<double> {
   SpringValue(
     TickerProvider vsync, {
@@ -60,8 +60,7 @@ class SpringValue extends ChangeNotifier implements ValueListenable<double> {
   /// Stops where it is, as when grabbed.
   void hold() => _controller.stop();
 
-  /// Springs to [target] from here, at the current velocity unless a release
-  /// gives a new one.
+  /// Springs to [target] from here, at the current velocity unless a release gives a new one.
   void to(double target, {double? velocity}) {
     final from = velocity ?? this.velocity;
     _target = target;

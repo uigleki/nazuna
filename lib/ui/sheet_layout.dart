@@ -5,9 +5,7 @@ import 'tokens.dart';
 
 enum SheetMode { phone, landscape, desktop }
 
-/// The player's layout for a window, by Material 3's window size classes:
-/// side by side from an expanded width, and side by side within the screen
-/// where a phone held sideways is compact in height.
+/// The player's layout for a window, by Material 3's window size classes: side by side from an expanded width, and side by side within the screen where a phone held sideways is compact in height.
 SheetMode sheetModeFor(Size size) {
   if (size.height < compactHeight) {
     return size.width > size.height ? SheetMode.landscape : SheetMode.phone;
@@ -17,8 +15,7 @@ SheetMode sheetModeFor(Size size) {
       : SheetMode.phone;
 }
 
-/// Material 3 Expressive's icon buttons the player is built of: a large
-/// play button between narrow large skip buttons, and medium toggles.
+/// Material 3 Expressive's icon buttons the player is built of: a large play button between narrow large skip buttons, and medium toggles.
 abstract final class PlayerButtons {
   static const play = 96.0;
   static const skip = 64.0;
@@ -32,8 +29,7 @@ abstract final class PlayerButtons {
   static const snugRow = narrowToggle * 2 + skip * 2 + play;
 }
 
-/// Where everything on the player sits, as a pure function of its size, how
-/// far it is open, and how far the lyrics or queue panel is shown.
+/// Where everything on the player sits, as a pure function of its size, how far it is open, and how far the lyrics or queue panel is shown.
 class SheetLayout {
   SheetLayout({
     required this.size,
@@ -49,8 +45,8 @@ class SheetLayout {
   final double top;
   final double bottom;
 
-  /// 0 for the mini player, 1 for the full one. Slightly outside while a
-  /// finger overstretches it.
+  /// 0 for the mini player, 1 for the full one.
+  /// Slightly outside while a finger overstretches it.
   final double open;
 
   /// 0 for the large cover alone, 1 with the panel shown.
@@ -60,8 +56,7 @@ class SheetLayout {
   /// The phone's mini player: a small top app bar's height.
   static const miniHeight = Sizes.bar;
 
-  /// The desktop's player bar: rows of compact controls and of the seek
-  /// bar, each a dense target high.
+  /// The desktop's player bar: rows of compact controls and of the seek bar, each a dense target high.
   static const _desktopMiniHeight = Space.s * 2 + denseTarget * 2;
 
   /// Material's least target, made dense as it is for a pointer.
@@ -130,8 +125,7 @@ class SheetLayout {
   /// The mini player's text starts after its cover.
   double get miniText => _miniCover.right + Space.l;
 
-  /// The seek bar with its times in the type of [timeLine], the row of
-  /// large buttons, and the row of toggles.
+  /// The seek bar with its times in the type of [timeLine], the row of large buttons, and the row of toggles.
   static const _controlsHeight =
       Sizes.target +
       timeLine +
@@ -227,8 +221,7 @@ class SheetLayout {
     );
   }
 
-  /// Concentric with the mini player, and as round as a large surface when
-  /// open, or as a list's image beside the panel.
+  /// Concentric with the mini player, and as round as a large surface when open, or as a list's image beside the panel.
   double get coverRadius => lerpDouble(
     Corner.large - Space.s,
     mode == SheetMode.desktop

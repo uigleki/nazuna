@@ -386,8 +386,7 @@ class _DesktopHome extends StatelessWidget {
   }
 }
 
-/// The desktop's navigation, Material 3's standard navigation drawer, which
-/// stays while pages change beside it.
+/// The desktop's navigation, Material 3's standard navigation drawer, which stays while pages change beside it.
 class Sidebar extends StatelessWidget {
   const Sidebar({
     super.key,

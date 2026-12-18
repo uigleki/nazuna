@@ -4,13 +4,12 @@ import 'latin.dart';
 
 final _accents = RegExp('[̀-ͯ]');
 
-/// Folds case, width, and accents. Kana voicing marks are kept, because they
-/// tell letters apart rather than accent them.
+/// Folds case, width, and accents.
+/// Kana voicing marks are kept, because they tell letters apart rather than accent them.
 String fold(String text) =>
     unorm.nfkc(unorm.nfkd(text).replaceAll(_accents, '').toLowerCase());
 
-/// The text a song is searched by: its folded fields, plus how a plain
-/// keyboard spells them.
+/// The text a song is searched by: its folded fields, plus how a plain keyboard spells them.
 String searchKey(Iterable<String> fields) {
   final out = <String>{};
   for (final field in fields) {

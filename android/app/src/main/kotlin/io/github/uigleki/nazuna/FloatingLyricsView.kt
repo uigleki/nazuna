@@ -28,9 +28,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The floating lyrics window: two lines, and a control bar a tap shows. The bar is a window of
- * its own, since some systems animate a window that changes size from where it was before it
- * last moved.
+ * The floating lyrics window: two lines, and a control bar a tap shows.
+ * The bar is a window of its own, since some systems animate a window that changes size from where it was before it last moved.
  */
 @SuppressLint("ViewConstructor")
 class FloatingLyricsView(

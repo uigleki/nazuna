@@ -3,16 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// A mouse for `tool/headless`, driven by lines on stdin and answering each
-/// with a line once it is done:
+/// A mouse for `tool/headless`, driven by lines on stdin and answering each with a line once it is done:
 ///
 ///     WIDTH HEIGHT click X Y left|right
 ///     WIDTH HEIGHT drag X1 Y1 X2 Y2 MILLISECONDS
 ///     WIDTH HEIGHT scroll X Y STEPS
 ///
-/// Sway's own `seat - cursor` commands send clicks without the frame event
-/// that applications wait for. This speaks the Wayland wire format itself, as
-/// bindings would need a C compiler.
+/// Sway's own `seat - cursor` commands send clicks without the frame event that applications wait for.
+/// This speaks the Wayland wire format itself, as bindings would need a C compiler.
 Future<void> main() async {
   final mouse = await _Mouse.plugIn();
   final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());

@@ -344,8 +344,7 @@ class _BarPainter extends CustomPainter {
     }
   }
 
-  /// Material 3 Expressive's linear progress indicator: the part played, a
-  /// gap, and the rest.
+  /// Material 3 Expressive's linear progress indicator: the part played, a gap, and the rest.
   void _paintLine(
     Canvas canvas,
     double y,
@@ -419,8 +418,7 @@ abstract final class _Bar {
   static const line = Space.xs;
   static const gripped = Space.s;
 
-  /// Material 3's slider: its track, its handle and the handle while held,
-  /// and the gap between them.
+  /// Material 3's slider: its track, its handle and the handle while held, and the gap between them.
   static const track = Space.l;
   static const handle = 4.0;
   static const heldHandle = 2.0;
@@ -432,8 +430,7 @@ abstract final class _Bar {
   static const bar = step / 2;
 }
 
-/// The moodbar's color at [fraction] of the song, which lasts [total]
-/// microseconds.
+/// The moodbar's color at [fraction] of the song, which lasts [total] microseconds.
 Color _moodAt(Analysis analysis, int total, double fraction) {
   final length = analysis.length.inMicroseconds;
   final at = length == 0 ? 0.0 : fraction * total / length;
@@ -563,8 +560,7 @@ class _Waveform {
   final List<(double, double)> _rects;
   final List<Color> _colors;
 
-  /// Bars [colored] by the moodbar, whatever is played, or else in [played]
-  /// and [rest] on each side of [x], which cuts through the bar it is on.
+  /// Bars [colored] by the moodbar, whatever is played, or else in [played] and [rest] on each side of [x], which cuts through the bar it is on.
   void paint(
     Canvas canvas,
     Size size, {

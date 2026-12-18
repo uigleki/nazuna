@@ -72,16 +72,15 @@ class PlayerController extends ChangeNotifier {
 
   int _token = 0;
 
-  /// The entry behind each token still in the engine, with where the engine
-  /// was told it starts and ends.
+  /// The entry behind each token still in the engine, with where the engine was told it starts and ends.
   final _loaded = <int, ({QueueEntry entry, Duration start, Duration? end})>{};
 
-  /// What the engine was told to play next. The file may be renamed or
-  /// retagged while it waits, or its sound be found.
+  /// What the engine was told to play next.
+  /// The file may be renamed or retagged while it waits, or its sound be found.
   (QueueEntry, String, String, Duration, Duration?)? _queuedNext;
 
-  /// The songs the queue was last compared with. One missing from the queue
-  /// since was removed by the user.
+  /// The songs the queue was last compared with.
+  /// One missing from the queue since was removed by the user.
   Set<String> _known = const {};
   bool _restoring = false;
 
@@ -97,8 +96,7 @@ class PlayerController extends ChangeNotifier {
   bool _finishSong = false;
   bool _stopAfterCurrent = false;
 
-  /// Emits when playback jumps, for what follows the position on its own
-  /// clock.
+  /// Emits when playback jumps, for what follows the position on its own clock.
   Stream<Duration> get jumps => _jumps.stream;
   final _jumps = StreamController<Duration>.broadcast();
 
@@ -223,8 +221,7 @@ class PlayerController extends ChangeNotifier {
       ? _analyzer!.of(song.path)?.sound
       : null;
 
-  /// Where [song] is to end, or null where its sound runs to the end of the
-  /// file.
+  /// Where [song] is to end, or null where its sound runs to the end of the file.
   Duration? _endOf(Song song) {
     final end = _soundOf(song)?.end;
     return end == null || end >= _analyzer!.of(song.path)!.length ? null : end;
@@ -294,8 +291,7 @@ class PlayerController extends ChangeNotifier {
     await _load(play: playing, skip: true);
   }
 
-  /// Goes back whatever the position, for a gesture that shows the previous
-  /// cover.
+  /// Goes back whatever the position, for a gesture that shows the previous cover.
   Future<void> back() async {
     if (queue.skipToPrevious()) await _load(play: playing, skip: true);
   }
@@ -318,8 +314,7 @@ class PlayerController extends ChangeNotifier {
     return end > Duration.zero && to > end ? end : to;
   }
 
-  /// Keeps [to] where there is sound, short of the very end, which would end
-  /// the song at once.
+  /// Keeps [to] where there is sound, short of the very end, which would end the song at once.
   Duration _held(Duration to) {
     to = _within(to);
     final sound = this.sound;
@@ -512,9 +507,8 @@ class PlayerController extends ChangeNotifier {
   bool _counted = false;
   final _listening = Stopwatch();
 
-  /// Starts measuring how long the item [token] is listened to, and records
-  /// the item before it as skipped when it was left on purpose before it
-  /// counted. Passing through songs on the way to another is not a skip.
+  /// Starts measuring how long the item [token] is listened to, and records the item before it as skipped when it was left on purpose before it counted.
+  /// Passing through songs on the way to another is not a skip.
   void _hear(int? token, Song? song, {bool skipped = false}) {
     if (token == _heardToken) return;
     final left = _heard;

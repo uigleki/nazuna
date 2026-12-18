@@ -5,11 +5,9 @@ final _digits = RegExp(r'\d+');
 final _latin = RegExp('[a-z]');
 final _letter = RegExp(r'\p{L}', unicode: true);
 
-/// A key that sorts names by how a plain keyboard spells them, with symbols
-/// and digits first.
+/// A key that sorts names by how a plain keyboard spells them, with symbols and digits first.
 ///
-/// The first character is the group, so [letterOf] always agrees with the
-/// order.
+/// The first character is the group, so [letterOf] always agrees with the order.
 String sortKeyOf(String text) {
   final folded = fold(text);
   final latin = toLatin(folded).trimLeft();

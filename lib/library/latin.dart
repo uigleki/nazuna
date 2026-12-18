@@ -24,7 +24,8 @@ final _hiragana = _table('''
 ぁ a ぃ i ぅ u ぇ e ぉ o ゃ ya ゅ yu ょ yo ゎ wa ゕ ka ゖ ke
 ''');
 
-/// The kana that merge with each small one. Any other is only drawn out by it.
+/// The kana that merge with each small one.
+/// Any other is only drawn out by it.
 const _joins = {
   'ぁ': 'ふゔつくぐ',
   'ぃ': 'ふゔつくぐうてで',
@@ -59,9 +60,8 @@ const _finals = [
   'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't',
 ];
 
-/// Spells [folded] text with the letters a plain keyboard has. Kanji are
-/// always spelled as pinyin, because their Japanese reading cannot be told
-/// from the characters alone.
+/// Spells [folded] text with the letters a plain keyboard has.
+/// Kanji are always spelled as pinyin, because their Japanese reading cannot be told from the characters alone.
 String toLatin(String folded) => _spell(
   _han.hasMatch(folded)
       ? PinyinHelper.getPinyinE(
@@ -73,7 +73,8 @@ String toLatin(String folded) => _spell(
       : folded,
 );
 
-/// Like [toLatin], with only the first letter of each kanji. Null without any.
+/// Like [toLatin], with only the first letter of each kanji.
+/// Null without any.
 String? toInitials(String folded) => _han.hasMatch(folded)
     ? _spell(PinyinHelper.getShortPinyin(_repeat(folded)).toLowerCase())
     : null;

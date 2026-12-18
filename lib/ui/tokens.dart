@@ -20,8 +20,7 @@ enum WindowClass {
   double get margin => this == compact ? Space.l : Space.xl;
 }
 
-/// Material 3's height below which a window is compact in height, as a
-/// phone held sideways is.
+/// Material 3's height below which a window is compact in height, as a phone held sideways is.
 const compactHeight = 480.0;
 
 /// Material 3's spacing, on its 4 dp grid.
@@ -50,8 +49,7 @@ abstract final class Sizes {
   static const target = kMinInteractiveDimension;
   static const icon = 24.0;
 
-  /// The image leading a list item, and the height of a list item with two
-  /// lines.
+  /// The image leading a list item, and the height of a list item with two lines.
   static const listImage = 56.0;
   static const listItem = 72.0;
 
@@ -66,9 +64,7 @@ extension TextRoles on BuildContext {
   TextTheme get text => Theme.of(this).textTheme;
 }
 
-/// Material 3 Expressive's icon buttons by size, from material_ui's
-/// generated tokens: the side, the icon, and the corners a round toggle
-/// takes while on.
+/// Material 3 Expressive's icon buttons by size, from material_ui's generated tokens: the side, the icon, and the corners a round toggle takes while on.
 class ExpressiveButton {
   const ExpressiveButton._(this.side, this.icon, this.square);
 

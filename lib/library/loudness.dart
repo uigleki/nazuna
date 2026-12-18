@@ -34,9 +34,8 @@ class ReplayGain {
   /// The gain of songs without tags, in dB.
   final double untagged;
 
-  /// Whether the tagged peak caps the gain. Songs without a peak tag are
-  /// left uncapped, since assuming a full-scale peak would keep any gain
-  /// from raising them.
+  /// Whether the tagged peak caps the gain.
+  /// Songs without a peak tag are left uncapped, since assuming a full-scale peak would keep any gain from raising them.
   final bool preventClipping;
 
   ReplayGain copyWith({
@@ -102,8 +101,8 @@ class Loudness {
 
   List<double?> toJson() => [trackGain, trackPeak, albumGain, albumPeak];
 
-  /// The linear factor to play the song at. Either mode falls back on the
-  /// other's tags.
+  /// The linear factor to play the song at.
+  /// Either mode falls back on the other's tags.
   double factor(ReplayGain settings) {
     if (settings.mode == ReplayGainMode.off) return 1;
     final album = settings.mode == ReplayGainMode.album

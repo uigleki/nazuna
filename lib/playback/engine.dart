@@ -5,8 +5,8 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
 import 'equalizer.dart';
 
-/// One file handed to the engine. [token] identifies the queue entry, so the
-/// same file can appear twice.
+/// One file handed to the engine.
+/// [token] identifies the queue entry, so the same file can appear twice.
 class EngineItem {
   const EngineItem({
     required this.token,
@@ -32,8 +32,8 @@ class EngineItem {
 /// An audio output, by mpv's name for it and the system's description.
 typedef AudioOutput = ({String name, String description});
 
-/// Plays one item and, gaplessly, the one queued behind it. The queue itself
-/// belongs to the caller.
+/// Plays one item and, gaplessly, the one queued behind it.
+/// The queue itself belongs to the caller.
 abstract interface class AudioEngine {
   /// Emits the token of an item that started by following the previous one.
   Stream<int> get advanced;
@@ -44,8 +44,7 @@ abstract interface class AudioEngine {
   /// Emits when the current item could not be played.
   Stream<String> get failed;
 
-  /// Whether the engine intends to play, including changes it made itself,
-  /// such as pausing for a phone call.
+  /// Whether the engine intends to play, including changes it made itself, such as pausing for a phone call.
   ValueListenable<bool> get playing;
 
   Duration get position;
@@ -134,15 +133,13 @@ class MpvEngine implements AudioEngine {
   final _gains = <String, double>{};
   Future<void> _lastGain = Future.value();
 
-  /// Keeps a gain change and the load hook from reading the open file before
-  /// the other applies its gain. Apart from [_serial], whose commands may wait
-  /// on the hook.
+  /// Keeps a gain change and the load hook from reading the open file before the other applies its gain.
+  /// Apart from [_serial], whose commands may wait on the hook.
   Future<void> _gainLock(Future<void> Function() action) =>
       _lastGain = _lastGain.catchError((_) {}).then((_) => action());
 
-  /// mpv drops the last sample of a file opened at a start without an end,
-  /// when the next file has no start: a gap in a gapless album. An end past
-  /// any file keeps it, ending the file at its own end.
+  /// mpv drops the last sample of a file opened at a start without an end, when the next file has no start: a gap in a gapless album.
+  /// An end past any file keeps it, ending the file at its own end.
   static const _noEnd = Duration(days: 1);
 
   /// The items opened at a start, which need [_noEnd] for no end.
@@ -162,10 +159,8 @@ class MpvEngine implements AudioEngine {
     );
   }
 
-  /// mpv's own ReplayGain acts on its output buffer, so the next song's gain
-  /// would already change the last quarter second of this one. When this hook
-  /// runs, the previous song is fully filtered, so a new chain starts exactly
-  /// at the seam.
+  /// mpv's own ReplayGain acts on its output buffer, so the next song's gain would already change the last quarter second of this one.
+  /// When this hook runs, the previous song is fully filtered, so a new chain starts exactly at the seam.
   Future<void> _onHook(MpvHookEvent event) async {
     try {
       await _gainLock(() async => _applyGain(await _openPath()));
@@ -174,8 +169,8 @@ class MpvEngine implements AudioEngine {
     }
   }
 
-  /// The file mpv has open. The kit's copy of the playlist may lag behind a
-  /// song just opened.
+  /// The file mpv has open.
+  /// The kit's copy of the playlist may lag behind a song just opened.
   Future<String> _openPath() async {
     final path = await player.getRawProperty('path') ?? '';
     return path.startsWith('file:') ? Uri.parse(path).toFilePath() : path;
@@ -213,8 +208,7 @@ class MpvEngine implements AudioEngine {
   String? _wantedOutput;
   String _output = Device.auto.name;
 
-  /// Some drivers play nothing on a device that is gone, so the default
-  /// stands in until it is back.
+  /// Some drivers play nothing on a device that is gone, so the default stands in until it is back.
   Future<void> _applyOutput() async {
     final wanted = _wantedOutput;
     final name = _outputs.value.any((o) => o.name == wanted)
@@ -305,8 +299,7 @@ class MpvEngine implements AudioEngine {
 
   static const _fade = Duration(milliseconds: 150);
 
-  /// How long sound takes to come out after mpv makes it, so that a fade out
-  /// is heard to the end before pausing.
+  /// How long sound takes to come out after mpv makes it, so that a fade out is heard to the end before pausing.
   static const _latency = Duration(milliseconds: 120);
 
   Future<void> _ramp(double from, double to) async {

@@ -176,9 +176,7 @@ class _Marked extends StatelessWidget {
   );
 }
 
-/// A Material 3 list item with two lines: a 56 dp image, the text, and what
-/// follows it, filling [color] in a rounded shape inset from the edges when
-/// it stands out.
+/// A Material 3 list item with two lines: a 56 dp image, the text, and what follows it, filling [color] in a rounded shape inset from the edges when it stands out.
 class ListRow extends StatelessWidget {
   const ListRow({
     super.key,

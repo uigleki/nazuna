@@ -49,8 +49,8 @@ abstract class AppPlatform implements MusicSource {
   /// Opens a web page in the browser.
   Future<void> openUrl(String url);
 
-  /// Asks for a playlist file. Its folder is known where relative paths in
-  /// it can be followed.
+  /// Asks for a playlist file.
+  /// Its folder is known where relative paths in it can be followed.
   Future<PlaylistFile?> openPlaylist();
 
   /// Asks where to save a playlist file, and returns whether it was saved.
@@ -73,7 +73,8 @@ class LinuxPlatform extends AppPlatform {
 
   final Settings _settings;
 
-  /// Decides what closing the window does. True hides it, false quits.
+  /// Decides what closing the window does.
+  /// True hides it, false quits.
   bool Function() keepsPlayingWhenClosed = () => false;
 
   /// Runs before the program exits.
@@ -185,8 +186,7 @@ class AndroidPlatform extends AppPlatform {
 
   final Settings _settings;
 
-  /// How many songs the last query found in each folder, including excluded
-  /// ones.
+  /// How many songs the last query found in each folder, including excluded ones.
   Map<String, int> foundFolders = const {};
 
   late final FloatingLyrics floatingLyrics;
@@ -206,8 +206,7 @@ class AndroidPlatform extends AppPlatform {
     return null;
   }
 
-  /// From Android 13 on, the language setting is Android's per-app language,
-  /// which its own settings change as well.
+  /// From Android 13 on, the language setting is Android's per-app language, which its own settings change as well.
   Future<void> followAppLanguage() async {
     if (!await _readAppLanguage()) return;
     _hasAppLanguage = true;
@@ -249,8 +248,7 @@ class AndroidPlatform extends AppPlatform {
     );
   }
 
-  /// Asks for the music permission, or opens the app's settings page once
-  /// Android no longer shows the question.
+  /// Asks for the music permission, or opens the app's settings page once Android no longer shows the question.
   Future<void> askPermission() => _channel.invokeMethod('askPermission');
 
   Future<String?> pickLyricsFolder() =>

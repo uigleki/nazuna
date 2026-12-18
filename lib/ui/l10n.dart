@@ -35,8 +35,8 @@ Locale localeFromTag(String tag) {
   );
 }
 
-/// Picks the first preferred language the app has. Chinese is matched by
-/// script, which a system that gives only a region leaves out.
+/// Picks the first preferred language the app has.
+/// Chinese is matched by script, which a system that gives only a region leaves out.
 Locale resolveLocale(List<Locale>? preferred) {
   for (final locale in preferred ?? const <Locale>[]) {
     switch (locale.languageCode) {

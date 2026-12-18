@@ -8,8 +8,8 @@ import '../library/song.dart';
 import '../playback/player.dart';
 import '../ui/lyrics_view.dart';
 
-/// The lyrics window Android shows over other apps. The window itself is
-/// native and keeps time on its own, so it is told only what changes.
+/// The lyrics window Android shows over other apps.
+/// The window itself is native and keeps time on its own, so it is told only what changes.
 class FloatingLyrics {
   FloatingLyrics(this._settings, this._player, this._lyrics);
 
@@ -38,8 +38,7 @@ class FloatingLyrics {
     _onPlayer();
   }
 
-  /// Turns the window on, after the user grants the overlay permission if it
-  /// is missing.
+  /// Turns the window on, after the user grants the overlay permission if it is missing.
   Future<void> turnOn() async {
     final granted = await _channel.invokeMethod<bool>('askOverlay') ?? false;
     if (granted) _settings.floatingLyrics = true;
@@ -99,8 +98,7 @@ class FloatingLyrics {
     );
   }
 
-  /// Corrects the window when its clock no longer matches the player's, as
-  /// after a pause, a new song, or a song starting over.
+  /// Corrects the window when its clock no longer matches the player's, as after a pause, a new song, or a song starting over.
   void _onPlayer() {
     final expected = _sent.playing
         ? _sent.position + _sinceSent.elapsed
@@ -127,8 +125,8 @@ class FloatingLyrics {
   }
 }
 
-/// What the window shows for [song]: its timed lines, or else a line naming
-/// the song. Null when nothing is loaded.
+/// What the window shows for [song]: its timed lines, or else a line naming the song.
+/// Null when nothing is loaded.
 Map<String, Object?>? floatingLyricsMessage(Song? song, Lyrics? lyrics) {
   if (song == null) return null;
   return {

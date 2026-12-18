@@ -10,12 +10,10 @@ import 'package:path/path.dart' as p;
 
 import '../library/analysis.dart';
 
-/// Writes the audio of the file at the first path to the second, as raw
-/// signed 16-bit mono PCM at [Analysis.rate].
+/// Writes the audio of the file at the first path to the second, as raw signed 16-bit mono PCM at [Analysis.rate].
 typedef Decode = Future<void> Function(String path, String out);
 
-/// Analyzes the songs asked for, one at a time, and keeps the results on
-/// disk.
+/// Analyzes the songs asked for, one at a time, and keeps the results on disk.
 class Analyzer extends ChangeNotifier {
   Analyzer(this._dir, {this._decode = decodeWithMpv});
 
@@ -34,8 +32,7 @@ class Analyzer extends ChangeNotifier {
 
   static const _kept = 16;
 
-  /// What is known of [path], or null while it isn't known or couldn't be
-  /// analyzed.
+  /// What is known of [path], or null while it isn't known or couldn't be analyzed.
   Analysis? of(String path) {
     final done = _done[path];
     if (done != null || !_looked.add(path)) return done?.result;
@@ -111,9 +108,8 @@ class Analyzer extends ChangeNotifier {
     }
   }
 
-  /// Kept for a file that can't be analyzed, so it isn't tried again. Any
-  /// other cache that doesn't decode is from an older version, and analyzed
-  /// again.
+  /// Kept for a file that can't be analyzed, so it isn't tried again.
+  /// Any other cache that doesn't decode is from an older version, and analyzed again.
   static final _failure = Uint8List(1);
 
   static bool _failed(Uint8List bytes) => bytes.length == _failure.length;
@@ -199,8 +195,7 @@ Analysis analyzePcm(String path) {
   }
 }
 
-/// Decodes with a player of its own, never heard, which writes what it would
-/// play to a file as fast as it decodes.
+/// Decodes with a player of its own, never heard, which writes what it would play to a file as fast as it decodes.
 Future<void> decodeWithMpv(String path, String out) async {
   final player = Player(
     configuration: const PlayerConfiguration(

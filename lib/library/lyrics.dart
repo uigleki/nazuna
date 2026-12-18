@@ -35,8 +35,8 @@ class Lyrics {
   );
   static final _header = RegExp(r'^\[[a-zA-Z#]+:.*\]$');
 
-  /// Reads LRC text, or plain text when it holds no timestamps. Returns null
-  /// when there is nothing to show.
+  /// Reads LRC text, or plain text when it holds no timestamps.
+  /// Returns null when there is nothing to show.
   static Lyrics? parse(String? text) {
     if (text == null) return null;
     final rows = text.replaceAll('﻿', '').split(RegExp(r'\r\n|\r|\n'));

@@ -68,8 +68,7 @@ void main() {
     const start = Duration(milliseconds: 100);
     const end = Duration(milliseconds: 400);
 
-    /// Each song, half a second long, is silent for its first and last
-    /// tenth of a second.
+    /// Each song, half a second long, is silent for its first and last tenth of a second.
     Future<void> decode(String path, String out) async => File(out)
         .writeAsBytesSync(
           pcm([(0.1, 0), (0.3, 0.5), (0.1, 0)]).buffer.asUint8List(),

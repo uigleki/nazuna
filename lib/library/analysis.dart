@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// What is in a song: where its sound starts and ends, and its spectrum over
-/// time, from one pass over its decoded audio.
+/// What is in a song: where its sound starts and ends, and its spectrum over time, from one pass over its decoded audio.
 class Analysis {
   Analysis({required this.sound, required this.length, required this.bands})
     : assert(bands.length % 3 == 0);
 
-  /// The PCM an analysis reads: signed 16-bit mono at this rate. High enough
-  /// for the moodbar's top band, which starts at 15.5 kHz.
+  /// The PCM an analysis reads: signed 16-bit mono at this rate.
+  /// High enough for the moodbar's top band, which starts at 15.5 kHz.
   static const rate = 32000;
 
   /// Quieter than this, as a fraction of full scale, is silence (-60 dBFS).
@@ -22,8 +21,7 @@ class Analysis {
   /// How long the decoded audio is.
   final Duration length;
 
-  /// The energy of the low, middle, and high bands of each slice, in turn,
-  /// not normalized.
+  /// The energy of the low, middle, and high bands of each slice, in turn, not normalized.
   final Float32List bands;
 
   int get slices => bands.length ~/ 3;
@@ -48,9 +46,7 @@ class Analysis {
     return out;
   }();
 
-  /// Each slice's height in a waveform, from 0 to 1: its loudness in dB,
-  /// spread over the range most of the song's sound falls in, so that a
-  /// heavily compressed song still shows its quiet and loud parts.
+  /// Each slice's height in a waveform, from 0 to 1: its loudness in dB, spread over the range most of the song's sound falls in, so that a heavily compressed song still shows its quiet and loud parts.
   late final Float32List levels = () {
     final sound = this.sound;
     final heard = <double>[
@@ -85,8 +81,7 @@ class Analysis {
     return out;
   }();
 
-  /// Spreads one band over 0 to 1, ignoring its outliers, as Clementine's
-  /// moodbar does.
+  /// Spreads one band over 0 to 1, ignoring its outliers, as Clementine's moodbar does.
   static void _normalize(Float32List values, int band) {
     final n = values.length ~/ 3;
     if (n == 0) return;

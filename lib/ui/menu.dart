@@ -2,10 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'song_actions.dart';
 
-/// A button that opens a menu beside it on the desktop, and a sheet of the
-/// same on phones, as the app's other menus do. A touch anywhere else closes
-/// the menu and still goes on to what it lands on, so a list can be scrolled
-/// at once.
+/// A button that opens a menu beside it on the desktop, and a sheet of the same on phones, as the app's other menus do.
+/// A touch anywhere else closes the menu and still goes on to what it lands on, so a list can be scrolled at once.
 class MenuButton extends StatelessWidget {
   const MenuButton({
     super.key,

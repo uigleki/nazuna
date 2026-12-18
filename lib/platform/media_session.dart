@@ -3,8 +3,8 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import '../data/collections.dart';
 import '../playback/player.dart';
 
-/// The Android media notification, lock screen, headset buttons, and audio
-/// focus. The engine applies play, pause, and seek by itself.
+/// The Android media notification, lock screen, headset buttons, and audio focus.
+/// The engine applies play, pause, and seek by itself.
 class AndroidMediaSession {
   AndroidMediaSession(this._engine, this._player, this._collections);
 

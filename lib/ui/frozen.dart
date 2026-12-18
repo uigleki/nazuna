@@ -5,8 +5,7 @@ import 'package:flutter/widgets.dart';
 
 /// Shows [child] at [opacity], as a still picture while [frozen].
 ///
-/// Fading or scaling live content needs a fresh offscreen buffer and fresh
-/// glyphs on every frame, which takes longer than a frame has.
+/// Fading or scaling live content needs a fresh offscreen buffer and fresh glyphs on every frame, which takes longer than a frame has.
 class Frozen extends StatefulWidget {
   const Frozen({
     super.key,
@@ -19,8 +18,8 @@ class Frozen extends StatefulWidget {
   final bool frozen;
   final double opacity;
 
-  /// What something opaque covers. Leaving it out saves filling those pixels
-  /// twice.
+  /// What something opaque covers.
+  /// Leaving it out saves filling those pixels twice.
   final Rect? hidden;
   final Widget child;
 

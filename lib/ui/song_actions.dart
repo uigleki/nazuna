@@ -95,8 +95,7 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
   );
 }
 
-/// The inset of what a panel holds: a dialog's on the desktop, and the
-/// window margin of a phone in a sheet.
+/// The inset of what a panel holds: a dialog's on the desktop, and the window margin of a phone in a sheet.
 double panelInset(BuildContext context) =>
     isDesktop(context) ? Space.xl : WindowClass.compact.margin;
 
@@ -411,10 +410,8 @@ class SongMenuButton extends StatelessWidget {
   final Color? color;
   final List<MenuAction> extra;
 
-  /// Drawn as just its icon, which looks the same as the button at rest and
-  /// is much cheaper to build, for the many rows that pass under a dragged
-  /// scrollbar. Only for a mouse, which hovers before it clicks and so gets
-  /// the full button, with its ripple and tooltip, by the time it presses.
+  /// Drawn as just its icon, which looks the same as the button at rest and is much cheaper to build, for the many rows that pass under a dragged scrollbar.
+  /// Only for a mouse, which hovers before it clicks and so gets the full button, with its ripple and tooltip, by the time it presses.
   final bool resting;
 
   @override

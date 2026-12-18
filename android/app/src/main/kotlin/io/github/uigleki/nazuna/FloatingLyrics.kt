@@ -27,12 +27,14 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** One timed line. [text] holds its translation after a newline. */
+/**
+ * One timed line.
+ * [text] holds its translation after a newline.
+ */
 class LyricLine(val time: Long, val text: String)
 
 /**
- * Decides when the floating lyrics window shows, and keeps the state it is
- * drawn from, so the window can come and go without Dart's help.
+ * Decides when the floating lyrics window shows, and keeps the state it is drawn from, so the window can come and go without Dart's help.
  */
 class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     companion object {

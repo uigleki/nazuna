@@ -150,8 +150,8 @@ class LyricsView extends StatelessWidget {
   }
 }
 
-/// How a line looks at rest. Each look is a picture, drawn once: blurring and
-/// fading live text takes several offscreen buffers for every line and frame.
+/// How a line looks at rest.
+/// Each look is a picture, drawn once: blurring and fading live text takes several offscreen buffers for every line and frame.
 enum _Look {
   active(1, 0),
   clear(_rest, 0),
@@ -171,8 +171,8 @@ enum _Look {
       distance < 5 ? values[math.max(distance, 1)] : soft4;
 }
 
-/// One line's motion and pictures. Each has its own spring, so the lines follow
-/// one another instead of moving as a block.
+/// One line's motion and pictures.
+/// Each has its own spring, so the lines follow one another instead of moving as a block.
 class _Line {
   _Line(this.text);
 
@@ -326,8 +326,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
     return y;
   }
 
-  /// Lays the lines out for [viewport] and places them all at once, unless
-  /// nothing changed.
+  /// Lays the lines out for [viewport] and places them all at once, unless nothing changed.
   void _layOut(Size viewport) {
     // Bold, as lyrics sung along to are in other players
     final style = DefaultTextStyle.of(context).style.merge(
@@ -779,8 +778,7 @@ class _LyricsPainter extends CustomPainter {
   bool shouldRepaint(_LyricsPainter oldDelegate) => true;
 }
 
-/// Impeller draws a rectangle with a shader through three offscreen passes, but
-/// vertices directly.
+/// Impeller draws a rectangle with a shader through three offscreen passes, but vertices directly.
 void _fillRect(Canvas canvas, Rect rect, ui.FragmentShader shader) {
   final corners = ui.Vertices(VertexMode.triangleStrip, [
     rect.topLeft,

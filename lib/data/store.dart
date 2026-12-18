@@ -5,7 +5,8 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
-/// Where the app keeps its own files. Music files are never written.
+/// Where the app keeps its own files.
+/// Music files are never written.
 class AppDirs {
   const AppDirs({required this.data, required this.cache});
 

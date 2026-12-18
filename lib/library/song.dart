@@ -107,8 +107,7 @@ class Song {
     );
   }
 
-  /// Identifies the audio, whatever the file is called and however it is
-  /// tagged.
+  /// Identifies the audio, whatever the file is called and however it is tagged.
   final String id;
   final String path;
 
@@ -131,7 +130,8 @@ class Song {
   final Duration duration;
   final Loudness loudness;
 
-  /// Identifies the picture. Null without one.
+  /// Identifies the picture.
+  /// Null without one.
   final String? cover;
   bool get hasCover => cover != null;
   final String search;
@@ -178,8 +178,7 @@ class Song {
       int.tryParse(RegExp(r'^\d+').stringMatch(text ?? '') ?? '') ?? 0;
 }
 
-/// Maps a `LANGUAGE` tag value to the language code that picks CJK glyphs, or
-/// null when it says nothing about them.
+/// Maps a `LANGUAGE` tag value to the language code that picks CJK glyphs, or null when it says nothing about them.
 String? languageCode(String tag) =>
     switch (tag.toLowerCase().split(RegExp('[-_]')).first) {
       'ja' || 'jpn' || 'japanese' || '日本語' => 'ja',

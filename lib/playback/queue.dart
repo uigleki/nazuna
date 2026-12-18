@@ -4,14 +4,16 @@ import '../library/song.dart';
 
 enum RepeatMode { off, all, one }
 
-/// A song's place in the queue. The same song may hold several.
+/// A song's place in the queue.
+/// The same song may hold several.
 class QueueEntry {
   QueueEntry(this.song);
 
   Song song;
 }
 
-/// The play order. Pure logic: it neither plays nor saves anything.
+/// The play order.
+/// Pure logic: it neither plays nor saves anything.
 class PlayQueue {
   PlayQueue({Random? random}) : _random = random ?? Random();
 
@@ -126,7 +128,8 @@ class PlayQueue {
   /// What [skipToNext] would go to.
   QueueEntry? get following => _following;
 
-  /// Moves on as if the current song ended. Returns false at the end.
+  /// Moves on as if the current song ended.
+  /// Returns false at the end.
   bool advance() => repeat == RepeatMode.one ? current != null : skipToNext();
 
   bool skipToNext() {
@@ -173,8 +176,8 @@ class PlayQueue {
     _nextRound = null;
   }
 
-  /// Removes an entry. Removing the current one leaves [index] on what
-  /// followed it.
+  /// Removes an entry.
+  /// Removing the current one leaves [index] on what followed it.
   void removeAt(int at) {
     final entry = items.removeAt(at);
     _natural.remove(entry);
@@ -215,8 +218,9 @@ class PlayQueue {
     _nextRound = null;
   }
 
-  /// Follows a library change that brought [fresh] songs. [resolve] returns the current version of a
-  /// song, or null when its file is gone. The current song stays either way.
+  /// Follows a library change that brought [fresh] songs.
+  /// [resolve] returns the current version of a song, or null when its file is gone.
+  /// The current song stays either way.
   void sync(Song? Function(Song) resolve, List<Song> fresh) {
     final entry = current;
     final gone = <QueueEntry>{};

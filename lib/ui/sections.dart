@@ -355,8 +355,7 @@ class _SectionViewState extends State<SectionView>
   }
 }
 
-/// Albums in order, with what each was sorted by unless that was the date
-/// it was added.
+/// Albums in order, with what each was sorted by unless that was the date it was added.
 typedef SortedAlbums = ({List<SongGroup> albums, List<String>? keys});
 
 final _sortedAlbums = Expando<Map<AlbumSort, SortedAlbums>>();

@@ -147,8 +147,7 @@ Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
       added: 0,
     );
 
-/// Mono PCM at [Analysis.rate]: each part lasts its seconds, as a chord at
-/// its peak level, or silence at zero.
+/// Mono PCM at [Analysis.rate]: each part lasts its seconds, as a chord at its peak level, or silence at zero.
 Int16List pcm(List<(num, double)> parts) {
   final out = <int>[];
   for (final (seconds, level) in parts) {
@@ -166,8 +165,7 @@ Int16List pcm(List<(num, double)> parts) {
   return Int16List.fromList(out);
 }
 
-/// Waits for [done] to hold, which work in other isolates may take a while
-/// to make true.
+/// Waits for [done] to hold, which work in other isolates may take a while to make true.
 Future<void> until(bool Function() done) async {
   for (var i = 0; i < 500 && !done(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 10));

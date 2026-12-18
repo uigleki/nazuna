@@ -80,8 +80,8 @@ class Collections extends ChangeNotifier {
     });
   }
 
-  /// Returns a function that undoes it, as all edits here do. Undoing leaves
-  /// alone whatever else changed since.
+  /// Returns a function that undoes it, as all edits here do.
+  /// Undoing leaves alone whatever else changed since.
   VoidCallback toggleFavorite(Song song) {
     final refs = _favorites.values.toList();
     final at = refs.indexWhere((r) => r.id == song.id);
@@ -115,8 +115,7 @@ class Collections extends ChangeNotifier {
     _changed();
   }
 
-  /// Points favorites at where their songs are now, so that a file keeps its
-  /// place even when its name and later its audio change.
+  /// Points favorites at where their songs are now, so that a file keeps its place even when its name and later its audio change.
   void follow(Song? Function(SongRef) resolve) {
     var moved = false;
     final refs = <SongRef>[];

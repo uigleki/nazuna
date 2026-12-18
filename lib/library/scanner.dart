@@ -32,7 +32,8 @@ class ScanRequest {
   /// Files found by the system's media library, used instead of [roots].
   final List<String>? files;
 
-  /// Songs from the last scan by path. Unchanged files are not read again.
+  /// Songs from the last scan by path.
+  /// Unchanged files are not read again.
   final Map<String, Song> known;
 }
 

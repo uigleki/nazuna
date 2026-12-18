@@ -7,14 +7,14 @@ import 'package:crypto/crypto.dart';
 
 import 'loudness.dart';
 
-/// What the app reads from a music file. Text is kept exactly as tagged.
+/// What the app reads from a music file.
+/// Text is kept exactly as tagged.
 class Tags {
   final fields = <String, List<String>>{};
   Duration duration = Duration.zero;
   Uint8List? picture;
 
-  /// Where the audio itself starts and ends, used to recognize a file after
-  /// its name or its tags change.
+  /// Where the audio itself starts and ends, used to recognize a file after its name or its tags change.
   int audioStart = 0;
   int? audioEnd;
   String? audioId;
@@ -58,8 +58,8 @@ class Tags {
   String? first(String key) => fields[key]?.first;
   List<String> all(String key) => fields[key] ?? const [];
 
-  /// Values that a container may hold either as repeated fields or as one
-  /// joined string. Only separators that tag formats define are split.
+  /// Values that a container may hold either as repeated fields or as one joined string.
+  /// Only separators that tag formats define are split.
   List<String> list(String key) => [
     for (final value in all(key))
       for (final part in value.split(RegExp('\u0000|; ?')))
@@ -91,7 +91,8 @@ class Tags {
   }
 }
 
-/// Reads the tags of [path]. Never opens the file for writing.
+/// Reads the tags of [path].
+/// Never opens the file for writing.
 Tags readTags(String path, {bool withPicture = false}) {
   final file = File(path).openSync();
   try {
@@ -553,8 +554,7 @@ int _oggHeaders(Uint8List info) {
   return 2;
 }
 
-/// Leaves out the page headers: a tagger renumbers every page when the
-/// comments before them grow.
+/// Leaves out the page headers: a tagger renumbers every page when the comments before them grow.
 String _oggAudioId(_Reader r, int from, int serial, int end) {
   final audio = BytesBuilder(copy: false);
   var at = from;
