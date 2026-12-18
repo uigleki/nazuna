@@ -137,6 +137,18 @@ void main() {
       player.dispose();
     });
 
+    test('opens a song analyzed before trimmed, after a restart', () async {
+      final [a, _, _] = library.songs;
+      await analyzed([a.path]);
+      final (player, engine) = open(
+        analyzer: Analyzer('${temp.path}/analysis', decode: decode),
+      );
+      await player.playSongs([a]);
+      expect(near(engine.loadedAt, start), isTrue);
+      expect(near(engine.end, end), isTrue);
+      player.dispose();
+    });
+
     test('holds seeks within the sound, and starts over at it', () async {
       final [a, b, _] = library.songs;
       await analyzed([a.path, b.path]);

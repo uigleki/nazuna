@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -25,6 +26,9 @@ class Analyzer extends ChangeNotifier {
   /// A null result is a file that could not be analyzed.
   final _done = <String, ({String key, Analysis? result})>{};
   List<String> _wanted = const [];
+
+  /// Paths looked for on disk since they were last analyzed.
+  final _looked = <String>{};
   bool _busy = false;
   bool _disposed = false;
 
@@ -32,7 +36,31 @@ class Analyzer extends ChangeNotifier {
 
   /// What is known of [path], or null while it isn't known or couldn't be
   /// analyzed.
-  Analysis? of(String path) => _done[path]?.result;
+  Analysis? of(String path) {
+    final done = _done[path];
+    if (done != null || !_looked.add(path)) return done?.result;
+    // Read at once, small as it is, so that a song analyzed before opens
+    // trimmed.
+    try {
+      final key = _key(path, File(path).statSync());
+      final cached = _cacheFile(key);
+      if (key == null || !cached.existsSync()) return null;
+      final result = Analysis.decode(cached.readAsBytesSync());
+      _keep(path, key, result);
+      return result;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  void _keep(String path, String key, Analysis? result) {
+    _looked.remove(path);
+    _done.remove(path);
+    _done[path] = (key: key, result: result);
+    while (_done.length > _kept) {
+      _done.remove(_done.keys.first);
+    }
+  }
 
   /// Analyzes [paths] in this order, in place of what was asked before.
   void want(List<String> paths) {
@@ -56,12 +84,7 @@ class Analyzer extends ChangeNotifier {
           break;
         }
         if (path == null || key == null) return;
-        final result = await _analyze(path, key);
-        _done.remove(path);
-        _done[path] = (key: key, result: result);
-        while (_done.length > _kept) {
-          _done.remove(_done.keys.first);
-        }
+        _keep(path, key, await _analyze(path, key));
         if (!_disposed) notifyListeners();
       }
     } finally {
@@ -70,20 +93,27 @@ class Analyzer extends ChangeNotifier {
   }
 
   /// Keys a file as the scanner does, so a changed file is analyzed again.
+  /// Null for a file that isn't there.
+  static String? _key(String path, FileStat stat) =>
+      stat.type == FileSystemEntityType.notFound
+      ? null
+      : '$path:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+
   static Future<String> _keyOf(String path) async {
     try {
-      final stat = await File(path).stat();
-      if (stat.type == FileSystemEntityType.notFound) return '$path:missing';
-      return '$path:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      return _key(path, await File(path).stat()) ?? '$path:missing';
     } on FileSystemException {
       return '$path:missing';
     }
   }
 
+  File _cacheFile(String? key) =>
+      File(p.join(_dir, '${sha1.convert(utf8.encode(key ?? ''))}.analysis'));
+
   Future<Analysis?> _analyze(String path, String key) async {
     if (key.endsWith(':missing')) return null;
-    final name = sha1.convert(key.codeUnits).toString();
-    final cached = File(p.join(_dir, '$name.analysis'));
+    final cached = _cacheFile(key);
+    final name = p.basenameWithoutExtension(cached.path);
     try {
       if (await cached.exists()) {
         return Analysis.decode(await cached.readAsBytes());
