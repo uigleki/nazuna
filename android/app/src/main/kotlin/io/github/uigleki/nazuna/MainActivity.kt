@@ -55,7 +55,7 @@ class MainActivity : FlutterActivity() {
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         engine ?: FlutterEngine(context.applicationContext).also {
-            // Dart calls the floating lyrics as soon as it starts.
+            // Dart calls the floating lyrics as soon as it starts
             FloatingLyrics(context, it.dartExecutor.binaryMessenger)
             it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             engine = it
@@ -114,14 +114,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Android's own settings may have changed the app's language.
+        // Android's own settings may have changed the app's language
         channel?.invokeMethod("languageChanged", null)
     }
 
     override fun onResume() {
         super.onResume()
         FloatingLyrics.instance?.setResumed(true)
-        // The permission may have changed in the system settings.
+        // The permission may have changed in the system settings
         musicChanged()
     }
 

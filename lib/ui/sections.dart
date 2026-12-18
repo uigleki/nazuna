@@ -376,7 +376,7 @@ SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
       }(),
       AlbumSort.year => () {
         int? year(SongGroup g) => yearOf(g.songs.first.date);
-        // The newest first, and those without a year last.
+        // The newest first, and those without a year last
         final out = _stable(
           albums,
           (a, b) => (year(b) ?? -1).compareTo(year(a) ?? -1),

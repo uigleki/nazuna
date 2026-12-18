@@ -131,7 +131,7 @@ class _Semaphore {
     try {
       return await action();
     } finally {
-      // The latest request first: it is the one on screen.
+      // The latest request first: it is the one on screen
       _waiting.isEmpty ? _free++ : _waiting.removeLast().complete();
     }
   }
@@ -221,7 +221,7 @@ class CoverBox extends StatelessWidget {
         child: Container(
           width: size,
           height: size,
-          // White covers would have no edge on a light page.
+          // White covers would have no edge on a light page
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
@@ -343,7 +343,7 @@ class ArtworkController extends ChangeNotifier {
     canvas,
   ) {
     final middle = Color.lerp(a, b, 0.5)!;
-    // Impeller on OpenGL misplaces gradient shaders in offscreen pictures.
+    // Impeller on OpenGL misplaces gradient shaders in offscreen pictures
     canvas.drawVertices(
       ui.Vertices(
         VertexMode.triangleStrip,

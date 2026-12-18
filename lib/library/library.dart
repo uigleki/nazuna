@@ -204,7 +204,7 @@ class Library extends ChangeNotifier {
 
   void _watch(List<String> directories) {
     final wanted = directories.toSet();
-    // Files may have arrived between the scan and the watch.
+    // Files may have arrived between the scan and the watch
     if (!_watches.keys.toSet().containsAll(wanted)) _rescan();
     _watches.removeWhere((path, subscription) {
       if (wanted.contains(path)) return false;
@@ -228,7 +228,7 @@ class Library extends ChangeNotifier {
   List<SongGroup> get artists => _artists ??= _group(
     (s) => [for (final a in s.artists) (a, a)],
     order: _byRelease,
-    // The tag covers everyone on the song at once.
+    // The tag covers everyone on the song at once
     sortName: (s) => s.artists.length == 1 ? s.artistSort : null,
   );
 

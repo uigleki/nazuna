@@ -95,7 +95,7 @@ void main() {
     await frames(tester, 10);
     expect(open.value, closeTo(caught, 0.02), reason: 'held still');
 
-    // Past the distance that tells a drag from a tap.
+    // Past the distance that tells a drag from a tap
     await finger.moveBy(const Offset(0, kTouchSlop + 1));
     final from = open.value;
     await finger.moveBy(const Offset(0, 82));

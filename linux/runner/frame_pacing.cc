@@ -47,9 +47,9 @@ struct wl_surface* surface = nullptr;
 // With two of them, a frame can be drawn while the one before it still is, which a slow GPU needs to keep up with the display.
 struct wl_callback* ticks[2] = {};
 bool wanted = false;
-// Runs the next frame when its time has come.
+// Runs the next frame when its time has come
 GSource* timer = nullptr;
-// When the display refreshed, as far as the ticks tell.
+// When the display refreshed, as far as the ticks tell
 double refresh = 0;
 // When the frame being run is for, or zero while none is.
 gint64 frame_time = 0;
@@ -87,7 +87,7 @@ gboolean wake_up(gpointer data) {
   return current ? wakeup->function(wakeup->data) : G_SOURCE_REMOVE;
 }
 
-// Runs the engine's tasks that are due within |margin| microseconds.
+// Runs the engine's tasks that are due within |margin| microseconds
 void run_tasks(gint64 margin) {
   g_mutex_lock(&mutex);
   Wakeup wakeup = latest;
@@ -101,7 +101,7 @@ void run_tasks(gint64 margin) {
   ahead = 0;
 }
 
-// The time between two frames of the display, in microseconds.
+// The time between two frames of the display, in microseconds
 double refresh_interval() {
   GdkMonitor* monitor =
       window == nullptr || gtk_widget_get_window(window) == nullptr
@@ -147,7 +147,7 @@ void run_frame(struct wl_callback** tick) {
   last_run = now();
   frame_time = last_time =
       MAX(closest_refresh(last_run), last_time + refresh_interval() / 2);
-  // The timer task posts the one that runs the frame.
+  // The timer task posts the one that runs the frame
   run_tasks(kEngineFrame);
   run_tasks(0);
   frame_time = 0;
@@ -221,7 +221,7 @@ wl_egl_window_create(struct wl_surface* target, int width, int height) {
   return egl_window;
 }
 
-// GTK replaces the surface of a window that was hidden.
+// GTK replaces the surface of a window that was hidden
 __attribute__((visibility("default"))) void wl_egl_window_destroy(
     struct wl_egl_window* target) {
   static auto real = reinterpret_cast<void (*)(struct wl_egl_window*)>(
@@ -235,7 +235,7 @@ __attribute__((visibility("default"))) void wl_egl_window_destroy(
   real(target);
 }
 
-// Called from Dart, on the same thread as GTK.
+// Called from Dart, on the same thread as GTK
 
 __attribute__((visibility("default"))) void nazuna_request_tick() {
   wanted = true;

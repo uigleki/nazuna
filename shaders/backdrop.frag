@@ -15,12 +15,12 @@ uniform sampler2D uTo;
 
 out vec4 fragColor;
 
-// The brightest background that still leaves dimmed white text readable.
+// The brightest background that still leaves dimmed white text readable
 const float kCeiling = 0.36;
-// The darkest background that still leaves dimmed dark text readable.
+// The darkest background that still leaves dimmed dark text readable
 const float kFloor = 0.7;
 
-// Mirrored, so that no edge ever drifts into view.
+// Mirrored, so that no edge ever drifts into view
 vec2 mirror(vec2 uv) {
   return abs(mod(uv - 1.0, 2.0) - 1.0);
 }

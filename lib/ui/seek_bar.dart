@@ -486,7 +486,7 @@ class _Moodbar {
         green: g / n,
         blue: bl / n,
       );
-      // Overlaps the next column, so no seam shows between them.
+      // Overlaps the next column, so no seam shows between them
       final left = x, right = x + 1.5;
       positions.addAll([
         Offset(left, 0),

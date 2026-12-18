@@ -416,7 +416,7 @@ class ShellState extends State<Shell>
           onKeyEvent: _onKey,
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            // Shows through as the page dims behind the player.
+            // Shows through as the page dims behind the player
             backgroundColor: Theme.of(context).colorScheme.scrim,
             body: AnnotatedRegion(
               value:

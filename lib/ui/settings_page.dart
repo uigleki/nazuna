@@ -133,7 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!split) return list;
         return Row(
           children: [
-            // Material 3's fixed width for the first of two panes.
+            // Material 3's fixed width for the first of two panes
             SizedBox(width: 360, child: list),
             const VerticalDivider(width: 1),
             Expanded(

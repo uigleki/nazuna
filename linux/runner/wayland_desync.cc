@@ -40,7 +40,7 @@ wl_proxy_marshal(struct wl_proxy* proxy, uint32_t opcode, ...) {
         arguments[count++].s = static_cast<const char*>(va_arg(list, void*));
         break;
       default:
-        // A version number or the mark of a nullable argument.
+        // A version number or the mark of a nullable argument
         break;
     }
   }

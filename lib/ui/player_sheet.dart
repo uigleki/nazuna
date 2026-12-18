@@ -125,7 +125,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Depends on the size, which decides the default panel.
+    // Depends on the size, which decides the default panel
     _syncPanel();
     _syncDrift();
   }
@@ -627,7 +627,7 @@ class _SheetPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(l.radius));
     if (l.open < 1) {
-      // Material 3's level 3, as other floating bars are.
+      // Material 3's level 3, as other floating bars are
       canvas.drawShadow(Path()..addRRect(shape), state._shadow, 6, false);
     }
     _paintBackdrop(canvas, shape);
@@ -651,7 +651,7 @@ class _SheetPainter extends CustomPainter {
     } else {
       paint.shader = backdrop.draw(
         size: shape.outerRect.size,
-        // Starts away from zero, where the picture would be undistorted.
+        // Starts away from zero, where the picture would be undistorted
         time: state._time.value + 20,
         from: (state._from ?? to).blurred,
         to: to.blurred,
@@ -1011,7 +1011,7 @@ class _DesktopMini extends StatelessWidget {
           top: Space.s,
           bottom: Space.s,
         ),
-        // Spotify's player bar: the controls in the middle two fifths.
+        // Spotify's player bar: the controls in the middle two fifths
         child: Row(
           spacing: Space.l,
           children: [

@@ -67,7 +67,7 @@ class Lyrics {
     }
     if (timed.isNotEmpty) {
       timed.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-      // Lines sharing a timestamp are the original and its translation.
+      // Lines sharing a timestamp are the original and its translation
       final lines = <LyricLine>[];
       for (final (ms, _, line) in timed) {
         final time = Duration(milliseconds: ms);

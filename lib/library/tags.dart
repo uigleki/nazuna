@@ -295,7 +295,7 @@ void _readFrame(String id, Uint8List data, Tags tags, bool withPicture) {
 }
 
 void _readSylt(Uint8List data, int encoding, Tags tags) {
-  // Timestamp format 2 is milliseconds; content type 1 is lyrics.
+  // Timestamp format 2 is milliseconds; content type 1 is lyrics
   if (data.length < 7 || data[4] != 2 || data[5] != 1) return;
   var (_, at) = _cut(data, 6, encoding);
   final out = StringBuffer();

@@ -128,7 +128,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
         children: [
           ScrollConfiguration(
             behavior: ScrollConfiguration.of(context).copyWith(
-              // The desktop adds its own on top of this one.
+              // The desktop adds its own on top of this one
               scrollbars: false,
               physics: _JumpPhysics(
                 _jumping,

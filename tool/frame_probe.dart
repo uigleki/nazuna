@@ -32,7 +32,7 @@ Future<void> main() async {
   final library = shell!.app.library;
   final view = PlatformDispatcher.instance.views.first;
   final size = view.physicalSize / view.devicePixelRatio;
-  // Android shows what is printed in logcat, but not stdout.
+  // Android shows what is printed in logcat, but not stdout
   print(
     '${size.width}x${size.height} at ${view.display.refreshRate} Hz, ${library.songs.length} songs',
   );
@@ -69,7 +69,7 @@ Future<void> main() async {
   final thumb = bar!.localToGlobal(Offset(bar!.size.width - 5, 24));
   final bottom = Offset(thumb.dx, size.height * 0.75);
   await _measure('drag the scrollbar', () async {
-    // The thumb takes a press only while it shows.
+    // The thumb takes a press only while it shows
     list!.jumpTo(0);
     list!.jumpTo(1);
     await _wait(300);
@@ -136,7 +136,7 @@ Future<void> _measure(String name, Future<void> Function() run) async {
   final began = Timeline.now;
   await run();
   final ended = Timeline.now;
-  // Timings arrive in batches of up to a second.
+  // Timings arrive in batches of up to a second
   await _wait(1200);
   int start(FrameTiming f) => f.timestampInMicroseconds(FramePhase.buildStart);
   final frames = [

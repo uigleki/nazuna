@@ -60,7 +60,7 @@ class LyricsController extends ChangeNotifier {
       lyrics = await readEmbedded(song.path);
       lyrics ??= Lyrics.parse(await _platform.sidecarLyrics(song));
     } on Object {
-      // A file that went away has no lyrics to show.
+      // A file that went away has no lyrics to show
     }
     if (!identical(_song, song) || lyrics == null) return;
     _lyrics = lyrics;
@@ -306,7 +306,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _calm = reducedMotion(context);
-    // Coming back into view, time has passed without any ticks.
+    // Coming back into view, time has passed without any ticks
     if (TickerMode.valuesOf(context).enabled) _start();
   }
 
@@ -329,7 +329,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   /// Lays the lines out for [viewport] and places them all at once, unless
   /// nothing changed.
   void _layOut(Size viewport) {
-    // Bold, as lyrics sung along to are in other players.
+    // Bold, as lyrics sung along to are in other players
     final style = DefaultTextStyle.of(context).style.merge(
       widget.style.copyWith(
         fontWeight: FontWeight.w700,

@@ -14,7 +14,7 @@ add_executable(${BINARY_NAME}
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 
-# Dart looks up the functions in frame_pacing.cc by name.
+# Dart looks up the functions in frame_pacing.cc by name
 set_target_properties(${BINARY_NAME} PROPERTIES ENABLE_EXPORTS ON)
 
 # Apply the standard set of build settings. This can be removed for applications

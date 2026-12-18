@@ -34,7 +34,7 @@ static void present(MyApplication* self) {
                                   nullptr, nullptr);
 }
 
-// Dart decides whether closing hides the window or quits.
+// Dart decides whether closing hides the window or quits
 static gboolean delete_event_cb(MyApplication* self) {
   fl_method_channel_invoke_method(self->channel, "closing", nullptr, nullptr,
                                   nullptr, nullptr);
@@ -111,7 +111,7 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
-  // A second launch activates the instance that is already running.
+  // A second launch activates the instance that is already running
   if (self->window != nullptr) {
     present(self);
     return;

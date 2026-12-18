@@ -171,7 +171,7 @@ String musicDirectory(Map<String, String> env) {
     ).firstMatch(text)?[1];
     if (value != null) {
       final path = value.replaceFirst(RegExp(r'^\$HOME'), home);
-      // Set to the home folder itself, the variable means "none".
+      // Set to the home folder itself, the variable means "none"
       if (p.isAbsolute(path) && !p.equals(path, home)) return path;
     }
   } on FileSystemException {

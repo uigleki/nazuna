@@ -46,7 +46,7 @@ class AndroidMediaSession {
             album: song.album,
             duration: song.duration,
             isFavorite: _collections.isFavorite(song),
-            // The engine only knows the songs around the current one.
+            // The engine only knows the songs around the current one
             autoApplyPlaylistNavigation: false,
             actions: const {
               MediaAction.play,

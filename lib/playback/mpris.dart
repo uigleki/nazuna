@@ -177,7 +177,7 @@ class Mpris extends DBusObject {
           _ => RepeatMode.off,
         };
       case ('Rate', DBusDouble(:final value)):
-        // The specification treats a rate of zero as a pause.
+        // The specification treats a rate of zero as a pause
         if (value == 0) await _player.pause();
       case ('Volume' || 'Shuffle' || 'LoopStatus' || 'Rate', _):
         return DBusMethodErrorResponse.invalidArgs();
@@ -193,7 +193,7 @@ class Mpris extends DBusObject {
       case (_root, 'Raise', _):
         await raise();
       case (_root, 'Quit', _):
-        // Answer first, or the caller sees the connection drop.
+        // Answer first, or the caller sees the connection drop
         Timer(const Duration(milliseconds: 50), quit);
       case (_playerInterface, 'Next', _):
         await _player.next();
@@ -210,7 +210,7 @@ class Mpris extends DBusObject {
         await _player.seek(Duration.zero);
       case (_playerInterface, 'Seek', [DBusInt64(:final value)]):
         final to = _player.position + Duration(microseconds: value);
-        // The specification skips to the next track past the end.
+        // The specification skips to the next track past the end
         to > _player.duration ? await _player.next() : await _player.seek(to);
       case (
             _playerInterface,

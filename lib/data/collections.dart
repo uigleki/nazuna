@@ -168,7 +168,7 @@ class Collections extends ChangeNotifier {
     final deleted = _playlists[at];
     _setPlaylists(_playlists.where((p) => p.id != id).toList());
     return () {
-      // A playlist made since may have taken the number.
+      // A playlist made since may have taken the number
       final back = playlist(id) == null
           ? deleted
           : Playlist(id: _freshId(), name: deleted.name, songs: deleted.songs);

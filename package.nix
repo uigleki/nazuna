@@ -71,7 +71,7 @@ flutter.buildFlutterApplication {
       desktopName = "Nazuna";
       genericName = "Music Player";
       extraConfig = {
-        # Plain zh, for zh_CN, zh_SG, and the rest, is Simplified.
+        # Plain zh, for zh_CN, zh_SG, and the rest, is Simplified
         "GenericName[ja]" = "ミュージックプレーヤー";
         "GenericName[zh]" = "音乐播放器";
         "GenericName[zh_HK]" = "音樂播放器";

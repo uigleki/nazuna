@@ -175,7 +175,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
           info.childPaintTransform,
           Offset.zero & info.childSize,
         );
-        // A page scaled away in a transition has no area.
+        // A page scaled away in a transition has no area
         final margin = WindowClass.of(area.width).margin;
         if (!area.isFinite || area.width < 2 * margin) {
           return const SizedBox.shrink();
