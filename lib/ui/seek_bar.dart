@@ -269,17 +269,23 @@ class _BarPainter extends CustomPainter {
           to: to,
           left: left,
           right: right,
-          light: state._light,
         );
+        final colored = style == SeekBarStyle.coloredWaveform;
+        final tallest = (size.height - 4) * (1 + 0.15 * grip) * 0.87;
+        canvas.save();
+        // The colors are what the bars show, so a handle marks the position.
+        if (colored) _clearForHandle(canvas, size, x);
         waveform.paint(
           canvas,
           size,
           x: x,
-          grow: 1 + 0.15 * grip,
-          colored: style == SeekBarStyle.coloredWaveform,
+          tallest: tallest,
+          colored: colored,
           played: state._accent,
           rest: _dim(state._ink),
         );
+        canvas.restore();
+        if (colored) _paintHandle(canvas, x, y, size.height - 16);
     }
   }
 
@@ -359,34 +365,47 @@ class _BarPainter extends CustomPainter {
       to: to,
       width: size.width,
     );
-    const handle = 4.0, gap = 4.0;
     canvas
       ..save()
-      ..clipRRect(strip)
-      ..clipRect(
-        Rect.fromLTRB(
-          x - handle / 2 - gap,
-          -1,
-          x + handle / 2 + gap,
-          size.height + 1,
-        ),
-        clipOp: ui.ClipOp.difference,
-      )
+      ..clipRRect(strip);
+    _clearForHandle(canvas, size, x);
+    canvas
       ..translate(0, y - thick / 2)
       ..scale(1, thick)
       ..drawVertices(columns.vertices, BlendMode.dst, Paint())
       ..restore();
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        x - handle / 2,
-        y - thick / 2 - 7,
-        x + handle / 2,
-        y + thick / 2 + 7,
-        const Radius.circular(handle / 2),
+    _paintHandle(canvas, x, y, thick);
+  }
+
+  static const _handle = 4.0;
+
+  /// Leaves a gap on each side of the handle at [x], as Material 3 sliders
+  /// do.
+  void _clearForHandle(Canvas canvas, Size size, double x) {
+    const gap = 4.0;
+    canvas.clipRect(
+      Rect.fromLTRB(
+        x - _handle / 2 - gap,
+        -1,
+        x + _handle / 2 + gap,
+        size.height + 1,
       ),
-      Paint()..color = state._ink,
+      clipOp: ui.ClipOp.difference,
     );
   }
+
+  /// A rounded handle standing out of a shape [thick] high.
+  void _paintHandle(Canvas canvas, double x, double y, double thick) =>
+      canvas.drawRRect(
+        RRect.fromLTRBR(
+          x - _handle / 2,
+          y - thick / 2 - 7,
+          x + _handle / 2,
+          y + thick / 2 + 7,
+          const Radius.circular(_handle / 2),
+        ),
+        Paint()..color = state._ink,
+      );
 
   /// The ink of the parts not yet played, at the least contrast with the
   /// backdrop that is still 3:1, wherever the backdrop is within its range.
@@ -478,7 +497,7 @@ class _Moodbar {
 
 /// The bars of a waveform at one width, which only change with the song.
 class _Waveform {
-  _Waveform._(this._key, this._rects, this._colors, this._dimColors);
+  _Waveform._(this._key, this._rects, this._colors);
 
   static _Waveform of(
     _Waveform? last, {
@@ -488,12 +507,10 @@ class _Waveform {
     required double to,
     required double left,
     required double right,
-    required bool light,
   }) {
-    final key = (analysis, total, from, to, left, right, light);
+    final key = (analysis, total, from, to, left, right);
     if (last != null && last._key == key) return last;
-    const step = 4.0, width = 2.5;
-    final loudness = analysis.loudness;
+    final levels = analysis.levels;
     final length = analysis.length.inMicroseconds;
     final span = right - left;
     // The slice under a point of the bar.
@@ -504,64 +521,62 @@ class _Waveform {
 
     final rects = <(double, double)>[];
     final colors = <Color>[];
-    final dimColors = <Color>[];
     for (
-      var x = (from / step).ceilToDouble() * step;
-      x + width <= to;
-      x += step
+      var x = (from / _step).ceilToDouble() * _step;
+      x + _width <= to;
+      x += _step
     ) {
-      final a = sliceAt(x - step / 2), b = sliceAt(x + width + step / 2);
-      var db = double.negativeInfinity;
+      final a = sliceAt(x - (_step - _width) / 2);
+      final b = sliceAt(x + _width + (_step - _width) / 2);
+      var sum = 0.0;
       for (var i = a; i <= b; i++) {
-        db = math.max(db, loudness[i]);
+        sum += levels[i];
       }
-      final level = db.isFinite ? ((db + 40) / 40).clamp(0.0, 1.0) : 0.0;
-      rects.add((x, level));
-      final color = _moodAt(analysis, total, (x + width / 2 - left) / span);
-      colors.add(color);
-      dimColors.add(_dimmed(color, light));
+      rects.add((x, sum / (b - a + 1)));
+      colors.add(_moodAt(analysis, total, (x + _width / 2 - left) / span));
     }
-    return _Waveform._(key, rects, colors, dimColors);
+    return _Waveform._(key, rects, colors);
   }
+
+  static const _step = 4.0, _width = 2.5;
 
   final Object _key;
 
   /// Each bar's left edge and level.
   final List<(double, double)> _rects;
   final List<Color> _colors;
-  final List<Color> _dimColors;
 
+  /// Bars [colored] by the moodbar, whatever is played, or else in [played]
+  /// and [rest] on each side of [x], which cuts through the bar it is on.
   void paint(
     Canvas canvas,
     Size size, {
     required double x,
-    required double grow,
+    required double tallest,
     required bool colored,
     required Color played,
     required Color rest,
   }) {
-    final tallest = (size.height - 4) * grow * 0.87;
     void bars({required bool past}) {
       final paint = Paint();
       for (final (i, (left, level)) in _rects.indexed) {
-        if (past ? left >= x : left + 2.5 <= x) continue;
+        if (!colored && (past ? left >= x : left + _width <= x)) continue;
         final height = math.max(2.5, level * tallest);
-        paint.color = colored
-            ? (past ? _colors[i] : _dimColors[i])
-            : (past ? played : rest);
+        paint.color = colored ? _colors[i] : (past ? played : rest);
         canvas.drawRRect(
           RRect.fromLTRBR(
             left,
             (size.height - height) / 2,
-            left + 2.5,
+            left + _width,
             (size.height + height) / 2,
-            const Radius.circular(1.25),
+            const Radius.circular(_width / 2),
           ),
           paint,
         );
       }
     }
 
+    if (colored) return bars(past: true);
     canvas
       ..save()
       ..clipRect(Rect.fromLTRB(x, 0, size.width, size.height));
@@ -573,28 +588,4 @@ class _Waveform {
     bars(past: true);
     canvas.restore();
   }
-
-  /// [color] dulled, and kept light enough on the dark player, or dark
-  /// enough on the light one, to stand 3:1 against its backdrop.
-  static Color _dimmed(Color color, bool light) {
-    final gray = 0.299 * color.r + 0.587 * color.g + 0.114 * color.b;
-    var dull = Color.lerp(
-      color,
-      Color.from(alpha: 1, red: gray, green: gray, blue: gray),
-      0.7,
-    )!;
-    final toward = light ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-    bool fine(Color c) => light
-        ? c.computeLuminance() <= _lightLimit
-        : c.computeLuminance() >= _darkLimit;
-    for (var i = 0; i < 20 && !fine(dull); i++) {
-      dull = Color.lerp(dull, toward, 0.1)!;
-    }
-    return dull;
-  }
-
-  /// The luminance 3:1 away from the brightest dark backdrop and the darkest
-  /// light one.
-  static const _darkLimit = 0.42;
-  static const _lightLimit = 0.11;
 }

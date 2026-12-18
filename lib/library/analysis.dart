@@ -48,6 +48,32 @@ class Analysis {
     return out;
   }();
 
+  /// Each slice's height in a waveform, from 0 to 1: its loudness in dB,
+  /// spread over the range most of the song's sound falls in, so that a
+  /// heavily compressed song still shows its quiet and loud parts.
+  late final Float32List levels = () {
+    final sound = this.sound;
+    final heard = <double>[
+      for (var i = 0; i < slices; i++)
+        if (loudness[i].isFinite &&
+            (sound == null ||
+                at(i) * length.inMicroseconds >= sound.start.inMicroseconds &&
+                    at(i) * length.inMicroseconds <= sound.end.inMicroseconds))
+          loudness[i],
+    ]..sort();
+    final out = Float32List(slices);
+    if (heard.isEmpty) return out;
+    final low = heard[(heard.length * 0.05).floor()];
+    final high =
+        heard[math.min(heard.length - 1, (heard.length * 0.95).floor())];
+    final range = math.max(high - low, 1);
+    for (var i = 0; i < slices; i++) {
+      final db = loudness[i];
+      out[i] = db.isFinite ? ((db - low) / range).clamp(0, 1) : 0;
+    }
+    return out;
+  }();
+
   /// The moodbar's red, green and blue of each slice in turn, from 0 to 1.
   late final Float32List mood = () {
     final out = Float32List.fromList(bands);

@@ -33,6 +33,20 @@ void main() {
     expect(analysis.slices, 1000);
   });
 
+  test('spreads the levels of a compressed song over the full height', () {
+    final analysis = analyze(
+      pcm([(1, 0), (4, 0.5), (4, 0.35), (4, 0.5), (1, 0)]),
+    );
+    double mean(int from, int to) =>
+        analysis.levels.sublist(from, to).reduce((a, b) => a + b) / (to - from);
+    final n = analysis.slices;
+    final loud = mean(n * 2 ~/ 14, n * 4 ~/ 14);
+    final quieter = mean(n * 6 ~/ 14, n * 8 ~/ 14);
+    expect(loud, greaterThan(0.9));
+    expect(quieter, lessThan(0.1));
+    expect(analysis.levels.first, 0);
+  });
+
   test('colors the moodbar within range', () {
     final mood = analyze(pcm([(2, 0.5), (2, 0.1), (2, 0.3)])).mood;
     expect(mood.every((v) => v >= 0 && v <= 1), isTrue);
