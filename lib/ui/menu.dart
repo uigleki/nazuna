@@ -58,7 +58,7 @@ class MenuButton extends StatelessWidget {
         ],
       ),
     );
-    chosen?.onPressed();
+    if (context.mounted) chosen?.onPressed();
   }
 
   Widget _menu() => MenuAnchor(
