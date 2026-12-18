@@ -231,5 +231,5 @@
   "importFailed": "プレイリストを読み込めませんでした: {reason}",
   "exportFailed": "プレイリストを保存できませんでした: {reason}",
   "skipSilence": "無音をスキップ",
-  "skipSilenceHint": "曲の頭の無音と、途中の長い空白"
+  "skipSilenceHint": "曲の頭と終わりの無音"
 }

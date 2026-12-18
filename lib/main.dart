@@ -12,6 +12,7 @@ import 'platform/display_binding.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/media_session.dart';
 import 'platform/platform.dart';
+import 'playback/analyzer.dart';
 import 'playback/engine.dart';
 import 'playback/mpris.dart';
 import 'playback/player.dart';
@@ -54,6 +55,7 @@ Future<void> main() async {
     stats: stats,
     queueFile: data('queue.json'),
     positionFile: data('position.json'),
+    analyzer: Analyzer(p.join(dirs.cache, 'analysis')),
   );
   final app = App(
     settings: settings,

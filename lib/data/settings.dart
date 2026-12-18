@@ -13,6 +13,8 @@ enum AlbumSort { title, artist, year, added }
 
 enum ThemeChoice { system, light, dark }
 
+enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
+
 /// The colors the floating lyrics offer for the current line.
 const floatingLyricsColors = [
   0xFFFFFFFF,
@@ -63,6 +65,7 @@ class Settings extends ChangeNotifier {
   bool _keepScreenOn = false;
   bool _fades = true;
   bool _skipSilence = false;
+  SeekBarStyle _seekBarStyle = SeekBarStyle.plain;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -100,6 +103,7 @@ class Settings extends ChangeNotifier {
   /// Whether pausing and playing fade the sound out and in.
   bool get fades => _fades;
   bool get skipSilence => _skipSilence;
+  SeekBarStyle get seekBarStyle => _seekBarStyle;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -169,6 +173,9 @@ class Settings extends ChangeNotifier {
     _keepScreenOn = json['keepScreenOn'] == true;
     _fades = json['fades'] != false;
     _skipSilence = json['skipSilence'] == true;
+    _seekBarStyle =
+        SeekBarStyle.values.asNameMap()[json['seekBarStyle']] ??
+        SeekBarStyle.plain;
     final scale = (json['lyricsScale'] as num?)?.toDouble();
     _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
@@ -221,6 +228,7 @@ class Settings extends ChangeNotifier {
       'keepScreenOn': _keepScreenOn,
       'fades': _fades,
       'skipSilence': _skipSilence,
+      'seekBarStyle': _seekBarStyle.name,
     });
   }
 
@@ -338,6 +346,12 @@ class Settings extends ChangeNotifier {
   set skipSilence(bool value) {
     if (value == _skipSilence) return;
     _skipSilence = value;
+    _changed();
+  }
+
+  set seekBarStyle(SeekBarStyle value) {
+    if (value == _seekBarStyle) return;
+    _seekBarStyle = value;
     _changed();
   }
 

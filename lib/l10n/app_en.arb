@@ -440,5 +440,5 @@
     }
   },
   "skipSilence": "Skip silence",
-  "skipSilenceHint": "At the start of songs, and long gaps within them"
+  "skipSilenceHint": "Silence at the start and end of songs"
 }

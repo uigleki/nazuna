@@ -1,0 +1,112 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/library/analysis.dart';
+import 'package:nazuna/playback/analyzer.dart';
+
+import 'support.dart';
+
+void main() {
+  test('finds the sound at the outer edges only, keeping a gap', () {
+    final analysis = analyze(pcm([(1, 0), (2, 0.5), (5, 0), (2, 0.5), (1, 0)]));
+    final sound = analysis.sound!;
+    expect(sound.start.inMilliseconds, closeTo(1000, 1));
+    expect(sound.end.inMilliseconds, closeTo(10000, 1));
+    expect(analysis.length, const Duration(seconds: 11));
+  });
+
+  test('leaves a silent file untrimmed', () {
+    expect(analyze(pcm([(3, 0)])).sound, isNull);
+    expect(analyze(pcm([(3, 0.0005)])).sound, isNull);
+  });
+
+  test('makes the slices of a loud passage louder than a quiet one', () {
+    final analysis = analyze(pcm([(5, 0.5), (5, 0.03)]));
+    final loudness = analysis.loudness;
+    final half = analysis.slices ~/ 2;
+    double mean(Iterable<double> values) =>
+        values.reduce((a, b) => a + b) / values.length;
+    final loud = mean(loudness.take(half - 2));
+    final quiet = mean(loudness.skip(half + 2));
+    expect(loud, greaterThan(quiet + 20));
+    expect(analysis.slices, 1000);
+  });
+
+  test('colors the moodbar within range', () {
+    final mood = analyze(pcm([(2, 0.5), (2, 0.1), (2, 0.3)])).mood;
+    expect(mood.every((v) => v >= 0 && v <= 1), isTrue);
+    expect(mood.any((v) => v > 0.5), isTrue);
+  });
+
+  test('keeps an analysis as it was', () {
+    final analysis = analyze(pcm([(1, 0), (1, 0.5)]));
+    final back = Analysis.decode(analysis.encode())!;
+    expect(back.sound, analysis.sound);
+    expect(back.length, analysis.length);
+    expect(back.bands, analysis.bands);
+    expect(Analysis.decode(Uint8List(1)), isNull);
+  });
+
+  group('Analyzer', () {
+    late Directory temp;
+    late File song;
+    var decodes = 0;
+
+    Future<void> decode(String path, String out) async {
+      decodes++;
+      File(out).writeAsBytesSync(pcm([(1, 0), (1, 0.5)]).buffer.asUint8List());
+    }
+
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('nazuna');
+      song = File('${temp.path}/a.flac')..writeAsStringSync('a');
+      decodes = 0;
+    });
+    tearDown(() => temp.deleteSync(recursive: true));
+
+    Future<Analysis?> wait(Analyzer analyzer, String path) async {
+      analyzer.want([path]);
+      await until(() => analyzer.of(path) != null);
+      return analyzer.of(path);
+    }
+
+    test('serves an unchanged file from the cache', () async {
+      final first = Analyzer('${temp.path}/cache', decode: decode);
+      final analysis = await wait(first, song.path);
+      expect(analysis!.sound!.start.inMilliseconds, 1000);
+      expect(decodes, 1);
+      expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
+
+      final second = Analyzer('${temp.path}/cache', decode: decode);
+      expect((await wait(second, song.path))!.sound, analysis.sound);
+      expect(decodes, 1);
+
+      song.writeAsStringSync('changed');
+      final third = Analyzer('${temp.path}/cache', decode: decode);
+      await wait(third, song.path);
+      expect(decodes, 2);
+    });
+
+    test('does not retry a file it could not analyze', () async {
+      Future<void> broken(String path, String out) async {
+        decodes++;
+        throw const FileSystemException('broken');
+      }
+
+      for (var i = 0; i < 2; i++) {
+        final analyzer = Analyzer('${temp.path}/cache', decode: broken);
+        var told = false;
+        analyzer
+          ..addListener(() => told = true)
+          ..want([song.path]);
+        await until(() => told);
+        expect(analyzer.of(song.path), isNull);
+      }
+      expect(decodes, 1);
+    });
+  });
+}
+
+Analysis analyze(Int16List samples) =>
+    (AnalysisBuilder(samples.length)..add(samples)).finish();

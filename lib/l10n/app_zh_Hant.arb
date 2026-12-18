@@ -231,5 +231,5 @@
   "importFailed": "無法讀取播放清單：{reason}",
   "exportFailed": "無法儲存播放清單：{reason}",
   "skipSilence": "跳過靜音",
-  "skipSilenceHint": "歌曲開頭的靜音，以及中間較長的空白"
+  "skipSilenceHint": "歌曲開頭和結尾的靜音"
 }

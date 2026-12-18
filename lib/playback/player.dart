@@ -6,9 +6,11 @@ import '../data/collections.dart';
 import '../data/settings.dart';
 import '../data/stats.dart';
 import '../data/store.dart';
+import '../library/analysis.dart';
 import '../library/library.dart';
 import '../library/loudness.dart';
 import '../library/song.dart';
+import 'analyzer.dart';
 import 'engine.dart';
 import 'equalizer.dart';
 import 'queue.dart';
@@ -23,7 +25,9 @@ class PlayerController extends ChangeNotifier {
     required this._queueFile,
     required this._positionFile,
     PlayQueue? queue,
+    Analyzer? analyzer,
   }) : _engine = engine,
+       _analyzer = analyzer,
        queue = queue ?? PlayQueue() {
     _subscriptions = [
       engine.advanced.listen(_onAdvanced),
@@ -34,15 +38,16 @@ class PlayerController extends ChangeNotifier {
     engine.playing.addListener(_onPlaying);
     library.addListener(_onLibrary);
     settings.addListener(_onSettings);
+    analyzer?.addListener(_onAnalysis);
     engine
       ..setVolume(settings.volume)
       ..setEqualizer(settings.equalizer.applied)
-      ..setSkipSilence(settings.skipSilence)
       ..fades = settings.fades;
     if (_output != null) engine.setOutput(_output);
   }
 
   final AudioEngine _engine;
+  final Analyzer? _analyzer;
   final Library library;
   final Settings settings;
   final PlayStats stats;
@@ -67,12 +72,13 @@ class PlayerController extends ChangeNotifier {
 
   int _token = 0;
 
-  /// The entry behind each token still in the engine.
-  final _loaded = <int, QueueEntry>{};
+  /// The entry behind each token still in the engine, with where the engine
+  /// was told it starts and ends.
+  final _loaded = <int, ({QueueEntry entry, Duration start, Duration? end})>{};
 
   /// What the engine was told to play next. The file may be renamed or
-  /// retagged while it waits.
-  (QueueEntry, String, String)? _queuedNext;
+  /// retagged while it waits, or its sound be found.
+  (QueueEntry, String, String, Duration, Duration?)? _queuedNext;
 
   /// The songs the queue was last compared with. One missing from the queue
   /// since was removed by the user.
@@ -148,31 +154,46 @@ class PlayerController extends ChangeNotifier {
     _playOn = play;
     _loaded.clear();
     _queuedNext = null;
-    _setAnchor(position, running: false);
-    _jumps.add(position);
+    final at = position == Duration.zero
+        ? _soundOf(entry.song)?.start ?? Duration.zero
+        : position;
+    _setAnchor(at, running: false);
+    _jumps.add(at);
     _queueChanged();
-    final item = _item(entry);
+    final item = _item(entry, start: at);
     _hear(item.token, entry.song, skipped: skip);
-    await _engine.load(item, position: position, play: play);
+    await _engine.load(item, play: play);
     await _syncNext();
   }
 
-  EngineItem _item(QueueEntry entry) {
+  EngineItem _item(QueueEntry entry, {Duration? start}) {
     final token = ++_token;
-    _loaded[token] = entry;
     final song = entry.song;
-    return EngineItem(
+    final sound = _soundOf(song);
+    final item = EngineItem(
       token: token,
       path: song.path,
       gain: song.loudness.factor(_replayGain),
+      start: start ?? sound?.start ?? Duration.zero,
+      end: sound?.end,
     );
+    _loaded[token] = (entry: entry, start: item.start, end: item.end);
+    return item;
   }
 
   Future<void> _syncNext() async {
+    _syncAnalysis();
     final next = _stopAfterCurrent ? null : queue.upcoming;
+    final sound = next == null ? null : _soundOf(next.song);
     final queued = next == null
         ? null
-        : (next, next.song.path, next.song.signature);
+        : (
+            next,
+            next.song.path,
+            next.song.signature,
+            sound?.start ?? Duration.zero,
+            sound?.end,
+          );
     if (queued != null && queued == _queuedNext) return;
     _queuedNext = queued;
     await _engine.setNext(next == null ? null : _item(next));
@@ -180,7 +201,59 @@ class PlayerController extends ChangeNotifier {
 
   void _queueChanged() {
     notifyListeners();
+    _syncAnalysis();
     if (!_restoring) _saveQueue();
+  }
+
+  // --- Analysis ------------------------------------------------------------
+
+  bool get _analyzing =>
+      _analyzer != null &&
+      (settings.skipSilence || settings.seekBarStyle != SeekBarStyle.plain);
+
+  /// What is in the current song, once it is known.
+  Analysis? get analysis {
+    final song = this.song;
+    return song == null || !_analyzing ? null : _analyzer!.of(song.path);
+  }
+
+  /// Where the sound of [song] starts and ends, when skipping silence.
+  ({Duration start, Duration end})? _soundOf(Song song) =>
+      settings.skipSilence && _analyzing
+      ? _analyzer!.of(song.path)?.sound
+      : null;
+
+  /// Where the sound of the current song is, when skipping silence.
+  ({Duration start, Duration end})? get sound {
+    final song = this.song;
+    return song == null ? null : _soundOf(song);
+  }
+
+  void _syncAnalysis() {
+    final analyzer = _analyzer;
+    if (analyzer == null) return;
+    analyzer.want(
+      _analyzing
+          ? [?queue.current?.song.path, ?queue.upcoming?.song.path]
+          : const [],
+    );
+  }
+
+  void _onAnalysis() {
+    _syncEnd();
+    _syncNext();
+    notifyListeners();
+  }
+
+  /// Gives the song playing the end found since it opened, or takes it away.
+  void _syncEnd() {
+    final token = _heardToken;
+    final loaded = _loaded[token];
+    if (token == null || loaded == null) return;
+    final end = _soundOf(loaded.entry.song)?.end;
+    if (end == loaded.end) return;
+    _loaded[token] = (entry: loaded.entry, start: loaded.start, end: end);
+    _engine.setEnd(token, end);
   }
 
   Future<void> toggle() => playing ? pause() : play();
@@ -224,7 +297,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> seek(Duration to) async {
-    to = _within(to);
+    to = _held(to);
     if (_loaded.isEmpty) return _load(play: false, position: to);
     followSeek(to);
     await _engine.seek(to);
@@ -236,9 +309,24 @@ class PlayerController extends ChangeNotifier {
     return end > Duration.zero && to > end ? end : to;
   }
 
+  /// Keeps [to] where there is sound, short of the very end, which would end
+  /// the song at once.
+  Duration _held(Duration to) {
+    to = _within(to);
+    final sound = this.sound;
+    if (sound == null) return to;
+    final last = sound.end - const Duration(milliseconds: 500);
+    if (to > last) to = last;
+    return to < sound.start ? sound.start : to;
+  }
+
   /// Follows a seek that the engine makes or made by itself.
   void followSeek(Duration to) {
     if (_loaded.isEmpty) return;
+    if (_held(to) != _within(to)) {
+      seek(to);
+      return;
+    }
     to = _within(to);
     _setAnchor(to, running: playing);
     _jumps.add(to);
@@ -333,8 +421,9 @@ class PlayerController extends ChangeNotifier {
   // --- Engine events -----------------------------------------------------
 
   void _onAdvanced(int token) {
-    final entry = _loaded[token];
-    if (entry == null) return;
+    final loaded = _loaded[token];
+    if (loaded == null) return;
+    final entry = loaded.entry;
     _failures = 0;
     _loaded.removeWhere((t, _) => t < token);
     _queuedNext = null;
@@ -345,10 +434,11 @@ class PlayerController extends ChangeNotifier {
       if (at >= 0) queue.jump(at);
     }
     _hear(token, entry.song);
-    _setAnchor(Duration.zero, running: playing);
-    _jumps.add(Duration.zero);
+    _setAnchor(loaded.start, running: playing);
+    _jumps.add(loaded.start);
     _queueChanged();
     _savePosition();
+    _syncEnd();
     _syncNext();
   }
 
@@ -475,16 +565,19 @@ class PlayerController extends ChangeNotifier {
   void _onSettings() {
     _engine
       ..fades = settings.fades
-      ..setEqualizer(settings.equalizer.applied)
-      ..setSkipSilence(settings.skipSilence);
+      ..setEqualizer(settings.equalizer.applied);
+    _syncAnalysis();
+    if (_loaded.isNotEmpty) {
+      _syncEnd();
+      _syncNext();
+    }
     if (settings.output != _output) {
       _output = settings.output;
       _engine.setOutput(_output);
     }
     if (settings.replayGain == _replayGain) return;
     _replayGain = settings.replayGain;
-    for (final entry in _loaded.values.toSet()) {
-      final song = entry.song;
+    for (final song in {for (final l in _loaded.values) l.entry.song}) {
       _engine.setGain(song.path, song.loudness.factor(_replayGain));
     }
   }
@@ -600,6 +693,7 @@ class PlayerController extends ChangeNotifier {
     _engine.playing.removeListener(_onPlaying);
     library.removeListener(_onLibrary);
     settings.removeListener(_onSettings);
+    _analyzer?.removeListener(_onAnalysis);
     _sleep?.cancel();
     _positionSaver?.cancel();
     super.dispose();

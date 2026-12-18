@@ -8,13 +8,25 @@ import 'equalizer.dart';
 /// One file handed to the engine. [token] identifies the queue entry, so the
 /// same file can appear twice.
 class EngineItem {
-  const EngineItem({required this.token, required this.path, this.gain = 1});
+  const EngineItem({
+    required this.token,
+    required this.path,
+    this.gain = 1,
+    this.start = Duration.zero,
+    this.end,
+  });
 
   final int token;
   final String path;
 
   /// Linear ReplayGain factor, already limited so that peaks don't clip.
   final double gain;
+
+  /// Where the item opens.
+  final Duration start;
+
+  /// Where the item ends, if before the end of the file.
+  final Duration? end;
 }
 
 /// An audio output, by mpv's name for it and the system's description.
@@ -41,12 +53,11 @@ abstract interface class AudioEngine {
   /// Emits after a seek or any other jump in [position].
   Stream<Duration> get positions;
 
-  Future<void> load(
-    EngineItem item, {
-    Duration position = Duration.zero,
-    required bool play,
-  });
+  Future<void> load(EngineItem item, {required bool play});
   Future<void> setNext(EngineItem? item);
+
+  /// Moves the end of the item [token], if it is playing.
+  Future<void> setEnd(int token, Duration? end);
 
   /// Changes the gain of [path], at once where it is playing.
   Future<void> setGain(String path, double gain);
@@ -60,9 +71,6 @@ abstract interface class AudioEngine {
   /// Whether [play] and [pause] fade the sound in and out.
   set fades(bool on);
 
-  /// Whether silence is cut from the start of songs, and long silence cut
-  /// short elsewhere.
-  Future<void> setSkipSilence(bool on);
   Future<void> seek(Duration position);
 
   /// [volume] runs from 0 to 1.
@@ -132,16 +140,13 @@ class MpvEngine implements AudioEngine {
   Future<void> _gainLock(Future<void> Function() action) =>
       _lastGain = _lastGain.catchError((_) {}).then((_) => action());
 
-  Media _media(EngineItem item, [Duration? start]) {
+  Media _media(EngineItem item) {
     _gains[item.path] = item.gain;
-    if (start == null || start == Duration.zero) {
-      _resumed.remove(item.path);
-    } else {
-      _resumed.add(item.path);
-    }
+    final end = item.end;
     return Media(
       Uri.file(item.path).toString(),
-      start: start == Duration.zero ? null : start,
+      start: item.start == Duration.zero ? null : item.start,
+      end: end != null && end > item.start ? end : null,
       extras: {'token': item.token},
     );
   }
@@ -152,7 +157,7 @@ class MpvEngine implements AudioEngine {
   /// at the seam.
   Future<void> _onHook(MpvHookEvent event) async {
     try {
-      await _gainLock(() async => _applyGain(await _openPath(), start: true));
+      await _gainLock(() async => _applyGain(await _openPath()));
     } finally {
       await player.continueHook(event.id);
     }
@@ -165,15 +170,10 @@ class MpvEngine implements AudioEngine {
     return path.startsWith('file:') ? Uri.parse(path).toFilePath() : path;
   }
 
-  /// [start] is for a file just opened: mpv rebuilds the chain at a seek, and
-  /// would then trim from wherever it lands as if it were the start.
-  Future<void> _applyGain(String path, {bool start = false}) {
+  Future<void> _applyGain(String path) {
     final gain = _gains[path] ?? 1.0;
     final equalizer = _equalizer;
-    _trimsStart = start && _skipSilence && !_resumed.contains(path);
     return player.setAudioEffects([
-      if (_skipSilence)
-        _trimsStart ? _silence.copyWith(startPeriods: 1) : _silence,
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
       if (equalizer != null)
@@ -186,18 +186,6 @@ class MpvEngine implements AudioEngine {
           ),
     ]);
   }
-
-  /// Quieter than -60 dBFS is silence. Silence at the start goes, and longer
-  /// than 2 s elsewhere is cut to 2 s, since only at the end of the file is
-  /// it known to be the end of the song. The original times are kept, so
-  /// the position skips over what is cut rather than falls behind.
-  static const _silence = SilenceremoveEffect(
-    startThreshold: 0.001,
-    stopPeriods: -1,
-    stopThreshold: 0.001,
-    stopDuration: Duration(seconds: 2),
-    timestamp: SilenceremoveTimestamp.copy,
-  );
 
   /// mpv lists the devices of every driver it has, the one it uses first.
   void _onDevices(List<Device> devices) {
@@ -258,13 +246,9 @@ class MpvEngine implements AudioEngine {
   Stream<Duration> get positions => _positions.stream;
 
   @override
-  Future<void> load(
-    EngineItem item, {
-    Duration position = Duration.zero,
-    required bool play,
-  }) => _serial(() {
+  Future<void> load(EngineItem item, {required bool play}) => _serial(() {
     _current = item.token;
-    return player.open(_media(item, position), play: play);
+    return player.open(_media(item), play: play);
   });
 
   @override
@@ -273,6 +257,15 @@ class MpvEngine implements AudioEngine {
     // The kit's own method also forgets the media of a song just opened.
     await player.sendRawCommand(['playlist-clear']);
     if (item != null) await player.add(_media(item));
+  });
+
+  @override
+  Future<void> setEnd(int token, Duration? end) => _serial(() async {
+    if (_current != token) return;
+    await player.setRawProperty(
+      'file-local-options/end',
+      end == null ? 'none' : '${end.inMicroseconds / 1e6}',
+    );
   });
 
   List<double>? _equalizer;
@@ -285,19 +278,6 @@ class MpvEngine implements AudioEngine {
     // Room for the bands raised the most, so they do not clip.
     final top = gains?.fold(0.0, (top, g) => g > top ? g : top) ?? 0;
     await player.setVolumeGain(-top);
-  });
-
-  bool _skipSilence = false;
-  bool _trimsStart = false;
-
-  /// Files opened part way through, whose start is not to be trimmed.
-  final _resumed = <String>{};
-
-  @override
-  Future<void> setSkipSilence(bool on) => _gainLock(() async {
-    if (on == _skipSilence) return;
-    _skipSilence = on;
-    await _applyGain(await _openPath());
   });
 
   @override
@@ -344,12 +324,8 @@ class MpvEngine implements AudioEngine {
     await player.setVolume(_volume * 100);
   });
   @override
-  Future<void> seek(Duration position) => _serial(() async {
-    if (_trimsStart) {
-      await _gainLock(() async => _applyGain(await _openPath()));
-    }
-    await player.seek(position, exact: true);
-  });
+  Future<void> seek(Duration position) =>
+      _serial(() => player.seek(position, exact: true));
   @override
   Future<void> setVolume(double volume) {
     _volume = volume;

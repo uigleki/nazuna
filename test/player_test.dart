@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
+import 'package:nazuna/playback/analyzer.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/playback/queue.dart';
 
@@ -36,10 +38,11 @@ void main() {
     temp.deleteSync(recursive: true);
   });
 
-  (PlayerController, FakeEngine) open({PlayStats? stats}) {
+  (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {
     final engine = FakeEngine();
     final player = PlayerController(
       engine: engine,
+      analyzer: analyzer,
       library: library,
       settings: settings,
       stats: stats ?? PlayStats(JsonFile('${temp.path}/stats.json')),
@@ -61,17 +64,112 @@ void main() {
     expect(engine.current!.gain, 1);
   });
 
-  test('skips silence once asked, and still after a restart', () async {
-    final file = JsonFile('${temp.path}/settings.json');
-    settings = Settings(file);
-    final (_, engine) = open();
-    expect(engine.skipSilence, isFalse);
-    settings.skipSilence = true;
-    expect(engine.skipSilence, isTrue);
-    await file.settled;
-    settings = Settings(JsonFile(file.path));
-    await settings.load();
-    expect(open().$2.skipSilence, isTrue);
+  group('skipping silence', () {
+    const start = Duration(milliseconds: 100);
+    const end = Duration(milliseconds: 400);
+
+    /// Each song, half a second long, is silent for its first and last
+    /// tenth of a second.
+    Future<void> decode(String path, String out) async => File(out)
+        .writeAsBytesSync(
+          pcm([(0.1, 0), (0.3, 0.5), (0.1, 0)]).buffer.asUint8List(),
+        );
+
+    late Analyzer analyzer;
+    setUp(() {
+      settings.skipSilence = true;
+      analyzer = Analyzer('${temp.path}/analysis', decode: decode);
+    });
+
+    Future<void> analyzed(List<String> paths) async {
+      analyzer.want(paths);
+      await until(() => paths.every((p) => analyzer.of(p) != null));
+      await pumpEventQueue();
+    }
+
+    bool near(Duration? a, Duration b) =>
+        a != null && (a - b).inMilliseconds.abs() <= 1;
+
+    test('plays a song not yet analyzed at once, and trims its end '
+        'when known', () async {
+      final gate = Completer<void>();
+      final slow = Analyzer(
+        '${temp.path}/analysis',
+        decode: (path, out) async {
+          await gate.future;
+          await decode(path, out);
+        },
+      );
+      final (player, engine) = open(analyzer: slow);
+      final [a, b, _] = library.songs;
+      await player.playSongs([a, b]);
+      expect(engine.current!.path, a.path);
+      expect(player.playing, isTrue);
+      expect(engine.loadedAt, Duration.zero);
+      expect(engine.end, isNull);
+      gate.complete();
+      await until(() => engine.end != null);
+      expect(near(engine.end, end), isTrue);
+      await until(() => engine.next?.end != null);
+      expect(near(engine.next!.start, start), isTrue);
+      expect(near(engine.next!.end, end), isTrue);
+      player.dispose();
+    });
+
+    test('gives the engine where the sound starts and ends', () async {
+      final [a, b, _] = library.songs;
+      await analyzed([a.path, b.path]);
+      final (player, engine) = open(analyzer: analyzer);
+      await player.playSongs([a, b]);
+      expect(near(engine.loadedAt, start), isTrue);
+      expect(near(engine.end, end), isTrue);
+      expect(near(engine.next!.start, start), isTrue);
+      expect(near(engine.next!.end, end), isTrue);
+      engine.finish();
+      await pumpEventQueue();
+      expect(player.song, b);
+      expect(player.position, greaterThanOrEqualTo(start));
+      expect(near(engine.end, end), isTrue);
+
+      settings.skipSilence = false;
+      await pumpEventQueue();
+      expect(engine.end, isNull);
+      player.dispose();
+    });
+
+    test('holds seeks within the sound, and starts over at it', () async {
+      final [a, b, _] = library.songs;
+      await analyzed([a.path, b.path]);
+      final (player, engine) = open(analyzer: analyzer);
+      await player.playSongs([a, b]);
+      await player.seek(const Duration(milliseconds: 50));
+      expect(near(engine.seeks.last, start), isTrue);
+      await player.seek(const Duration(milliseconds: 450));
+      expect(engine.seeks.last, lessThan(end));
+      expect(engine.seeks.last, greaterThanOrEqualTo(start));
+      await player.previous();
+      expect(near(engine.seeks.last, start), isTrue);
+      player.dispose();
+    });
+
+    test('keeps a resumed position, even in the trimmed start', () async {
+      final [a, b, _] = library.songs;
+      await analyzed([a.path, b.path]);
+      final (first, _) = open(analyzer: analyzer);
+      await first.playSongs([a, b]);
+      await first.pause();
+      settings.skipSilence = false;
+      await first.seek(const Duration(milliseconds: 50));
+      settings.skipSilence = true;
+      await first.flush();
+      first.dispose();
+
+      final (second, engine) = open(analyzer: analyzer);
+      await second.restore();
+      expect(engine.loadedAt, const Duration(milliseconds: 50));
+      expect(near(engine.end, end), isTrue);
+      second.dispose();
+    });
   });
 
   test('counts songs heard to the middle, and those left early', () async {

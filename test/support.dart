@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/library/analysis.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/scanner.dart';
@@ -48,10 +52,6 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setEqualizer(List<double>? gains) async => equalizer = gains;
 
-  bool skipSilence = false;
-  @override
-  Future<void> setSkipSilence(bool on) async => skipSilence = on;
-
   /// Ends the current song the way the real engine does.
   void finish() {
     final item = next;
@@ -61,6 +61,7 @@ class FakeEngine implements AudioEngine {
     } else {
       current = item;
       next = null;
+      end = item.end;
       _advanced.add(item.token);
     }
   }
@@ -83,19 +84,26 @@ class FakeEngine implements AudioEngine {
   Stream<Duration> get positions => _positions.stream;
 
   @override
-  Future<void> load(
-    EngineItem item, {
-    Duration position = Duration.zero,
-    required bool play,
-  }) async {
+  Future<void> load(EngineItem item, {required bool play}) async {
     current = item;
     next = null;
-    loadedAt = position;
+    loadedAt = item.start;
+    end = item.end;
     _playing.value = play;
   }
 
   @override
   Future<void> setNext(EngineItem? item) async => next = item;
+
+  /// Where the current item ends, as last told.
+  Duration? end;
+  final seeks = <Duration>[];
+
+  @override
+  Future<void> setEnd(int token, Duration? end) async {
+    if (token == current?.token) this.end = end;
+  }
+
   @override
   Future<void> setGain(String path, double gain) async => gains[path] = gain;
   @override
@@ -103,7 +111,7 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> pause() async => _playing.value = false;
   @override
-  Future<void> seek(Duration position) async {}
+  Future<void> seek(Duration position) async => seeks.add(position);
   @override
   Future<void> setVolume(double volume) async => this.volume = volume;
   @override
@@ -138,3 +146,31 @@ Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
       sortKey: name,
       added: 0,
     );
+
+/// Mono PCM at [Analysis.rate]: each part lasts its seconds, as a chord at
+/// its peak level, or silence at zero.
+Int16List pcm(List<(num, double)> parts) {
+  final out = <int>[];
+  for (final (seconds, level) in parts) {
+    final n = (seconds * Analysis.rate).round();
+    for (var i = 0; i < n; i++) {
+      final t = i / Analysis.rate;
+      final wave =
+          (math.sin(2 * math.pi * 220 * t) +
+              math.sin(2 * math.pi * 2500 * t) +
+              math.sin(2 * math.pi * 9000 * t)) /
+          3;
+      out.add((wave * level * 32767).round());
+    }
+  }
+  return Int16List.fromList(out);
+}
+
+/// Waits for [done] to hold, which work in other isolates may take a while
+/// to make true.
+Future<void> until(bool Function() done) async {
+  for (var i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(done(), isTrue);
+}
