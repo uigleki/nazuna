@@ -74,16 +74,20 @@ class Analyzer extends ChangeNotifier {
     _busy = true;
     try {
       while (!_disposed) {
+        final asked = _wanted;
         String? path;
         String? key;
-        for (final wanted in _wanted) {
+        for (final wanted in asked) {
           final k = await _keyOf(wanted);
           if (_done[wanted]?.key == k) continue;
           path = wanted;
           key = k;
           break;
         }
-        if (path == null || key == null) return;
+        if (path == null || key == null) {
+          if (identical(asked, _wanted)) return;
+          continue;
+        }
         _keep(path, key, await _analyze(path, key));
         if (!_disposed) notifyListeners();
       }
@@ -127,6 +131,10 @@ class Analyzer extends ChangeNotifier {
       await Directory(_dir).create(recursive: true);
       await _decode(path, pcm);
       result = await _analyzeApart(pcm);
+    } on TimeoutException catch (e) {
+      // Perhaps only slow this time, so tried again in a later session.
+      debugPrint('Could not analyze $path: $e');
+      return null;
     } on Object catch (e) {
       debugPrint('Could not analyze $path: $e');
     } finally {
@@ -137,8 +145,11 @@ class Analyzer extends ChangeNotifier {
       }
     }
     try {
-      // Anything that doesn't decode stands for a failure.
-      await cached.writeAsBytes(result?.encode() ?? Uint8List(1));
+      // Anything that doesn't decode stands for a failure. Written whole or
+      // not at all, so a crash doesn't leave one behind.
+      final part = File('${cached.path}.part');
+      await part.writeAsBytes(result?.encode() ?? Uint8List(1), flush: true);
+      await part.rename(cached.path);
     } on FileSystemException catch (e) {
       debugPrint('Could not keep the analysis of $path: $e');
     }
@@ -167,10 +178,11 @@ Analysis analyzePcm(String path) {
     var carry = 0;
     while (true) {
       final read = file.readIntoSync(buffer, carry);
-      if (read == carry) break;
-      final whole = read & ~1;
+      if (read == 0) break;
+      final filled = carry + read;
+      final whole = filled & ~1;
       builder.add(buffer.buffer.asInt16List(0, whole ~/ 2));
-      carry = read - whole;
+      carry = filled - whole;
       if (carry > 0) buffer[0] = buffer[whole];
     }
     return builder.finish();
