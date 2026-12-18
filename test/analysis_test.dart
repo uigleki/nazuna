@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -14,6 +15,11 @@ void main() {
     expect(sound.start.inMilliseconds, closeTo(1000, 1));
     expect(sound.end.inMilliseconds, closeTo(10000, 1));
     expect(analysis.length, const Duration(seconds: 11));
+  });
+
+  test('draws a song even in loudness as tall bars', () {
+    final analysis = analyze(pcm([(1, 0.5)]));
+    expect(analysis.levels.reduce(math.min), greaterThan(0.9));
   });
 
   test('leaves sound that runs to the edges of the file untrimmed', () {
@@ -41,7 +47,7 @@ void main() {
 
   test('spreads the levels of a compressed song over the full height', () {
     final analysis = analyze(
-      pcm([(1, 0), (4, 0.5), (4, 0.35), (4, 0.5), (1, 0)]),
+      pcm([(1, 0), (4, 0.5), (4, 0.2), (4, 0.5), (1, 0)]),
     );
     double mean(int from, int to) =>
         analysis.levels.sublist(from, to).reduce((a, b) => a + b) / (to - from);
