@@ -291,9 +291,17 @@ class AnalysisBuilder {
     }
     Duration time(int sample) =>
         Duration(microseconds: sample * 1000000 ~/ Analysis.rate);
+    // Sound this close to an edge of the file runs on from the song beside
+    // it, as on a gapless album, and must not be cut there.
+    const edge = Analysis.rate ~/ 1000;
     final first = _first, last = _last;
     return Analysis(
-      sound: first == null ? null : (start: time(first), end: time(last! + 1)),
+      sound: first == null
+          ? null
+          : (
+              start: time(first < edge ? 0 : first),
+              end: time(_seen - last! - 1 < edge ? _seen : last + 1),
+            ),
       length: time(_seen),
       bands: bands,
     );

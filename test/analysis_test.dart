@@ -16,6 +16,12 @@ void main() {
     expect(analysis.length, const Duration(seconds: 11));
   });
 
+  test('leaves sound that runs to the edges of the file untrimmed', () {
+    final analysis = analyze(pcm([(1, 0.5)]));
+    expect(analysis.sound!.start, Duration.zero);
+    expect(analysis.sound!.end, analysis.length);
+  });
+
   test('leaves a silent file untrimmed', () {
     expect(analyze(pcm([(3, 0)])).sound, isNull);
     expect(analyze(pcm([(3, 0.0005)])).sound, isNull);

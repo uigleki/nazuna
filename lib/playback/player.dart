@@ -175,7 +175,7 @@ class PlayerController extends ChangeNotifier {
       path: song.path,
       gain: song.loudness.factor(_replayGain),
       start: start ?? sound?.start ?? Duration.zero,
-      end: sound?.end,
+      end: _endOf(song),
     );
     _loaded[token] = (entry: entry, start: item.start, end: item.end);
     return item;
@@ -192,7 +192,7 @@ class PlayerController extends ChangeNotifier {
             next.song.path,
             next.song.signature,
             sound?.start ?? Duration.zero,
-            sound?.end,
+            _endOf(next.song),
           );
     if (queued != null && queued == _queuedNext) return;
     _queuedNext = queued;
@@ -223,6 +223,13 @@ class PlayerController extends ChangeNotifier {
       ? _analyzer!.of(song.path)?.sound
       : null;
 
+  /// Where [song] is to end, or null where its sound runs to the end of the
+  /// file.
+  Duration? _endOf(Song song) {
+    final end = _soundOf(song)?.end;
+    return end == null || end >= _analyzer!.of(song.path)!.length ? null : end;
+  }
+
   /// Where the sound of the current song is, when skipping silence.
   ({Duration start, Duration end})? get sound {
     final song = this.song;
@@ -250,7 +257,7 @@ class PlayerController extends ChangeNotifier {
     final token = _heardToken;
     final loaded = _loaded[token];
     if (token == null || loaded == null) return;
-    final end = _soundOf(loaded.entry.song)?.end;
+    final end = _endOf(loaded.entry.song);
     if (end == loaded.end) return;
     _loaded[token] = (entry: loaded.entry, start: loaded.start, end: end);
     _engine.setEnd(token, end);
