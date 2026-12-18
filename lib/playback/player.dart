@@ -279,7 +279,9 @@ class PlayerController extends ChangeNotifier {
 
   /// Starts the song over, or goes back when it has only just started.
   Future<void> previous() async {
-    if (position > const Duration(seconds: 3) || !queue.skipToPrevious()) {
+    final start = sound?.start ?? Duration.zero;
+    if (position - start > const Duration(seconds: 3) ||
+        !queue.skipToPrevious()) {
       return seek(Duration.zero);
     }
     await _load(play: playing, skip: true);
