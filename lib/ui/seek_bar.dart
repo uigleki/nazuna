@@ -10,19 +10,15 @@ import '../playback/player.dart';
 import 'app_scope.dart';
 import 'l10n.dart';
 import 'motion.dart';
+import 'sheet_layout.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 /// The progress bar, which also seeks.
 class SeekBar extends StatefulWidget {
-  const SeekBar({
-    super.key,
-    required this.player,
-    this.stroke = 5,
-    this.inlineTimes = false,
-  });
+  const SeekBar({super.key, required this.player, this.inlineTimes = false});
 
   final PlayerController player;
-  final double stroke;
 
   /// Puts the times at the ends instead of below.
   final bool inlineTimes;
@@ -37,7 +33,6 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   final _frame = ValueNotifier(0);
   double? _scrub;
   Color _ink = const Color(0x00000000);
-  bool _light = false;
   _Waveform? _waveform;
   _Moodbar? _mood;
   late final Settings _settings = context.app.settings;
@@ -117,9 +112,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     _ink = context.onPlayer;
-    _light = theme.brightness == Brightness.light;
     final bar = Semantics(
       slider: true,
       label: context.l10n.position,
@@ -142,7 +135,10 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
                 _scrubTo(d.localPosition.dx, box.maxWidth),
             onHorizontalDragEnd: (_) => _release(),
             child: CustomPaint(
-              size: Size(box.maxWidth, 28),
+              size: Size(
+                box.maxWidth,
+                widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
+              ),
               painter: _BarPainter(this),
             ),
           ),
@@ -150,15 +146,24 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
       ),
     );
     if (widget.inlineTimes) {
+      // As wide as the longest time, so the bar keeps still as they change.
+      final width = (TextPainter(
+        text: TextSpan(text: '00:00', style: _TimeText.style(context)),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: TextDirection.ltr,
+      )..layout()).width;
       return Row(
-        spacing: 10,
+        spacing: Space.s,
         children: [
           SizedBox(
-            width: 40,
-            child: Align(alignment: Alignment.centerRight, child: _time(false)),
+            width: width,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _time(false),
+            ),
           ),
           Expanded(child: RepaintBoundary(child: bar)),
-          SizedBox(width: 40, child: _time(true)),
+          SizedBox(width: width, child: _time(true)),
         ],
       );
     }
@@ -166,12 +171,9 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
       mainAxisSize: MainAxisSize.min,
       children: [
         RepaintBoundary(child: bar),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [_time(false), _time(true)],
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [_time(false), _time(true)],
         ),
       ],
     );
@@ -181,6 +183,8 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 /// Rebuilds only when the text it shows changes.
 class _TimeText extends StatefulWidget {
   const _TimeText({required this.frame, required this.text});
+
+  static TextStyle style(BuildContext context) => _TimeTextState.style(context);
 
   final Listenable frame;
   final String Function() text;
@@ -209,17 +213,15 @@ class _TimeTextState extends State<_TimeText> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Text(
-      _text,
-      style: TextStyle(
-        fontSize: 12,
+  static TextStyle style(BuildContext context) =>
+      context.text.bodySmall!.copyWith(
         color: context.onPlayerDim,
         fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    ),
-  );
+      );
+
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: Text(_text, style: style(context)));
 }
 
 class _BarPainter extends CustomPainter {
@@ -242,22 +244,54 @@ class _BarPainter extends CustomPainter {
             end: (sound.end.inMicroseconds / total).clamp(0.0, 1.0),
           );
     final grip = state._grip.value;
-    final stroke = state.widget.stroke;
-    final left = stroke / 2;
-    final right = size.width - stroke / 2;
+    final left = _Bar.gripped / 2;
+    final right = size.width - _Bar.gripped / 2;
     double xOf(double fraction) => left + (right - left) * fraction;
     final x = xOf(state._progress);
     final from = xOf(span.start), to = xOf(span.end);
     final y = size.height / 2;
+    final handle = math.min(_Bar.handleHeight, size.height);
     if (sound != null) _paintSilence(canvas, size, from, to);
     final style = analysis == null || total == 0
         ? SeekBarStyle.plain
         : settings.seekBarStyle;
     switch (style) {
       case SeekBarStyle.plain:
-        _paintLine(canvas, y, from, to, x, stroke * (1 + 0.5 * grip));
+        _paintLine(
+          canvas,
+          y,
+          from,
+          to,
+          x,
+          ui.lerpDouble(_Bar.line, _Bar.gripped, grip)!,
+        );
       case SeekBarStyle.moodbar:
-        _paintMood(canvas, size, analysis!, total, from, to, x, stroke, grip);
+        final columns = state._mood = _Moodbar.of(
+          state._mood,
+          analysis: analysis!,
+          total: total,
+          from: from,
+          to: to,
+          width: size.width,
+        );
+        if (to <= from) return;
+        final strip = RRect.fromLTRBR(
+          from,
+          y - _Bar.track / 2,
+          to,
+          y + _Bar.track / 2,
+          const Radius.circular(_Bar.track / 2),
+        );
+        canvas
+          ..save()
+          ..clipRRect(strip);
+        _clearForHandle(canvas, size, x, grip);
+        canvas
+          ..translate(0, y - _Bar.track / 2)
+          ..scale(1, _Bar.track)
+          ..drawVertices(columns.vertices, BlendMode.dst, Paint())
+          ..restore();
+        _paintHandle(canvas, x, y, handle, grip);
       case SeekBarStyle.waveform || SeekBarStyle.coloredWaveform:
         final waveform = state._waveform = _Waveform.of(
           state._waveform,
@@ -269,33 +303,32 @@ class _BarPainter extends CustomPainter {
           right: right,
         );
         final colored = style == SeekBarStyle.coloredWaveform;
-        final tallest = (size.height - 4) * (1 + 0.15 * grip) * 0.87;
         canvas.save();
-        // The colors are what the bars show, so a pointer marks the position,
-        // in a shape no bar has.
-        if (colored) _clearForPointer(canvas, size, x);
+        // The colors are what the bars show, so a slider's handle marks the
+        // position, standing out of all of them.
+        if (colored) _clearForHandle(canvas, size, x, grip);
         waveform.paint(
           canvas,
           size,
           x: x,
-          tallest: tallest,
+          tallest: handle - _Bar.gap * 2,
           colored: colored,
           played: state._ink,
           rest: _faded(state._ink),
         );
         canvas.restore();
-        if (colored) _paintPointer(canvas, size, x);
+        if (colored) _paintHandle(canvas, x, y, handle, grip);
     }
   }
 
-  /// The skipped ends, as a thin, faint line.
+  /// The skipped ends, as a faint line as thin as a waveform's bars.
   void _paintSilence(Canvas canvas, Size size, double from, double to) {
     final paint = Paint()
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2
-      ..color = state._ink.withValues(alpha: state._light ? 0.22 : 0.18);
+      ..strokeWidth = _Bar.bar
+      ..color = _faded(state._ink);
     final y = size.height / 2;
-    const inset = 2.0, gap = 4.0;
+    const inset = _Bar.bar / 2, gap = _Bar.gap;
     if (from - gap > inset) {
       canvas.drawLine(Offset(inset, y), Offset(from - gap, y), paint);
     }
@@ -308,6 +341,8 @@ class _BarPainter extends CustomPainter {
     }
   }
 
+  /// Material 3 Expressive's linear progress indicator: the part played, a
+  /// gap, and the rest.
   void _paintLine(
     Canvas canvas,
     double y,
@@ -320,7 +355,7 @@ class _BarPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = stroke;
-    final rest = math.max(x, from) + stroke * 1.8;
+    final rest = math.max(x, from) + stroke + Space.xs;
     if (rest < to) {
       canvas.drawLine(
         Offset(rest, y),
@@ -335,115 +370,63 @@ class _BarPainter extends CustomPainter {
     );
   }
 
-  void _paintMood(
-    Canvas canvas,
-    Size size,
-    Analysis analysis,
-    int total,
-    double from,
-    double to,
-    double x,
-    double stroke,
-    double grip,
-  ) {
-    if (to <= from) return;
-    final thick = stroke * 2 * (1 + 0.6 * grip);
-    final y = size.height / 2;
-    final strip = RRect.fromLTRBR(
-      from,
-      y - thick / 2,
-      to,
-      y + thick / 2,
-      Radius.circular(thick / 2),
-    );
-    final columns = state._mood = _Moodbar.of(
-      state._mood,
-      analysis: analysis,
-      total: total,
-      from: from,
-      to: to,
-      width: size.width,
-    );
-    canvas
-      ..save()
-      ..clipRRect(strip);
-    _clearForHandle(canvas, size, x);
-    canvas
-      ..translate(0, y - thick / 2)
-      ..scale(1, thick)
-      ..drawVertices(columns.vertices, BlendMode.dst, Paint())
-      ..restore();
-    _paintHandle(canvas, x, y, thick);
-  }
+  /// Material 3's slider handle, which narrows while held.
+  double _handleWidth(double grip) =>
+      ui.lerpDouble(_Bar.handle, _Bar.heldHandle, grip)!;
 
-  static const _handle = 4.0;
-
-  /// Leaves a gap on each side of the handle at [x], as Material 3 sliders
-  /// do.
-  void _clearForHandle(Canvas canvas, Size size, double x) {
-    const gap = 4.0;
+  /// Leaves the slider's gap on each side of the handle at [x].
+  void _clearForHandle(Canvas canvas, Size size, double x, double grip) {
+    final half = _handleWidth(grip) / 2 + _Bar.gap;
     canvas.clipRect(
-      Rect.fromLTRB(
-        x - _handle / 2 - gap,
-        -1,
-        x + _handle / 2 + gap,
-        size.height + 1,
-      ),
+      Rect.fromLTRB(x - half, -1, x + half, size.height + 1),
       clipOp: ui.ClipOp.difference,
     );
   }
 
-  static const _head = 9.0, _line = 2.5;
-
-  Path _pointer(Size size, double x, {double grow = 0}) => Path()
-    ..addOval(
-      Rect.fromCircle(center: Offset(x, _head / 2), radius: _head / 2 + grow),
-    )
-    ..addRRect(
+  void _paintHandle(
+    Canvas canvas,
+    double x,
+    double y,
+    double height,
+    double grip,
+  ) {
+    final width = _handleWidth(grip);
+    canvas.drawRRect(
       RRect.fromLTRBR(
-        x - _line / 2 - grow,
-        0,
-        x + _line / 2 + grow,
-        size.height,
-        Radius.circular(_line / 2 + grow),
+        x - width / 2,
+        y - height / 2,
+        x + width / 2,
+        y + height / 2,
+        Radius.circular(width / 2),
       ),
+      Paint()..color = state._ink,
     );
-
-  /// Leaves a gap around the pointer at [x].
-  void _clearForPointer(Canvas canvas, Size size, double x) => canvas.clipPath(
-    Path.combine(
-      PathOperation.difference,
-      Path()..addRect(Offset.zero & size),
-      _pointer(size, x, grow: 2.5),
-    ),
-  );
-
-  /// A pin: a line through the waveform with a round head.
-  void _paintPointer(Canvas canvas, Size size, double x) => canvas.drawPath(
-    _pointer(size, x),
-    Paint()
-      ..color = state._ink
-      ..isAntiAlias = true,
-  );
-
-  /// A rounded handle standing out of a shape [thick] high.
-  void _paintHandle(Canvas canvas, double x, double y, double thick) =>
-      canvas.drawRRect(
-        RRect.fromLTRBR(
-          x - _handle / 2,
-          y - thick / 2 - 7,
-          x + _handle / 2,
-          y + thick / 2 + 7,
-          const Radius.circular(_handle / 2),
-        ),
-        Paint()..color = state._ink,
-      );
+  }
 
   /// What is still to play, in a faded [ink].
   Color _faded(Color ink) => ink.withValues(alpha: 0.24);
 
   @override
   bool shouldRepaint(_BarPainter oldDelegate) => true;
+}
+
+/// The sizes of the bar's styles.
+abstract final class _Bar {
+  /// Material 3 Expressive's linear progress indicator, thin and thick.
+  static const line = Space.xs;
+  static const gripped = Space.s;
+
+  /// Material 3's slider: its track, its handle and the handle while held,
+  /// and the gap between them.
+  static const track = Space.l;
+  static const handle = 4.0;
+  static const heldHandle = 2.0;
+  static const handleHeight = 44.0;
+  static const gap = 6.0;
+
+  /// A waveform's bars, half of each step.
+  static const step = Space.xs;
+  static const bar = step / 2;
 }
 
 /// The moodbar's color at [fraction] of the song, which lasts [total]
@@ -569,7 +552,7 @@ class _Waveform {
     return _Waveform._(key, rects, colors);
   }
 
-  static const _step = 4.0, _width = 2.5;
+  static const _step = _Bar.step, _width = _Bar.bar;
 
   final Object _key;
 
@@ -592,7 +575,7 @@ class _Waveform {
       final paint = Paint();
       for (final (i, (left, level)) in _rects.indexed) {
         if (!colored && (past ? left >= x : left + _width <= x)) continue;
-        final height = math.max(2.5, level * tallest);
+        final height = math.max(_width, level * tallest);
         paint.color = colored ? _colors[i] : (past ? played : rest);
         canvas.drawRRect(
           RRect.fromLTRBR(

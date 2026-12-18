@@ -19,6 +19,7 @@ import 'sheet_layout.dart';
 import 'sleep_sheet.dart';
 import 'song_actions.dart';
 import 'theme.dart';
+import 'tokens.dart';
 import 'seek_bar.dart';
 
 enum PlayerPanel { none, lyrics, queue }
@@ -330,10 +331,11 @@ class _PlayerSheetState extends State<PlayerSheet>
       child: mode == SheetMode.desktop
           ? _DesktopMini(
               player: _player,
+              textStart: _layout().miniText,
               onQueue: () => _openPanel(PlayerPanel.queue),
               onLyrics: () => _openPanel(PlayerPanel.lyrics),
             )
-          : _PhoneMini(player: _player),
+          : _PhoneMini(player: _player, textStart: _layout().miniText),
     );
     final title = RepaintBoundary(
       child: _FullTitle(player: _player, centered: false),
@@ -351,7 +353,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     final top = IconButton(
       tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
-      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded),
       color: context.onPlayerDim,
     );
 
@@ -388,7 +390,7 @@ class _PlayerSheetState extends State<PlayerSheet>
                     ),
                   ),
                   place(
-                    Rect.fromLTWH(0, 0, l.size.width - 20, _miniHeight(mode)),
+                    Rect.fromLTWH(0, 0, l.miniWidth, l.mini),
                     l.miniOpacity,
                     mini,
                   ),
@@ -397,14 +399,14 @@ class _PlayerSheetState extends State<PlayerSheet>
                       l.panelArea,
                       fade * l.panel.clamp(0, 1),
                       panel,
-                      dy: l.rise + (1 - l.panel) * 24,
+                      dy: l.rise + (1 - l.panel) * Space.xl,
                     ),
                   place(l.controls, fade, controls, dy: l.rise),
                   place(l.title, fade, title, dy: l.rise),
                   Positioned(
-                    left: mode == SheetMode.desktop ? 16 : 0,
+                    left: mode == SheetMode.desktop ? Space.s : 0,
                     right: mode == SheetMode.desktop ? null : 0,
-                    top: l.top + (mode == SheetMode.phone ? -4 : 8),
+                    top: l.top + Space.s,
                     child: _Faded(
                       opacity: mode == SheetMode.desktop
                           ? fade
@@ -466,8 +468,12 @@ class _PlayerSheetState extends State<PlayerSheet>
     );
   }
 
-  static double _miniHeight(SheetMode mode) =>
-      mode == SheetMode.desktop ? 76 : 64;
+  /// Lines of lyrics, as large as the space for them allows.
+  TextStyle _lyricsStyle(BuildContext context) => switch (_mode) {
+    SheetMode.desktop => context.text.headlineMedium!,
+    SheetMode.phone => context.text.headlineSmall!,
+    SheetMode.landscape => context.text.titleLarge!,
+  };
 
   void _openPanel(PlayerPanel panel) {
     _sheet.panel = panel;
@@ -489,14 +495,7 @@ class _PlayerSheetState extends State<PlayerSheet>
               lyrics: lyrics,
               player: _player,
               fontSize:
-                  SheetLayout(
-                    size: MediaQuery.sizeOf(context),
-                    top: 0,
-                    bottom: 0,
-                    open: 1,
-                    panel: 1,
-                  ).lyricsSize *
-                  _app.settings.lyricsScale,
+                  _lyricsStyle(context).fontSize! * _app.settings.lyricsScale,
             ),
           );
     return AnimatedSwitcher(
@@ -722,12 +721,13 @@ class _SheetPainter extends CustomPainter {
 
 // --- Controls --------------------------------------------------------------
 
-/// The play button: round while paused, squarer while playing.
+/// The play button, Material 3 Expressive's filled toggle icon button: round
+/// while paused, square while playing.
 class PlayButton extends StatefulWidget {
   const PlayButton({super.key, required this.player, required this.size});
 
   final PlayerController player;
-  final double size;
+  final ButtonSizeVariant size;
 
   @override
   State<PlayButton> createState() => _PlayButtonState();
@@ -765,6 +765,7 @@ class _PlayButtonState extends State<PlayButton>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final playing = widget.player.playing;
+    final button = ExpressiveButton.of(widget.size);
     final icon = AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       transitionBuilder: (child, animation) => ScaleTransition(
@@ -774,7 +775,7 @@ class _PlayButtonState extends State<PlayButton>
       child: Icon(
         playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
         key: ValueKey(playing),
-        size: widget.size * 0.52,
+        size: button.icon,
         color: colors.onPrimary,
       ),
     );
@@ -783,13 +784,16 @@ class _PlayButtonState extends State<PlayButton>
       child: AnimatedBuilder(
         animation: _shape,
         child: SizedBox.square(
-          dimension: widget.size,
+          dimension: button.side,
           child: Center(child: icon),
         ),
         builder: (context, child) {
           final shape = RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
-              math.max(0, widget.size * ui.lerpDouble(0.5, 0.3, _shape.value)!),
+              math.max(
+                0,
+                ui.lerpDouble(button.side / 2, button.square, _shape.value)!,
+              ),
             ),
           );
           return Material(
@@ -812,14 +816,16 @@ class _PlayerIcon extends StatelessWidget {
     this.icon, {
     required this.label,
     required this.onPressed,
-    this.size = 24,
+    this.size = ButtonSizeVariant.small,
+    this.width = IconButtonWidthVariant.standard,
     this.on,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final double size;
+  final ButtonSizeVariant size;
+  final IconButtonWidthVariant width;
 
   /// Whether a toggle is on. Null for plain buttons.
   final bool? on;
@@ -829,11 +835,12 @@ class _PlayerIcon extends StatelessWidget {
     tooltip: label,
     onPressed: onPressed,
     isSelected: on,
-    iconSize: size,
     color: on == false ? context.onPlayerDim : context.onPlayer,
     style: IconButton.styleFrom(
-      minimumSize: const Size.square(44),
-      disabledForegroundColor: context.onPlayer.withValues(alpha: 0.28),
+      sizeVariant: size,
+      iconButtonWidth: width,
+      foregroundColor: on == false ? context.onPlayerDim : context.onPlayer,
+      disabledForegroundColor: context.onPlayer.withValues(alpha: 0.38),
       backgroundColor: on ?? false
           ? context.onPlayer.withValues(alpha: 0.16)
           : null,
@@ -842,17 +849,21 @@ class _PlayerIcon extends StatelessWidget {
   );
 }
 
+/// Shuffle, previous, play, next and repeat: a large play button between
+/// narrow large skip buttons, or all a size smaller where there is no room.
 List<Widget> _transport(
   PlayerController player,
   AppLocalizations l10n, {
-  required double play,
-  required double skip,
+  required ButtonSizeVariant play,
+  required ButtonSizeVariant skip,
+  required ButtonSizeVariant toggle,
 }) {
   final queue = player.queue;
   return [
     _PlayerIcon(
       Icons.shuffle_rounded,
       label: queue.shuffle ? l10n.shuffleOn : l10n.shuffleOff,
+      size: toggle,
       on: queue.shuffle,
       onPressed: () => player.shuffle = !queue.shuffle,
     ),
@@ -860,6 +871,7 @@ List<Widget> _transport(
       Icons.skip_previous_rounded,
       label: l10n.previous,
       size: skip,
+      width: IconButtonWidthVariant.narrow,
       onPressed: player.song == null ? null : player.previous,
     ),
     PlayButton(player: player, size: play),
@@ -867,6 +879,7 @@ List<Widget> _transport(
       Icons.skip_next_rounded,
       label: l10n.next,
       size: skip,
+      width: IconButtonWidthVariant.narrow,
       onPressed: queue.following == null ? null : player.next,
     ),
     _PlayerIcon(
@@ -878,6 +891,7 @@ List<Widget> _transport(
         RepeatMode.all => l10n.repeatAll,
         RepeatMode.one => l10n.repeatOne,
       },
+      size: toggle,
       on: queue.repeat != RepeatMode.off,
       onPressed: player.cycleRepeat,
     ),
@@ -912,7 +926,7 @@ class FavoriteButton extends StatelessWidget {
             child: Icon(
               on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
               key: ValueKey(on),
-              color: on ? const Color(0xFFFF6B81) : null,
+              color: on ? Theme.of(context).colorScheme.primary : null,
             ),
           ),
         );
@@ -922,9 +936,12 @@ class FavoriteButton extends StatelessWidget {
 }
 
 class _PhoneMini extends StatelessWidget {
-  const _PhoneMini({required this.player});
+  const _PhoneMini({required this.player, required this.textStart});
 
   final PlayerController player;
+
+  /// Where the text starts, after the cover the sheet draws.
+  final double textStart;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -932,7 +949,7 @@ class _PhoneMini extends StatelessWidget {
     builder: (context, _) {
       final song = player.song;
       return Padding(
-        padding: const EdgeInsets.only(left: 68, right: 8),
+        padding: EdgeInsetsDirectional.only(start: textStart, end: Space.xs),
         child: Row(
           children: [
             Expanded(
@@ -940,19 +957,14 @@ class _PhoneMini extends StatelessWidget {
                   ? Text(context.l10n.nothingPlaying)
                   : SongText(song, artistStyle: _dim(context)),
             ),
-            IconButton(
-              tooltip: player.playing ? context.l10n.pause : context.l10n.play,
-              color: context.onPlayer,
-              iconSize: 30,
+            _PlayerIcon(
+              player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              label: player.playing ? context.l10n.pause : context.l10n.play,
               onPressed: player.toggle,
-              icon: Icon(
-                player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              ),
             ),
             _PlayerIcon(
               Icons.skip_next_rounded,
               label: context.l10n.next,
-              size: 28,
               onPressed: player.queue.following == null ? null : player.next,
             ),
           ],
@@ -967,11 +979,15 @@ TextStyle _dim(BuildContext context) => TextStyle(color: context.onPlayerDim);
 class _DesktopMini extends StatelessWidget {
   const _DesktopMini({
     required this.player,
+    required this.textStart,
     required this.onQueue,
     required this.onLyrics,
   });
 
   final PlayerController player;
+
+  /// Where the text starts, after the cover the sheet draws.
+  final double textStart;
   final VoidCallback onQueue;
   final VoidCallback onLyrics;
 
@@ -980,67 +996,59 @@ class _DesktopMini extends StatelessWidget {
     listenable: player,
     builder: (context, _) {
       final song = player.song;
-      return LayoutBuilder(
-        builder: (context, box) {
-          final middle = (box.maxWidth * 0.42).clamp(300.0, 560.0);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned(
-                left: 82,
-                top: 0,
-                bottom: 0,
-                width: (box.maxWidth - middle) / 2 - 92,
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: song == null
-                          ? Text(context.l10n.nothingPlaying)
-                          : SongText(song, artistStyle: _dim(context)),
-                    ),
-                    if (song != null) FavoriteButton(song: song),
-                  ],
-                ),
+      return Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: textStart,
+          end: Space.s,
+          top: Space.s,
+          bottom: Space.s,
+        ),
+        // Spotify's player bar: the controls in the middle two fifths.
+        child: Row(
+          spacing: Space.l,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: song == null
+                        ? Text(context.l10n.nothingPlaying)
+                        : SongText(song, artistStyle: _dim(context)),
+                  ),
+                  if (song != null) FavoriteButton(song: song),
+                ],
               ),
-              SizedBox(
-                width: middle,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: 42,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 6,
-                        children: _transport(
-                          player,
-                          context.l10n,
-                          play: 38,
-                          skip: 26,
-                        ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: _transport(
+                        player,
+                        context.l10n,
+                        play: ButtonSizeVariant.small,
+                        skip: ButtonSizeVariant.small,
+                        toggle: ButtonSizeVariant.small,
                       ),
                     ),
-                    SizedBox(
-                      height: 28,
-                      child: SeekBar(
-                        player: player,
-                        inlineTimes: true,
-                        stroke: 3.5,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  Expanded(child: SeekBar(player: player, inlineTimes: true)),
+                ],
               ),
-              Positioned(
-                right: 12,
-                top: 0,
-                bottom: 0,
-                child: Row(
+            ),
+            Expanded(
+              flex: 3,
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     _PlayerIcon(
                       Icons.lyrics_outlined,
                       label: context.l10n.lyrics,
-                      size: 22,
                       onPressed: onLyrics,
                     ),
                     _PlayerIcon(
@@ -1048,34 +1056,31 @@ class _DesktopMini extends StatelessWidget {
                       label: context.l10n.queue,
                       onPressed: onQueue,
                     ),
-                    if (box.maxWidth > 900) VolumeControl(player: player),
+                    if (box.maxWidth >= _volumeWidth + 3 * Sizes.target)
+                      VolumeControl(player: player),
                   ],
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       );
     },
   );
 }
 
-class VolumeControl extends StatefulWidget {
-  const VolumeControl({super.key, required this.player, this.width = 110});
+const _volumeWidth = 160.0;
+
+class VolumeControl extends StatelessWidget {
+  const VolumeControl({super.key, required this.player});
 
   final PlayerController player;
-  final double width;
 
-  @override
-  State<VolumeControl> createState() => _VolumeControlState();
-}
-
-class _VolumeControlState extends State<VolumeControl> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.player,
+    listenable: player,
     builder: (context, _) {
-      final volume = widget.player.volume;
+      final volume = player.volume;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1086,23 +1091,19 @@ class _VolumeControlState extends State<VolumeControl> {
                 ? Icons.volume_down_rounded
                 : Icons.volume_up_rounded,
             label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
-            size: 22,
-            onPressed: widget.player.toggleMute,
+            onPressed: player.toggleMute,
           ),
           SizedBox(
-            width: widget.width,
+            width: _volumeWidth,
             child: SliderTheme(
-              data: SliderThemeData(
-                trackHeight: 4,
+              data: SliderTheme.of(context).copyWith(
                 activeTrackColor: context.onPlayer,
                 inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
                 thumbColor: context.onPlayer,
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
               ),
               child: Slider(
                 value: volume,
-                onChanged: widget.player.setVolume,
+                onChanged: player.setVolume,
                 semanticFormatterCallback: (v) =>
                     context.l10n.volumePercent((v * 100).round()),
               ),
@@ -1139,13 +1140,11 @@ class _FullTitle extends StatelessWidget {
                 child: SongText(
                   song,
                   key: ValueKey(song.signature),
-                  titleStyle: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
+                  // Material 3 Expressive's emphasized title.
+                  titleStyle: context.text.titleLarge!.copyWith(
+                    fontWeight: FontWeight.w500,
                   ),
-                  artistStyle: TextStyle(
-                    fontSize: 15,
+                  artistStyle: context.text.bodyLarge!.copyWith(
                     color: context.onPlayerDim,
                   ),
                 ),
@@ -1181,67 +1180,75 @@ class _FullControls extends StatelessWidget {
     builder: (context, _) {
       final asleep = player.sleepAt != null || player.stopsAfterCurrent;
       return Column(
+        spacing: Space.s,
         children: [
           SeekBar(player: player),
-          const SizedBox(height: 6),
           Expanded(
             child: LayoutBuilder(
-              builder: (context, box) => Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: box.maxWidth < 290
-                    ? _transport(player, context.l10n, play: 58, skip: 30)
-                    : _transport(
-                        player,
-                        context.l10n,
-                        play: desktop ? 64 : 74,
-                        skip: 38,
-                      ),
-              ),
+              builder: (context, box) {
+                final roomy = box.maxWidth >= PlayerButtons.row;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: _transport(
+                    player,
+                    context.l10n,
+                    play: roomy
+                        ? ButtonSizeVariant.large
+                        : ButtonSizeVariant.medium,
+                    skip: roomy
+                        ? ButtonSizeVariant.large
+                        : ButtonSizeVariant.medium,
+                    toggle: ButtonSizeVariant.medium,
+                  ),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: desktop
-                ? MainAxisAlignment.spaceBetween
-                : MainAxisAlignment.spaceEvenly,
-            children: [
-              _PlayerIcon(
-                Icons.lyrics_outlined,
-                label: lyrics.lyrics == null
-                    ? context.l10n.noLyrics
-                    : context.l10n.lyrics,
-                on: panel == PlayerPanel.lyrics,
-                onPressed: lyrics.lyrics == null
-                    ? null
-                    : () => onPanel(PlayerPanel.lyrics),
-              ),
-              _PlayerIcon(
-                Icons.queue_music_rounded,
-                label: context.l10n.queue,
-                on: panel == PlayerPanel.queue,
-                onPressed: () => onPanel(PlayerPanel.queue),
-              ),
-              _PlayerIcon(
-                asleep ? Icons.bedtime_rounded : Icons.bedtime_outlined,
-                label: context.l10n.sleepTimer,
-                on: asleep,
-                onPressed: () => showSleepTimer(context, player),
-              ),
-              if (context.app.platform case final AndroidPlatform platform)
-                ListenableBuilder(
-                  listenable: context.app.settings,
-                  builder: (context, _) {
-                    final on = context.app.settings.floatingLyrics;
-                    return _PlayerIcon(
-                      on ? Icons.subtitles_rounded : Icons.subtitles_outlined,
-                      label: context.l10n.floatingLyrics,
-                      on: on,
-                      onPressed: platform.floatingLyrics.toggle,
-                    );
-                  },
+          SizedBox(
+            height: Sizes.target,
+            child: Row(
+              mainAxisAlignment: desktop
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.spaceEvenly,
+              children: [
+                _PlayerIcon(
+                  Icons.lyrics_outlined,
+                  label: lyrics.lyrics == null
+                      ? context.l10n.noLyrics
+                      : context.l10n.lyrics,
+                  on: panel == PlayerPanel.lyrics,
+                  onPressed: lyrics.lyrics == null
+                      ? null
+                      : () => onPanel(PlayerPanel.lyrics),
                 ),
-              if (desktop) VolumeControl(player: player, width: 120),
-            ],
+                _PlayerIcon(
+                  Icons.queue_music_rounded,
+                  label: context.l10n.queue,
+                  on: panel == PlayerPanel.queue,
+                  onPressed: () => onPanel(PlayerPanel.queue),
+                ),
+                _PlayerIcon(
+                  asleep ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+                  label: context.l10n.sleepTimer,
+                  on: asleep,
+                  onPressed: () => showSleepTimer(context, player),
+                ),
+                if (context.app.platform case final AndroidPlatform platform)
+                  ListenableBuilder(
+                    listenable: context.app.settings,
+                    builder: (context, _) {
+                      final on = context.app.settings.floatingLyrics;
+                      return _PlayerIcon(
+                        on ? Icons.subtitles_rounded : Icons.subtitles_outlined,
+                        label: context.l10n.floatingLyrics,
+                        on: on,
+                        onPressed: platform.floatingLyrics.toggle,
+                      );
+                    },
+                  ),
+                if (desktop) VolumeControl(player: player),
+              ],
+            ),
           ),
         ],
       );
