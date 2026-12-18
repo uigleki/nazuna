@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +12,7 @@ import 'sections.dart';
 import 'selection.dart';
 import 'settings_page.dart';
 import 'song_actions.dart';
+import 'tokens.dart';
 
 /// What the search field and the section tabs share with the shortcuts.
 class HomeController {
@@ -67,63 +70,67 @@ class HomePage extends StatelessWidget {
   }
 }
 
+/// Material 3's search bar, filtering the section shown.
 class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.home});
+  const SearchField({super.key, required this.home, this.actions = const []});
 
   final HomeController home;
 
+  /// What follows the field inside the bar.
+  final List<Widget> actions;
+
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: Listenable.merge([home.query, home.section]),
-      builder: (context, _) => TextField(
-        controller: home.text,
-        focusNode: home.focus,
-        textInputAction: TextInputAction.search,
-        onChanged: (text) => home.query.value = text,
-        decoration: InputDecoration(
-          hintText: home.section.value.searchHint(context.l10n),
-          filled: true,
-          fillColor: colors.surfaceContainerHigh,
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: home.query.value.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: context.l10n.clear,
-                  onPressed: home.clear,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(26),
-            borderSide: BorderSide.none,
-          ),
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([home.query, home.section]),
+    builder: (context, _) => SearchBar(
+      controller: home.text,
+      focusNode: home.focus,
+      textInputAction: TextInputAction.search,
+      onChanged: (text) => home.query.value = text,
+      hintText: home.section.value.searchHint(context.l10n),
+      elevation: const WidgetStatePropertyAll(0),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: Space.l),
       ),
-    );
-  }
+      leading: const Icon(Icons.search_rounded),
+      trailing: [
+        if (home.query.value.isNotEmpty)
+          IconButton(
+            tooltip: context.l10n.clear,
+            onPressed: home.clear,
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ...actions,
+      ],
+    ),
+  );
 }
 
+/// Shuffles the whole library, as the screen's main action.
 class ShuffleButton extends StatelessWidget {
-  const ShuffleButton({super.key});
+  const ShuffleButton({super.key, this.lowered = false});
+
+  /// Whether it sits on a surface of its own, as in the navigation drawer.
+  final bool lowered;
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     return ListenableBuilder(
       listenable: app.library,
-      builder: (context, _) => FilledButton.icon(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 50),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-        ),
-        onPressed: app.library.songs.isEmpty
-            ? null
-            : () => app.player.shuffleSongs(app.library.songs, isLibrary: true),
-        icon: const Icon(Icons.shuffle_rounded),
-        label: Text(context.l10n.shuffle),
-      ),
+      builder: (context, _) {
+        final empty = app.library.songs.isEmpty;
+        return FloatingActionButton.extended(
+          heroTag: null,
+          elevation: lowered ? 0 : null,
+          onPressed: empty
+              ? null
+              : () =>
+                    app.player.shuffleSongs(app.library.songs, isLibrary: true),
+          icon: const Icon(Icons.shuffle_rounded),
+          label: Text(context.l10n.shuffle),
+        );
+      },
     );
   }
 }
@@ -185,104 +192,59 @@ class _PhoneHome extends StatefulWidget {
   State<_PhoneHome> createState() => _PhoneHomeState();
 }
 
-class _PhoneHomeState extends State<_PhoneHome> {
-  late final _pages = PageController(
-    initialPage: widget.sections.indexOf(widget.home.section.value),
+class _PhoneHomeState extends State<_PhoneHome>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(
+    length: widget.sections.length,
+    vsync: this,
+    initialIndex: math.max(
+      0,
+      widget.sections.indexOf(widget.home.section.value),
+    ),
   );
-  late final _tabs = [for (final _ in widget.sections) GlobalKey()];
-  final _tabScroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     widget.home.section.addListener(_goToSection);
-    _pages.addListener(_scrollTabs);
+    _tabs.addListener(_onTab);
   }
 
   @override
   void dispose() {
     widget.home.section.removeListener(_goToSection);
-    _pages.dispose();
-    _tabScroll.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 
   void _goToSection() {
     final to = widget.sections.indexOf(widget.home.section.value);
-    if (to < 0 || !_pages.hasClients || _pages.page?.round() == to) return;
-    MediaQuery.disableAnimationsOf(context)
-        ? _pages.jumpToPage(to)
-        : _pages.animateToPage(
-            to,
-            duration: const Duration(milliseconds: 380),
-            curve: Curves.easeOutCubic,
-          );
+    if (to < 0 || _tabs.index == to) return;
+    _tabs.animateTo(
+      to,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
+    );
   }
 
-  /// Slides the titles along with the pages, so the current one leads.
-  void _scrollTabs() {
-    if (!_tabScroll.hasClients) return;
-    final page = _pages.page ?? 0;
-    double offset(int i) {
-      var x = 0.0;
-      for (var k = 0; k < i; k++) {
-        x += _tabs[k].currentContext?.size?.width ?? 0;
-      }
-      return x;
-    }
-
-    final low = page.floor().clamp(0, _tabs.length - 1);
-    final high = page.ceil().clamp(0, _tabs.length - 1);
-    final at = offset(low) + (offset(high) - offset(low)) * (page - low);
-    _tabScroll.jumpTo(at.clamp(0, _tabScroll.position.maxScrollExtent));
-  }
+  void _onTab() => widget.home.section.value = widget.sections[_tabs.index];
 
   @override
   Widget build(BuildContext context) {
     final home = widget.home;
-    final colors = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
+    final margin = WindowClass.of(media.size.width).margin;
     final bar = bottomInset(context);
-    final keyboard = media.viewInsets.bottom;
+    final fab = bar + Space.s;
     return Stack(
       children: [
         Column(
           children: [
-            SizedBox(height: media.viewPadding.top + 8),
-            SizedBox(
-              height: 56,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: const LinearGradient(
-                        colors: [
-                          Colors.black,
-                          Colors.black,
-                          Colors.transparent,
-                        ],
-                        stops: [0, 0.86, 1],
-                      ).createShader,
-                      child: SingleChildScrollView(
-                        controller: _tabScroll,
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.only(left: 8, right: 120),
-                        child: Row(
-                          children: [
-                            for (final (i, section) in widget.sections.indexed)
-                              _TitleTab(
-                                key: _tabs[i],
-                                label: section.label(context.l10n),
-                                index: i,
-                                pages: _pages,
-                                onTap: () => home.section.value = section,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+            SizedBox(height: media.viewPadding.top + Space.s),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: SearchField(
+                home: home,
+                actions: [
                   ValueListenableBuilder(
                     valueListenable: home.section,
                     builder: (_, section, _) => SortButton.sorts(section)
@@ -295,57 +257,49 @@ class _PhoneHomeState extends State<_PhoneHome> {
                         PageOpener.of(context)(const SettingsPage()),
                     icon: const Icon(Icons.settings_rounded),
                   ),
-                  const SizedBox(width: 4),
                 ],
               ),
             ),
+            const SizedBox(height: Space.s),
+            TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              padding: EdgeInsets.symmetric(horizontal: margin - Space.l),
+              tabs: [
+                for (final section in widget.sections)
+                  Tab(text: section.label(context.l10n)),
+              ],
+            ),
             Expanded(
-              child: PageView(
-                controller: _pages,
-                // A narrow window has no other way to reach the pages
-                // whose titles have slid out of view.
-                scrollBehavior: ScrollConfiguration.of(context).copyWith(
-                  scrollbars: false,
+              // A narrow window has no other way to reach the pages whose
+              // tabs have slid out of view.
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
                   dragDevices: {
                     ...ScrollConfiguration.of(context).dragDevices,
                     PointerDeviceKind.mouse,
                   },
                 ),
-                onPageChanged: (i) => home.section.value = widget.sections[i],
-                children: [
-                  for (final section in widget.sections)
-                    SectionView(
-                      section: section,
-                      query: home.query,
-                      bottom: bar + 66,
-                    ),
-                ],
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    for (final section in widget.sections)
+                      SectionView(
+                        section: section,
+                        query: home.query,
+                        // Clears the floating button, as Material asks.
+                        bottom: fab + _fabHeight + Space.l,
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
         Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: Container(
-              height: bar + 90,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [colors.surface.withValues(alpha: 0), colors.surface],
-                  stops: const [0, 0.6],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: keyboard > 0 ? keyboard + 10 : bar,
+          right: margin,
+          bottom: fab,
           child: ValueListenableBuilder(
             valueListenable: SongSelection.picking,
             builder: (context, picking, child) => IgnorePointer(
@@ -356,13 +310,7 @@ class _PhoneHomeState extends State<_PhoneHome> {
                 child: child,
               ),
             ),
-            child: Row(
-              spacing: 10,
-              children: [
-                Expanded(child: SearchField(home: home)),
-                const ShuffleButton(),
-              ],
-            ),
+            child: const ShuffleButton(),
           ),
         ),
       ],
@@ -370,54 +318,8 @@ class _PhoneHomeState extends State<_PhoneHome> {
   }
 }
 
-/// A section title that dims as its page slides away.
-class _TitleTab extends StatelessWidget {
-  const _TitleTab({
-    super.key,
-    required this.label,
-    required this.index,
-    required this.pages,
-    required this.onTap,
-  });
-
-  final String label;
-  final int index;
-  final PageController pages;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: AnimatedBuilder(
-          animation: pages,
-          builder: (context, _) {
-            final page = pages.hasClients && pages.position.hasContentDimensions
-                ? pages.page!
-                : pages.initialPage.toDouble();
-            final near = (1 - (page - index).abs()).clamp(0.0, 1.0);
-            return Semantics(
-              selected: near > 0.5,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 22,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: color.withValues(alpha: 0.32 + 0.68 * near),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
+/// Material 3's height of a floating action button.
+const _fabHeight = 56.0;
 
 class _DesktopHome extends StatelessWidget {
   const _DesktopHome({required this.home});
@@ -427,57 +329,48 @@ class _DesktopHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    final margin = WindowClass.of(MediaQuery.sizeOf(context).width).margin;
     return ListenableBuilder(
       listenable: home.section,
       builder: (context, _) {
         final section = home.section.value;
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 20, 12),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Text(
-                    section.label(context.l10n),
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
+            // Material 3's small top app bar, with the search in it.
+            SizedBox(
+              height: Sizes.bar,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: margin),
+                child: Row(
+                  spacing: Space.s,
+                  children: [
+                    Text(
+                      section.label(context.l10n),
+                      style: context.text.titleLarge,
                     ),
-                  ),
-                  if (section == Section.songs)
-                    ListenableBuilder(
-                      listenable: app.library,
-                      builder: (context, _) => Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Text(
+                    if (section == Section.songs)
+                      ListenableBuilder(
+                        listenable: app.library,
+                        builder: (context, _) => Text(
                           '${app.library.songs.length}',
-                          style: TextStyle(
+                          style: context.text.bodyMedium!.copyWith(
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant,
                           ),
                         ),
                       ),
+                    const Spacer(),
+                    if (SortButton.sorts(section)) SortButton(section: section),
+                    Flexible(
+                      child: ConstrainedBox(
+                        // Material 3's widest search bar.
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: SearchField(home: home),
+                      ),
                     ),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      spacing: 10,
-                      children: [
-                        if (SortButton.sorts(section))
-                          SortButton(section: section),
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 260),
-                            child: SearchField(home: home),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const ShuffleButton(),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
@@ -495,7 +388,8 @@ class _DesktopHome extends StatelessWidget {
   }
 }
 
-/// The desktop's navigation, which stays while pages change beside it.
+/// The desktop's navigation, Material 3's standard navigation drawer, which
+/// stays while pages change beside it.
 class Sidebar extends StatelessWidget {
   const Sidebar({
     super.key,
@@ -508,13 +402,14 @@ class Sidebar extends StatelessWidget {
   final ValueChanged<Section> onSection;
   final void Function(Object id, Widget page) onOpen;
 
+  /// Flutter's width of a Material drawer.
+  static const width = 304.0;
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: 212,
-      color: colors.surfaceContainerLow,
+    return SizedBox(
+      width: width,
       child: ListenableBuilder(
         listenable: Listenable.merge([
           app.settings,
@@ -522,103 +417,93 @@ class Sidebar extends StatelessWidget {
           home.section,
           home.page,
         ]),
-        builder: (context, _) => Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(10, 20, 10, 10),
-                children: [
-                  for (final section in app.settings.visibleSections)
-                    _SideItem(
-                      icon: _sectionIcons[section]!,
-                      label: section.label(context.l10n),
-                      selected:
-                          home.page.value == null &&
-                          home.section.value == section,
-                      onTap: () => onSection(section),
-                    ),
-                  const SizedBox(height: 18),
-                  _SideItem(
-                    icon: Icons.favorite_rounded,
-                    label: context.l10n.favorites,
-                    selected: home.page.value == 'favorites',
-                    onTap: () =>
-                        onOpen('favorites', const GroupPage.favorites()),
-                  ),
-                  for (final playlist in app.collections.playlists)
-                    _SideItem(
-                      icon: Icons.queue_music_rounded,
-                      label: playlist.name,
-                      selected: home.page.value == playlist.id,
-                      onTap: () =>
-                          onOpen(playlist.id, GroupPage.playlist(playlist.id)),
-                    ),
-                ],
+        builder: (context, _) {
+          final sections = app.settings.visibleSections;
+          final playlists = app.collections.playlists;
+          final page = home.page.value;
+          final destinations = <(Object, IconData, String, VoidCallback)>[
+            for (final section in sections)
+              (
+                section,
+                _sectionIcons[section]!,
+                section.label(context.l10n),
+                () => onSection(section),
               ),
+            (
+              'favorites',
+              Icons.favorite_rounded,
+              context.l10n.favorites,
+              () => onOpen('favorites', const GroupPage.favorites()),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(10, 0, 10, bottomInset(context)),
-              child: _SideItem(
-                icon: Icons.settings_rounded,
-                label: context.l10n.settings,
-                selected: home.page.value == 'settings',
-                onTap: () => onOpen('settings', const SettingsPage()),
+            for (final playlist in playlists)
+              (
+                playlist.id,
+                Icons.queue_music_rounded,
+                playlist.name,
+                () => onOpen(playlist.id, GroupPage.playlist(playlist.id)),
               ),
+            (
+              'settings',
+              Icons.settings_rounded,
+              context.l10n.settings,
+              () => onOpen('settings', const SettingsPage()),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SideItem extends StatelessWidget {
-  const _SideItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final ink = selected ? colors.onSecondaryContainer : colors.onSurface;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Material(
-        color: selected ? colors.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              spacing: 14,
-              children: [
-                Icon(icon, size: 21, color: ink),
-                Expanded(
+          ];
+          final selected = destinations.indexWhere(
+            (d) => page == null ? d.$1 == home.section.value : d.$1 == page,
+          );
+          NavigationDrawerDestination destination(int i) =>
+              NavigationDrawerDestination(
+                icon: Icon(destinations[i].$2),
+                label: Flexible(
                   child: Text(
-                    label,
+                    destinations[i].$3,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ink,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
                   ),
                 ),
+              );
+          // A drawer that stays is square, unlike one that slides over.
+          return Theme(
+            data: Theme.of(context).copyWith(
+              drawerTheme: const DrawerThemeData(
+                shape: RoundedRectangleBorder(),
+              ),
+            ),
+            child: NavigationDrawer(
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerLow,
+              selectedIndex: selected < 0 ? null : selected,
+              onDestinationSelected: (i) => destinations[i].$4(),
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.m,
+                  Space.l,
+                  Space.m,
+                  Space.s,
+                ),
+                child: const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ShuffleButton(lowered: true),
+                ),
+              ),
+              children: [
+                for (var i = 0; i < sections.length; i++) destination(i),
+                const Divider(indent: _dividerInset, endIndent: _dividerInset),
+                for (var i = sections.length; i < destinations.length - 1; i++)
+                  destination(i),
+                const Divider(indent: _dividerInset, endIndent: _dividerInset),
+                destination(destinations.length - 1),
+                SizedBox(height: bottomInset(context)),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
+
+  /// Where the drawer's labels start.
+  static const _dividerInset = Space.xxl - Space.xs;
 }

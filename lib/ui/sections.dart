@@ -17,6 +17,7 @@ import 'selection.dart';
 import 'song_actions.dart';
 import 'song_list.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 /// The body of one section, scrolled independently of the others.
 class SectionView extends StatefulWidget {
@@ -242,7 +243,8 @@ class _SectionViewState extends State<SectionView>
                 leading: CoverBox(
                   songs.firstOrNull?.$2,
                   covers: app.covers,
-                  size: 50,
+                  size: Sizes.listImage,
+                  radius: Corner.small,
                 ),
                 title: playlist.name,
                 subtitle: context.l10n.songCount(songs.length),
@@ -260,14 +262,10 @@ class _SectionViewState extends State<SectionView>
     final open = PageOpener.of(context);
     final l10n = context.l10n;
     final favorites = resolveAll(app.library, collections.favorites);
-    Widget icon(IconData icon) => Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, color: colors.onPrimaryContainer),
+    Widget icon(IconData icon) => _IconTile(
+      icon,
+      color: colors.primaryContainer,
+      ink: colors.onPrimaryContainer,
     );
     return [
       SliverList.list(
@@ -327,7 +325,8 @@ class _SectionViewState extends State<SectionView>
               leading: CoverBox(
                 songs.firstOrNull?.$2,
                 covers: app.covers,
-                size: 50,
+                size: Sizes.listImage,
+                radius: Corner.small,
               ),
               title: playlist.name,
               subtitle: l10n.songCount(songs.length),
@@ -338,8 +337,8 @@ class _SectionViewState extends State<SectionView>
                   PlaylistMenu(id: playlist.id),
                   ReorderableDragStartListener(
                     index: i,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
+                    child: SizedBox.square(
+                      dimension: Sizes.target,
                       child: Icon(
                         Icons.drag_handle_rounded,
                         semanticLabel: l10n.reorder,
@@ -464,17 +463,13 @@ class _GroupSliver extends StatelessWidget {
               ? CoverBox(
                   group.face,
                   covers: context.app.covers,
-                  size: 50,
-                  radius: round ? 25 : 10,
+                  size: Sizes.listImage,
+                  radius: round ? Sizes.listImage / 2 : Corner.small,
                 )
-              : Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: colors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: colors.onSecondaryContainer),
+              : _IconTile(
+                  icon!,
+                  color: colors.secondaryContainer,
+                  ink: colors.onSecondaryContainer,
                 ),
           title: group.name,
           subtitle: subtitle(group),
@@ -504,53 +499,52 @@ class _GroupRow extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: SongRow.height,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Row(
-            children: [
-              leading,
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      locale: locale,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
+  Widget build(BuildContext context) => ListRow(
+    leading: leading,
+    onTap: onTap,
+    trailing: [?trailing],
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          locale: locale,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.text.bodyLarge,
         ),
-      ),
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodyMedium!.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
     ),
+  );
+}
+
+/// An icon in the place of a list item's image.
+class _IconTile extends StatelessWidget {
+  const _IconTile(this.icon, {required this.color, required this.ink});
+
+  final IconData icon;
+  final Color color;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: Sizes.listImage,
+    height: Sizes.listImage,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(Corner.small),
+    ),
+    child: Icon(icon, color: ink),
   );
 }
 
@@ -562,20 +556,27 @@ class _AlbumGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gap = 16.0;
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: gap),
-      sliver: SliverLayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.crossAxisExtent;
-          final columns = (width / 190).ceil().clamp(2, 12);
-          final side = (width - gap * (columns - 1)) / columns;
-          return SliverGrid.builder(
+    final title = context.text.titleSmall!;
+    final artist = context.text.bodyMedium!;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle style) =>
+        scaler.scale(style.fontSize!) * (style.height ?? 1);
+    final text = Space.s + line(title) + line(artist) + Space.s;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final window = WindowClass.of(constraints.crossAxisExtent);
+        final gap = window.margin;
+        final columns = window.index + 2;
+        final width = constraints.crossAxisExtent - gap * 2;
+        final side = (width - gap * (columns - 1)) / columns;
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: gap),
+          sliver: SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               crossAxisSpacing: gap,
-              mainAxisSpacing: 8,
-              mainAxisExtent: side + 56,
+              mainAxisSpacing: Space.s,
+              mainAxisExtent: side + text,
             ),
             itemCount: groups.length,
             itemBuilder: (context, i) {
@@ -583,7 +584,7 @@ class _AlbumGrid extends StatelessWidget {
               final locale = songLocale(group.face);
               return InkWell(
                 onTap: () => onTap(group),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(Corner.medium),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -591,23 +592,22 @@ class _AlbumGrid extends StatelessWidget {
                       group.face,
                       covers: context.app.covers,
                       size: side,
-                      radius: 18,
+                      radius: Corner.medium,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Space.s),
                     Text(
                       group.name,
                       locale: locale,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: title,
                     ),
                     Text(
                       group.songs.first.albumKey.$2,
                       locale: locale,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: artist.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -615,9 +615,9 @@ class _AlbumGrid extends StatelessWidget {
                 ),
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

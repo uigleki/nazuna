@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'pages.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 bool isDesktop(BuildContext context) =>
     sheetModeFor(MediaQuery.sizeOf(context)) == SheetMode.desktop;
@@ -150,10 +151,7 @@ class SongText extends StatelessWidget {
           locale: locale,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w500,
-          ).merge(titleStyle),
+          style: context.text.bodyLarge!.merge(titleStyle),
         ),
         if (showArtist && song.artist.isNotEmpty)
           Text(
@@ -161,10 +159,9 @@ class SongText extends StatelessWidget {
             locale: locale,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ).merge(artistStyle),
+            style: context.text.bodyMedium!
+                .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)
+                .merge(artistStyle),
           ),
       ],
     );

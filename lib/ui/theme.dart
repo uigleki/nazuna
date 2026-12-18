@@ -33,21 +33,31 @@ ThemeData appTheme(
     // installed.
     fontFamily: Platform.isLinux ? 'sans-serif' : null,
     splashFactory: InkSparkle.splashFactory,
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    // Material 3's current slider, with its handle and gapped track. The
+    // flag is deprecated only to become the default, and is the one way in.
+    // ignore: deprecated_member_use
+    sliderTheme: const SliderThemeData(year2023: false),
+    // Material 3 Expressive wherever material_ui has it.
+    iconButtonTheme: const IconButtonThemeData(
+      variant: StyleVariant.material3Expressive,
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+    ),
+    filledButtonTheme: const FilledButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+    ),
+    elevatedButtonTheme: const ElevatedButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+    ),
+    outlinedButtonTheme: const OutlinedButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+    ),
+    textButtonTheme: const TextButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
-    popupMenuTheme: PopupMenuThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
-    menuTheme: MenuThemeData(
-      style: MenuStyle(
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-      ),
-    ),
   );
 }
 

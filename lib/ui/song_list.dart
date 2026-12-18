@@ -8,6 +8,7 @@ import 'covers.dart';
 import 'selection.dart';
 import 'song_actions.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 class SongRow extends StatefulWidget {
   const SongRow({
@@ -21,7 +22,7 @@ class SongRow extends StatefulWidget {
     this.trailing,
   });
 
-  static const height = 66.0;
+  static const height = Sizes.listItem;
 
   final Song song;
 
@@ -46,139 +47,192 @@ class _SongRowState extends State<SongRow> {
     final song = widget.song;
     final colors = Theme.of(context).colorScheme;
     final desktop = isDesktop(context);
-    final cover = CoverBox(song, covers: context.app.covers, size: 50);
+    final cover = CoverBox(
+      song,
+      covers: context.app.covers,
+      size: Sizes.listImage,
+      radius: Corner.small,
+    );
     final index = widget.index;
     final selection = index == null ? null : SelectableSongs.of(context);
     final selecting = selection?.active ?? false;
     final picked = selection?.contains(index!) ?? false;
+    final Widget leading;
+    if (picked) {
+      leading = _Marked(
+        cover: cover,
+        color: colors.primary,
+        child: Icon(Icons.check_rounded, color: colors.onPrimary),
+      );
+    } else if (!selecting && (widget.current || (_hover && desktop))) {
+      // Over a cover, whatever the theme, so dark under light ink.
+      leading = _Marked(
+        cover: cover,
+        color: colors.scrim.withValues(alpha: 0.5),
+        child: widget.current
+            ? Equalizer(playing: widget.playing)
+            : const Icon(Icons.play_arrow_rounded, color: Colors.white),
+      );
+    } else {
+      leading = cover;
+    }
+    final ink = picked
+        ? colors.onPrimaryContainer
+        : widget.current
+        ? colors.onSecondaryContainer
+        : colors.onSurface;
     return SongMenuRegion(
       song: song,
       extra: widget.extra,
       onLongPress: selection == null ? null : () => selection.toggle(index!),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Material(
-          color: picked
-              ? colors.primaryContainer
-              : widget.current
-              ? colors.secondaryContainer
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              if (selection != null) {
-                final keys = HardwareKeyboard.instance;
-                if (keys.isShiftPressed) return selection.extend(index!);
-                if (keys.isControlPressed || selecting) {
-                  return selection.toggle(index!);
-                }
-              }
-              widget.onTap();
-            },
-            onHover: (v) => setState(() => _hover = v),
-            onFocusChange: (v) => setState(() => _focus = v),
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Row(
-                children: [
-                  if (picked)
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        cover,
-                        Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.check_rounded,
-                            color: colors.onPrimary,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (!selecting &&
-                      (widget.current || (_hover && desktop)))
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        cover,
-                        Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: widget.current
-                              ? Equalizer(playing: widget.playing)
-                              : const Icon(
-                                  Icons.play_arrow_rounded,
-                                  color: Colors.white,
-                                ),
-                        ),
-                      ],
-                    )
-                  else
-                    cover,
-                  const SizedBox(width: 14),
-                  Expanded(
-                    flex: 5,
-                    child: SongText(
-                      song,
-                      titleStyle: TextStyle(
-                        color: picked
-                            ? colors.onPrimaryContainer
-                            : widget.current
-                            ? colors.onSecondaryContainer
-                            : colors.onSurface,
-                        fontWeight: widget.current ? FontWeight.w700 : null,
-                      ),
-                    ),
-                  ),
-                  if (desktop) ...[
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        song.album,
-                        locale: songLocale(song),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: colors.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      formatDuration(song.duration),
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                  SongMenuButton(
-                    song: song,
-                    extra: widget.extra,
-                    resting:
-                        desktop &&
-                        !_hover &&
-                        !_focus &&
-                        RendererBinding.instance.mouseTracker.mouseIsConnected,
-                  ),
-                  ?widget.trailing,
-                ],
+      child: ListRow(
+        color: picked
+            ? colors.primaryContainer
+            : widget.current
+            ? colors.secondaryContainer
+            : null,
+        onTap: () {
+          if (selection != null) {
+            final keys = HardwareKeyboard.instance;
+            if (keys.isShiftPressed) return selection.extend(index!);
+            if (keys.isControlPressed || selecting) {
+              return selection.toggle(index!);
+            }
+          }
+          widget.onTap();
+        },
+        onHover: (v) => setState(() => _hover = v),
+        onFocusChange: (v) => setState(() => _focus = v),
+        leading: leading,
+        trailing: [
+          if (desktop) ...[
+            Expanded(
+              flex: 4,
+              child: Text(
+                song.album,
+                locale: songLocale(song),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.bodyMedium!.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
+            ),
+            const SizedBox(width: Space.l),
+            Text(
+              formatDuration(song.duration),
+              style: context.text.bodyMedium!.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+          SongMenuButton(
+            song: song,
+            extra: widget.extra,
+            resting:
+                desktop &&
+                !_hover &&
+                !_focus &&
+                RendererBinding.instance.mouseTracker.mouseIsConnected,
+          ),
+          ?widget.trailing,
+        ],
+        child: SongText(song, titleStyle: TextStyle(color: ink)),
+      ),
+    );
+  }
+}
+
+/// A cover under a sign of what it stands for.
+class _Marked extends StatelessWidget {
+  const _Marked({
+    required this.cover,
+    required this.color,
+    required this.child,
+  });
+
+  final Widget cover;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      cover,
+      Container(
+        width: Sizes.listImage,
+        height: Sizes.listImage,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(Corner.small),
+        ),
+        child: Center(
+          child: SizedBox.square(dimension: Sizes.icon, child: child),
+        ),
+      ),
+    ],
+  );
+}
+
+/// A Material 3 list item with two lines: a 56 dp image, the text, and what
+/// follows it, filling [color] in a rounded shape inset from the edges when
+/// it stands out.
+class ListRow extends StatelessWidget {
+  const ListRow({
+    super.key,
+    required this.leading,
+    required this.child,
+    required this.onTap,
+    this.trailing = const [],
+    this.color,
+    this.onHover,
+    this.onFocusChange,
+  });
+
+  final Widget leading;
+  final Widget child;
+  final VoidCallback onTap;
+  final List<Widget> trailing;
+  final Color? color;
+  final ValueChanged<bool>? onHover;
+  final ValueChanged<bool>? onFocusChange;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: Sizes.listItem,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s),
+      child: Material(
+        color: color ?? Colors.transparent,
+        borderRadius: BorderRadius.circular(Corner.large),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          onHover: onHover,
+          onFocusChange: onFocusChange,
+          // The inset and these make Material's 16 dp before the image, and
+          // 24 dp after the last icon, whose button pads it by 12.
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: Space.s,
+              end: Space.xs,
+            ),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: Space.l),
+                Expanded(flex: 5, child: child),
+                if (trailing.isNotEmpty) const SizedBox(width: Space.l),
+                ...trailing,
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Three bars that move while music plays.
