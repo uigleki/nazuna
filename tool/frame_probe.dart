@@ -1,5 +1,5 @@
-// Plays through the motions that must never drop a frame, and prints how long
-// the frames took. Run with `flutter run --profile -t tool/frame_probe.dart`.
+// Plays through the motions that must never drop a frame, and prints how long the frames took.
+// Run with `flutter run --profile -t tool/frame_probe.dart`.
 // ignore_for_file: avoid_print
 
 import 'dart:developer';
@@ -47,7 +47,7 @@ Future<void> main() async {
       await _wait(700);
     }
   });
-  // Covers already seen come from memory.
+  // Covers already seen come from memory
   await _measure('scroll songs back', () async {
     for (var i = 0; i < 8; i++) {
       await drag(up, middle, 120);
@@ -154,7 +154,7 @@ Future<void> _measure(String name, Future<void> Function() run) async {
         'max ${at(1)}  within 8.3 ms: ${good.toStringAsFixed(1)}%';
   }
 
-  // Longer gaps are rests between motions.
+  // Longer gaps are rests between motions
   final gaps = [
     for (var i = 1; i < frames.length; i++)
       (start(frames[i]) - start(frames[i - 1])) / 1000,

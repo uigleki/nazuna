@@ -47,7 +47,7 @@ class DisplayBinding extends WidgetsFlutterBinding {
     }
     _resized = false;
     final now = time > 0 ? Duration(microseconds: time) : rawTimeStamp;
-    // The engine's clock and the display's aren't aligned.
+    // The engine's clock and the display's aren't aligned
     if (now > _last) _last = now;
     super.handleBeginFrame(_last);
   }

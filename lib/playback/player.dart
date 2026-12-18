@@ -500,8 +500,7 @@ class PlayerController extends ChangeNotifier {
     if (_loaded.isEmpty) return;
     if (at > Duration.zero) _failures = 0;
     _checkPlayed();
-    // Small differences are reporting jitter, which would make lyrics and the
-    // progress bar tremble.
+    // Small differences are reporting jitter, which would make lyrics and the progress bar tremble.
     final drift = (at - position).inMilliseconds.abs();
     if (drift > 60) _setAnchor(at, running: playing);
   }

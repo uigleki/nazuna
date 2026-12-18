@@ -136,8 +136,7 @@ void main() {
     await stop(tester);
   });
 
-  // As some Android skins send it: a back press of its own ends the swipe,
-  // and then the swipe is cancelled.
+  // As some Android skins send it: a back press of its own ends the swipe, and then the swipe is cancelled.
   Future<void> pressedMidSwipe(WidgetTester tester) async {
     final back = backGesture(tester);
     await back('startBackGesture', 0);

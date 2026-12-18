@@ -28,8 +28,7 @@ static void lay_out_again(GtkWidget* widget, gpointer) {
 
 static void present(MyApplication* self) {
   gtk_window_present(self->window);
-  // Flutter looks for the new surface of a window that was hidden when it is
-  // mapped, which is too early, and when it is laid out.
+  // Flutter looks for the new surface of a window that was hidden when it is mapped, which is too early, and when it is laid out.
   lay_out_again(gtk_bin_get_child(GTK_BIN(self->window)), nullptr);
   fl_method_channel_invoke_method(self->channel, "shown", nullptr, nullptr,
                                   nullptr, nullptr);

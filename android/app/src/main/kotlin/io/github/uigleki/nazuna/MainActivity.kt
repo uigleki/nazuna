@@ -33,8 +33,7 @@ class MainActivity : FlutterActivity() {
         // Playback runs in this engine, so it must outlive the activity.
         private var engine: FlutterEngine? = null
 
-        // Outlives the activity like the engine that asked for it, so a new
-        // window keeps the screen on as well.
+        // Outlives the activity like the engine that asked for it, so a new window keeps the screen on as well.
         private var keepScreenOn = false
         private const val ASK_PERMISSION = 1
         private const val PICK_LYRICS = 2
@@ -139,8 +138,7 @@ class MainActivity : FlutterActivity() {
                 if (!allowed()) result.success(null)
                 else background(result) { music() }
             "askPermission" -> {
-                // Android reports no rationale both before the first request
-                // and after a final refusal.
+                // Android reports no rationale both before the first request and after a final refusal.
                 if (asked && !shouldShowRequestPermissionRationale(permission)) {
                     startActivity(
                         Intent(
@@ -201,7 +199,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)))
                 } catch (_: ActivityNotFoundException) {
-                    // Nothing on the phone opens web pages.
+                    // Nothing on the phone opens web pages
                 }
                 result.success(null)
             }

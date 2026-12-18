@@ -2,7 +2,7 @@
 line-length = 0
 
 [per-file-ignores]
-# a one-line `@AGENTS.md` import
+# A one-line `@AGENTS.md` import
 "**/CLAUDE.md" = ["MD041"]
 
 [MD003]

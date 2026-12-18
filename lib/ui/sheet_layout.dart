@@ -310,8 +310,7 @@ class SheetLayout {
   };
 
   Rect get panelArea => switch (mode) {
-    // The right pane's width throughout, sliding in as the left one
-    // narrows.
+    // The right pane's width throughout, sliding in as the left one narrows.
     SheetMode.desktop => Rect.fromLTWH(
       _edge + _paneWidth + Space.xl,
       _edge,

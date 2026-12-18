@@ -193,7 +193,7 @@ class ShellState extends State<Shell>
   void _onPages() {
     _syncBack();
     if (_pages.depth <= 1 && _home.page.value != null) {
-      // Pages may change while the tree builds.
+      // Pages may change while the tree builds
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_pages.depth <= 1) _home.page.value = null;
       });

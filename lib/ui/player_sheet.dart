@@ -147,7 +147,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _syncAwake();
     final wanted = _wantedPanel;
     setState(() {
-      // The old panel stays while it fades out.
+      // The old panel stays while it fades out
       if (wanted != PlayerPanel.none) {
         if (wanted != _shown && _panel.value < 0.01) _openings++;
         _shown = wanted;
@@ -280,7 +280,7 @@ class _PlayerSheetState extends State<PlayerSheet>
           : _player.queue.preceding;
       if (target != null) {
         forward ? _player.next() : _player.back();
-        // The neighbor becomes the current cover without moving.
+        // The neighbor becomes the current cover without moving
         _swipe.value += forward ? pitch : -pitch;
       }
     }
@@ -1148,7 +1148,7 @@ class _FullTitle extends StatelessWidget {
                 child: SongText(
                   song,
                   key: ValueKey(song.signature),
-                  // Material 3 Expressive's emphasized title.
+                  // Material 3 Expressive's emphasized title
                   titleStyle: context.text.titleLarge!.copyWith(
                     fontWeight: FontWeight.w500,
                   ),

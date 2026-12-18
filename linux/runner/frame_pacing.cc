@@ -1,19 +1,15 @@
-// On Linux, Flutter starts frames from a fixed 60 Hz timer that knows nothing
-// of the display, and offers no way to replace it. The timer is a task in the
-// engine's GLib task runner. These definitions of g_timeout_add() and
-// g_get_monotonic_time(), which take precedence over the ones in GLib, let
-// that task run early, whenever the display is ready for a frame.
+// On Linux, Flutter starts frames from a fixed 60 Hz timer that knows nothing of the display, and offers no way to replace it.
+// The timer is a task in the engine's GLib task runner.
+// These definitions of g_timeout_add() and g_get_monotonic_time(), which take precedence over the ones in GLib, let that task run early, whenever the display is ready for a frame.
 //
-// Without a visible window there are no display ticks, and the engine's own
-// timer goes on as before. The same goes for X11.
+// Without a visible window there are no display ticks, and the engine's own timer goes on as before.
+// The same goes for X11.
 //
-// Written against Flutter 3.50.1, and it fails silently: once the engine stops
-// setting its timer this way, the app is back at 60 Hz. Measure with
-// tool/frame_probe.dart after every Flutter upgrade. The task runner is already
-// different in https://github.com/flutter/flutter/pull/194525.
+// Written against Flutter 3.50.1, and it fails silently: once the engine stops setting its timer this way, the app is back at 60 Hz.
+// Measure with tool/frame_probe.dart after every Flutter upgrade.
+// The task runner is already different in https://github.com/flutter/flutter/pull/194525.
 //
-// Delete this file and DisplayBinding once Flutter follows the display itself:
-// https://github.com/flutter/flutter/issues/191245
+// Delete this file and DisplayBinding once Flutter follows the display itself: https://github.com/flutter/flutter/issues/191245
 
 #include "frame_pacing.h"
 
@@ -44,12 +40,11 @@ guint64 count = 0;
 thread_local gint64 ahead = 0;
 
 GtkWidget* window = nullptr;
-// What Flutter presents its frames to.
+// What Flutter presents its frames to
 struct wl_egl_window* egl_window = nullptr;
 struct wl_surface* surface = nullptr;
 // Fire when the compositor wants the frame after the one they were asked with.
-// With two of them, a frame can be drawn while the one before it still is,
-// which a slow GPU needs to keep up with the display.
+// With two of them, a frame can be drawn while the one before it still is, which a slow GPU needs to keep up with the display.
 struct wl_callback* ticks[2] = {};
 bool wanted = false;
 // Runs the next frame when its time has come.
@@ -82,8 +77,8 @@ bool is_engine_function(GSourceFunc function) {
   return true;
 }
 
-// Running tasks early leaves the source that was to run them behind. The task
-// runner plans its next wakeup whenever it runs, so only the latest counts.
+// Running tasks early leaves the source that was to run them behind.
+// The task runner plans its next wakeup whenever it runs, so only the latest counts.
 gboolean wake_up(gpointer data) {
   auto* wakeup = static_cast<Wakeup*>(data);
   g_mutex_lock(&mutex);
@@ -131,8 +126,8 @@ void on_tick(void*, struct wl_callback* callback, uint32_t) {
       tick = nullptr;
     }
   }
-  // Ticks arrive with some delay that varies. Motion looks even only when it
-  // is drawn for evenly spaced times.
+  // Ticks arrive with some delay that varies.
+  // Motion looks even only when it is drawn for evenly spaced times.
   gint64 arrived = now();
   double expected = closest_refresh(arrived);
   refresh = arrived - refresh > G_USEC_PER_SEC
@@ -144,8 +139,8 @@ void on_tick(void*, struct wl_callback* callback, uint32_t) {
 void run_frame(struct wl_callback** tick) {
   static const struct wl_callback_listener listener = {on_tick};
   wanted = false;
-  // Takes effect with the next frame Flutter presents. Committing here would
-  // get in the way of the raster thread, which does that.
+  // Takes effect with the next frame Flutter presents.
+  // Committing here would get in the way of the raster thread, which does that.
   *tick = wl_surface_frame(surface);
   wl_callback_add_listener(*tick, &listener, nullptr);
 
@@ -220,8 +215,7 @@ wl_egl_window_create(struct wl_surface* target, int width, int height) {
   static auto real =
       reinterpret_cast<struct wl_egl_window* (*)(struct wl_surface*, int, int)>(
           dlsym(RTLD_NEXT, "wl_egl_window_create"));
-  // No opaque region: a compositor stops sending frame callbacks to the GTK
-  // window it would hide, and GTK holds pointer motion until the next one.
+  // No opaque region: a compositor stops sending frame callbacks to the GTK window it would hide, and GTK holds pointer motion until the next one.
   surface = target;
   egl_window = real(target, width, height);
   return egl_window;
@@ -248,8 +242,8 @@ __attribute__((visibility("default"))) void nazuna_request_tick() {
   plan_frame();
 }
 
-// The time the frame being run is for, in microseconds. Zero when the display
-// isn't ticking, and -1 when the frame should wait for its turn.
+// The time the frame being run is for, in microseconds.
+// Zero when the display isn't ticking, and -1 when the frame should wait for its turn.
 __attribute__((visibility("default"))) gint64 nazuna_frame_time() {
   if (frame_time != 0) {
     return frame_time;

@@ -202,7 +202,7 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: Sizes.listItem,
-    // The leading image starts at the window margin.
+    // The leading image starts at the window margin
     child: Padding(
       padding: EdgeInsets.symmetric(
         horizontal:
@@ -216,8 +216,7 @@ class ListRow extends StatelessWidget {
           onTap: onTap,
           onHover: onHover,
           onFocusChange: onFocusChange,
-          // The inset and these make Material's 16 dp before the image, and
-          // 24 dp after the last icon, whose button pads it by 12.
+          // The inset and these make Material's 16 dp before the image, and 24 dp after the last icon, whose button pads it by 12.
           child: Padding(
             padding: const EdgeInsetsDirectional.only(
               start: Space.s,

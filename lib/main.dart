@@ -96,8 +96,7 @@ Future<void> main() async {
   }
 
   unawaited(() async {
-    // The cached library is enough to restore the queue, without waiting for
-    // the scan.
+    // The cached library is enough to restore the queue, without waiting for the scan.
     final cached = Completer<void>();
     void onReady() {
       if (library.ready && !cached.isCompleted) cached.complete();

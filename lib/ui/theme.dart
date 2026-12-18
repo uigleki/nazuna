@@ -29,15 +29,14 @@ ThemeData appTheme(
   }
   return ThemeData(
     colorScheme: scheme,
-    // The desktop's own interface font, instead of a Roboto that may not be
-    // installed.
+    // The desktop's own interface font, instead of a Roboto that may not be installed.
     fontFamily: Platform.isLinux ? 'sans-serif' : null,
     splashFactory: InkSparkle.splashFactory,
-    // Material 3's current slider, with its handle and gapped track. The
-    // flag is deprecated only to become the default, and is the one way in.
+    // Material 3's current slider, with its handle and gapped track.
+    // The flag is deprecated only to become the default, and is the one way in.
     // ignore: deprecated_member_use
     sliderTheme: const SliderThemeData(year2023: false),
-    // Material 3 Expressive wherever material_ui has it.
+    // Material 3 Expressive wherever material_ui has it
     iconButtonTheme: const IconButtonThemeData(
       variant: StyleVariant.material3Expressive,
     ),

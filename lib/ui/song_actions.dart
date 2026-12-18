@@ -34,8 +34,7 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
-        // Material 3's narrowest snack bar on the desktop; on phones, above
-        // the floating action button.
+        // Material 3's narrowest snack bar on the desktop; on phones, above the floating action button.
         width: isDesktop(context) ? 344 : null,
         margin: isDesktop(context)
             ? null
@@ -68,7 +67,7 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     return showDialog<T>(
       context: context,
       builder: (context) => Dialog(
-        // Material 3's widest basic dialog.
+        // Material 3's widest basic dialog
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Padding(
@@ -297,7 +296,7 @@ Future<void> showSongMenu(
         local & Size.zero,
         Offset.zero & overlay.size,
       ),
-      // Material 3's menu widths.
+      // Material 3's menu widths
       constraints: const BoxConstraints(minWidth: 112, maxWidth: 280),
       items: [
         for (final action in actions)

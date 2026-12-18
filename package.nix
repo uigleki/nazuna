@@ -10,9 +10,8 @@
 }:
 
 let
-  # The build hook of mpv_audio_kit downloads this file, which the sandbox
-  # blocks. The release and hash are in its lib/src/internals/libmpv_release.dart
-  # and hook/build.dart.
+  # The build hook of mpv_audio_kit downloads this file, which the sandbox blocks.
+  # The release and hash are in its lib/src/internals/libmpv_release.dart and hook/build.dart.
   libmpv = fetchurl {
     url = "https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/libmpv_linux-x86_64.so";
     sha256 = "566156c41224a8616996092008540c731d040e7be755a8e631de63a730c14b51";
@@ -52,7 +51,7 @@ flutter.buildFlutterApplication {
 
   nativeBuildInputs = [ copyDesktopItems ];
 
-  # libmpv opens its audio outputs with dlopen.
+  # libmpv opens its audio outputs with dlopen
   extraWrapProgramArgs = "--prefix LD_LIBRARY_PATH : ${
     lib.makeLibraryPath [
       alsa-lib

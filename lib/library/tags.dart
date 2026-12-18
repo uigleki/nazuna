@@ -139,8 +139,7 @@ String _ascii(List<int> b, int at, int count) =>
 
 void _readAny(_Reader r, Tags tags, bool withPicture) {
   var start = 0;
-  // Some files carry an ID3v2 tag in front of another format, whose own tags
-  // then say the same again.
+  // Some files carry an ID3v2 tag in front of another format, whose own tags then say the same again.
   final id3 = Tags();
   while (true) {
     final head = r.at(start, 10);
@@ -356,7 +355,7 @@ String _decode(Uint8List b, int encoding) {
     case 3:
       return utf8.decode(b, allowMalformed: true).replaceAll('\u0000', '');
     default:
-      // Many taggers wrote UTF-8 while declaring Latin-1.
+      // Many taggers wrote UTF-8 while declaring Latin-1
       try {
         return utf8.decode(b).replaceAll('\u0000', '');
       } on FormatException {
@@ -726,7 +725,7 @@ void _readWav(_Reader r, Tags tags, bool withPicture) {
 // --- MPEG audio and ADTS -------------------------------------------------
 
 const _bitrates = {
-  // Keyed by MPEG-1 or not, then layer.
+  // Keyed by MPEG-1 or not, then layer
   (true, 1): [
     0,
     32,

@@ -1,11 +1,8 @@
-// Flutter presents to a synchronized Wayland subsurface, whose buffers are only
-// released when GTK commits the window. During a resize GTK waits for the
-// renderer, which may itself be waiting for a buffer, and both hang forever.
+// Flutter presents to a synchronized Wayland subsurface, whose buffers are only released when GTK commits the window.
+// During a resize GTK waits for the renderer, which may itself be waiting for a buffer, and both hang forever.
 // A desynchronized subsurface has its buffers released without GTK.
 //
-// The engine offers no access to the subsurface, but this definition of
-// wl_proxy_marshal(), which it sends requests with, takes precedence over the
-// one in libwayland-client.
+// The engine offers no access to the subsurface, but this definition of wl_proxy_marshal(), which it sends requests with, takes precedence over the one in libwayland-client.
 
 #include <wayland-client.h>
 
@@ -20,7 +17,7 @@ wl_proxy_marshal(struct wl_proxy* proxy, uint32_t opcode, ...) {
     opcode = WL_SUBSURFACE_SET_DESYNC;
   }
 
-  // The protocol allows at most 20 arguments.
+  // The protocol allows at most 20 arguments
   union wl_argument arguments[20];
   int count = 0;
   va_list list;

@@ -44,9 +44,9 @@ void main() {
   color *= kCeiling * (1.0 - exp(-light / kCeiling)) / max(light, 0.001);
   // Lowers the bottom of the dark player, where the controls are.
   color *= 1.0 - 0.28 * (1.0 - uLight) * smoothstep(0.35, 1.0, at.y);
-  // Lifts the same soft range above the floor, so a dark cover turns pale
-  // rather than dark, and stays tinted.
+  // Lifts the same soft range above the floor, so a dark cover turns pale rather than dark, and stays tinted.
   color = mix(color, kFloor + color * 0.8, uLight);
-  // Gives the dark tones more of the 8 bits. The fill shader squares it again.
+  // Gives the dark tones more of the 8 bits.
+  // The fill shader squares it again.
   fragColor = vec4(sqrt(color), 1.0);
 }

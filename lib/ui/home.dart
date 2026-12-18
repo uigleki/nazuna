@@ -272,8 +272,7 @@ class _PhoneHomeState extends State<_PhoneHome>
               ],
             ),
             Expanded(
-              // A narrow window has no other way to reach the pages whose
-              // tabs have slid out of view.
+              // A narrow window has no other way to reach the pages whose tabs have slid out of view.
               child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(
                   dragDevices: {
@@ -288,7 +287,7 @@ class _PhoneHomeState extends State<_PhoneHome>
                       SectionView(
                         section: section,
                         query: home.query,
-                        // Clears the floating button, as Material asks.
+                        // Clears the floating button, as Material asks
                         bottom: fab + Sizes.fab + Space.l,
                       ),
                   ],
@@ -363,7 +362,7 @@ class _DesktopHome extends StatelessWidget {
                     if (SortButton.sorts(section)) SortButton(section: section),
                     Flexible(
                       child: ConstrainedBox(
-                        // Material 3's widest search bar.
+                        // Material 3's widest search bar
                         constraints: const BoxConstraints(maxWidth: 720),
                         child: SearchField(home: home),
                       ),

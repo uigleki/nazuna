@@ -96,8 +96,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final categories = _Category.on(context.app.platform);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Material 3's list-detail layout, in two panes from an expanded
-        // window up.
+        // Material 3's list-detail layout, in two panes from an expanded window up.
         final split =
             WindowClass.of(constraints.maxWidth).index >=
             WindowClass.expanded.index;
@@ -182,8 +181,7 @@ class _Page extends StatelessWidget {
         listenable: Listenable.merge([app.settings, app.library]),
         builder: (context, _) => Align(
           alignment: AlignmentDirectional.topStart,
-          // Material 3's widest pane of the medium window class, past which
-          // lines of settings grow too long to read.
+          // Material 3's widest pane of the medium window class, past which lines of settings grow too long to read.
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 840),
             child: ListView(
@@ -984,7 +982,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.s, Space.s, Space.s, 0),
-          // Sliders five targets long, between their labels.
+          // Sliders five targets long, between their labels
           child: SizedBox(
             height: 5 * Sizes.target + 2 * Space.xxl,
             child: Row(

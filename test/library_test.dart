@@ -214,7 +214,7 @@ void main() {
     Directory('${temp.path}/music/moved').createSync();
     File('${temp.path}/music/one.flac')
         .renameSync('${temp.path}/music/moved/renamed.flac');
-    // The same audio with other tags.
+    // The same audio with other tags
     File('${temp.path}/music/two.mp3').deleteSync();
     copy('song-v23.mp3', 'music/three.mp3');
     await lib.scanNow();

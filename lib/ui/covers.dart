@@ -69,7 +69,7 @@ class Covers {
       try {
         return await decode(await file.readAsBytes(), size);
       } on Exception {
-        // Not made yet, or damaged.
+        // Not made yet, or damaged
       }
     }
     return _slots.run(() async {
@@ -89,7 +89,7 @@ class Covers {
       await part.writeAsBytes(data!.buffer.asUint8List());
       await part.rename(file.path);
     } on FileSystemException {
-      // The cache is only a shortcut.
+      // The cache is only a shortcut
     } finally {
       image.dispose();
     }
@@ -319,7 +319,7 @@ class ArtworkController extends ChangeNotifier {
       try {
         image = await _covers._load(song, _pixels);
       } on Object {
-        // Shown as a song without a cover.
+        // Shown as a song without a cover
       }
     }
     final (a, b) = placeholderColors(song);

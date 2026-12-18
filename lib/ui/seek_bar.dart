@@ -308,8 +308,7 @@ class _BarPainter extends CustomPainter {
         );
         final colored = style == SeekBarStyle.coloredWaveform;
         canvas.save();
-        // The colors are what the bars show, so a slider's handle marks the
-        // position, standing out of all of them.
+        // The colors are what the bars show, so a slider's handle marks the position, standing out of all of them.
         if (colored) _clearForHandle(canvas, size, x, grip);
         waveform.paint(
           canvas,
@@ -531,7 +530,7 @@ class _Waveform {
     final levels = analysis.levels;
     final length = analysis.length.inMicroseconds;
     final span = right - left;
-    // The slice under a point of the bar.
+    // The slice under a point of the bar
     int sliceAt(double x) {
       final fraction = (x - left) / span * total / math.max(length, 1);
       return (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);

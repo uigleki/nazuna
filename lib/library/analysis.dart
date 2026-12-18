@@ -66,8 +66,7 @@ class Analysis {
     final quiet = heard[(heard.length * 0.05).floor()];
     final high =
         heard[math.min(heard.length - 1, (heard.length * 0.95).floor())];
-    // A song this even in loudness throughout draws as tall bars, not as
-    // its slight differences stretched to full height.
+    // A song this even in loudness throughout draws as tall bars, not as its slight differences stretched to full height.
     final low = math.min(quiet, high - 6);
     final range = high - low;
     for (var i = 0; i < slices; i++) {
@@ -294,8 +293,7 @@ class AnalysisBuilder {
     }
     Duration time(int sample) =>
         Duration(microseconds: sample * 1000000 ~/ Analysis.rate);
-    // Sound this close to an edge of the file runs on from the song beside
-    // it, as on a gapless album, and must not be cut there.
+    // Sound this close to an edge of the file runs on from the song beside it, as on a gapless album, and must not be cut there.
     const edge = Analysis.rate ~/ 20;
     final first = _first, last = _last;
     return Analysis(

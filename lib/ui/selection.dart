@@ -215,8 +215,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
         child: AnimatedOpacity(
           duration: motion,
           opacity: shown ? 1 : 0,
-          // Material 3 Expressive's vibrant floating toolbar, no wider than a
-          // compact window.
+          // Material 3 Expressive's vibrant floating toolbar, no wider than a compact window.
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
@@ -231,7 +230,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                     data: IconThemeData(color: colors.onPrimaryContainer),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        // Room for the count beside six buttons.
+                        // Room for the count beside six buttons
                         final roomy = constraints.maxWidth >= 7 * Sizes.target;
                         void pickAll() =>
                             _selection.pickAll(widget.songs.length);

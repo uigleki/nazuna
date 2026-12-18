@@ -40,7 +40,7 @@ class Lyrics {
   static Lyrics? parse(String? text) {
     if (text == null) return null;
     final rows = text.replaceAll('﻿', '').split(RegExp(r'\r\n|\r|\n'));
-    // A positive offset makes the lyrics appear sooner.
+    // A positive offset makes the lyrics appear sooner
     final offset = int.tryParse(_offset.firstMatch(text)?[1] ?? '') ?? 0;
     final timed = <(int, int, String)>[];
     for (final row in rows) {

@@ -218,7 +218,7 @@ void main() {
         try {
           readTags(cut.path, withPicture: true);
         } on RangeError {
-          // The scanner skips such files.
+          // The scanner skips such files
         }
       }
     }

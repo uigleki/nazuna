@@ -236,8 +236,7 @@ class MpvEngine implements AudioEngine {
 
   void _onPlaylist(Playlist playlist) {
     final token = _tokenAt(playlist);
-    // Tokens only grow, so a smaller one is a late report of a list that was
-    // since replaced.
+    // Tokens only grow, so a smaller one is a late report of a list that was since replaced.
     if (token == null || token <= (_current ?? 0)) return;
     _current = token;
     _started.removeWhere((t) => t < token);

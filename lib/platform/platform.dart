@@ -135,7 +135,7 @@ class LinuxPlatform extends AppPlatform {
     try {
       await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
     } on ProcessException {
-      // No desktop to open it with.
+      // No desktop to open it with
     }
   }
 
@@ -175,7 +175,7 @@ String musicDirectory(Map<String, String> env) {
       if (p.isAbsolute(path) && !p.equals(path, home)) return path;
     }
   } on FileSystemException {
-    // Not configured.
+    // Not configured
   }
   return p.join(home, 'Music');
 }

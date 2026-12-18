@@ -39,8 +39,7 @@ class Analyzer extends ChangeNotifier {
   Analysis? of(String path) {
     final done = _done[path];
     if (done != null || !_looked.add(path)) return done?.result;
-    // Read at once, small as it is, so that a song analyzed before opens
-    // trimmed.
+    // Read at once, small as it is, so that a song analyzed before opens trimmed.
     try {
       final key = _key(path, File(path).statSync());
       final cached = _cacheFile(key);
@@ -133,7 +132,7 @@ class Analyzer extends ChangeNotifier {
         if (result != null || _failed(bytes)) return result;
       }
     } on FileSystemException {
-      // Analyzed again below.
+      // Analyzed again below
     }
     final pcm = p.join(_dir, '$name.pcm');
     Analysis? result;
@@ -151,7 +150,7 @@ class Analyzer extends ChangeNotifier {
       try {
         await File(pcm).delete();
       } on FileSystemException {
-        // Never written.
+        // Never written
       }
     }
     try {
@@ -233,7 +232,7 @@ Future<void> decodeWithMpv(String path, String out) async {
     for (final s in subscriptions) {
       await s.cancel();
     }
-    // Closes the file, which is only complete then.
+    // Closes the file, which is only complete then
     await player.dispose();
   }
 }

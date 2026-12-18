@@ -112,8 +112,7 @@ ScanResult scanSync(
       final real = File(path).resolveSymbolicLinksSync();
       if (!seen.add(real)) continue;
       final stat = File(real).statSync();
-      // The real path is part of it because a read-only store resets every
-      // modification time.
+      // The real path is part of it because a read-only store resets every modification time.
       final signature =
           '$real:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
       final known = request.known[path];
@@ -131,12 +130,12 @@ ScanResult scanSync(
         );
       }
     } on FileSystemException {
-      // Gone or unreadable since it was listed.
+      // Gone or unreadable since it was listed
       continue;
     } on Exception {
       continue;
     } on RangeError {
-      // Truncated or damaged beyond reading.
+      // Truncated or damaged beyond reading
       continue;
     }
     onProgress?.call(songs);

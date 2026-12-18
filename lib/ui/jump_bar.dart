@@ -12,7 +12,7 @@ class JumpBar extends RawScrollbar {
     required this.bottom,
     this.letter,
   }) : super(
-         // Material's scrollbar.
+         // Material's scrollbar
          interactive: true,
          thickness: Space.s,
          radius: const Radius.circular(Space.xs),

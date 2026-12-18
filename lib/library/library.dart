@@ -96,7 +96,7 @@ class Library extends ChangeNotifier {
         _ready = true;
         notifyListeners();
       } on TypeError {
-        // Written by another version; the scan rebuilds it.
+        // Written by another version; the scan rebuilds it
       }
     }
     _changes = _source.changes.listen((_) => _rescan());
@@ -212,8 +212,7 @@ class Library extends ChangeNotifier {
       return true;
     });
     for (final path in wanted) {
-      // Renewed each time, because a replaced symlink keeps its path but
-      // leaves the old watch on the directory it used to name.
+      // Renewed each time, because a replaced symlink keeps its path but leaves the old watch on the directory it used to name.
       _watches[path]?.cancel();
       _watches[path] = Directory(path)
           .watch()
@@ -378,7 +377,7 @@ int? _spread(String line, String term) {
     }
   }
   if (end < 0) return null;
-  // Back from the end for the tightest start.
+  // Back from the end for the tightest start
   var start = end;
   t = term.length - 1;
   for (var i = end; i >= 0; i--) {
