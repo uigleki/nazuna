@@ -84,7 +84,9 @@ class _QueueViewState extends State<QueueView> {
                     proxyDecorator: (child, _, animation) => ScaleTransition(
                       scale: Tween(begin: 1.0, end: 1.03).animate(animation),
                       child: Material(
-                        color: const Color(0xE6303036),
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? const Color(0xE6F4F1F6)
+                            : const Color(0xE6303036),
                         elevation: 8,
                         borderRadius: BorderRadius.circular(14),
                         child: child,
