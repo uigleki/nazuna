@@ -23,9 +23,13 @@ abstract final class PlayerButtons {
   static const play = 96.0;
   static const skip = 64.0;
   static const toggle = 56.0;
+  static const narrowToggle = 48.0;
 
   /// The row of shuffle, previous, play, next, and repeat.
   static const row = toggle * 2 + skip * 2 + play;
+
+  /// The row with narrow toggles.
+  static const snugRow = narrowToggle * 2 + skip * 2 + play;
 }
 
 /// Where everything on the player sits, as a pure function of its size, how

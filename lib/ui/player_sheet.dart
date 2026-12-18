@@ -862,6 +862,7 @@ List<Widget> _transport(
   required ButtonSizeVariant play,
   required ButtonSizeVariant skip,
   required ButtonSizeVariant toggle,
+  IconButtonWidthVariant toggleWidth = IconButtonWidthVariant.standard,
 }) {
   final queue = player.queue;
   return [
@@ -869,6 +870,7 @@ List<Widget> _transport(
       Icons.shuffle_rounded,
       label: queue.shuffle ? l10n.shuffleOn : l10n.shuffleOff,
       size: toggle,
+      width: toggleWidth,
       on: queue.shuffle,
       onPressed: () => player.shuffle = !queue.shuffle,
     ),
@@ -897,6 +899,7 @@ List<Widget> _transport(
         RepeatMode.one => l10n.repeatOne,
       },
       size: toggle,
+      width: toggleWidth,
       on: queue.repeat != RepeatMode.off,
       onPressed: player.cycleRepeat,
     ),
@@ -1191,19 +1194,22 @@ class _FullControls extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
-                final roomy = box.maxWidth >= PlayerButtons.row;
+                final large = box.maxWidth >= PlayerButtons.snugRow;
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: _transport(
                     player,
                     context.l10n,
-                    play: roomy
+                    play: large
                         ? ButtonSizeVariant.large
                         : ButtonSizeVariant.medium,
-                    skip: roomy
+                    skip: large
                         ? ButtonSizeVariant.large
                         : ButtonSizeVariant.medium,
                     toggle: ButtonSizeVariant.medium,
+                    toggleWidth: box.maxWidth >= PlayerButtons.row
+                        ? IconButtonWidthVariant.standard
+                        : IconButtonWidthVariant.narrow,
                   ),
                 );
               },
