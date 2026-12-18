@@ -57,8 +57,7 @@
 
             env = {
               ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
-              # libmpv opens its audio outputs with dlopen, and CMake drops the
-              # path of libwayland-client when it installs the bundle.
+              # libmpv opens its audio outputs with dlopen, and CMake drops the path of libwayland-client when it installs the bundle.
               LD_LIBRARY_PATH = lib.makeLibraryPath [
                 pkgs.alsa-lib
                 pkgs.libpulseaudio
