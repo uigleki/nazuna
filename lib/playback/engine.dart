@@ -140,13 +140,24 @@ class MpvEngine implements AudioEngine {
   Future<void> _gainLock(Future<void> Function() action) =>
       _lastGain = _lastGain.catchError((_) {}).then((_) => action());
 
+  /// mpv drops the last sample of a file opened at a start without an end,
+  /// when the next file has no start: a gap in a gapless album. An end past
+  /// any file keeps it, ending the file at its own end.
+  static const _noEnd = Duration(days: 1);
+
+  /// The items opened at a start, which need [_noEnd] for no end.
+  final _started = <int>{};
+
   Media _media(EngineItem item) {
     _gains[item.path] = item.gain;
-    final end = item.end;
+    final started = item.start > Duration.zero;
+    if (started) _started.add(item.token);
+    var end = item.end;
+    if (end != null && end <= item.start) end = null;
     return Media(
       Uri.file(item.path).toString(),
-      start: item.start == Duration.zero ? null : item.start,
-      end: end != null && end > item.start ? end : null,
+      start: started ? item.start : null,
+      end: end ?? (started ? _noEnd : null),
       extras: {'token': item.token},
     );
   }
@@ -229,6 +240,7 @@ class MpvEngine implements AudioEngine {
     // since replaced.
     if (token == null || token <= (_current ?? 0)) return;
     _current = token;
+    _started.removeWhere((t) => t < token);
     _advanced.add(token);
   }
 
@@ -262,9 +274,10 @@ class MpvEngine implements AudioEngine {
   @override
   Future<void> setEnd(int token, Duration? end) => _serial(() async {
     if (_current != token) return;
+    final to = end ?? (_started.contains(token) ? _noEnd : null);
     await player.setRawProperty(
       'file-local-options/end',
-      end == null ? 'none' : '${end.inMicroseconds / 1e6}',
+      to == null ? 'none' : '${to.inMicroseconds / 1e6}',
     );
   });
 
