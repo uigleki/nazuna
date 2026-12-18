@@ -37,7 +37,6 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   final _frame = ValueNotifier(0);
   double? _scrub;
   Color _ink = const Color(0x00000000);
-  Color _accent = const Color(0x00000000);
   bool _light = false;
   _Waveform? _waveform;
   _Moodbar? _mood;
@@ -120,7 +119,6 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     _ink = context.onPlayer;
-    _accent = theme.colorScheme.primary;
     _light = theme.brightness == Brightness.light;
     final bar = Semantics(
       slider: true,
@@ -281,8 +279,8 @@ class _BarPainter extends CustomPainter {
           x: x,
           tallest: tallest,
           colored: colored,
-          played: state._accent,
-          rest: _dim(state._ink),
+          played: state._ink,
+          rest: _faded(state._ink),
         );
         canvas.restore();
         if (colored) _paintHandle(canvas, x, y, size.height - 16);
@@ -326,7 +324,7 @@ class _BarPainter extends CustomPainter {
       canvas.drawLine(
         Offset(rest, y),
         Offset(to, y),
-        paint..color = state._ink.withValues(alpha: 0.24),
+        paint..color = _faded(state._ink),
       );
     }
     canvas.drawLine(
@@ -407,9 +405,8 @@ class _BarPainter extends CustomPainter {
         Paint()..color = state._ink,
       );
 
-  /// The ink of the parts not yet played, at the least contrast with the
-  /// backdrop that is still 3:1, wherever the backdrop is within its range.
-  Color _dim(Color ink) => ink.withValues(alpha: 0.56);
+  /// What is still to play, in a faded [ink].
+  Color _faded(Color ink) => ink.withValues(alpha: 0.24);
 
   @override
   bool shouldRepaint(_BarPainter oldDelegate) => true;
