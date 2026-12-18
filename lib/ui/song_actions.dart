@@ -34,14 +34,19 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
-        width: isDesktop(context) ? 420 : null,
+        // Material 3's narrowest snack bar on the desktop; on phones, above
+        // the floating action button.
+        width: isDesktop(context) ? 344 : null,
         margin: isDesktop(context)
             ? null
             : EdgeInsets.fromLTRB(
-                12,
+                WindowClass.compact.margin,
                 0,
-                12,
-                SheetLayout.inset(MediaQuery.sizeOf(context), 0) + 56,
+                WindowClass.compact.margin,
+                SheetLayout.inset(MediaQuery.sizeOf(context), 0) +
+                    Space.s +
+                    Sizes.fab +
+                    Space.s,
               ),
         duration: const Duration(seconds: 4),
         persist: false,
@@ -63,11 +68,12 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     return showDialog<T>(
       context: context,
       builder: (context) => Dialog(
+        // Material 3's widest basic dialog.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 560),
           child: Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: SingleChildScrollView(child: builder(context)),
+            padding: const EdgeInsets.only(top: Space.xl),
+            child: _panelBody(context, builder),
           ),
         ),
       ),
@@ -78,15 +84,57 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
+    showDragHandle: true,
     builder: (context) => Padding(
       padding: EdgeInsets.only(
         bottom:
             MediaQuery.viewInsetsOf(context).bottom +
             MediaQuery.viewPaddingOf(context).bottom,
       ),
-      child: SingleChildScrollView(child: builder(context)),
+      child: _panelBody(context, builder),
     ),
   );
+}
+
+/// The inset of what a panel holds: a dialog's on the desktop, and the
+/// window margin of a phone in a sheet.
+double panelInset(BuildContext context) =>
+    isDesktop(context) ? Space.xl : WindowClass.compact.margin;
+
+Widget _panelBody(BuildContext context, WidgetBuilder builder) {
+  final inset = panelInset(context);
+  return ListTileTheme.merge(
+    contentPadding: EdgeInsets.symmetric(horizontal: inset),
+    child: SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: inset),
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
+/// A panel's headline: a dialog's, or a sheet's title.
+class PanelTitle extends StatelessWidget {
+  const PanelTitle(this.text, {super.key, this.inset = true});
+
+  final String text;
+
+  /// Whether it keeps the panel's inset, or its parent already does.
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = inset ? panelInset(context) : 0.0;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(side, 0, side, Space.l),
+      child: Text(
+        text,
+        style: isDesktop(context)
+            ? context.text.headlineSmall
+            : context.text.titleLarge,
+      ),
+    );
+  }
 }
 
 Future<String?> askName(
@@ -249,16 +297,16 @@ Future<void> showSongMenu(
         local & Size.zero,
         Offset.zero & overlay.size,
       ),
-      constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
+      // Material 3's menu widths.
+      constraints: const BoxConstraints(minWidth: 112, maxWidth: 280),
       items: [
         for (final action in actions)
           PopupMenuItem(
             value: action,
-            height: 42,
             child: Row(
-              spacing: 14,
+              spacing: Space.m,
               children: [
-                Icon(action.icon, size: 20),
+                Icon(action.icon),
                 Flexible(
                   child: Text(
                     action.label,
@@ -281,18 +329,27 @@ Future<void> showSongMenu(
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          padding: EdgeInsets.fromLTRB(
+            panelInset(context),
+            0,
+            panelInset(context),
+            Space.s,
+          ),
           child: Row(
-            spacing: 14,
+            spacing: Space.l,
             children: [
-              CoverBox(song, covers: context.app.covers, size: 50),
+              CoverBox(
+                song,
+                covers: context.app.covers,
+                size: Sizes.listImage,
+                radius: Corner.small,
+              ),
               Expanded(child: SongText(song)),
             ],
           ),
         ),
         for (final action in actions)
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
             leading: Icon(action.icon),
             title: Text(
               action.label,
@@ -302,7 +359,6 @@ Future<void> showSongMenu(
             ),
             onTap: () => Navigator.pop(context, action),
           ),
-        const SizedBox(height: 12),
       ],
     ),
   );
@@ -413,12 +469,7 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
     (context) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ListTile(
-          title: Text(
-            context.l10n.addToPlaylist,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
+        PanelTitle(context.l10n.addToPlaylist),
         ListTile(
           leading: const Icon(Icons.add_rounded),
           title: Text(context.l10n.newPlaylist),
@@ -430,7 +481,6 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
             title: Text(playlist.name),
             onTap: () => Navigator.pop(context, playlist),
           ),
-        const SizedBox(height: 12),
       ],
     ),
   );
@@ -454,51 +504,60 @@ Future<void> showSongInfo(BuildContext context, Song song) {
   return showPanel(context, (context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 92,
-            child: Text(
-              label,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
+    TableRow row(String label, String value) => TableRow(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            end: Space.l,
+            bottom: Space.s,
           ),
-          Expanded(child: SelectableText(value)),
-        ],
-      ),
+          child: Text(
+            label,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.s),
+          child: SelectableText(value),
+        ),
+      ],
     );
     return Localizations.override(
       context: context,
       locale: songLocale(song),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(song.title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
-            if (song.artist.isNotEmpty) row(l10n.infoArtist, song.artist),
-            if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
-            if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
-            row(l10n.infoLength, formatDuration(song.duration)),
-            row(l10n.infoFile, song.path),
-            row(l10n.infoPlays, l10n.playsAndSkips(stats.plays, stats.skips)),
-            if (last != null)
-              row(
-                l10n.infoLastPlayed,
-                '${dates.formatMediumDate(last)} '
-                '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
-              ),
+            PanelTitle(song.title, inset: false),
+            Table(
+              columnWidths: const {0: IntrinsicColumnWidth()},
+              children: [
+                if (song.artist.isNotEmpty) row(l10n.infoArtist, song.artist),
+                if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
+                if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
+                row(l10n.infoLength, formatDuration(song.duration)),
+                row(l10n.infoFile, song.path),
+                row(
+                  l10n.infoPlays,
+                  l10n.playsAndSkips(stats.plays, stats.skips),
+                ),
+                if (last != null)
+                  row(
+                    l10n.infoLastPlayed,
+                    '${dates.formatMediumDate(last)} '
+                    '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
+                  ),
+              ],
+            ),
             if (song.genres.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: Space.s),
                 child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: Space.s,
+                  runSpacing: Space.s,
                   children: [
                     for (final genre in song.genres)
                       ActionChip(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../playback/player.dart';
 import 'l10n.dart';
 import 'song_actions.dart';
+import 'tokens.dart';
 
 Future<void> showSleepTimer(BuildContext context, PlayerController player) =>
     showPanel(context, (_) => _SleepTimer(player: player));
@@ -57,21 +58,22 @@ class _SleepTimerState extends State<_SleepTimer> {
     final l10n = context.l10n;
     final on = player.sleepAt != null || player.stopsAfterCurrent;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.sleepTimer, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
+          PanelTitle(l10n.sleepTimer, inset: false),
           Text(
             _status(l10n),
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            style: context.text.bodyMedium!.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.l),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: Space.s,
+            runSpacing: Space.s,
             children: [
               for (final minutes in const [10, 20, 30, 45, 60, 90])
                 ActionChip(
@@ -84,7 +86,7 @@ class _SleepTimerState extends State<_SleepTimer> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.s),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.finishCurrentSong),

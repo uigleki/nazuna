@@ -289,7 +289,7 @@ class _PhoneHomeState extends State<_PhoneHome>
                         section: section,
                         query: home.query,
                         // Clears the floating button, as Material asks.
-                        bottom: fab + _fabHeight + Space.l,
+                        bottom: fab + Sizes.fab + Space.l,
                       ),
                   ],
                 ),
@@ -319,7 +319,6 @@ class _PhoneHomeState extends State<_PhoneHome>
 }
 
 /// Material 3's height of a floating action button.
-const _fabHeight = 56.0;
 
 class _DesktopHome extends StatelessWidget {
   const _DesktopHome({required this.home});

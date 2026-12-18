@@ -37,24 +37,15 @@ class MenuButton extends StatelessWidget {
       (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (choosing)
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: Text(
-                tooltip,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
+          if (choosing) PanelTitle(tooltip),
           for (final item in items)
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               leading: item.icon == null ? null : Icon(item.icon),
               title: Text(item.label),
               selected: item.checked,
               trailing: item.checked ? const Icon(Icons.check_rounded) : null,
               onTap: () => Navigator.pop(context, item),
             ),
-          const SizedBox(height: 12),
         ],
       ),
     );
