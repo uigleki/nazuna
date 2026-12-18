@@ -274,6 +274,18 @@ class _CategoryPage extends StatelessWidget {
         value: settings.coverColors,
         onChanged: (v) => settings.coverColors = v,
       ),
+      _Choice(
+        title: l10n.seekBarStyle,
+        icon: Icons.linear_scale_rounded,
+        value: settings.seekBarStyle,
+        choices: {
+          SeekBarStyle.plain: l10n.seekBarPlain,
+          SeekBarStyle.moodbar: l10n.seekBarMoodbar,
+          SeekBarStyle.waveform: l10n.seekBarWaveform,
+          SeekBarStyle.coloredWaveform: l10n.seekBarColoredWaveform,
+        },
+        onChanged: (style) => settings.seekBarStyle = style,
+      ),
     ];
   }
 

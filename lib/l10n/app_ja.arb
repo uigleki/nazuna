@@ -231,5 +231,10 @@
   "importFailed": "プレイリストを読み込めませんでした: {reason}",
   "exportFailed": "プレイリストを保存できませんでした: {reason}",
   "skipSilence": "無音をスキップ",
-  "skipSilenceHint": "曲の頭と終わりの無音"
+  "skipSilenceHint": "曲の頭と終わりの無音",
+  "seekBarStyle": "シークバーのスタイル",
+  "seekBarPlain": "シンプルな線",
+  "seekBarMoodbar": "ムードバー",
+  "seekBarWaveform": "波形",
+  "seekBarColoredWaveform": "カラー波形"
 }

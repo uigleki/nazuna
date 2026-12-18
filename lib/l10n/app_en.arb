@@ -440,5 +440,10 @@
     }
   },
   "skipSilence": "Skip silence",
-  "skipSilenceHint": "Silence at the start and end of songs"
+  "skipSilenceHint": "Silence at the start and end of songs",
+  "seekBarStyle": "Seek bar style",
+  "seekBarPlain": "Plain line",
+  "seekBarMoodbar": "Moodbar",
+  "seekBarWaveform": "Waveform",
+  "seekBarColoredWaveform": "Colored waveform"
 }
