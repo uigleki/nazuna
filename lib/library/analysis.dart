@@ -149,7 +149,7 @@ class Analysis {
   static double _min(double a, double b) =>
       a.isNaN ? b : (b.isNaN ? a : math.min(a, b));
 
-  static const _magic = 0x4E5A4131; // NZA1
+  static const _magic = 0x4E5A4132; // NZA2
   static const _header = 32;
 
   Uint8List encode() {
@@ -296,7 +296,7 @@ class AnalysisBuilder {
         Duration(microseconds: sample * 1000000 ~/ Analysis.rate);
     // Sound this close to an edge of the file runs on from the song beside
     // it, as on a gapless album, and must not be cut there.
-    const edge = Analysis.rate ~/ 1000;
+    const edge = Analysis.rate ~/ 20;
     final first = _first, last = _last;
     return Analysis(
       sound: first == null
