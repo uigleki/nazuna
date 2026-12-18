@@ -4,7 +4,7 @@ A Flutter music player for Linux and Android.
 
 ## Commands
 
-- Analyze: `flutter analyze`
+- Analyze: `flutter analyze [file]`
 - Tests: `flutter test [file]`
 
 ## Git
