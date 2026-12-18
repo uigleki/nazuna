@@ -271,8 +271,9 @@ class _BarPainter extends CustomPainter {
         final colored = style == SeekBarStyle.coloredWaveform;
         final tallest = (size.height - 4) * (1 + 0.15 * grip) * 0.87;
         canvas.save();
-        // The colors are what the bars show, so a handle marks the position.
-        if (colored) _clearForHandle(canvas, size, x);
+        // The colors are what the bars show, so a pointer marks the position,
+        // in a shape no bar has.
+        if (colored) _clearForPointer(canvas, size, x);
         waveform.paint(
           canvas,
           size,
@@ -283,7 +284,7 @@ class _BarPainter extends CustomPainter {
           rest: _faded(state._ink),
         );
         canvas.restore();
-        if (colored) _paintHandle(canvas, x, y, size.height - 16);
+        if (colored) _paintPointer(canvas, size, x);
     }
   }
 
@@ -391,6 +392,43 @@ class _BarPainter extends CustomPainter {
       clipOp: ui.ClipOp.difference,
     );
   }
+
+  static const _arrowWidth = 12.0, _arrowHeight = 7.0, _line = 2.5;
+
+  Path _pointer(Size size, double x, {double grow = 0}) {
+    final half = _arrowWidth / 2 + grow;
+    return Path()
+      ..moveTo(x - half, -grow)
+      ..lineTo(x + half, -grow)
+      ..lineTo(x, _arrowHeight + grow * 1.6)
+      ..close()
+      ..addRRect(
+        RRect.fromLTRBR(
+          x - _line / 2 - grow,
+          0,
+          x + _line / 2 + grow,
+          size.height,
+          Radius.circular(_line / 2 + grow),
+        ),
+      );
+  }
+
+  /// Leaves a gap around the pointer at [x].
+  void _clearForPointer(Canvas canvas, Size size, double x) => canvas.clipPath(
+    Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Offset.zero & size),
+      _pointer(size, x, grow: 2.5),
+    ),
+  );
+
+  /// A line through the waveform, capped with an arrow as in audio editors.
+  void _paintPointer(Canvas canvas, Size size, double x) => canvas.drawPath(
+    _pointer(size, x),
+    Paint()
+      ..color = state._ink
+      ..isAntiAlias = true,
+  );
 
   /// A rounded handle standing out of a shape [thick] high.
   void _paintHandle(Canvas canvas, double x, double y, double thick) =>
