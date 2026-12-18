@@ -114,6 +114,17 @@ void main() {
       expect(decodes, 2);
     });
 
+    test('analyzes again a file kept by an older version', () async {
+      await wait(Analyzer('${temp.path}/cache', decode: decode), song.path);
+      final cached = Directory('${temp.path}/cache').listSync().single as File;
+      final old = cached.readAsBytesSync()..[3] = 0;
+      cached.writeAsBytesSync(old);
+
+      final again = Analyzer('${temp.path}/cache', decode: decode);
+      expect((await wait(again, song.path))!.sound, isNotNull);
+      expect(decodes, 2);
+    });
+
     test('does not retry a file it could not analyze', () async {
       Future<void> broken(String path, String out) async {
         decodes++;

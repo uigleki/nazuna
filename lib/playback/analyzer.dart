@@ -45,8 +45,9 @@ class Analyzer extends ChangeNotifier {
       final key = _key(path, File(path).statSync());
       final cached = _cacheFile(key);
       if (key == null || !cached.existsSync()) return null;
-      final result = Analysis.decode(cached.readAsBytesSync());
-      _keep(path, key, result);
+      final bytes = cached.readAsBytesSync();
+      final result = Analysis.decode(bytes);
+      if (result != null || _failed(bytes)) _keep(path, key, result);
       return result;
     } on FileSystemException {
       return null;
@@ -111,6 +112,13 @@ class Analyzer extends ChangeNotifier {
     }
   }
 
+  /// Kept for a file that can't be analyzed, so it isn't tried again. Any
+  /// other cache that doesn't decode is from an older version, and analyzed
+  /// again.
+  static final _failure = Uint8List(1);
+
+  static bool _failed(Uint8List bytes) => bytes.length == _failure.length;
+
   File _cacheFile(String? key) =>
       File(p.join(_dir, '${sha1.convert(utf8.encode(key ?? ''))}.analysis'));
 
@@ -120,7 +128,9 @@ class Analyzer extends ChangeNotifier {
     final name = p.basenameWithoutExtension(cached.path);
     try {
       if (await cached.exists()) {
-        return Analysis.decode(await cached.readAsBytes());
+        final bytes = await cached.readAsBytes();
+        final result = Analysis.decode(bytes);
+        if (result != null || _failed(bytes)) return result;
       }
     } on FileSystemException {
       // Analyzed again below.
@@ -145,10 +155,9 @@ class Analyzer extends ChangeNotifier {
       }
     }
     try {
-      // Anything that doesn't decode stands for a failure. Written whole or
-      // not at all, so a crash doesn't leave one behind.
+      // Written whole or not at all, so a crash doesn't leave one behind.
       final part = File('${cached.path}.part');
-      await part.writeAsBytes(result?.encode() ?? Uint8List(1), flush: true);
+      await part.writeAsBytes(result?.encode() ?? _failure, flush: true);
       await part.rename(cached.path);
     } on FileSystemException catch (e) {
       debugPrint('Could not keep the analysis of $path: $e');
