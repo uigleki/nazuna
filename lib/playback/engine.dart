@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
@@ -31,6 +32,11 @@ class EngineItem {
 
 /// An audio output, by mpv's name for it and the system's description.
 typedef AudioOutput = ({String name, String description});
+
+/// What mpv opens the file at [path] by.
+/// It reads the server of a network share out of no URL, and a Windows path can't be taken for one.
+String mediaUri(String path) =>
+    Platform.isWindows ? path : Uri.file(path).toString();
 
 /// Plays one item and, gaplessly, the one queued behind it.
 /// The queue itself belongs to the caller.
@@ -152,7 +158,7 @@ class MpvEngine implements AudioEngine {
     var end = item.end;
     if (end != null && end <= item.start) end = null;
     return Media(
-      Uri.file(item.path).toString(),
+      mediaUri(item.path),
       start: started ? item.start : null,
       end: end ?? (started ? _noEnd : null),
       extras: {'token': item.token},
@@ -262,6 +268,11 @@ class MpvEngine implements AudioEngine {
     // The kit's own method also forgets the media of a song just opened.
     await player.sendRawCommand(['playlist-clear']);
     if (item != null) await player.add(_media(item));
+    // The kit turns off the previous button and key of Windows at the first of several entries.
+    // This one stands in for the songs before, and is never played.
+    if (Platform.isWindows && _current != null) {
+      await player.insert(0, const Media('null://'));
+    }
   });
 
   @override

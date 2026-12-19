@@ -9,6 +9,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:path/path.dart' as p;
 
 import '../library/analysis.dart';
+import 'engine.dart';
 
 /// Writes the audio of the file at the first path to the second, as raw signed 16-bit mono PCM at [Analysis.rate].
 typedef Decode = Future<void> Function(String path, String out);
@@ -221,7 +222,7 @@ Future<void> decodeWithMpv(String path, String out) async {
     await player.setRawProperty('audio-format', 's16');
     await player.setRawProperty('audio-channels', 'mono');
     await player.setRawProperty('audio-samplerate', '${Analysis.rate}');
-    await player.open(Media(Uri.file(path).toString()), play: true);
+    await player.open(Media(mediaUri(path)), play: true);
     await done.future.timeout(const Duration(minutes: 5));
   } finally {
     for (final s in subscriptions) {
