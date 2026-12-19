@@ -215,12 +215,22 @@ class Library extends ChangeNotifier {
     for (final path in wanted) {
       // Renewed each time, because a replaced symlink keeps its path but leaves the old watch on the directory it used to name.
       _watches[path]?.cancel();
+      var heard = false;
       _watches[path] = Directory(path)
           .watch(recursive: Platform.isWindows)
           .where((e) => e is! FileSystemModifyEvent || e.contentChanged)
           .listen(
-            (_) => _rescan(),
-            onError: (Object _) {},
+            (_) {
+              heard = true;
+              _rescan();
+            },
+            onError: (Object _) {
+              // Windows ends a watch that more changes reach than it can hold.
+              // One that never worked, as on some network shares, would fail again after every scan.
+              if (!Platform.isWindows || !heard) return;
+              _watches.remove(path);
+              _rescan();
+            },
             cancelOnError: true,
           );
     }
