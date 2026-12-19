@@ -267,7 +267,8 @@ class MpvEngine implements AudioEngine {
     // One command, because mpv may move on to the next song between two.
     // The kit's own method also forgets the media of a song just opened.
     await player.sendRawCommand(['playlist-clear']);
-    if (item != null) await player.add(_media(item));
+    if (item == null) return;
+    await player.add(_media(item));
     // The kit turns off the previous button and key of Windows at the first of several entries.
     // This one stands in for the songs before, and is never played.
     if (Platform.isWindows && _current != null) {
