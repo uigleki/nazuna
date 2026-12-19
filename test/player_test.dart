@@ -10,6 +10,7 @@ import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/playback/queue.dart';
+import 'package:path/path.dart' as p;
 
 import 'support.dart';
 
@@ -20,7 +21,7 @@ void main() {
 
   setUp(() async {
     temp = Directory.systemTemp.createTempSync('nazuna');
-    final music = Directory('${temp.path}/music')..createSync();
+    final music = Directory(p.join(temp.path, 'music'))..createSync();
     for (final name in ['song.flac', 'song.mp3']) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
     }
@@ -35,7 +36,7 @@ void main() {
   });
   tearDown(() {
     library.dispose();
-    temp.deleteSync(recursive: true);
+    return delete(temp);
   });
 
   (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {
@@ -273,12 +274,12 @@ void main() {
 
     final (player, _) = open();
     await player.restore();
-    final music = '${temp.path}/music';
-    File('test/fixtures/song.ogg').copySync('$music/new.ogg');
+    final music = p.join(temp.path, 'music');
+    File('test/fixtures/song.ogg').copySync(p.join(music, 'new.ogg'));
     await library.scanNow();
     final paths = [for (final e in player.queue.items) e.song.path];
     expect(paths, hasLength(3));
-    expect(paths, contains('$music/new.ogg'));
+    expect(paths, contains(p.join(music, 'new.ogg')));
     expect(paths, isNot(contains(removed.path)));
     player.dispose();
   });
@@ -288,7 +289,7 @@ void main() {
     await library.scanNow();
     await player.playSongs(library.songs);
     final next = File(engine.next!.path);
-    final to = '${temp.path}/music/renamed${next.path.split('/').last}';
+    final to = p.join(p.dirname(next.path), 'renamed${p.basename(next.path)}');
     next.renameSync(to);
     await library.scanNow();
     await pumpEventQueue();

@@ -1,3 +1,7 @@
+// The tree is of Android's folders, whose paths Windows would write its own way.
+@TestOn('!windows')
+library;
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

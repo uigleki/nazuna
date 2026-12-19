@@ -13,13 +13,16 @@ import 'package:nazuna/library/song.dart';
 import 'package:nazuna/library/sort.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/ui/sections.dart';
+import 'package:path/path.dart' as p;
 
 import 'support.dart';
 
 void main() {
   late Directory temp;
   setUp(() => temp = Directory.systemTemp.createTempSync('nazuna'));
-  tearDown(() => temp.deleteSync(recursive: true));
+  tearDown(() => delete(temp));
+
+  String at(String path) => p.joinAll([temp.path, ...path.split('/')]);
 
   void copy(String fixture, String to) {
     final target = File('${temp.path}/$to')..parent.createSync(recursive: true);
@@ -27,9 +30,9 @@ void main() {
   }
 
   Library library() => Library(
-    JsonFile('${temp.path}/cache/library.json'),
-    JsonFile('${temp.path}/added.json'),
-    FolderSource('${temp.path}/music'),
+    JsonFile(at('cache/library.json')),
+    JsonFile(at('added.json')),
+    FolderSource(at('music')),
   );
 
   Future<void> until(bool Function() done) async {
@@ -44,15 +47,15 @@ void main() {
     copy('song.flac', 'store/library/one.flac');
     copy('song.mp3', 'store/library/deep/two.mp3');
     copy('cover.png', 'store/library/cover.png');
-    Directory('${temp.path}/music').createSync();
-    Link('${temp.path}/music/a').createSync('${temp.path}/store/library');
-    Link('${temp.path}/music/b').createSync('${temp.path}/store/library/deep');
-    Link('${temp.path}/store/library/loop').createSync('${temp.path}/music');
-    Link('${temp.path}/music/broken').createSync('/nowhere');
-    final result = scanSync(ScanRequest(roots: ['${temp.path}/music']));
-    expect(result.songs.map((s) => s.path.substring(temp.path.length)), [
-      '/music/a/deep/two.mp3',
-      '/music/a/one.flac',
+    Directory(at('music')).createSync();
+    Link(at('music/a')).createSync(at('store/library'));
+    Link(at('music/b')).createSync(at('store/library/deep'));
+    Link(at('store/library/loop')).createSync(at('music'));
+    Link(at('music/broken')).createSync('/nowhere');
+    final result = scanSync(ScanRequest(roots: [at('music')]));
+    expect(result.songs.map((s) => s.path), [
+      at('music/a/deep/two.mp3'),
+      at('music/a/one.flac'),
     ]);
   });
 
@@ -61,12 +64,12 @@ void main() {
     final first = library();
     await first.start();
     final added = first.songs.single.added;
-    File('${temp.path}/music/one.flac').renameSync('${temp.path}/away.flac');
+    File(at('music/one.flac')).renameSync(at('away.flac'));
     await first.scanNow();
     expect(first.songs, isEmpty);
     first.dispose();
-    await until(File('${temp.path}/added.json').existsSync);
-    File('${temp.path}/away.flac').renameSync('${temp.path}/music/two.flac');
+    await until(File(at('added.json')).existsSync);
+    File(at('away.flac')).renameSync(at('music/two.flac'));
     final second = library();
     addTearDown(second.dispose);
     await second.start();
@@ -75,9 +78,9 @@ void main() {
 
   test('leaves files unchanged', () {
     copy('song.flac', 'music/one.flac');
-    final file = File('${temp.path}/music/one.flac');
+    final file = File(at('music/one.flac'));
     final before = (file.readAsBytesSync(), file.lastModifiedSync());
-    scanSync(ScanRequest(roots: ['${temp.path}/music']));
+    scanSync(ScanRequest(roots: [at('music')]));
     expect(file.readAsBytesSync(), before.$1);
     expect(file.lastModifiedSync(), before.$2);
   });
@@ -85,8 +88,8 @@ void main() {
   test('notices added, renamed, relinked, and removed files', () async {
     copy('song.flac', 'v1/one.flac');
     copy('song.mp3', 'v2/one.flac');
-    Directory('${temp.path}/music').createSync();
-    final link = Link('${temp.path}/music/a')..createSync('${temp.path}/v1');
+    Directory(at('music')).createSync();
+    final link = Link(at('music/a'))..createSync(at('v1'));
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
@@ -96,18 +99,18 @@ void main() {
     copy('song.ogg', 'music/new.ogg');
     await until(() => lib.songs.length == 2);
 
-    File('${temp.path}/music/new.ogg').renameSync('${temp.path}/music/x.ogg');
-    await until(() => lib.byPath('${temp.path}/music/x.ogg') != null);
+    File(at('music/new.ogg')).renameSync(at('music/x.ogg'));
+    await until(() => lib.byPath(at('music/x.ogg')) != null);
 
     link
       ..deleteSync()
-      ..createSync('${temp.path}/v2');
-    await until(() => lib.byPath('${temp.path}/music/a/one.flac')?.id != id);
+      ..createSync(at('v2'));
+    await until(() => lib.byPath(at('music/a/one.flac'))?.id != id);
 
     copy('song.opus', 'v2/later.opus');
     await until(() => lib.songs.length == 3);
 
-    File('${temp.path}/music/x.ogg').deleteSync();
+    File(at('music/x.ogg')).deleteSync();
     await until(() => lib.songs.length == 2);
   });
 
@@ -116,10 +119,10 @@ void main() {
     for (var i = 0; i < count; i++) {
       copy('song.mp3', 'music/$i.mp3');
     }
-    final source = _LockedSource('${temp.path}/music');
+    final source = _LockedSource(at('music'));
     final lib = Library(
-      JsonFile('${temp.path}/cache/library.json'),
-      JsonFile('${temp.path}/added.json'),
+      JsonFile(at('cache/library.json')),
+      JsonFile(at('added.json')),
       source,
     );
     addTearDown(lib.dispose);
@@ -135,29 +138,29 @@ void main() {
     expect(seen.first, (false, 0));
     expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
     expect(seen.last, (true, count));
-    await until(File('${temp.path}/cache/library.json').existsSync);
-    await until(File('${temp.path}/added.json').existsSync);
+    await until(File(at('cache/library.json')).existsSync);
+    await until(File(at('added.json')).existsSync);
   });
 
   test('keeps the songs of a folder that is away for now', () async {
     copy('song.flac', 'disk/one.flac');
     copy('song.mp3', 'disk/deep/two.mp3');
     copy('song.ogg', 'music/here.ogg');
-    Link('${temp.path}/music/disk').createSync('${temp.path}/disk');
+    Link(at('music/disk')).createSync(at('disk'));
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
     expect(lib.songs, hasLength(3));
 
-    Directory('${temp.path}/disk').renameSync('${temp.path}/away');
+    Directory(at('disk')).renameSync(at('away'));
     await lib.scanNow();
     expect(lib.songs, hasLength(3));
-    Directory('${temp.path}/music').renameSync('${temp.path}/gone');
+    Directory(at('music')).renameSync(at('gone'));
     await lib.scanNow();
     expect(lib.songs, hasLength(3));
 
-    Directory('${temp.path}/gone').renameSync('${temp.path}/music');
-    Link('${temp.path}/music/disk').deleteSync();
+    Directory(at('gone')).renameSync(at('music'));
+    Link(at('music/disk')).deleteSync();
     await lib.scanNow();
     expect(lib.songs, hasLength(1));
   });
@@ -190,7 +193,7 @@ void main() {
     final first = library();
     await first.start();
     first.dispose();
-    await until(() => File('${temp.path}/cache/library.json').existsSync());
+    await until(() => File(at('cache/library.json')).existsSync());
     final again = library();
     addTearDown(again.dispose);
     await again.start();
@@ -203,7 +206,7 @@ void main() {
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
-    final file = JsonFile('${temp.path}/collections.json');
+    final file = JsonFile(at('collections.json'));
     final collections = Collections(file);
     for (final song in lib.songs) {
       collections.toggleFavorite(song);
@@ -211,15 +214,14 @@ void main() {
     collections.createPlaylist('Mix', lib.songs);
     await file.settled;
 
-    Directory('${temp.path}/music/moved').createSync();
-    File('${temp.path}/music/one.flac')
-        .renameSync('${temp.path}/music/moved/renamed.flac');
+    Directory(at('music/moved')).createSync();
+    File(at('music/one.flac')).renameSync(at('music/moved/renamed.flac'));
     // The same audio with other tags
-    File('${temp.path}/music/two.mp3').deleteSync();
+    File(at('music/two.mp3')).deleteSync();
     copy('song-v23.mp3', 'music/three.mp3');
     await lib.scanNow();
 
-    final loaded = Collections(JsonFile('${temp.path}/collections.json'));
+    final loaded = Collections(JsonFile(at('collections.json')));
     await loaded.load();
     expect(lib.songs, hasLength(2));
     expect(lib.songs.every(loaded.isFavorite), isTrue);
@@ -234,10 +236,9 @@ void main() {
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
-    final collections = Collections(JsonFile('${temp.path}/c.json'))
+    final collections = Collections(JsonFile(at('c.json')))
       ..toggleFavorite(lib.songs.single);
-    File('${temp.path}/music/one.flac')
-        .renameSync('${temp.path}/music/two.flac');
+    File(at('music/one.flac')).renameSync(at('music/two.flac'));
     await lib.scanNow();
     collections.follow(lib.resolve);
     copy('song.mp3', 'music/two.flac');
@@ -248,7 +249,7 @@ void main() {
   });
 
   test('undo brings playlists back', () {
-    final collections = Collections(JsonFile('${temp.path}/c.json'));
+    final collections = Collections(JsonFile(at('c.json')));
     final a = collections.createPlaylist('A');
     collections.createPlaylist('B');
     final undoMove = collections.movePlaylist(0, 1);
@@ -262,7 +263,7 @@ void main() {
   });
 
   test('undo leaves later edits alone', () {
-    final collections = Collections(JsonFile('${temp.path}/c.json'));
+    final collections = Collections(JsonFile(at('c.json')));
     final a = song('a');
     final b = song('b');
     final mix = collections.createPlaylist('Mix', [a, b, a]).id;
@@ -432,7 +433,7 @@ void main() {
         ...frame('TALB', '青'), ...frame('TSOA', 'あお'),
       ];
       copy('song.mp3', 'music/tagged.mp3');
-      final file = File('${temp.path}/music/tagged.mp3');
+      final file = File(at('music/tagged.mp3'));
       final bytes = file.readAsBytesSync();
       final old = bytes[6] << 21 | bytes[7] << 14 | bytes[8] << 7 | bytes[9];
       file.writeAsBytesSync([

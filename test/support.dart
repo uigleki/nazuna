@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -174,6 +175,19 @@ Int16List pcm(List<(num, double)> parts) {
     }
   }
   return Int16List.fromList(out);
+}
+
+/// Deletes [directory], which Windows refuses until every file in it is closed.
+Future<void> delete(Directory directory) async {
+  final clock = Stopwatch()..start();
+  while (true) {
+    try {
+      return directory.deleteSync(recursive: true);
+    } on FileSystemException {
+      if (clock.elapsed > const Duration(seconds: 10)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
 }
 
 /// Waits for [done] to hold, which work in other isolates may take a while to make true.
