@@ -174,7 +174,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         Raise();
         return 0;
       case kQuitMessage:
-        Destroy();
+        ::DestroyWindow(hwnd);
         return 0;
     }
   }
