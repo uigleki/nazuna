@@ -40,9 +40,9 @@ CI therefore has to catch whatever it can on Windows.
 - Every action is at its latest release when the workflow is written.
   Look each one up on GitHub: neither memory nor the user's other repositories are current.
 - Nothing updates the actions on a schedule: no `dependabot.yml`, since the user doesn't want its pull requests.
-- Every push to `main` and every pull request runs the hooks of `flake.nix`, `flutter analyze`, and the tests on Linux, plus the tests and a release build on Windows.
-- CI uses the Flutter version that `flake.lock` gives.
-  A mismatch fails the run, so the two can't drift apart.
+- Every push to `main` and every pull request runs `dart format`, `flutter analyze`, and the tests on Linux, plus the tests and a release build on Windows.
+- CI doesn't use Nix.
+  It takes the Flutter version from `pubspec.yaml`, and any other version, such as a newer one from `flake.lock`, refuses to run.
 - A `v*` tag, or a run started by hand, builds all three packages in parallel.
   Only a tag makes a release.
 - The release is a draft with generated notes.

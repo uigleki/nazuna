@@ -15,46 +15,32 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  versions:
-    name: Versions
+  version:
+    name: Version
     runs-on: ubuntu-24.04
     outputs:
-      app: ${{ steps.versions.outputs.app }}
-      flutter: ${{ steps.versions.outputs.flutter }}
+      app: ${{ steps.version.outputs.app }}
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Read the versions
-        id: versions
+      - name: Read the version
+        id: version
         run: |
           app=$(sed -nE 's/^version: ([^+]+).*/\1/p' pubspec.yaml)
           if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF_NAME != "v$app" ]]; then
             echo "::error::The tag is $GITHUB_REF_NAME, but pubspec.yaml has $app"
             exit 1
           fi
-          flutter=$(nix eval --raw --inputs-from . nixpkgs#flutter.version)
           echo "app=$app" >>"$GITHUB_OUTPUT"
-          echo "flutter=$flutter" >>"$GITHUB_OUTPUT"
-
-  hooks:
-    name: Hooks
-    needs: versions
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Run the hooks
-        run: nix build --no-link --print-build-logs .#checks.x86_64-linux.pre-commit
 
   linux:
     name: Linux
-    needs: versions
+    needs: version
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/flutter
-        with:
-          version: ${{ needs.versions.outputs.flutter }}
+      - name: Check the format
+        run: git ls-files -z '*.dart' | xargs -0 dart format --output=none --set-exit-if-changed
       - name: Analyze
         run: flutter analyze --no-pub
       - name: Test
@@ -62,13 +48,11 @@ jobs:
 
   windows:
     name: Windows
-    needs: versions
+    needs: version
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/flutter
-        with:
-          version: ${{ needs.versions.outputs.flutter }}
       - name: Test
         run: flutter test --no-pub
       - uses: ./.github/actions/windows-package
@@ -79,16 +63,14 @@ jobs:
 
   package-windows:
     name: Package for Windows
-    needs: [versions, hooks, linux, windows]
+    needs: [version, linux, windows]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-2025
     env:
-      FILE: nazuna-${{ needs.versions.outputs.app }}-windows-x64.zip
+      FILE: nazuna-${{ needs.version.outputs.app }}-windows-x64.zip
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/flutter
-        with:
-          version: ${{ needs.versions.outputs.flutter }}
       - uses: ./.github/actions/windows-package
         with:
           file: ${{ env.FILE }}
@@ -101,16 +83,14 @@ jobs:
 
   package-linux:
     name: Package for Linux
-    needs: [versions, hooks, linux, windows]
+    needs: [version, linux, windows]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     env:
-      FILE: nazuna-${{ needs.versions.outputs.app }}-linux-x86_64.AppImage
+      FILE: nazuna-${{ needs.version.outputs.app }}-linux-x86_64.AppImage
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/flutter
-        with:
-          version: ${{ needs.versions.outputs.flutter }}
       - name: Install the build tools
         run: |
           sudo apt-get update
@@ -133,12 +113,12 @@ jobs:
 
   package-android:
     name: Package for Android
-    needs: [versions, hooks, linux, windows]
+    needs: [version, linux, windows]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     environment: release
     env:
-      FILE: nazuna-${{ needs.versions.outputs.app }}-android-arm64.apk
+      FILE: nazuna-${{ needs.version.outputs.app }}-android-arm64.apk
       # The certificate every installed copy has, which an update must share.
       CERTIFICATE: dd6ebb79154e3efaa3429d1109051d24ea4d5e670982329d9506c6e9b5d60189
     steps:
@@ -148,8 +128,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: ./.github/actions/flutter
-        with:
-          version: ${{ needs.versions.outputs.flutter }}
       - name: Unpack the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}

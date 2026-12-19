@@ -1,10 +1,5 @@
 name: Set up Flutter
-description: Installs the Flutter version that flake.lock gives.
-
-inputs:
-  version:
-    description: The version from flake.lock.
-    required: true
+description: Installs the Flutter version that pubspec.yaml gives.
 
 runs:
   using: composite
@@ -12,19 +7,8 @@ runs:
     - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
-        flutter-version: ${{ inputs.version }}
+        flutter-version-file: pubspec.yaml
         cache: true
-
-    - name: Check the Flutter version
-      shell: bash
-      env:
-        WANTED: ${{ inputs.version }}
-      run: |
-        actual=$(flutter --version --machine | jq -r .frameworkVersion)
-        if [[ $actual != "$WANTED" ]]; then
-          echo "::error::Flutter is $actual, but flake.lock gives $WANTED"
-          exit 1
-        fi
 
     - name: Get the packages
       shell: bash
