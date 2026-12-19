@@ -96,7 +96,7 @@ jobs:
     name: Linux
     needs: version
     # An AppImage doesn't run on systems with an older glibc than the one it was built with.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       FILE: nazuna-${{ needs.version.outputs.version }}-linux-x86_64.AppImage
