@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A Flutter music player for Linux and Android.
+A Flutter music player for Linux, Windows, and Android.
 
 ## Commands
 
