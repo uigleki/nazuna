@@ -174,7 +174,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         Raise();
         return 0;
       case kQuitMessage:
-        ::DestroyWindow(hwnd);
+        // Dart has saved everything.
+        // Destroying the engine would crash in mpv_audio_kit 0.8.3, whose plugin still uses the messenger when it goes.
+        tray_ = nullptr;
+        ::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);
         return 0;
     }
   }
