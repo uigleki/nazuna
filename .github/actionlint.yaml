@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      # actionlint 1.7.12 doesn't know the `$/` syntax.
+      - specifying action "\$/
