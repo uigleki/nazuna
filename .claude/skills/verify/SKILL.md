@@ -17,7 +17,7 @@ Native changes under `linux/` need `stop` and `start`, not `reload`.
   It sits 6 px from the right edge and starts just under the header: about (406, 85) at 412x892, (1175, 100) at 1180x760.
   `scroll X Y up 400` reaches the top of the list.
 - **Tabs:** at phone width, a title that slid out of view is reached by a sideways `drag` across the page.
-- After `stop --wipe` every song has the same added time, so “Recently added” shows title order.
+- After `stop --wipe` every song has the same added time, so "Recently added" shows title order.
 
 ## Probes
 
@@ -27,4 +27,4 @@ Each probe says at its top how to run it.
 
 ## Android
 
-To verify on the Android phone, see [android.md](android.md).
+To verify on the Android phone, see [android](android.md).
