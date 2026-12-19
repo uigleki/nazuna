@@ -216,7 +216,7 @@ class Library extends ChangeNotifier {
       // Renewed each time, because a replaced symlink keeps its path but leaves the old watch on the directory it used to name.
       _watches[path]?.cancel();
       _watches[path] = Directory(path)
-          .watch()
+          .watch(recursive: Platform.isWindows)
           .where((e) => e is! FileSystemModifyEvent || e.contentChanged)
           .listen(
             (_) => _rescan(),

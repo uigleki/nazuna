@@ -17,7 +17,7 @@ class ScanResult {
 
   final List<Song> songs;
 
-  /// Every directory visited, to watch for changes.
+  /// The directories to watch for changes: every one visited, or on Windows, where a watch covers what is below it, those no other one covers.
   final List<String> directories;
 
   /// False for a partial result sent while the scan goes on.
@@ -164,7 +164,12 @@ void _walk(
     unreadable.add(directory);
     return;
   }
-  directories.add(directory);
+  // On Windows, a watch on a directory keeps those above it from being renamed.
+  if (!Platform.isWindows ||
+      ancestors.isEmpty ||
+      FileSystemEntity.isLinkSync(directory)) {
+    directories.add(directory);
+  }
   for (final path in names) {
     if (p.basename(path).startsWith('.')) continue;
     final type = FileSystemEntity.typeSync(path);
