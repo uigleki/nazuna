@@ -1,0 +1,16 @@
+{
+  "attribution": false,
+  "disableWorkflows": true,
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": 333000
+  },
+  "permissions": {
+    "deny": [
+      "Artifact",
+      "AskUserQuestion",
+      "EnterPlanMode",
+      "ExitPlanMode",
+      "ReportFindings"
+    ]
+  }
+}
