@@ -18,7 +18,7 @@ enum KnownFolder {
     final out = arena<Pointer<Utf16>>();
     _check(_idFromString(_id.toNativeUtf16(allocator: arena), id));
     try {
-      _check(_folderPath(id, 0, nullptr, out));
+      _check(_folderPath(id, _dontVerify, nullptr, out));
       return out.value.toDartString();
     } finally {
       _free(out.value);
@@ -35,6 +35,9 @@ enum KnownFolder {
     }
   }
 }
+
+/// Gives the path of a folder that is missing too, such as one on a drive that is not plugged in.
+const _dontVerify = 0x4000;
 
 final _ole32 = DynamicLibrary.open('ole32.dll');
 
