@@ -7,6 +7,10 @@ out=$(realpath -m "$2")
 cd "$(dirname "$0")/.."
 
 if [[ -z ${NAZUNA_TRY:-} ]]; then
+  # Nothing may reach the desktop this is started from.
+  unset WAYLAND_DISPLAY
+  XDG_RUNTIME_DIR=$(mktemp -d)
+  export XDG_RUNTIME_DIR GDK_BACKEND=x11
   NAZUNA_TRY=1 exec dbus-run-session xvfb-run -a -s "-screen 0 1180x760x24" "$0" "$file" "$out"
 fi
 
@@ -29,15 +33,15 @@ until_() {
   done
 }
 
-# Whether the screen shows something, and the same as last time.
+# Whether the screen shows something, and has stayed the same for two seconds: before the songs come, it can stand still for a moment.
 last=
+since=0
 settled() {
   import -window root "$out/screen.png"
   local now
   now=$(identify -format '%k %#' "$out/screen.png")
-  [[ ${now%% *} -gt 50 && $now == "$last" ]] && return 0
-  last=$now
-  return 1
+  [[ $now == "$last" ]] || { last=$now; since=${EPOCHREALTIME/./}; }
+  [[ ${now%% *} -gt 50 ]] && ((${EPOCHREALTIME/./} - since >= 2000000))
 }
 
 until_ "the library is scanned" test -s "$HOME/.cache/nazuna/library.json"
