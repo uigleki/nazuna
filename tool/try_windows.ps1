@@ -38,6 +38,13 @@ function Save-Screen([string]$Name) {
   (Get-FileHash $path).Hash
 }
 
+# Windows leaves a dump of a crash here
+$dumps = Join-Path $env:RUNNER_TEMP 'dumps'
+$key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\nazuna.exe'
+New-Item -Force $key | Out-Null
+Set-ItemProperty $key DumpFolder $dumps
+Set-ItemProperty $key DumpType 2
+
 $first = Start-Process $exe -PassThru `
   -RedirectStandardOutput (Join-Path $Out 'app.log') `
   -RedirectStandardError (Join-Path $Out 'errors.log')
@@ -80,4 +87,8 @@ try {
   Save-Screen 'last.png' | Out-Null
   Get-Process nazuna -ErrorAction Ignore | Stop-Process -Force
   Get-Content (Join-Path $Out 'app.log'), (Join-Path $Out 'errors.log')
+  $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+  Get-ChildItem $dumps -Filter *.dmp -ErrorAction Ignore | ForEach-Object {
+    & $cdb -z $_.FullName -y 'srv*https://msdl.microsoft.com/download/symbols' -c '.ecxr; kn 40; ~*kn 15; q'
+  }
 }
