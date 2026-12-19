@@ -4,9 +4,12 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/store.dart';
 import 'package:nazuna/platform/known_folders.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:path/path.dart' as p;
+
+import 'support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,5 +34,18 @@ void main() {
       expect(out.lengthSync(), greaterThan(0), reason: path);
       out.deleteSync();
     }
+  });
+
+  test('replaces a file that another program has open for a moment', () async {
+    final temp = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => delete(temp));
+    final file = JsonFile(p.join(temp.path, 'settings.json'));
+    await file.write(1);
+    final open = await File(file.path).open();
+    final written = file.write(2);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await open.close();
+    await written;
+    expect(await file.read(), 2);
   });
 }

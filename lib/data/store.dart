@@ -58,10 +58,26 @@ class JsonFile {
       await Directory(p.dirname(path)).create(recursive: true);
       final temporary = File('$path.new');
       await temporary.writeAsString(jsonEncode(value), flush: true);
-      await temporary.rename(path);
+      await _replace(temporary);
     });
     _last = next.catchError((_) {});
     return next;
+  }
+
+  /// Windows refuses while another program, such as a virus scanner, has the old file open.
+  Future<void> _replace(File temporary) async {
+    final clock = Stopwatch()..start();
+    while (true) {
+      try {
+        await temporary.rename(path);
+        return;
+      } on FileSystemException {
+        if (!Platform.isWindows || clock.elapsed > const Duration(seconds: 2)) {
+          rethrow;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
   }
 }
 
