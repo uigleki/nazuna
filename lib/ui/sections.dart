@@ -641,7 +641,7 @@ class EmptyLibrary extends StatelessWidget {
         ),
       );
     }
-    if (platform is LinuxPlatform) {
+    if (platform is DesktopPlatform) {
       return EmptyState(
         icon: Icons.library_music_rounded,
         title: l10n.noMusicYet,

@@ -19,6 +19,7 @@ import 'playback/player.dart';
 import 'ui/app_scope.dart';
 import 'ui/covers.dart';
 import 'ui/shell.dart';
+import 'ui/tray.dart';
 
 Future<void> main() async {
   DisplayBinding.ensureInitialized();
@@ -66,7 +67,7 @@ Future<void> main() async {
     platform: platform,
   );
 
-  if (platform is LinuxPlatform) {
+  if (platform is DesktopPlatform) {
     platform
       ..keepsPlayingWhenClosed = (() => player.playing && !settings.quitOnClose)
       ..beforeQuit = () async {
@@ -79,6 +80,9 @@ Future<void> main() async {
       // Without a window, the end of the queue is the end of the program.
       if (platform.hidden && player.finished) platform.quit();
     });
+    Tray(app, platform).start();
+  }
+  if (platform is LinuxPlatform) {
     final mpris = Mpris(
       player,
       raise: platform.raise,
@@ -89,8 +93,10 @@ Future<void> main() async {
       },
     );
     unawaited(mpris.start());
-  } else if (platform is AndroidPlatform) {
-    AndroidMediaSession(engine.player, player, collections).start();
+  } else {
+    SystemMediaSession(engine.player, player, collections).start();
+  }
+  if (platform is AndroidPlatform) {
     platform.floatingLyrics = FloatingLyrics(settings, player, app.lyrics)
       ..start();
   }

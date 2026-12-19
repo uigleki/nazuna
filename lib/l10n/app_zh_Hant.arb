@@ -26,6 +26,8 @@
   "lyricsFilesHint": "選擇你的音樂資料夾，以顯示其中的 .lrc 檔案。內嵌歌詞不需設定。",
   "lyricsFilesChosen": "正在讀取所選資料夾中的 .lrc 檔案",
   "window": "視窗",
+  "showWindow": "顯示視窗",
+  "quit": "結束",
   "quitOnClose": "關閉視窗時結束",
   "quitOnCloseHint": "否則關閉視窗後音樂會繼續播放",
   "keyboard": "鍵盤快捷鍵",

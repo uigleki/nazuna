@@ -26,6 +26,8 @@
   "lyricsFilesHint": "音楽フォルダを選ぶと、その中の .lrc ファイルを表示します。埋め込み歌詞は設定不要です。",
   "lyricsFilesChosen": "選んだフォルダから .lrc ファイルを読み込んでいます",
   "window": "ウィンドウ",
+  "showWindow": "ウィンドウを表示",
+  "quit": "終了",
   "quitOnClose": "ウィンドウを閉じたら終了",
   "quitOnCloseHint": "オフの場合、ウィンドウを閉じても音楽は再生を続けます",
   "keyboard": "キーボードショートカット",

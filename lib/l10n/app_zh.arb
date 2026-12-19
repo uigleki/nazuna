@@ -26,6 +26,8 @@
   "lyricsFilesHint": "选择你的音乐文件夹，以显示其中的 .lrc 文件。内嵌歌词无需设置。",
   "lyricsFilesChosen": "正在读取所选文件夹中的 .lrc 文件",
   "window": "窗口",
+  "showWindow": "显示窗口",
+  "quit": "退出",
   "quitOnClose": "关闭窗口时退出",
   "quitOnCloseHint": "否则关闭窗口后音乐会继续播放",
   "keyboard": "键盘快捷键",

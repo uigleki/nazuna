@@ -3,10 +3,10 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import '../data/collections.dart';
 import '../playback/player.dart';
 
-/// The Android media notification, lock screen, headset buttons, and audio focus.
+/// The media notification, lock screen, headset buttons, and audio focus on Android, and the media keys and panel on Windows.
 /// The engine applies play, pause, and seek by itself.
-class AndroidMediaSession {
-  AndroidMediaSession(this._engine, this._player, this._collections);
+class SystemMediaSession {
+  SystemMediaSession(this._engine, this._player, this._collections);
 
   final Player _engine;
   final PlayerController _player;
@@ -45,6 +45,7 @@ class AndroidMediaSession {
             artist: song.artist,
             album: song.album,
             duration: song.duration,
+            appName: 'Nazuna',
             isFavorite: _collections.isFavorite(song),
             // The engine only knows the songs around the current one
             autoApplyPlaylistNavigation: false,

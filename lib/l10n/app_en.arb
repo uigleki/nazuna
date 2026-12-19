@@ -40,6 +40,8 @@
   "lyricsFilesHint": "Choose your music folder to show the .lrc files in it. Embedded lyrics need nothing.",
   "lyricsFilesChosen": "Reading .lrc files from the folder you chose",
   "window": "Window",
+  "showWindow": "Show window",
+  "quit": "Quit",
   "quitOnClose": "Quit when the window closes",
   "quitOnCloseHint": "Otherwise music keeps playing without a window",
   "keyboard": "Keyboard shortcuts",

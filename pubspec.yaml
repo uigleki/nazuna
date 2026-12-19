@@ -1,5 +1,5 @@
 name: nazuna
-description: A music player for Linux and Android.
+description: A music player for Linux, Windows, and Android.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -29,6 +29,9 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  assets:
+    - path: assets/tray.png
+      platforms: [linux]
   shaders:
     - shaders/backdrop.frag
     - shaders/backdrop_fill.frag

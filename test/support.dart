@@ -24,9 +24,20 @@ class FolderSource implements MusicSource {
   Stream<void> get changes => const Stream.empty();
 }
 
-class FolderPlatform extends LinuxPlatform {
+class FolderPlatform extends DesktopPlatform {
   FolderPlatform(super.settings, this.root);
   final String root;
+
+  @override
+  String get defaultFolder => root;
+
+  @override
+  Future<void> openUrl(String url) async {}
+
+  List<TrayItem> tray = const [];
+
+  @override
+  Future<void> showTray(List<TrayItem> items) async => tray = items;
 
   @override
   Future<ScanRequest> request(Map<String, Song> known) async =>

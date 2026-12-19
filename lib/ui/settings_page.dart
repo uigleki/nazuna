@@ -57,9 +57,9 @@ enum _Category {
     general => l10n.generalSummary,
     home => l10n.homeSummary,
     library => l10n.librarySummary,
-    playback when platform is LinuxPlatform => l10n.playbackSummaryDesktop,
+    playback when platform is DesktopPlatform => l10n.playbackSummaryDesktop,
     playback => l10n.playbackSummary,
-    lyrics when platform is LinuxPlatform => l10n.lyricsSummaryDesktop,
+    lyrics when platform is DesktopPlatform => l10n.lyricsSummaryDesktop,
     lyrics => l10n.lyricsSummary,
     window => l10n.windowSummary,
     keyboard => l10n.keyboardSummary,
@@ -72,7 +72,7 @@ enum _Category {
     library,
     playback,
     lyrics,
-    if (platform is LinuxPlatform) ...[window, keyboard],
+    if (platform is DesktopPlatform) ...[window, keyboard],
     about,
   ];
 }
@@ -326,7 +326,7 @@ class _CategoryPage extends StatelessWidget {
     final platform = app.platform;
     final l10n = context.l10n;
     return [
-      if (platform is LinuxPlatform) ...[
+      if (platform is DesktopPlatform) ...[
         _Heading(l10n.musicFolders),
         for (final folder in platform.folders)
           ListTile(
@@ -380,7 +380,7 @@ class _CategoryPage extends StatelessWidget {
             ),
           ),
         ),
-      if (platform is LinuxPlatform) _Heading(l10n.songs),
+      if (platform is DesktopPlatform) _Heading(l10n.songs),
       _Choice(
         title: l10n.hideShort,
         icon: Icons.timer_off_outlined,
@@ -484,7 +484,7 @@ class _CategoryPage extends StatelessWidget {
             ? (v) => settings.replayGain = gain.copyWith(preventClipping: v)
             : null,
       ),
-      if (context.app.platform is LinuxPlatform) ...[
+      if (context.app.platform is DesktopPlatform) ...[
         _Heading(l10n.output),
         ValueListenableBuilder(
           valueListenable: context.app.player.outputs,

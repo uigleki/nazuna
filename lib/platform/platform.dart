@@ -13,6 +13,8 @@ import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
 import 'floating_lyrics.dart';
+import 'known_folders.dart';
+import 'status_notifier.dart';
 
 const _channel = MethodChannel('nazuna/platform');
 
@@ -21,17 +23,26 @@ class NoPermission implements Exception {
   const NoPermission();
 }
 
-/// What differs between Linux and Android outside the interface.
+/// What differs between the systems outside the interface.
 abstract class AppPlatform implements MusicSource {
   AppPlatform() {
     _channel.setMethodCallHandler(_onCall);
   }
 
-  factory AppPlatform.current(Settings settings) =>
-      Platform.isAndroid ? AndroidPlatform(settings) : LinuxPlatform(settings);
+  factory AppPlatform.current(Settings settings) => Platform.isAndroid
+      ? AndroidPlatform(settings)
+      : Platform.isWindows
+      ? WindowsPlatform(settings)
+      : LinuxPlatform(settings);
 
   static Future<AppDirs> dirs() async {
-    if (!Platform.isAndroid) return AppDirs.linux(Platform.environment);
+    if (Platform.isLinux) return AppDirs.linux(Platform.environment);
+    if (Platform.isWindows) {
+      return AppDirs(
+        data: p.join(KnownFolder.roamingAppData.path, 'Nazuna'),
+        cache: p.join(KnownFolder.localAppData.path, 'Nazuna'),
+      );
+    }
     final dirs = (await _channel.invokeMapMethod<String, String>('dirs'))!;
     return AppDirs(data: dirs['data']!, cache: dirs['cache']!);
   }
@@ -68,8 +79,14 @@ String reasonOf(Exception error) => switch (error) {
   _ => '$error',
 };
 
-class LinuxPlatform extends AppPlatform {
-  LinuxPlatform(this._settings);
+enum TrayCommand { show, toggle, previous, next, quit }
+
+/// An entry in the menu of the tray icon.
+typedef TrayItem = ({TrayCommand command, String label, bool enabled});
+
+/// What the desktop systems share: a window, and folders the user picks.
+abstract class DesktopPlatform extends AppPlatform {
+  DesktopPlatform(this._settings);
 
   final Settings _settings;
 
@@ -79,6 +96,12 @@ class LinuxPlatform extends AppPlatform {
 
   /// Runs before the program exits.
   Future<void> Function() beforeQuit = () async {};
+
+  /// Runs a command from the tray icon.
+  void Function(TrayCommand command) onTray = (_) {};
+
+  /// Puts the icon in the tray, if there is one, with [items] as its menu.
+  Future<void> showTray(List<TrayItem> items);
 
   bool _hidden = false;
   bool get hidden => _hidden;
@@ -96,6 +119,8 @@ class LinuxPlatform extends AppPlatform {
       case 'shown':
         _hidden = false;
         _changes.add(null);
+      case 'tray':
+        onTray(TrayCommand.values.byName(call.arguments as String));
     }
     return null;
   }
@@ -124,23 +149,19 @@ class LinuxPlatform extends AppPlatform {
   @override
   Future<bool> savePlaylist(String name, String text) async {
     final path = await _channel.invokeMethod<String>('savePlaylist', {
-      'name': '$name.m3u8',
+      'name': '${name.replaceAll(_notInNames, '_')}.m3u8',
     });
     if (path == null) return false;
     await File(path).writeAsString(text);
     return true;
   }
 
-  @override
-  Future<void> openUrl(String url) async {
-    try {
-      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
-    } on ProcessException {
-      // No desktop to open it with
-    }
-  }
+  /// What a file name may not hold.
+  static final _notInNames = RegExp(
+    Platform.isWindows ? r'[<>:"/\\|?*\x00-\x1F]' : '/',
+  );
 
-  String get defaultFolder => musicDirectory(Platform.environment);
+  String get defaultFolder;
 
   List<String> get folders => _settings.folders ?? [defaultFolder];
 
@@ -157,6 +178,54 @@ class LinuxPlatform extends AppPlatform {
     }
     return null;
   }
+}
+
+class LinuxPlatform extends DesktopPlatform {
+  LinuxPlatform(super.settings);
+
+  late final _tray = StatusNotifier(
+    (command, {activationToken}) =>
+        command == TrayCommand.show && activationToken != null
+        ? _channel.invokeMethod('raise', {'activationToken': activationToken})
+        : onTray(command),
+  );
+
+  @override
+  Future<void> showTray(List<TrayItem> items) => _tray.show(items);
+
+  @override
+  String get defaultFolder => musicDirectory(Platform.environment);
+
+  @override
+  Future<void> openUrl(String url) async {
+    try {
+      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
+    } on ProcessException {
+      // No desktop to open it with
+    }
+  }
+}
+
+class WindowsPlatform extends DesktopPlatform {
+  WindowsPlatform(super.settings);
+
+  @override
+  Future<void> showTray(List<TrayItem> items) =>
+      _channel.invokeMethod('showTray', [
+        for (final item in items)
+          {
+            'command': item.command.name,
+            'label': item.label,
+            'enabled': item.enabled,
+          },
+      ]);
+
+  @override
+  String get defaultFolder => KnownFolder.music.path;
+
+  @override
+  Future<void> openUrl(String url) =>
+      _channel.invokeMethod('openUrl', {'url': url});
 }
 
 /// The XDG music directory, as `user-dirs.dirs` defines it.

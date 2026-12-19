@@ -95,6 +95,12 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     return;
   }
   if (strcmp(method, "raise") == 0) {
+    FlValue* args = fl_method_call_get_args(call);
+    if (fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      gtk_window_set_startup_id(
+          self->window, fl_value_get_string(fl_value_lookup_string(
+                            args, "activationToken")));
+    }
     present(self);
   } else if (strcmp(method, "hide") == 0) {
     gtk_widget_hide(GTK_WIDGET(self->window));

@@ -27,6 +27,7 @@ flutter.buildFlutterApplication {
       # keep-sorted start
       ./analysis_options.yaml
       ./assets/icon.svg
+      ./assets/tray.png
       ./l10n.yaml
       ./lib
       ./linux
@@ -90,7 +91,7 @@ flutter.buildFlutterApplication {
   ];
 
   meta = {
-    description = "Music player for Linux and Android";
+    description = "Music player for Linux, Windows, and Android";
     license = lib.licenses.agpl3Only;
     mainProgram = "nazuna";
     platforms = [ "x86_64-linux" ];

@@ -9,6 +9,7 @@ import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
+import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
@@ -19,6 +20,7 @@ import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
+import 'package:nazuna/ui/tray.dart';
 
 import 'support.dart';
 
@@ -80,6 +82,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 8));
     }
   }
+
+  testWidgets('the tray menu follows the player and the language', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    final platform = app.platform as FolderPlatform;
+    Tray(app, platform).start();
+    List<String> labels() => [for (final item in platform.tray) item.label];
+    app.settings.language = 'en';
+    expect(labels(), ['Show window', 'Pause', 'Previous', 'Next', 'Quit']);
+    platform.onTray(TrayCommand.next);
+    await tester.pump();
+    expect(app.player.song, app.library.songs.last);
+    expect(platform.tray[3].enabled, isFalse);
+    platform.onTray(TrayCommand.toggle);
+    await tester.pump();
+    expect(labels()[1], 'Play');
+    app.settings.language = 'zh-Hant';
+    expect(labels().first, '顯示視窗');
+    await stop(tester);
+  });
 
   testWidgets('a grab halfway through opening carries on from there', (
     tester,
