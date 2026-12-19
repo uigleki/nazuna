@@ -51,31 +51,42 @@ String writeM3u(List<Song> songs) {
 
 /// The songs an M3U playlist lists, in its order, and how many of its entries are not in [library].
 /// Relative entries are read from [folder] when it is known, and otherwise matched by the end of the path, as are absolute entries from another device.
+/// [paths] is the style of the paths in [library].
 ({List<Song> songs, int missing}) readM3u(
   String text,
   List<Song> library, {
   String? folder,
+  p.Context? paths,
 }) {
-  final byPath = {for (final s in library) s.path: s};
+  final context = paths ?? p.context;
+  final windows = context.style == p.Style.windows;
+
+  /// The same for every way to write a path.
+  String keyOf(String path) {
+    final normal = context.normalize(path);
+    return windows ? normal.toLowerCase() : normal;
+  }
+
+  final byPath = {for (final s in library) keyOf(s.path): s};
   final byName = <String, List<Song>>{};
   for (final song in library) {
-    (byName[p.basename(song.path).toLowerCase()] ??= []).add(song);
+    (byName[context.basename(song.path).toLowerCase()] ??= []).add(song);
   }
 
   Song? find(String entry) {
     final path = entry.replaceAll(r'\', '/');
-    final exact = p.isAbsolute(path)
-        ? byPath[p.normalize(path)]
+    final exact = context.isAbsolute(path)
+        ? byPath[keyOf(path)]
         : folder == null
         ? null
-        : byPath[p.normalize(p.join(folder, path))];
+        : byPath[keyOf(context.join(folder, path))];
     if (exact != null) return exact;
     // The candidate sharing the most folders with the entry, from the file up, and at least the folder holding it if the entry names one: names like 01.flac are in every album.
-    final parts = p.split(path.toLowerCase());
+    final parts = context.split(path.toLowerCase());
     Song? best;
     var most = parts.length > 1 ? 1 : 0;
     for (final song in byName[parts.last] ?? const <Song>[]) {
-      final own = p.split(song.path.toLowerCase());
+      final own = context.split(song.path.toLowerCase());
       var shared = 0;
       while (shared < parts.length &&
           shared < own.length &&
@@ -93,7 +104,7 @@ String writeM3u(List<Song> songs) {
     var line = raw.trim();
     if (line.startsWith('\uFEFF')) line = line.substring(1);
     if (line.isEmpty || line.startsWith('#')) continue;
-    if (line.startsWith('file://')) line = _pathOf(line);
+    if (line.startsWith('file://')) line = _pathOf(line, shares: windows);
     switch (find(line)) {
       case final song?:
         songs.add(song);
@@ -104,11 +115,18 @@ String writeM3u(List<Song> songs) {
   return (songs: songs, missing: missing);
 }
 
-/// The path of a file URL, whatever host it names, and as written where its escapes are broken.
-String _pathOf(String url) {
+/// The path of a file URL, as written where its escapes are broken.
+/// The host it names is a server only where the system has [shares] in its paths.
+String _pathOf(String url, {required bool shares}) {
   final path = url.substring('file://'.length);
   final start = path.indexOf('/');
-  final local = start < 0 ? path : path.substring(start);
+  final host = start < 0 ? '' : path.substring(0, start).toLowerCase();
+  var local = start < 0 ? path : path.substring(start);
+  if (RegExp('^/[A-Za-z]:').hasMatch(local)) {
+    local = local.substring(1);
+  } else if (shares && host.isNotEmpty && host != 'localhost') {
+    local = '//$host$local';
+  }
   try {
     return Uri.decodeFull(local);
   } on ArgumentError {

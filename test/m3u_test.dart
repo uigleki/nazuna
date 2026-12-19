@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/m3u.dart';
 import 'package:nazuna/library/song.dart';
+import 'package:path/path.dart' as p;
 
 import 'support.dart';
 
@@ -18,7 +19,7 @@ void main() {
   final library = [a, b, c];
 
   test('reads back what it writes', () {
-    final read = readM3u(writeM3u([b, a, b]), library);
+    final read = readM3u(writeM3u([b, a, b]), library, paths: p.posix);
     expect(read.songs, [b, a, b]);
     expect(read.missing, 0);
   });
@@ -38,9 +39,47 @@ void main() {
       '/elsewhere/E/01.flac\n',
       library,
       folder: '/music/Pop',
+      paths: p.posix,
     );
     expect(read.songs, [b, a, c, c, c]);
     expect(read.missing, 4);
+  });
+
+  test('reads the paths of Windows however they are written', () {
+    final a = at(r'D:\Music\Rock\A\01.flac');
+    final b = at(r'D:\Music\Pop\B\01.flac');
+    final c = at(r'\\nas\Music\Pop\C.mp3');
+    final d = at(r'D:\Music\Pop\100% é.mp3');
+    final library = [a, b, c, d];
+    final back = readM3u(writeM3u([c, a, d, b]), library, paths: p.windows);
+    expect(back.songs, [c, a, d, b]);
+    const entries = {
+      r'd:\music\ROCK\a\01.FLAC': 0,
+      'D:/Music/Rock/A/01.flac': 0,
+      r'..\Rock\A\01.flac': 0,
+      '../rock/./A/01.flac': 0,
+      r'\Music\Rock\A\01.flac': 0,
+      'file:///D:/Music/Rock/A/01.flac': 0,
+      'file:///d:/Music/Rock/A/01.flac': 0,
+      r'B\01.flac': 1,
+      '/home/me/Music/Pop/B/01.flac': 1,
+      r'\\NAS\music\pop\c.mp3': 2,
+      '//nas/Music/Pop/C.mp3': 2,
+      'file://nas/Music/Pop/C.mp3': 2,
+      'file:////nas/Music/Pop/C.mp3': 2,
+      'file:///D:/Music/Pop/100%25%20%C3%A9.mp3': 3,
+    };
+    for (final MapEntry(key: entry, value: i) in entries.entries) {
+      final read = readM3u(
+        entry,
+        library,
+        folder: r'D:\Music\Pop',
+        paths: p.windows,
+      );
+      expect(read.songs, [library[i]], reason: entry);
+    }
+    final gone = readM3u(r'E:\Other\D\01.flac', library, paths: p.windows);
+    expect(gone.missing, 1);
   });
 
   test('reads files in UTF-8, UTF-16, and Windows code pages', () {
