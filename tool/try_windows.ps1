@@ -38,13 +38,6 @@ function Save-Screen([string]$Name) {
   (Get-FileHash $path).Hash
 }
 
-# Windows leaves a dump of a crash here
-$dumps = Join-Path $env:RUNNER_TEMP 'dumps'
-$key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\nazuna.exe'
-New-Item -Force $key | Out-Null
-Set-ItemProperty $key DumpFolder $dumps
-Set-ItemProperty $key DumpType 2
-
 $first = Start-Process $exe -PassThru `
   -RedirectStandardOutput (Join-Path $Out 'app.log') `
   -RedirectStandardError (Join-Path $Out 'errors.log')
@@ -59,11 +52,14 @@ try {
   $library = Join-Path $env:LOCALAPPDATA 'Nazuna/library.json'
   Wait-Until 'the library is scanned' { Test-Path $library }
   $script:last = ''
+  # Before the songs come, it can stand still for a moment
   Wait-Until 'the screen is still' {
     $now = Save-Screen 'screen.png'
-    $still = $now -eq $script:last
-    $script:last = $now
-    $still
+    if ($now -ne $script:last) {
+      $script:last = $now
+      $script:since = [Diagnostics.Stopwatch]::StartNew()
+    }
+    $script:since.Elapsed.TotalSeconds -ge 2
   }
   $songs = @(Get-Content $library -Raw | ConvertFrom-Json).Count
   Write-Output "ok: $songs songs"
@@ -87,8 +83,4 @@ try {
   Save-Screen 'last.png' | Out-Null
   Get-Process nazuna -ErrorAction Ignore | Stop-Process -Force
   Get-Content (Join-Path $Out 'app.log'), (Join-Path $Out 'errors.log')
-  $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-  Get-ChildItem $dumps -Filter *.dmp -ErrorAction Ignore | ForEach-Object {
-    & $cdb -z $_.FullName -y 'srv*https://msdl.microsoft.com/download/symbols' -c '.ecxr; kn 40; ~*kn 15; q'
-  }
 }
