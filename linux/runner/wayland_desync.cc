@@ -4,14 +4,29 @@
 //
 // The engine offers no access to the subsurface, but this definition of wl_proxy_marshal(), which it sends requests with, takes precedence over the one in libwayland-client.
 
+#include <dlfcn.h>
 #include <wayland-client.h>
 
 #include <cstdarg>
 #include <cstring>
 
+namespace {
+
+const struct wl_interface* interface_of(struct wl_proxy* proxy) {
+  static auto get =
+      reinterpret_cast<const struct wl_interface* (*)(struct wl_proxy*)>(
+          dlsym(RTLD_DEFAULT, "wl_proxy_get_interface"));
+  // Before Wayland 1.24, only the start of the object itself tells.
+  return get != nullptr
+             ? get(proxy)
+             : *reinterpret_cast<const struct wl_interface**>(proxy);
+}
+
+}  // namespace
+
 extern "C" __attribute__((visibility("default"))) void
 wl_proxy_marshal(struct wl_proxy* proxy, uint32_t opcode, ...) {
-  const struct wl_interface* interface = wl_proxy_get_interface(proxy);
+  const struct wl_interface* interface = interface_of(proxy);
   if (opcode == WL_SUBSURFACE_SET_SYNC &&
       strcmp(interface->name, wl_subsurface_interface.name) == 0) {
     opcode = WL_SUBSURFACE_SET_DESYNC;
