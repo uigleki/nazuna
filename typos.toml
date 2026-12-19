@@ -6,6 +6,8 @@ extend-ignore-re = [
   "'©[a-z]{3}'",
   # An MPRIS signal
   "'Seeked'",
+  # What Windows calls messages from a tray icon
+  "NIN_[A-Z]+",
   # Kana and their spelling
   "[ぁ-ん] [a-z]{1,3}",
 ]
