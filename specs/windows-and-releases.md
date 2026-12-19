@@ -80,7 +80,6 @@ CI therefore has to catch whatever it can on Windows.
 - ARM builds for Linux and Windows.
 - Automatic updates.
 - Pushing a `v*` tag: the user does that once the main features are stable.
-- Making the repository public: the user does that, or asks for it.
 
 ## Done
 
