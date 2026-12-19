@@ -1,0 +1,34 @@
+name: Package for Windows
+description: Builds the zip and tries the app out of it.
+
+inputs:
+  file:
+    description: The zip to make.
+    required: true
+  screenshots:
+    description: The name of the artifact for the screenshots.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Build
+      shell: pwsh
+      env:
+        FILE: ${{ inputs.file }}
+      run: |
+        flutter build windows --release --no-pub
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Compress-Archive build/windows/x64/runner/Release/* $env:FILE
+
+    - name: Try it
+      shell: pwsh
+      env:
+        FILE: ${{ inputs.file }}
+      run: tool/try_windows.ps1 $env:FILE build/try
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() }}
+      with:
+        name: ${{ inputs.screenshots }}
+        path: build/try

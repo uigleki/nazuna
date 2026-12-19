@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Nazuna
+GenericName=Music Player
+GenericName[ja]=ミュージックプレーヤー
+GenericName[zh]=音乐播放器
+GenericName[zh_HK]=音樂播放器
+GenericName[zh_MO]=音樂播放器
+GenericName[zh_TW]=音樂播放器
+Exec=nazuna
+Icon=io.github.uigleki.nazuna
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=io.github.uigleki.nazuna

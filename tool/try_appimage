@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Starts the AppImage on the test songs, on a display of its own, and keeps a screenshot: tool/try_appimage FILE DIRECTORY
+set -euo pipefail
+
+file=$(realpath "$1")
+out=$(realpath -m "$2")
+cd "$(dirname "$0")/.."
+
+if [[ -z ${NAZUNA_TRY:-} ]]; then
+  NAZUNA_TRY=1 exec dbus-run-session xvfb-run -a -s "-screen 0 1180x760x24" "$0" "$file" "$out"
+fi
+
+HOME=$(mktemp -d)
+export HOME
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+mkdir -p "$out" "$HOME/Music"
+cp test/fixtures/* "$HOME/Music"
+
+"$file" >"$out/app.log" 2>&1 &
+app=$!
+trap 'kill $app 2>/dev/null || true' EXIT
+
+until_() {
+  local until=$((SECONDS + 60))
+  until "${@:2}"; do
+    kill -0 $app 2>/dev/null || { cat "$out/app.log"; echo "The app ended early."; exit 1; }
+    ((SECONDS < until)) || { cat "$out/app.log"; echo "Timed out: $1"; exit 1; }
+    sleep 0.5
+  done
+}
+
+# Whether the screen shows something, and the same as last time.
+last=
+settled() {
+  import -window root "$out/screen.png"
+  local now
+  now=$(identify -format '%k %#' "$out/screen.png")
+  [[ ${now%% *} -gt 50 && $now == "$last" ]] && return 0
+  last=$now
+  return 1
+}
+
+until_ "the library is scanned" test -s "$HOME/.cache/nazuna/library.json"
+until_ "the window is drawn" settled
+echo "The app runs, and has $(jq length "$HOME/.cache/nazuna/library.json") songs."
