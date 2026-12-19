@@ -5,7 +5,7 @@
 // Without a visible window there are no display ticks, and the engine's own timer goes on as before.
 // The same goes for X11.
 //
-// Written against Flutter 3.50.1, and it fails silently: once the engine stops setting its timer this way, the app is back at 60 Hz.
+// Written against Flutter 3.50.3, and it fails silently: once the engine stops setting its timer this way, the app is back at 60 Hz.
 // Measure with tool/frame_probe.dart after every Flutter upgrade.
 // The task runner is already different in https://github.com/flutter/flutter/pull/194525.
 //
