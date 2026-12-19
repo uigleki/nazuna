@@ -40,12 +40,16 @@ guint64 count = 0;
 thread_local gint64 ahead = 0;
 
 GtkWidget* window = nullptr;
+
+// Guards what Flutter presents to and its ticks: Flutter replaces them on its raster thread, while the ticks arrive on the GTK thread.
+GMutex surface_mutex;
 // What Flutter presents its frames to
 struct wl_egl_window* egl_window = nullptr;
 struct wl_surface* surface = nullptr;
 // Fire when the compositor wants the frame after the one they were asked with.
 // With two of them, a frame can be drawn while the one before it still is, which a slow GPU needs to keep up with the display.
 struct wl_callback* ticks[2] = {};
+
 bool wanted = false;
 // Runs the next frame when its time has come
 GSource* timer = nullptr;
@@ -120,11 +124,18 @@ double closest_refresh(gint64 time) {
 void plan_frame();
 
 void on_tick(void*, struct wl_callback* callback, uint32_t) {
-  wl_callback_destroy(callback);
+  bool current = false;
+  g_mutex_lock(&surface_mutex);
   for (auto& tick : ticks) {
     if (tick == callback) {
-      tick = nullptr;
+      g_clear_pointer(&tick, wl_callback_destroy);
+      current = true;
     }
+  }
+  g_mutex_unlock(&surface_mutex);
+  // The raster thread can destroy a tick that is already being delivered
+  if (!current) {
+    return;
   }
   // Ticks arrive with some delay that varies.
   // Motion looks even only when it is drawn for evenly spaced times.
@@ -136,14 +147,24 @@ void on_tick(void*, struct wl_callback* callback, uint32_t) {
   plan_frame();
 }
 
-void run_frame(struct wl_callback** tick) {
+// Returns whether there was a surface to ask, with a tick to spare
+bool ask_for_tick() {
   static const struct wl_callback_listener listener = {on_tick};
-  wanted = false;
-  // Takes effect with the next frame Flutter presents.
-  // Committing here would get in the way of the raster thread, which does that.
-  *tick = wl_surface_frame(surface);
-  wl_callback_add_listener(*tick, &listener, nullptr);
+  g_mutex_lock(&surface_mutex);
+  struct wl_callback** tick = ticks[0] == nullptr ? &ticks[0] : &ticks[1];
+  bool asked = surface != nullptr && *tick == nullptr;
+  if (asked) {
+    // Takes effect with the next frame Flutter presents.
+    // Committing here would get in the way of the raster thread, which does that.
+    *tick = wl_surface_frame(surface);
+    wl_callback_add_listener(*tick, &listener, nullptr);
+  }
+  g_mutex_unlock(&surface_mutex);
+  return asked;
+}
 
+void run_frame() {
+  wanted = false;
   last_run = now();
   frame_time = last_time =
       MAX(closest_refresh(last_run), last_time + refresh_interval() / 2);
@@ -154,7 +175,10 @@ void run_frame(struct wl_callback** tick) {
 }
 
 void plan_frame() {
-  if (!wanted || surface == nullptr || (ticks[0] && ticks[1])) {
+  g_mutex_lock(&surface_mutex);
+  bool possible = surface != nullptr && !(ticks[0] && ticks[1]);
+  g_mutex_unlock(&surface_mutex);
+  if (!wanted || !possible) {
     return;
   }
   // A frame that follows another leaves the tick some time to arrive first.
@@ -164,9 +188,8 @@ void plan_frame() {
 
 gboolean on_timer(gpointer) {
   g_source_set_ready_time(timer, -1);
-  struct wl_callback** tick = ticks[0] == nullptr ? &ticks[0] : &ticks[1];
-  if (wanted && surface != nullptr && *tick == nullptr) {
-    run_frame(tick);
+  if (wanted && ask_for_tick()) {
+    run_frame();
   }
   return G_SOURCE_CONTINUE;
 }
@@ -216,9 +239,12 @@ wl_egl_window_create(struct wl_surface* target, int width, int height) {
       reinterpret_cast<struct wl_egl_window* (*)(struct wl_surface*, int, int)>(
           dlsym(RTLD_NEXT, "wl_egl_window_create"));
   // No opaque region: a compositor stops sending frame callbacks to the GTK window it would hide, and GTK holds pointer motion until the next one.
+  struct wl_egl_window* created = real(target, width, height);
+  g_mutex_lock(&surface_mutex);
   surface = target;
-  egl_window = real(target, width, height);
-  return egl_window;
+  egl_window = created;
+  g_mutex_unlock(&surface_mutex);
+  return created;
 }
 
 // GTK replaces the surface of a window that was hidden
@@ -226,12 +252,14 @@ __attribute__((visibility("default"))) void wl_egl_window_destroy(
     struct wl_egl_window* target) {
   static auto real = reinterpret_cast<void (*)(struct wl_egl_window*)>(
       dlsym(RTLD_NEXT, "wl_egl_window_destroy"));
+  g_mutex_lock(&surface_mutex);
   if (target == egl_window) {
     g_clear_pointer(&ticks[0], wl_callback_destroy);
     g_clear_pointer(&ticks[1], wl_callback_destroy);
     surface = nullptr;
     egl_window = nullptr;
   }
+  g_mutex_unlock(&surface_mutex);
   real(target);
 }
 
@@ -248,7 +276,10 @@ __attribute__((visibility("default"))) gint64 nazuna_frame_time() {
   if (frame_time != 0) {
     return frame_time;
   }
-  bool ticking = surface != nullptr && now() - last_run < kEngineFrame;
+  g_mutex_lock(&surface_mutex);
+  bool presenting = surface != nullptr;
+  g_mutex_unlock(&surface_mutex);
+  bool ticking = presenting && now() - last_run < kEngineFrame;
   return ticking ? -1 : 0;
 }
 
