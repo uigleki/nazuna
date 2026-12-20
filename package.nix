@@ -8,6 +8,7 @@
   libpulseaudio,
   makeDesktopItem,
   pipewire,
+  xdg-user-dirs,
 }:
 
 let
@@ -63,13 +64,16 @@ flutter.buildFlutterApplication {
   '';
 
   # libmpv opens its audio outputs with dlopen
-  extraWrapProgramArgs = "--prefix LD_LIBRARY_PATH : ${
-    lib.makeLibraryPath [
-      alsa-lib
-      libpulseaudio
-      pipewire
-    ]
-  }";
+  extraWrapProgramArgs = toString [
+    "--prefix LD_LIBRARY_PATH : ${
+      lib.makeLibraryPath [
+        alsa-lib
+        libpulseaudio
+        pipewire
+      ]
+    }"
+    "--suffix PATH : ${lib.makeBinPath [ xdg-user-dirs ]}"
+  ];
 
   postInstall = ''
     install -Dm644 assets/icon.svg \
