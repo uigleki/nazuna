@@ -41,14 +41,17 @@
 
             env = {
               # libmpv opens its audio outputs with dlopen; Flutter's prebuilt engine needs the rest to link and run, and GTK doesn't bring them.
-              LD_LIBRARY_PATH = lib.makeLibraryPath [
-                pkgs.alsa-lib
-                pkgs.fontconfig
-                pkgs.libepoxy
-                pkgs.libpulseaudio
-                pkgs.pipewire
-                pkgs.wayland
-              ];
+              LD_LIBRARY_PATH = lib.makeLibraryPath (
+                with pkgs;
+                [
+                  alsa-lib
+                  fontconfig
+                  libepoxy
+                  libpulseaudio
+                  pipewire
+                  wayland
+                ]
+              );
             };
 
             shellHook = ''
