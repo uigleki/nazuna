@@ -131,8 +131,7 @@ void FlutterWindow::OnCall(
            Utf16FromUtf8(std::get<std::string>(Get(item, "label"))),
            std::get<bool>(Get(item, "enabled"))});
     }
-    tray_->SetItems(std::move(items));
-    result->Success();
+    result->Success(EncodableValue(tray_->SetItems(std::move(items))));
   } else if (method == "raise") {
     Raise();
     result->Success();

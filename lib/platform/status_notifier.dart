@@ -16,19 +16,29 @@ final _menuPath = DBusObjectPath('/MenuBar');
 /// The tray icon of Linux desktops, a StatusNotifierItem.
 /// Without a tray nobody asks for it, and one that starts later finds it.
 class StatusNotifier {
-  StatusNotifier(this._onCommand);
+  StatusNotifier(this._onCommand, {required this._onLost});
 
   final void Function(TrayCommand command, {String? activationToken})
   _onCommand;
 
+  final void Function() _onLost;
+  Timer? _losing;
+
   _Menu? _menu;
   DBusClient? _client;
   StreamSubscription<DBusNameOwnerChangedEvent>? _watchers;
+  StreamSubscription<DBusSignal>? _hosts;
   Future<void> _last = Future.value();
 
-  /// Whether a tray took the icon.
+  /// Whether a tray shows the icon.
   bool get taken => _taken;
   bool _taken = false;
+  void _setTaken(bool value) {
+    if (value == _taken) return;
+    _taken = value;
+    _losing?.cancel();
+    _losing = value ? null : Timer(const Duration(seconds: 5), _onLost);
+  }
 
   /// No items take the icon away.
   Future<void> show(List<TrayItem> items) {
@@ -42,8 +52,10 @@ class StatusNotifier {
     _client = null;
     _menu = null;
     _taken = false;
+    _losing?.cancel();
     await _watchers?.cancel();
-    _watchers = null;
+    await _hosts?.cancel();
+    _watchers = _hosts = null;
     await client?.close();
   }
 
@@ -61,9 +73,13 @@ class StatusNotifier {
       await client.requestName(name);
       _watchers = client.nameOwnerChanged.listen((event) {
         if (event.name != _watcher) return;
-        _taken = false;
+        _setTaken(false);
         if (event.newOwner != null) _register(client, name);
       });
+      _hosts = DBusSignalStream(client, sender: _watcher, interface: _watcher)
+          .listen((signal) {
+            if (signal.name.startsWith('StatusNotifierHost')) _findHost(client);
+          });
       if (await client.nameHasOwner(_watcher)) await _register(client, name);
     } on SocketException {
       // No session bus, so no tray either
@@ -80,10 +96,27 @@ class StatusNotifier {
         values: [DBusString(name)],
         replySignature: DBusSignature(''),
       );
-      _taken = true;
+      await _findHost(client);
     } on DBusMethodResponseException catch (e) {
       debugPrint('The tray did not take the icon: $e');
     }
+  }
+
+  /// A watcher takes icons even while no panel shows them.
+  Future<void> _findHost(DBusClient client) async {
+    bool host;
+    try {
+      final value = await DBusRemoteObject(
+        client,
+        name: _watcher,
+        path: DBusObjectPath('/StatusNotifierWatcher'),
+      ).getProperty(_watcher, 'IsStatusNotifierHostRegistered');
+      host = value.asBoolean();
+    } on DBusMethodResponseException {
+      // Without the property, the watcher is taken to be the panel itself.
+      host = await client.nameHasOwner(_watcher);
+    }
+    if (identical(client, _client)) _setTaken(host);
   }
 
   /// The icon in the sizes trays use, since a theme only has it where the app is installed.

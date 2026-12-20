@@ -25,7 +25,8 @@ class TrayIcon {
   TrayIcon& operator=(const TrayIcon&) = delete;
 
   // Puts the icon there with the first items, and takes it away without any.
-  void SetItems(std::vector<TrayItem> items);
+  // Returns whether it is there.
+  bool SetItems(std::vector<TrayItem> items);
 
   // Returns whether the message was for the icon.
   bool HandleMessage(UINT message, WPARAM wparam, LPARAM lparam);
@@ -40,6 +41,7 @@ class TrayIcon {
   std::vector<TrayItem> items_;
   UINT taskbar_created_;
   HICON icon_ = nullptr;
+  bool added_ = false;
 };
 
 #endif  // RUNNER_TRAY_ICON_H_

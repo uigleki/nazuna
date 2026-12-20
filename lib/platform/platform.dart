@@ -107,6 +107,9 @@ abstract class DesktopPlatform extends AppPlatform {
   /// Whether the icon is in a tray, as a way back to a hidden window.
   bool get hasTray;
 
+  /// Runs when the tray has been gone for longer than a panel takes to restart.
+  void Function() onTrayLost = () {};
+
   bool _hidden = false;
   bool get hidden => _hidden;
 
@@ -196,6 +199,7 @@ class LinuxPlatform extends DesktopPlatform {
         command == TrayCommand.show && activationToken != null
         ? _channel.invokeMethod('raise', {'activationToken': activationToken})
         : onTray(command),
+    onLost: () => onTrayLost(),
   );
 
   @override
@@ -225,16 +229,15 @@ class WindowsPlatform extends DesktopPlatform {
   bool _hasTray = false;
 
   @override
-  Future<void> showTray(List<TrayItem> items) {
-    _hasTray = items.isNotEmpty;
-    return _channel.invokeMethod('showTray', [
+  Future<void> showTray(List<TrayItem> items) async {
+    _hasTray = (await _channel.invokeMethod<bool>('showTray', [
       for (final item in items)
         {
           'command': item.command.name,
           'label': item.label,
           'enabled': item.enabled,
         },
-    ]);
+    ]))!;
   }
 
   @override

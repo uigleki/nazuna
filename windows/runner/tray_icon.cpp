@@ -32,23 +32,23 @@ TrayIcon::~TrayIcon() {
   Remove();
 }
 
-void TrayIcon::SetItems(std::vector<TrayItem> items) {
+bool TrayIcon::SetItems(std::vector<TrayItem> items) {
   items_ = std::move(items);
   if (items_.empty()) {
     Remove();
-    return;
+    return false;
   }
-  if (icon_ != nullptr) {
-    return;
+  if (icon_ == nullptr) {
+    const UINT dpi = ::GetDpiForWindow(window_);
+    icon_ = static_cast<HICON>(::LoadImageW(
+        ::GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+        ::GetSystemMetricsForDpi(SM_CXSMICON, dpi),
+        ::GetSystemMetricsForDpi(SM_CYSMICON, dpi), LR_DEFAULTCOLOR));
   }
-  const UINT dpi = ::GetDpiForWindow(window_);
-  icon_ = static_cast<HICON>(::LoadImageW(
-      ::GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
-      ::GetSystemMetricsForDpi(SM_CXSMICON, dpi),
-      ::GetSystemMetricsForDpi(SM_CYSMICON, dpi), LR_DEFAULTCOLOR));
-  if (icon_ != nullptr) {
+  if (icon_ != nullptr && !added_) {
     Add();
   }
+  return added_;
 }
 
 void TrayIcon::Add() {
@@ -57,7 +57,9 @@ void TrayIcon::Add() {
   data.uCallbackMessage = kTrayMessage;
   data.hIcon = icon_;
   wcscpy_s(data.szTip, L"Nazuna");
-  ::Shell_NotifyIconW(NIM_ADD, &data);
+  // Adding fails for an icon that is there already, which changing it tells.
+  added_ = ::Shell_NotifyIconW(NIM_ADD, &data) ||
+           ::Shell_NotifyIconW(NIM_MODIFY, &data);
   data.uVersion = NOTIFYICON_VERSION_4;
   ::Shell_NotifyIconW(NIM_SETVERSION, &data);
 }
@@ -70,6 +72,7 @@ void TrayIcon::Remove() {
   ::Shell_NotifyIconW(NIM_DELETE, &data);
   ::DestroyIcon(icon_);
   icon_ = nullptr;
+  added_ = false;
 }
 
 bool TrayIcon::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {

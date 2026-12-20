@@ -83,6 +83,9 @@ Future<void> main() async {
         platform.quit();
       }
     });
+    platform.onTrayLost = () {
+      if (platform.hidden && !player.playing) platform.quit();
+    };
     Tray(app, platform).start();
   }
   if (platform is LinuxPlatform) {
