@@ -41,7 +41,7 @@ void main() {
         File('test/fixtures/$name').copySync('${music.path}/$name');
       }
       JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
-      final settings = Settings(file('settings'));
+      final settings = Settings();
       final platform = FolderPlatform(settings, music.path);
       final library = Library(file('library'), file('added'), platform);
       await library.start();

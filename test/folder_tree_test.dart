@@ -2,20 +2,15 @@
 @TestOn('!windows')
 library;
 
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/data/store.dart';
 import 'package:nazuna/ui/folder_tree.dart';
 import 'package:nazuna/ui/l10n.dart';
 
 void main() {
   testWidgets('the folder tree checks whole branches', (tester) async {
-    final dir = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final settings = Settings(JsonFile('${dir.path}/settings.json'));
+    final settings = Settings();
     const root = '/storage/emulated/0';
     const folders = {
       '$root/Music': 5,

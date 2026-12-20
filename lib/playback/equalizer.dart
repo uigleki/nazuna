@@ -33,7 +33,7 @@ class Equalizer {
       gains: gains is List && gains.length == equalizerBands.length
           ? [
               for (final g in gains)
-                (g is num ? g.toDouble() : 0.0).clamp(
+                (double.tryParse('$g') ?? 0.0).clamp(
                   -equalizerRange,
                   equalizerRange,
                 ),
@@ -61,7 +61,10 @@ class Equalizer {
   Equalizer copyWith({bool? on, List<double>? gains}) =>
       Equalizer(on: on ?? this.on, gains: gains ?? this.gains);
 
-  Map<String, Object?> toJson() => {'on': on, 'gains': gains};
+  Map<String, Object?> toJson() => {
+    'on': on,
+    'gains': [for (final g in gains) '$g'],
+  };
 
   @override
   bool operator ==(Object other) =>

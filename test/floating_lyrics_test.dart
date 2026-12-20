@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/platform/floating_lyrics.dart';
 
@@ -10,17 +7,14 @@ import 'support.dart';
 
 void main() {
   test('the floating lyrics settings survive a restart', () async {
-    final dir = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final file = JsonFile('${dir.path}/settings.json');
-    Settings(file)
+    final settings = Settings()
       ..floatingLyrics = true
       ..floatingLocked = true
       ..floatingPosition = (1, 0.25)
       ..floatingSize = 26
       ..floatingColor = floatingLyricsColors[2];
-    await file.settled;
-    final again = Settings(JsonFile(file.path));
+    await settings.settled;
+    final again = Settings();
     await again.load();
     expect(again.floatingLyrics, isTrue);
     expect(again.floatingLocked, isTrue);

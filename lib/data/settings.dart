@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../library/loudness.dart';
 import '../playback/equalizer.dart';
-import 'store.dart';
 
 enum Section { songs, artists, albums, folders, playlists }
 
@@ -40,9 +40,14 @@ const lyricsScales = [0.85, 1.0, 1.15, 1.3];
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
 class Settings extends ChangeNotifier {
-  Settings(this._file);
+  final _preferences = SharedPreferencesAsync();
 
-  final JsonFile _file;
+  /// What was last saved.
+  Map<String, Object?> _saved = const {};
+  Future<void> _last = Future.value();
+
+  /// Completes once every change so far is saved.
+  Future<void> get settled => _last;
 
   List<Section> _order = List.of(Section.values);
   Set<Section> _hidden = {};
@@ -134,8 +139,11 @@ class Settings extends ChangeNotifier {
   String? get output => _output;
 
   Future<void> load() async {
-    final json = await _file.read();
-    if (json is! Map) return;
+    final json = await _preferences.getAll();
+    Map<String, Object?> group(String name) => {
+      for (final MapEntry(:key, :value) in json.entries)
+        if (key.startsWith('$name.')) key.substring(name.length + 1): value,
+    };
     List<String>? strings(String key) => (json[key] as List?)?.cast<String>();
     final byName = Section.values.asNameMap();
     final order = [
@@ -161,19 +169,17 @@ class Settings extends ChangeNotifier {
     _language = json['language'] as String?;
     _theme =
         ThemeChoice.values.asNameMap()[json['theme']] ?? ThemeChoice.system;
-    final floating = json['floatingLyrics'];
-    if (floating is Map) {
-      double fraction(String key, double fallback) =>
-          ((floating[key] as num?)?.toDouble() ?? fallback).clamp(0, 1);
-      _floatingLyrics = floating['on'] == true;
-      _floatingLocked = floating['locked'] == true;
-      _floatingPosition = (fraction('x', 0.5), fraction('y', 0.2));
-      _floatingSize = ((floating['size'] as num?)?.toDouble() ?? 20).clamp(
-        floatingLyricsSizes.min,
-        floatingLyricsSizes.max,
-      );
-      _floatingColor = floating['color'] as int? ?? _floatingColor;
-    }
+    final floating = group('floatingLyrics');
+    double fraction(String key, double fallback) =>
+        ((floating[key] as num?)?.toDouble() ?? fallback).clamp(0, 1);
+    _floatingLyrics = floating['on'] == true;
+    _floatingLocked = floating['locked'] == true;
+    _floatingPosition = (fraction('x', 0.5), fraction('y', 0.2));
+    _floatingSize = ((floating['size'] as num?)?.toDouble() ?? 20).clamp(
+      floatingLyricsSizes.min,
+      floatingLyricsSizes.max,
+    );
+    _floatingColor = floating['color'] as int? ?? _floatingColor;
     _output = json['output'] as String?;
     _coverColors = json['coverColors'] != false;
     _pureBlack = json['pureBlack'] == true;
@@ -189,18 +195,41 @@ class Settings extends ChangeNotifier {
     _shortest = shortestChoices.contains(shortest)
         ? shortest as int
         : _defaultShortest;
-    if (json['equalizer'] case final Map<Object?, Object?> equalizer) {
-      _equalizer = Equalizer.fromJson(equalizer);
-    }
-    if (json['replayGain'] case final Map<Object?, Object?> gain) {
-      _replayGain = ReplayGain.fromJson(gain);
-    }
+    _equalizer = Equalizer.fromJson(group('equalizer'));
+    _replayGain = ReplayGain.fromJson(group('replayGain'));
+    _saved = _values;
     notifyListeners();
   }
 
   void _changed() {
     notifyListeners();
-    _file.write({
+    final before = _saved;
+    _saved = _values;
+    for (final MapEntry(:key, :value) in _saved.entries) {
+      final old = before[key];
+      if (value is List ? listEquals(value, old as List?) : value == old) {
+        continue;
+      }
+      final saved = _last.then((_) => _save(key, value));
+      _last = saved.catchError((_) {});
+    }
+  }
+
+  Future<void> _save(String key, Object? value) => switch (value) {
+    null => _preferences.remove(key),
+    bool() => _preferences.setBool(key, value),
+    int() => _preferences.setInt(key, value),
+    double() => _preferences.setDouble(key, value),
+    String() => _preferences.setString(key, value),
+    List<String>() => _preferences.setStringList(key, value),
+    _ => throw ArgumentError.value(value, key),
+  };
+
+  Map<String, Object?> get _values {
+    Map<String, Object?> group(String name, Map<String, Object?> values) => {
+      for (final MapEntry(:key, :value) in values.entries) '$name.$key': value,
+    };
+    return {
       'order': [for (final s in _order) s.name],
       'hidden': [for (final s in _hidden) s.name],
       'folders': _folders,
@@ -220,16 +249,16 @@ class Settings extends ChangeNotifier {
       'lyricsTree': _lyricsTree,
       'language': _language,
       'theme': _theme.name,
-      'floatingLyrics': {
+      ...group('floatingLyrics', {
         'on': _floatingLyrics,
         'locked': _floatingLocked,
         'x': _floatingPosition.$1,
         'y': _floatingPosition.$2,
         'size': _floatingSize,
         'color': _floatingColor,
-      },
-      'replayGain': _replayGain.toJson(),
-      'equalizer': _equalizer.toJson(),
+      }),
+      ...group('replayGain', _replayGain.toJson()),
+      ...group('equalizer', _equalizer.toJson()),
       'output': _output,
       'shortest': _shortest,
       'coverColors': _coverColors,
@@ -239,7 +268,7 @@ class Settings extends ChangeNotifier {
       'fades': _fades,
       'skipSilence': _skipSilence,
       'seekBarStyle': _seekBarStyle.name,
-    });
+    };
   }
 
   void moveSection(int from, int to) {

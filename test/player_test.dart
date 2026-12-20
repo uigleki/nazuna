@@ -31,7 +31,7 @@ void main() {
       JsonFile('${temp.path}/added.json'),
       FolderSource(music.path),
     );
-    settings = Settings(JsonFile('${temp.path}/settings.json'));
+    settings = Settings();
     await library.start();
   });
   tearDown(() {

@@ -26,10 +26,9 @@ Future<void> main() async {
   final cacheDir = (await getApplicationCacheDirectory()).path;
   JsonFile data(String name) => JsonFile(p.join(dataDir, name));
 
-  final settingsFile = data('settings.json');
   final collectionsFile = data('collections.json');
   final addedFile = data('added.json');
-  final settings = Settings(settingsFile);
+  final settings = Settings();
   final collections = Collections(collectionsFile);
   final stats = PlayStats(data('stats.json'));
   await Future.wait([settings.load(), collections.load(), stats.load()]);
@@ -73,7 +72,7 @@ Future<void> main() async {
           !settings.quitOnClose && (player.playing || settings.trayIcon))
       ..beforeQuit = () async {
         await player.flush();
-        await settingsFile.settled;
+        await settings.settled;
         await collectionsFile.settled;
         await addedFile.settled;
       };

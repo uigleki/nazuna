@@ -14,6 +14,8 @@ import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 /// A silent mono WAV file.
 Uint8List silence(Duration length) {
@@ -64,7 +66,9 @@ void main() {
           .writeAsBytesSync(silence(const Duration(seconds: 60)));
     }
     JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
-    final settings = Settings(file('settings'))..language = 'en';
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = Settings()..language = 'en';
     final platform = DesktopPlatform(settings, music.path);
     final library = Library(file('library'), file('added'), platform);
     final engine = await MpvEngine.create();
