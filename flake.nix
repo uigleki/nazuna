@@ -75,6 +75,9 @@
               ];
             };
 
+            # Each shell gets a temporary directory of its own, and Flutter's build hooks compile everything again when it changes.
+            shellHook = "unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP";
+
             packages = with pkgs; [
               # keep-sorted start
               androidComposition.androidsdk
