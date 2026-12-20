@@ -2,7 +2,6 @@
 disable = [
   "MD063",  # title case mangles proper nouns: npm -> Npm
   "MD072",  # sorted frontmatter keys put `description` before `name`
-  "MD082",  # bans stacked headings, which are fine
   "MD089",  # spaces between CJK and Latin mangle names and quotes
 ]
 line-length = 0
@@ -95,6 +94,9 @@ style = "tight"
 
 [MD077]
 style = "aligned"
+
+[MD082]
+allow-parent-headings = true
 
 [MD083]
 ignore-code-blocks = false
