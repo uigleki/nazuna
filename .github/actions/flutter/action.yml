@@ -1,5 +1,5 @@
 name: Set up Flutter
-description: Installs the Flutter version that pubspec.yaml gives.
+description: Installs the Flutter version that .fvmrc gives.
 
 runs:
   using: composite
@@ -8,7 +8,7 @@ runs:
       uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
-        flutter-version-file: pubspec.yaml
+        flutter-version-file: .fvmrc
         cache: true
 
     - name: Install dependencies
