@@ -1,5 +1,6 @@
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/settings.dart';
 import '../library/loudness.dart';
@@ -605,7 +606,7 @@ class _CategoryPage extends StatelessWidget {
         title: Text(l10n.sourceCode),
         subtitle: const Text(_source),
         trailing: const Icon(Icons.open_in_new_rounded),
-        onTap: () => context.app.platform.openUrl('https://$_source'),
+        onTap: () => launchUrl(Uri.parse('https://$_source')),
       ),
       ListTile(
         leading: const Icon(Icons.description_outlined),

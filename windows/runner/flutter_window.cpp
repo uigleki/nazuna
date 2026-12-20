@@ -1,7 +1,6 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
-#include <shellapi.h>
 
 #include <optional>
 #include <string>
@@ -116,11 +115,6 @@ void FlutterWindow::OnCall(
   } else if (method == "savePlaylist") {
     result->Success(
         PathValue(SavePlaylist(GetHandle(), StringArgument(call, "name"))));
-  } else if (method == "openUrl") {
-    ::ShellExecuteW(GetHandle(), L"open",
-                    Utf16FromUtf8(StringArgument(call, "url")).c_str(), nullptr,
-                    nullptr, SW_SHOWNORMAL);
-    result->Success();
   } else if (method == "showTray") {
     std::vector<TrayItem> items;
     for (const EncodableValue& value :

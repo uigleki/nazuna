@@ -2,7 +2,6 @@ package io.github.uigleki.nazuna
 
 import android.Manifest
 import android.app.LocaleManager
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -193,14 +192,6 @@ class MainActivity : FlutterActivity() {
             "keepScreenOn" -> {
                 keepScreenOn = call.argument<Boolean>("on")!!
                 applyKeepScreenOn()
-                result.success(null)
-            }
-            "openUrl" -> {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)))
-                } catch (_: ActivityNotFoundException) {
-                    // Nothing on the phone opens web pages
-                }
                 result.success(null)
             }
             else -> result.notImplemented()

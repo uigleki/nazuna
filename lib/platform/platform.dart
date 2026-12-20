@@ -57,9 +57,6 @@ abstract class AppPlatform implements MusicSource {
   /// Reads the `.lrc` file beside [song].
   Future<String?> sidecarLyrics(Song song);
 
-  /// Opens a web page in the browser.
-  Future<void> openUrl(String url);
-
   /// Asks for a playlist file.
   /// Its folder is known where relative paths in it can be followed.
   Future<PlaylistFile?> openPlaylist(String title);
@@ -210,15 +207,6 @@ class LinuxPlatform extends DesktopPlatform {
 
   @override
   String get defaultFolder => musicDirectory(Platform.environment);
-
-  @override
-  Future<void> openUrl(String url) async {
-    try {
-      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
-    } on ProcessException {
-      // No desktop to open it with
-    }
-  }
 }
 
 class WindowsPlatform extends DesktopPlatform {
@@ -242,10 +230,6 @@ class WindowsPlatform extends DesktopPlatform {
 
   @override
   String get defaultFolder => KnownFolder.music.path;
-
-  @override
-  Future<void> openUrl(String url) =>
-      _channel.invokeMethod('openUrl', {'url': url});
 }
 
 /// The XDG music directory, as `user-dirs.dirs` defines it.
@@ -363,10 +347,6 @@ class AndroidPlatform extends AppPlatform {
         'text': text,
       }) ??
       false;
-
-  @override
-  Future<void> openUrl(String url) =>
-      _channel.invokeMethod('openUrl', {'url': url});
 
   Future<void> keepScreenOn(bool on) =>
       _channel.invokeMethod('keepScreenOn', {'on': on});

@@ -32,9 +32,6 @@ class FolderPlatform extends DesktopPlatform {
   @override
   String get defaultFolder => root;
 
-  @override
-  Future<void> openUrl(String url) async {}
-
   List<TrayItem> tray = const [];
 
   @override
