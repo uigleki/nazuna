@@ -11,7 +11,7 @@ import '../playback/queue.dart';
 part 'database.g.dart';
 
 /// Songs whatever their files are called, with what the user did to them.
-/// They outlive their files, which may come back.
+/// Those in use outlive their files, which may come back.
 @DataClassName('SongRow')
 class Songs extends Table {
   late final id = integer().autoIncrement()();
@@ -23,7 +23,7 @@ class Songs extends Table {
 }
 
 /// The music files found, with their tags.
-/// Emptying it loses nothing: the next scan fills it again.
+/// It holds nothing that a scan can't find again.
 @DataClassName('FileRow')
 @TableIndex(name: 'files_song', columns: {#songId})
 class Files extends Table {
