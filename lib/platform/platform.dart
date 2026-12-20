@@ -55,6 +55,7 @@ abstract class AppPlatform implements MusicSource {
             dialogTitle: title,
             type: FileType.custom,
             allowedExtensions: _playlistExtensions,
+            windowsOptions: const WindowsOptions(lockParentWindow: true),
           ));
     if (file == null) return null;
     return (
@@ -71,13 +72,17 @@ abstract class AppPlatform implements MusicSource {
       fileName: '${name.replaceAll(_notInNames, '_')}.m3u8',
       bytes: utf8.encode(text),
       mimeType: 'audio/x-mpegurl',
-      windowsOptions: const WindowsOptions(saveExtensions: _saveExtensions),
+      windowsOptions: const WindowsOptions(
+        saveExtensions: _saveExtensions,
+        lockParentWindow: true,
+      ),
       linuxOptions: const LinuxOptions(saveExtensions: _saveExtensions),
     );
     return saved != null;
   }
 
-  static const _playlistExtensions = ['m3u', 'm3u8'];
+  /// Linux tells upper case from lower.
+  static const _playlistExtensions = ['m3u', 'm3u8', 'M3U', 'M3U8'];
   static const _saveExtensions = ['m3u8', 'm3u'];
 
   /// What a file name may not hold.
@@ -163,7 +168,10 @@ class DesktopPlatform extends AppPlatform {
   }
 
   Future<String?> pickFolder(String title) async {
-    final folder = await FilePicker.pickDirectory(dialogTitle: title);
+    final folder = await FilePicker.pickDirectory(
+      dialogTitle: title,
+      windowsOptions: const WindowsOptions(lockParentWindow: true),
+    );
     // A directory URI ends with a slash, unlike the folders in the settings.
     return folder == null ? null : p.normalize(folder.toFilePath());
   }
