@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -110,3 +112,35 @@ double rubber(double x) {
 
 bool reducedMotion(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context);
+
+/// Ticks at a pace of its own while the app is in view, for what moves too little to be worth every frame, each of which draws the whole window again.
+class SlowTicker {
+  SlowTicker(this._onTick) {
+    _lifecycle = AppLifecycleListener(onHide: _sync, onShow: _sync);
+  }
+
+  final VoidCallback _onTick;
+  late final AppLifecycleListener _lifecycle;
+  Duration? _step;
+  Timer? _timer;
+
+  /// The time between ticks, or null to stop.
+  set step(Duration? value) {
+    if (value == _step) return;
+    _step = value;
+    _sync();
+  }
+
+  void _sync() {
+    _timer?.cancel();
+    final step = _step;
+    _timer = step == null || !SchedulerBinding.instance.framesEnabled
+        ? null
+        : Timer.periodic(step, (_) => _onTick());
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+  }
+}

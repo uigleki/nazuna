@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'motion.dart';
 import 'selection.dart';
 import 'song_actions.dart';
 import 'theme.dart';
@@ -255,11 +254,13 @@ class Equalizer extends StatefulWidget {
 class _EqualizerState extends State<Equalizer> {
   static const _round = Duration(milliseconds: 1400);
 
-  /// Each step draws the whole window again, so a ticker's every frame would cost far more than the bars are worth.
   static const _step = Duration(milliseconds: 66);
 
   final _beat = ValueNotifier(0.0);
-  Timer? _timer;
+  late final _ticker = SlowTicker(
+    () => _beat.value =
+        (_beat.value + _step.inMicroseconds / _round.inMicroseconds) % 1,
+  );
 
   @override
   void didChangeDependencies() {
@@ -278,21 +279,12 @@ class _EqualizerState extends State<Equalizer> {
         widget.playing &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (run == (_timer != null)) return;
-    _timer?.cancel();
-    _timer = run
-        ? Timer.periodic(
-            _step,
-            (_) => _beat.value =
-                (_beat.value + _step.inMicroseconds / _round.inMicroseconds) %
-                1,
-          )
-        : null;
+    _ticker.step = run ? _step : null;
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _ticker.dispose();
     _beat.dispose();
     super.dispose();
   }

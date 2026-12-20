@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -28,7 +27,7 @@ class SeekBar extends StatefulWidget {
 }
 
 class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
-  Timer? _timer;
+  late final _ticker = SlowTicker(() => _frame.value++);
   bool _seen = true;
   double _pixels = 0;
   late final _grip = SpringValue(this, spring: Springs.bouncy, tolerance: 0.01);
@@ -69,18 +68,12 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   }
 
   /// Moves with the song by one pixel of the screen at a time.
-  /// A ticker would draw the whole window again on every frame, though nothing in it had moved.
   void _follow() {
-    _timer?.cancel();
-    _timer = null;
-    if (!_player.playing || !_seen) return;
-    final pixel = _pixels == 0
-        ? _longestStep
-        : _player.duration.inMicroseconds / _pixels;
-    _timer = Timer.periodic(
-      Duration(microseconds: pixel.clamp(8000, _longestStep).round()),
-      (_) => _frame.value++,
-    );
+    final total = _player.duration.inMicroseconds;
+    final pixel = _pixels == 0 || total == 0 ? _longestStep : total / _pixels;
+    _ticker.step = _player.playing && _seen
+        ? Duration(microseconds: pixel.clamp(8000, _longestStep).round())
+        : null;
   }
 
   /// Keeps the times from changing late, in microseconds.
@@ -113,7 +106,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
     _player.removeListener(_update);
     _settings.removeListener(_update);
     _mood?.dispose();
-    _timer?.cancel();
+    _ticker.dispose();
     _grip.dispose();
     _frame.dispose();
     super.dispose();
