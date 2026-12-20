@@ -263,7 +263,9 @@ class _SectionViewState extends State<SectionView>
     final colors = Theme.of(context).colorScheme;
     final open = PageOpener.of(context);
     final l10n = context.l10n;
-    final favorites = resolveAll(app.library, collections.favorites);
+    final favorites = [
+      for (final id in collections.favorites) ?app.library.byId(id),
+    ];
     Widget icon(IconData icon) => _IconTile(
       icon,
       color: colors.primaryContainer,

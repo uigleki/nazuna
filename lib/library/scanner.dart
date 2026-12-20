@@ -38,9 +38,8 @@ class ScanRequest {
 }
 
 /// Scans in another isolate, sending partial results for slow first scans.
-///
-/// [added] holds when songs were first seen, by id.
-Stream<ScanResult> scan(ScanRequest request, Map<String, int> added) {
+/// Files that are new or changed come as [Song.unidentified].
+Stream<ScanResult> scan(ScanRequest request) {
   final port = ReceivePort();
   late final StreamController<ScanResult> out;
   Isolate? isolate;
@@ -59,7 +58,6 @@ Stream<ScanResult> scan(ScanRequest request, Map<String, int> added) {
       isolate = await Isolate.spawn(_entry, (
         port.sendPort,
         request,
-        added,
       ), onError: port.sendPort);
     },
     onCancel: () {
@@ -70,13 +68,12 @@ Stream<ScanResult> scan(ScanRequest request, Map<String, int> added) {
   return out.stream;
 }
 
-void _entry((SendPort, ScanRequest, Map<String, int>) message) {
-  final (port, request, added) = message;
+void _entry((SendPort, ScanRequest) message) {
+  final (port, request) = message;
   final clock = Stopwatch()..start();
   port.send(
     scanSync(
       request,
-      added: added,
       onProgress: (songs) {
         if (clock.elapsedMilliseconds < 400) return;
         clock.reset();
@@ -88,7 +85,6 @@ void _entry((SendPort, ScanRequest, Map<String, int>) message) {
 
 ScanResult scanSync(
   ScanRequest request, {
-  Map<String, int> added = const {},
   void Function(List<Song> songs)? onProgress,
 }) {
   final directories = <String>[];
@@ -107,7 +103,6 @@ ScanResult scanSync(
       if (unreadable.any((d) => p.isWithin(d, song.path))) song,
   ];
   final seen = <String>{};
-  final now = DateTime.now().millisecondsSinceEpoch;
   for (final path in paths) {
     try {
       final real = File(path).resolveSymbolicLinksSync();
@@ -121,14 +116,7 @@ ScanResult scanSync(
         songs.add(known);
       } else {
         final tags = readTags(path, withPicture: true);
-        songs.add(
-          Song.fromTags(
-            tags: tags,
-            path: path,
-            signature: signature,
-            added: known?.added ?? added[tags.audioId] ?? now,
-          ),
-        );
+        songs.add(Song.fromTags(tags: tags, path: path, signature: signature));
       }
     } on FileSystemException {
       // Gone or unreadable since it was listed

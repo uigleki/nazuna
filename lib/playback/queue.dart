@@ -53,29 +53,28 @@ class PlayQueue {
     if (_shuffle) _shuffleAround();
   }
 
-  /// Puts a saved queue back, with [natural] as positions in [songs].
+  /// Puts a saved queue back, with the [originalPositions] of [songs].
   void restore(
     List<Song> songs,
-    List<int> natural,
+    List<int> originalPositions,
     int index, {
     required bool shuffle,
     required bool isLibrary,
   }) {
     items = [for (final s in songs) QueueEntry(s)];
-    final valid =
-        natural.length == items.length &&
-        natural.toSet().length == items.length &&
-        natural.every((i) => i >= 0 && i < items.length);
-    _natural = valid ? [for (final i in natural) items[i]] : List.of(items);
+    final order = [for (var i = 0; i < items.length; i++) i]
+      ..sort((a, b) => originalPositions[a].compareTo(originalPositions[b]));
+    _natural = [for (final i in order) items[i]];
     this.index = items.isEmpty ? -1 : index.clamp(0, items.length - 1);
     _shuffle = shuffle;
     this.isLibrary = isLibrary;
     _nextRound = null;
   }
 
-  List<int> get naturalOrder {
-    final at = {for (final (i, e) in items.indexed) e: i};
-    return [for (final e in _natural) at[e]!];
+  /// Where each of [items] goes when shuffle is turned off.
+  List<int> get originalPositions {
+    final at = {for (final (i, e) in _natural.indexed) e: i};
+    return [for (final e in items) at[e]!];
   }
 
   void _shuffleAround() {

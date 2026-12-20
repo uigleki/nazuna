@@ -1,102 +1,163 @@
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../library/song.dart';
-import 'store.dart';
+import 'database.dart';
 
 /// How a song has been listened to.
 @immutable
 class SongStats {
   const SongStats({this.plays = 0, this.skips = 0, this.last});
 
-  /// Null for anything but what [toJson] writes.
-  static SongStats? fromJson(Object? json) => switch (json) {
-    [final int plays, final int skips, final int? last] => SongStats(
-      plays: plays,
-      skips: skips,
-      last: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last),
-    ),
-    _ => null,
-  };
-
   final int plays;
   final int skips;
 
   /// When it was last played through enough to count.
   final DateTime? last;
-
-  List<Object?> toJson() => [plays, skips, last?.millisecondsSinceEpoch];
 }
 
-/// Plays and skips, by the song's audio so they survive renames and moves.
+/// One time a song is listened to.
+class Listen {
+  Listen(this.song);
+
+  final Song song;
+
+  /// Null until it is saved, as a song may wait paused before it is heard.
+  DateTime? _startedAt;
+  Duration time = Duration.zero;
+  PlayEnding ending = PlayEnding.stopped;
+
+  /// Its row, once it is saved.
+  int? _id;
+
+  /// What it already adds to the stats.
+  bool _played = false;
+  bool _skipped = false;
+
+  static const _longest = Duration(minutes: 4);
+  static const _unknown = Duration(seconds: 30);
+
+  /// Whether it counts as a play: half the song, or four minutes of a long one, as on Last.fm.
+  bool get played {
+    final half = song.duration ~/ 2;
+    return time >=
+        (half == Duration.zero
+            ? _unknown
+            : half > _longest
+            ? _longest
+            : half);
+  }
+}
+
+/// Plays and skips.
 class PlayStats extends ChangeNotifier {
-  PlayStats(this._file);
+  PlayStats(this._database);
 
-  final JsonFile _file;
-  Map<String, SongStats> _stats = {};
+  final Database _database;
 
-  late final _save = Debouncer(const Duration(seconds: 2), () {
-    return _file.write({
-      for (final MapEntry(:key, :value) in _stats.entries) key: value.toJson(),
-    });
-  });
+  /// By song.
+  Map<int, SongStats> _stats = {};
+
+  /// The one saved last, which may go on.
+  Listen? _latest;
 
   SongStats of(Song song) => _stats[song.id] ?? const SongStats();
 
   Future<void> load() async {
-    final json = await _file.read();
-    if (json is! Map) return;
+    final rows = await _database
+        .customSelect(
+          '''
+SELECT song_id, SUM(played) AS plays, SUM(NOT played AND ending = ?) AS skips,
+  MAX(CASE WHEN played THEN started_at END) AS last
+FROM (
+  SELECT *, listened_ms >= CASE duration_ms
+    WHEN 0 THEN ? ELSE MIN(duration_ms / 2, ?) END AS played
+  FROM plays
+)
+GROUP BY song_id''',
+          variables: [
+            Variable(PlayEnding.skipped.name),
+            Variable(Listen._unknown.inMilliseconds),
+            Variable(Listen._longest.inMilliseconds),
+          ],
+        )
+        .get();
     _stats = {
-      for (final MapEntry(:key, :value) in json.entries)
-        if ((key, SongStats.fromJson(value)) case (
-          final String id,
-          final stats?,
-        ))
-          id: stats,
+      for (final row in rows)
+        row.read('song_id'): SongStats(
+          plays: row.read('plays'),
+          skips: row.read('skips'),
+          last: row.read<DateTime?>('last')?.toLocal(),
+        ),
     };
     notifyListeners();
   }
 
-  void played(Song song, {DateTime? at}) {
-    final old = of(song);
-    _stats[song.id] = SongStats(
-      plays: old.plays + 1,
-      skips: old.skips,
-      last: at ?? DateTime.now(),
+  /// Saves [listen] as it is so far.
+  void save(Listen listen) {
+    _latest = listen;
+    final startedAt = listen._startedAt ??= DateTime.now().subtract(
+      listen.time,
     );
-    _changed();
+    final played = listen.played;
+    final skipped = !played && listen.ending == PlayEnding.skipped;
+    if (played != listen._played || skipped != listen._skipped) {
+      final old = of(listen.song);
+      _stats[listen.song.id] = SongStats(
+        plays: old.plays + (played && !listen._played ? 1 : 0),
+        skips: old.skips + (skipped && !listen._skipped ? 1 : 0),
+        last: played ? startedAt : old.last,
+      );
+      listen
+        .._played = played
+        .._skipped = skipped;
+      notifyListeners();
+    }
+    final row = PlaysCompanion.insert(
+      songId: listen.song.id,
+      startedAt: startedAt.toUtc(),
+      listenedMs: listen.time.inMilliseconds,
+      durationMs: listen.song.duration.inMilliseconds,
+      ending: listen.ending,
+    );
+    _database.write(() async {
+      final plays = _database.into(_database.plays);
+      if (listen._id case final id?) {
+        await plays.insertOnConflictUpdate(row.copyWith(id: Value(id)));
+      } else {
+        listen._id = await plays.insert(row);
+      }
+    });
   }
 
-  void skipped(Song song) {
-    final old = of(song);
-    _stats[song.id] = SongStats(
-      plays: old.plays,
-      skips: old.skips + 1,
-      last: old.last,
-    );
-    _changed();
-  }
-
-  /// Clears every song's stats, and returns them for [restore].
-  Map<String, SongStats> forget() {
-    final old = _stats;
+  /// Clears every song's history, and returns a function that brings it back.
+  Future<Future<void> Function()> forget() async {
+    final plays = _database.plays;
+    var old = const <PlayRow>[];
     _stats = {};
-    _changed();
-    return old;
-  }
-
-  void restore(Map<String, SongStats> stats) {
-    _stats = {...stats, ..._stats};
-    _changed();
-  }
-
-  void _changed() {
+    _latest
+      ?.._played = false
+      .._skipped = false;
     notifyListeners();
-    _save();
-  }
-
-  Future<void> flush() async {
-    await _save.flush();
-    await _file.settled;
+    await _database.write(() async {
+      old = await _database.select(plays).get();
+      await _database.delete(plays).go();
+    });
+    return () async {
+      await _database.write(
+        () => _database.batch(
+          // The song playing has been saved again since
+          (batch) =>
+              batch.insertAll(plays, old, mode: InsertMode.insertOrIgnore),
+        ),
+      );
+      await load();
+      if (_latest case final listen?) {
+        listen
+          .._played = listen.played
+          .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
+      }
+    };
   }
 
   /// Played songs, the latest first.

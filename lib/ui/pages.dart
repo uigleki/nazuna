@@ -38,7 +38,7 @@ class _Content {
   final List<Song> songs;
 
   /// The stored entries behind [songs], on pages that can be edited.
-  final List<SongRef>? refs;
+  final List<PlaylistEntry>? refs;
   final bool round;
   final IconData? icon;
 }
@@ -119,10 +119,11 @@ class _GroupPageState extends State<GroupPage> {
           refs: [for (final (ref, _) in found) ref],
         );
       case ('Playlist', null):
-        final found = resolveAll(library, app.collections.favorites);
         return _Content(
           title: l10n.favorites,
-          songs: [for (final (_, song) in found) song],
+          songs: [
+            for (final id in app.collections.favorites) ?library.byId(id),
+          ],
           icon: Icons.favorite_rounded,
         );
       case ('Stats', StatsList.recent):
@@ -407,7 +408,7 @@ class _PlaylistSliver extends StatelessWidget {
 
   final int id;
   final List<Song> songs;
-  final List<SongRef> refs;
+  final List<PlaylistEntry> refs;
 
   @override
   Widget build(BuildContext context) {

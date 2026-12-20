@@ -3,8 +3,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/database.dart';
+import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/analysis.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
@@ -125,28 +128,59 @@ class FakeEngine implements AudioEngine {
   Future<void> dispose() async {}
 }
 
-Song song(String name, {Duration duration = const Duration(minutes: 3)}) =>
-    Song(
-      id: name,
-      path: '/music/$name.flac',
-      signature: name,
-      title: name,
-      artist: '',
-      artists: const [],
-      album: '',
-      albumArtist: '',
-      genres: const [],
-      languages: const [],
-      track: 0,
-      disc: 0,
-      date: '',
-      duration: duration,
-      loudness: const Loudness(),
-      cover: null,
-      search: name,
-      sortKey: name,
-      added: 0,
-    );
+/// A database of its own for the test.
+Database memoryDatabase() {
+  final database = Database(NativeDatabase.memory());
+  addTearDown(database.close);
+  return database;
+}
+
+extension AddSongs on Database {
+  /// Adds [songs] as if their files were gone.
+  Future<void> addSongs(List<Song> songs) => batch(
+    (batch) => batch.insertAll(this.songs, [
+      for (final s in songs)
+        SongRow(id: s.id, audioId: s.audioId, addedAt: DateTime.utc(2026)),
+    ]),
+  );
+}
+
+Listen listen(
+  Song song, {
+  int seconds = 180,
+  PlayEnding ending = PlayEnding.stopped,
+}) => Listen(song)
+  ..time = Duration(seconds: seconds)
+  ..ending = ending;
+
+final _ids = <String>[];
+
+Song song(
+  String name, {
+  String? path,
+  Duration duration = const Duration(minutes: 3),
+}) => Song(
+  id: (_ids.contains(name) ? _ids : (_ids..add(name))).indexOf(name) + 1,
+  audioId: name,
+  path: path ?? '/music/$name.flac',
+  signature: name,
+  title: name,
+  artist: '',
+  artists: const [],
+  album: '',
+  albumArtist: '',
+  genres: const [],
+  languages: const [],
+  track: 0,
+  disc: 0,
+  date: '',
+  duration: duration,
+  loudness: const Loudness(),
+  cover: null,
+  search: name,
+  sortKey: name,
+  added: 0,
+);
 
 /// Mono PCM at [Analysis.rate]: each part lasts its seconds, as a chord at its peak level, or silence at zero.
 Int16List pcm(List<(num, double)> parts) {

@@ -80,16 +80,6 @@ class Loudness {
     this.albumPeak,
   });
 
-  factory Loudness.fromJson(List<Object?> json) {
-    double? at(int i) => (json[i] as num?)?.toDouble();
-    return Loudness(
-      trackGain: at(0),
-      trackPeak: at(1),
-      albumGain: at(2),
-      albumPeak: at(3),
-    );
-  }
-
   /// In dB.
   final double? trackGain;
 
@@ -97,8 +87,6 @@ class Loudness {
   final double? trackPeak;
   final double? albumGain;
   final double? albumPeak;
-
-  List<double?> toJson() => [trackGain, trackPeak, albumGain, albumPeak];
 
   /// The linear factor to play the song at.
   /// Either mode falls back on the other's tags.

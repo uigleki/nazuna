@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
-import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/player.dart';
@@ -40,23 +39,22 @@ void main() {
       for (final name in ['song.flac', 'song.mp3']) {
         File('test/fixtures/$name').copySync('${music.path}/$name');
       }
-      JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
+      final database = memoryDatabase();
       final settings = Settings();
       final platform = FolderPlatform(settings, music.path);
-      final library = Library(file('library'), file('added'), platform);
+      final library = Library(database, platform);
       await library.start();
       engine = FakeEngine();
       app = App(
         settings: settings,
-        collections: Collections(file('collections')),
+        collections: Collections(database),
         library: library,
         player: PlayerController(
           engine: engine,
           library: library,
           settings: settings,
-          stats: PlayStats(file('stats')),
-          queueFile: file('queue'),
-          positionFile: file('position'),
+          stats: PlayStats(database),
+          database: database,
         ),
         covers: Covers(temp.path),
         platform: platform,

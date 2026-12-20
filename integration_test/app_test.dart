@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
-import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/engine.dart';
@@ -65,12 +66,14 @@ void main() {
       File('${music.path}/$name.wav')
           .writeAsBytesSync(silence(const Duration(seconds: 60)));
     }
-    JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    final database = Database(
+      NativeDatabase.createInBackground(File('${temp.path}/nazuna.sqlite')),
+    );
     final settings = Settings()..language = 'en';
     final platform = DesktopPlatform(settings, music.path);
-    final library = Library(file('library'), file('added'), platform);
+    final library = Library(database, platform);
     final engine = await MpvEngine.create();
     // CI has no sound card
     await engine.player.setAudioDriver('null');
@@ -78,15 +81,14 @@ void main() {
       engine: engine,
       library: library,
       settings: settings,
-      stats: PlayStats(file('stats')),
-      queueFile: file('queue'),
-      positionFile: file('position'),
+      stats: PlayStats(database),
+      database: database,
     );
     await tester.pumpWidget(
       NazunaApp(
         app: App(
           settings: settings,
-          collections: Collections(file('collections')),
+          collections: Collections(database),
           library: library,
           player: player,
           covers: Covers(temp.path),
@@ -135,5 +137,8 @@ void main() {
     expect(player.position, lessThan(const Duration(seconds: 30)));
 
     await player.pause();
+    await player.flush();
+    final queue = await database.select(database.queueSongs).get();
+    expect(queue, hasLength(2));
   });
 }

@@ -8,11 +8,12 @@
   libpulseaudio,
   makeDesktopItem,
   pipewire,
+  sqlite,
   xdg-user-dirs,
 }:
 
 let
-  # The build hook of mpv_audio_kit downloads this file, which the sandbox blocks.
+  # The build hook of mpv_audio_kit downloads this file, which the sandbox blocks, as it does that of sqlite3.
   # The release and hash are in its lib/src/internals/libmpv_release.dart and hook/build.dart.
   libmpv = fetchurl {
     url = "https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/libmpv_linux-x86_64.so";
@@ -44,6 +45,9 @@ flutter.buildFlutterApplication {
 
   autoPubspecLock = ./pubspec.lock;
 
+  # The one in nixpkgs also fetches SQLCipher, whose hash it only has for some versions.
+  customSourceBuilders.sqlite3 = { src, ... }: src;
+
   postPatch = ''
     cat >> pubspec.yaml <<EOF
 
@@ -51,6 +55,9 @@ flutter.buildFlutterApplication {
       user_defines:
         mpv_audio_kit:
           libmpv: ${libmpv}
+        sqlite3:
+          source: system
+          name: ${lib.getLib sqlite}/lib/libsqlite3.so
     EOF
   '';
 

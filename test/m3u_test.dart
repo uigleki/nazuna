@@ -8,10 +8,7 @@ import 'package:path/path.dart' as p;
 import 'support.dart';
 
 void main() {
-  Song at(String path) {
-    final s = song(path);
-    return Song.fromJson({...s.toJson(), 'path': path});
-  }
+  Song at(String path) => song(path, path: path);
 
   final a = at('/music/Rock/A/01.flac');
   final b = at('/music/Pop/B/01.flac');

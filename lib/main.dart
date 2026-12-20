@@ -5,9 +5,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'data/collections.dart';
+import 'data/database.dart';
 import 'data/settings.dart';
 import 'data/stats.dart';
-import 'data/store.dart';
 import 'library/library.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/media_session.dart';
@@ -22,39 +22,27 @@ import 'ui/tray.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final dataDir = (await getApplicationSupportDirectory()).path;
   final cacheDir = (await getApplicationCacheDirectory()).path;
-  JsonFile data(String name) => JsonFile(p.join(dataDir, name));
-
-  final collectionsFile = data('collections.json');
-  final addedFile = data('added.json');
+  final database = Database.open();
   final settings = Settings();
-  final collections = Collections(collectionsFile);
-  final stats = PlayStats(data('stats.json'));
+  final collections = Collections(database);
+  final stats = PlayStats(database);
   await Future.wait([settings.load(), collections.load(), stats.load()]);
 
   final platform = await AppPlatform.current(settings);
   if (platform is AndroidPlatform) await platform.followAppLanguage();
-  final library = Library(
-    JsonFile(p.join(cacheDir, 'library.json')),
-    addedFile,
-    platform,
-  );
+  final library = Library(database, platform);
   void followShortest() =>
       library.shortest = Duration(seconds: settings.shortest);
   followShortest();
   settings.addListener(followShortest);
-  library.addListener(() {
-    if (library.ready && !library.scanning) collections.follow(library.resolve);
-  });
   final engine = await MpvEngine.create();
   final player = PlayerController(
     engine: engine,
     library: library,
     settings: settings,
     stats: stats,
-    queueFile: data('queue.json'),
-    positionFile: data('position.json'),
+    database: database,
     analyzer: Analyzer(p.join(cacheDir, 'analysis')),
   );
   final app = App(
@@ -73,8 +61,7 @@ Future<void> main() async {
       ..beforeQuit = () async {
         await player.flush();
         await settings.settled;
-        await collectionsFile.settled;
-        await addedFile.settled;
+        await database.close();
       };
     player.addListener(() {
       // Without a window or a tray icon, the end of the queue is the end of the program.

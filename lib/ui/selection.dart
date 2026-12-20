@@ -127,7 +127,7 @@ class SelectableSongs extends StatefulWidget {
 
   /// The playlist the songs are in, which can then remove them.
   final int? playlist;
-  final List<SongRef>? refs;
+  final List<PlaylistEntry>? refs;
   final Widget child;
 
   static SongSelection? of(BuildContext context) =>

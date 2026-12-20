@@ -573,8 +573,11 @@ Future<void> showSongInfo(BuildContext context, Song song) {
   });
 }
 
-/// The songs a stored list points at, without the ones that are gone.
-List<(SongRef, Song)> resolveAll(Library library, List<SongRef> refs) => [
+/// The songs a playlist holds, without the ones that are gone.
+List<(PlaylistEntry, Song)> resolveAll(
+  Library library,
+  List<PlaylistEntry> refs,
+) => [
   for (final ref in refs)
-    if (library.resolve(ref) case final song?) (ref, song),
+    if (library.byId(ref.songId) case final song?) (ref, song),
 ];

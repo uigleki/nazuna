@@ -11,17 +11,17 @@ void main() {
   late PlayQueue queue;
   setUp(() => queue = PlayQueue(random: Random(7)));
 
-  List<String> names() => [for (final e in queue.items) e.song.id];
+  List<String> names() => [for (final e in queue.items) e.song.audioId];
 
   test('shuffle plays every song once before repeating any', () {
     queue
       ..setAll(songs, start: 4, shuffle: true)
       ..repeat = RepeatMode.all;
-    expect(queue.current!.song.id, '4');
+    expect(queue.current!.song.audioId, '4');
     for (var round = 0; round < 5; round++) {
       final heard = <String>{};
       for (var i = 0; i < songs.length; i++) {
-        heard.add(queue.current!.song.id);
+        heard.add(queue.current!.song.audioId);
         final before = queue.current;
         final upcoming = queue.upcoming;
         queue.advance();
@@ -50,10 +50,10 @@ void main() {
     queue
       ..advance()
       ..advance();
-    final current = queue.current!.song.id;
+    final current = queue.current!.song.audioId;
     queue.shuffle = false;
-    expect(names(), [for (final s in songs) s.id]);
-    expect(queue.current!.song.id, current);
+    expect(names(), [for (final s in songs) s.audioId]);
+    expect(queue.current!.song.audioId, current);
   });
 
   test('repeat modes decide what follows', () {
@@ -63,7 +63,7 @@ void main() {
     queue.repeat = RepeatMode.one;
     expect(queue.upcoming, queue.current);
     queue.repeat = RepeatMode.all;
-    expect(queue.upcoming!.song.id, '0');
+    expect(queue.upcoming!.song.audioId, '0');
   });
 
   test('play next, add, move, and remove with undo', () {
@@ -74,17 +74,17 @@ void main() {
     expect(names(), ['0', '1', 'next', '2', 'last']);
     queue.move(4, 0);
     expect(names(), ['last', '0', '1', 'next', '2']);
-    expect(queue.current!.song.id, '1');
+    expect(queue.current!.song.audioId, '1');
     final removed = queue.items[2];
     queue.removeAt(2);
-    expect(queue.current!.song.id, 'next');
+    expect(queue.current!.song.audioId, 'next');
     queue.putBack(removed, 2);
     expect(names(), ['last', '0', '1', 'next', '2']);
   });
 
   test('removed files leave the queue, except the one playing', () {
     queue.setAll(songs.sublist(0, 4), start: 2, shuffle: false);
-    queue.sync((Song s) => s.id == '3' ? s : null, const []);
+    queue.sync((Song s) => s.audioId == '3' ? s : null, const []);
     expect(names(), ['2', '3']);
     expect(queue.index, 0);
   });

@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/data/store.dart';
+import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/scanner.dart';
@@ -19,7 +21,11 @@ import 'support.dart';
 
 void main() {
   late Directory temp;
-  setUp(() => temp = Directory.systemTemp.createTempSync('nazuna'));
+  late Database database;
+  setUp(() {
+    temp = Directory.systemTemp.createTempSync('nazuna');
+    database = memoryDatabase();
+  });
   tearDown(() => delete(temp));
 
   String at(String path) => p.joinAll([temp.path, ...path.split('/')]);
@@ -29,11 +35,7 @@ void main() {
     File('test/fixtures/$fixture').copySync(target.path);
   }
 
-  Library library() => Library(
-    JsonFile(at('cache/library.json')),
-    JsonFile(at('added.json')),
-    FolderSource(at('music')),
-  );
+  Library library() => Library(database, FolderSource(at('music')));
 
   Future<void> until(bool Function() done) async {
     final clock = Stopwatch()..start();
@@ -68,7 +70,6 @@ void main() {
     await first.scanNow();
     expect(first.songs, isEmpty);
     first.dispose();
-    await until(File(at('added.json')).existsSync);
     File(at('away.flac')).renameSync(at('music/two.flac'));
     final second = library();
     addTearDown(second.dispose);
@@ -94,7 +95,7 @@ void main() {
     addTearDown(lib.dispose);
     await lib.start();
     expect(lib.songs, hasLength(1));
-    final id = lib.songs.single.id;
+    final audio = lib.songs.single.audioId;
 
     copy('song.ogg', 'music/new.ogg');
     await until(() => lib.songs.length == 2);
@@ -105,7 +106,7 @@ void main() {
     link
       ..deleteSync()
       ..createSync(at('v2'));
-    await until(() => lib.byPath(at('music/a/one.flac'))?.id != id);
+    await until(() => lib.byPath(at('music/a/one.flac'))?.audioId != audio);
 
     copy('song.opus', 'v2/later.opus');
     await until(() => lib.songs.length == 3);
@@ -120,11 +121,7 @@ void main() {
       copy('song.mp3', 'music/$i.mp3');
     }
     final source = _LockedSource(at('music'));
-    final lib = Library(
-      JsonFile(at('cache/library.json')),
-      JsonFile(at('added.json')),
-      source,
-    );
+    final lib = Library(database, source);
     addTearDown(lib.dispose);
     await lib.start();
     expect(lib.error, isA<NoPermission>());
@@ -138,8 +135,8 @@ void main() {
     expect(seen.first, (false, 0));
     expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
     expect(seen.last, (true, count));
-    await until(File(at('cache/library.json')).existsSync);
-    await until(File(at('added.json')).existsSync);
+    await database.settled;
+    expect(await database.select(database.files).get(), hasLength(count));
   });
 
   test('keeps the songs of a folder that is away for now', () async {
@@ -172,11 +169,11 @@ void main() {
     addTearDown(first.dispose);
     await first.start();
     expect(first.songs, hasLength(2));
-    final ref = SongRef.of(first.songs.first);
+    final song = first.songs.first;
     first.shortest = const Duration(seconds: 1);
     expect(first.songs, isEmpty);
-    expect(first.byPath(ref.path), isNull);
-    expect(first.resolve(ref)?.path, ref.path);
+    expect(first.byPath(song.path), isNull);
+    expect(first.byId(song.id)?.path, song.path);
     await first.scanNow();
     first.shortest = Duration.zero;
     expect(first.songs, hasLength(2));
@@ -193,11 +190,12 @@ void main() {
     final first = library();
     await first.start();
     first.dispose();
-    await until(() => File(at('cache/library.json')).existsSync());
+    Directory(at('music')).renameSync(at('away'));
     final again = library();
     addTearDown(again.dispose);
     await again.start();
-    expect(again.songs.single.toJson(), first.songs.single.toJson());
+    expect('${again.songs.single.toRow()}', '${first.songs.single.toRow()}');
+    expect(again.songs.single.added, first.songs.single.added);
   });
 
   test('favorites and playlists survive a rename and a retag', () async {
@@ -206,13 +204,11 @@ void main() {
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
-    final file = JsonFile(at('collections.json'));
-    final collections = Collections(file);
+    final collections = Collections(database);
     for (final song in lib.songs) {
       collections.toggleFavorite(song);
     }
     collections.createPlaylist('Mix', lib.songs);
-    await file.settled;
 
     Directory(at('music/moved')).createSync();
     File(at('music/one.flac')).renameSync(at('music/moved/renamed.flac'));
@@ -221,35 +217,160 @@ void main() {
     copy('song-v23.mp3', 'music/three.mp3');
     await lib.scanNow();
 
-    final loaded = Collections(JsonFile(at('collections.json')));
+    final loaded = Collections(database);
     await loaded.load();
     expect(lib.songs, hasLength(2));
     expect(lib.songs.every(loaded.isFavorite), isTrue);
     expect(
-      loaded.playlists.single.songs.map(lib.resolve).nonNulls.toSet(),
+      loaded.playlists.single.songs.map((e) => lib.byId(e.songId)).toSet(),
       lib.songs.toSet(),
     );
   });
 
-  test('a favorite survives new audio under the same name', () async {
+  test('new audio under the same name is still the same song', () async {
     copy('song.flac', 'music/one.flac');
     final lib = library();
     addTearDown(lib.dispose);
     await lib.start();
-    final collections = Collections(JsonFile(at('c.json')))
-      ..toggleFavorite(lib.songs.single);
+    final before = lib.songs.single;
+    final collections = Collections(database)..toggleFavorite(before);
     File(at('music/one.flac')).renameSync(at('music/two.flac'));
     await lib.scanNow();
-    collections.follow(lib.resolve);
     copy('song.mp3', 'music/two.flac');
     await lib.scanNow();
-    expect(collections.isFavorite(lib.songs.single), isFalse);
-    collections.follow(lib.resolve);
-    expect(collections.isFavorite(lib.songs.single), isTrue);
+    final after = lib.songs.single;
+    expect(after.audioId, isNot(before.audioId));
+    expect((after.id, after.added), (before.id, before.added));
+    expect(collections.isFavorite(after), isTrue);
+    await database.settled;
+    final row = await database.select(database.songs).getSingle();
+    expect((row.id, row.audioId), (after.id, after.audioId));
+  });
+
+  test('a new file does not take over a song that only moved', () async {
+    copy('song.flac', 'music/one.flac');
+    final lib = library();
+    addTearDown(lib.dispose);
+    await lib.start();
+    final id = lib.songs.single.id;
+    File(at('music/one.flac')).renameSync(at('music/two.flac'));
+    copy('song.mp3', 'music/one.flac');
+    await lib.scanNow();
+    expect(lib.byPath(at('music/two.flac'))!.id, id);
+    expect(lib.byPath(at('music/one.flac'))!.id, isNot(id));
+  });
+
+  test(
+    'forgets gone songs that nothing points at, at the next start',
+    () async {
+      final file = File(at('nazuna.sqlite'));
+      final first = Database(NativeDatabase(file));
+      final [plain, favorite, listed, played, queued, filed] = [
+        for (final name in [
+          'plain',
+          'favorite',
+          'listed',
+          'played',
+          'queued',
+          'filed',
+        ])
+          song(name),
+      ];
+      await first.addSongs([plain, favorite, listed, played, queued, filed]);
+      final collections = Collections(first)
+        ..toggleFavorite(favorite)
+        ..createPlaylist('Mix', [listed]);
+      PlayStats(first).save(listen(played));
+      await first.settled;
+      await first.into(first.files).insert(filed.toRow());
+      await first
+          .into(first.queueSongs)
+          .insert(
+            QueueSongRow(
+              playPosition: 0,
+              originalPosition: 0,
+              songId: queued.id,
+            ),
+          );
+      expect(await first.select(first.songs).get(), hasLength(6));
+      await first.close();
+
+      final second = Database(NativeDatabase(file));
+      final left = await second.select(second.songs).get();
+      expect(left.map((s) => s.audioId).toSet(), {
+        'favorite',
+        'listed',
+        'played',
+        'queued',
+        'filed',
+      });
+      await second.close();
+      collections.dispose();
+    },
+  );
+
+  test('deleting a playlist deletes its songs, and undo saves them', () async {
+    final a = song('a');
+    final b = song('b');
+    await database.addSongs([a, b]);
+    final collections = Collections(database);
+    final id = collections.createPlaylist('Mix', [a, b, a]).id;
+    collections.createPlaylist('Other', [b]);
+    final undo = collections.deletePlaylist(id);
+    await database.settled;
+    expect(await database.select(database.playlistSongs).get(), hasLength(1));
+    undo();
+    collections.movePlaylist(0, 1);
+    await database.settled;
+    final loaded = Collections(database);
+    await loaded.load();
+    expect(loaded.playlists.map((p) => p.name), ['Other', 'Mix']);
+    expect(loaded.playlist(id)!.songs.map((e) => e.songId), [a.id, b.id, a.id]);
+  });
+
+  test('favorites keep their order', () async {
+    final songs = [
+      for (final name in ['a', 'b', 'c']) song(name),
+    ];
+    await database.addSongs(songs);
+    final collections = Collections(database)..addFavorites(songs);
+    final undo = collections.toggleFavorite(songs[1]);
+    expect(collections.favorites, [songs[2].id, songs[0].id]);
+    undo();
+    await database.settled;
+    final loaded = Collections(database);
+    await loaded.load();
+    expect(loaded.favorites, [for (final s in songs.reversed) s.id]);
+    expect(collections.favorites, loaded.favorites);
+  });
+
+  test('undo brings the history back beside plays since', () async {
+    final a = song('a');
+    final b = song('b');
+    await database.addSongs([a, b]);
+    final stats = PlayStats(database)
+      ..save(listen(a))
+      ..save(listen(a, seconds: 5, ending: PlayEnding.skipped))
+      ..save(listen(a, seconds: 5));
+    final playing = listen(b, seconds: 5);
+    stats.save(playing);
+    final undo = await stats.forget();
+    expect(stats.of(a).plays, 0);
+    stats.save(playing..time = const Duration(minutes: 2));
+    expect(stats.of(b).plays, 1);
+    await undo();
+    stats.save(playing..time = const Duration(minutes: 3));
+    expect(stats.of(b).plays, 1);
+    final loaded = PlayStats(database);
+    await loaded.load();
+    for (final s in [stats, loaded]) {
+      expect((s.of(a).plays, s.of(a).skips, s.of(b).plays), (1, 1, 1));
+      expect(s.recent([a, b]), unorderedEquals([a, b]));
+    }
   });
 
   test('undo brings playlists back', () {
-    final collections = Collections(JsonFile(at('c.json')));
+    final collections = Collections(database);
     final a = collections.createPlaylist('A');
     collections.createPlaylist('B');
     final undoMove = collections.movePlaylist(0, 1);
@@ -262,29 +383,30 @@ void main() {
     expect(collections.playlists.first.name, 'A');
   });
 
-  test('undo leaves later edits alone', () {
-    final collections = Collections(JsonFile(at('c.json')));
+  test('undo leaves later edits alone', () async {
+    final collections = Collections(database);
     final a = song('a');
     final b = song('b');
+    await database.addSongs([a, b]);
     final mix = collections.createPlaylist('Mix', [a, b, a]).id;
-    List<String> songs() => [
-      for (final r in collections.playlist(mix)!.songs) r.id,
+    List<int> songs() => [
+      for (final e in collections.playlist(mix)!.songs) e.songId,
     ];
 
     final unlike = collections.toggleFavorite(a);
     final restore = collections.removeFromPlaylist(mix, {
       collections.playlist(mix)!.songs[2],
     });
-    expect(songs(), ['a', 'b']);
+    expect(songs(), [a.id, b.id]);
     collections.toggleFavorite(b);
     final takeBack = collections.addToPlaylist(mix, [b]);
     final rename = collections.renamePlaylist(mix, 'New');
     unlike();
-    expect(collections.favorites.map((r) => r.id), ['b']);
+    expect(collections.favorites, [b.id]);
     restore();
-    expect(songs(), ['a', 'b', 'a', 'b']);
+    expect(songs(), [a.id, b.id, a.id, b.id]);
     takeBack();
-    expect(songs(), ['a', 'b', 'a']);
+    expect(songs(), [a.id, b.id, a.id]);
     rename();
     expect(collections.playlist(mix)!.name, 'Mix');
 
@@ -297,7 +419,8 @@ void main() {
 
   group('search', () {
     Song tagged(String title, {String artist = ''}) => Song(
-      id: title,
+      id: 1,
+      audioId: title,
       path: '/$title',
       signature: '',
       title: title,
@@ -453,7 +576,7 @@ void main() {
       expect(letterOf(lib.artists.single.sortKey), 'B');
       expect(letterOf(lib.albums.single.sortKey), 'A');
       expect(letterOf(sortSongs(lib.songs, SongSort.artist).keys!.single), 'B');
-      expect(Song.fromJson(song.toJson()).artistSort, 'Beatles, The');
+      expect(song.artistSort, 'Beatles, The');
     });
 
     test('copes with empty, symbol, and multi-line names', () {

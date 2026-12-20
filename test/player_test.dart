@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
-import 'package:nazuna/data/store.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
+import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/playback/queue.dart';
@@ -16,6 +17,7 @@ import 'support.dart';
 
 void main() {
   late Directory temp;
+  late Database database;
   late Library library;
   late Settings settings;
 
@@ -26,11 +28,8 @@ void main() {
       File('test/fixtures/$name').copySync('${music.path}/$name');
     }
     File('${music.path}/plain.wav').writeAsBytesSync(_wav());
-    library = Library(
-      JsonFile('${temp.path}/library.json'),
-      JsonFile('${temp.path}/added.json'),
-      FolderSource(music.path),
-    );
+    database = memoryDatabase();
+    library = Library(database, FolderSource(music.path));
     settings = Settings();
     await library.start();
   });
@@ -46,9 +45,8 @@ void main() {
       analyzer: analyzer,
       library: library,
       settings: settings,
-      stats: stats ?? PlayStats(JsonFile('${temp.path}/stats.json')),
-      queueFile: JsonFile('${temp.path}/queue.json'),
-      positionFile: JsonFile('${temp.path}/position.json'),
+      stats: stats ?? PlayStats(database),
+      database: database,
     );
     return (player, engine);
   }
@@ -82,9 +80,9 @@ void main() {
       analyzer = Analyzer('${temp.path}/analysis', decode: decode);
     });
 
-    Future<void> analyzed(List<String> paths) async {
-      analyzer.want(paths);
-      await until(() => paths.every((p) => analyzer.of(p) != null));
+    Future<void> analyzed(List<Song> songs) async {
+      analyzer.want(songs);
+      await until(() => songs.every((s) => analyzer.of(s) != null));
       await pumpEventQueue();
     }
 
@@ -119,7 +117,7 @@ void main() {
 
     test('gives the engine where the sound starts and ends', () async {
       final [a, b, _] = library.songs;
-      await analyzed([a.path, b.path]);
+      await analyzed([a, b]);
       final (player, engine) = open(analyzer: analyzer);
       await player.playSongs([a, b]);
       expect(near(engine.loadedAt, start), isTrue);
@@ -140,7 +138,7 @@ void main() {
 
     test('opens a song analyzed before trimmed, after a restart', () async {
       final [a, _, _] = library.songs;
-      await analyzed([a.path]);
+      await analyzed([a]);
       final (player, engine) = open(
         analyzer: Analyzer('${temp.path}/analysis', decode: decode),
       );
@@ -152,7 +150,7 @@ void main() {
 
     test('holds seeks within the sound, and starts over at it', () async {
       final [a, b, _] = library.songs;
-      await analyzed([a.path, b.path]);
+      await analyzed([a, b]);
       final (player, engine) = open(analyzer: analyzer);
       await player.playSongs([a, b]);
       await player.seek(const Duration(milliseconds: 50));
@@ -167,7 +165,7 @@ void main() {
 
     test('keeps a resumed position, even in the trimmed start', () async {
       final [a, b, _] = library.songs;
-      await analyzed([a.path, b.path]);
+      await analyzed([a, b]);
       final (first, _) = open(analyzer: analyzer);
       await first.playSongs([a, b]);
       await first.pause();
@@ -186,12 +184,15 @@ void main() {
   });
 
   test('counts songs heard to the middle, and those left early', () async {
-    final stats = PlayStats(JsonFile('${temp.path}/stats.json'));
-    final (player, engine) = open(stats: stats);
-    final [a, b, c] = library.songs;
+    final stats = PlayStats(database);
+    final (player, _) = open(stats: stats);
+    final long = File(p.join(temp.path, 'music', 'long.wav'))
+      ..writeAsBytesSync(_wav(seconds: 60));
+    await library.scanNow();
+    final b = library.byPath(long.path)!;
+    final [a, c, ...] = library.songs.where((s) => s != b).toList();
     await player.playSongs([a, b, c]);
     await Future<void>.delayed(a.duration ~/ 2);
-    engine.report(Duration.zero);
     await player.next();
     expect(stats.of(a).plays, 1);
     expect(stats.of(a).skips, 0);
@@ -205,22 +206,35 @@ void main() {
     await player.previous();
     expect(stats.of(c).skips, 0, reason: 'never heard');
     expect(stats.recent(library.songs), [a]);
-    await stats.flush();
-    final again = PlayStats(JsonFile('${temp.path}/stats.json'));
+    await database.settled;
+    final again = PlayStats(database);
     await again.load();
     expect(again.of(b).skips, 1);
     player.dispose();
   });
 
-  test('keeps the play counts it can read from a damaged file', () async {
-    final [a, b, ...] = library.songs;
-    File('${temp.path}/stats.json').writeAsStringSync(
-      '{"${a.id}": [3, 1, null], "${b.id}": [1, 2], "x": ["1", 0, null]}',
+  test('keeps how long a song was heard and how it ended', () async {
+    final (player, engine) = open();
+    final [a, b, c] = library.songs;
+    await player.playSongs([a, b, c]);
+    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    engine.finish();
+    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    await player.next();
+    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    await player.pause();
+    await player.flush();
+    final plays = await database.select(database.plays).get();
+    expect(
+      [for (final p in plays) (p.songId, p.ending)],
+      [
+        (a.id, PlayEnding.finished),
+        (b.id, PlayEnding.skipped),
+        (c.id, PlayEnding.stopped),
+      ],
     );
-    final stats = PlayStats(JsonFile('${temp.path}/stats.json'));
-    await stats.load();
-    expect(stats.of(a).plays, 3);
-    expect(stats.of(b).plays, 0);
+    expect(plays.every((p) => p.listenedMs >= 1000), isTrue);
+    player.dispose();
   });
 
   test('restores the queue, the song, and the position, paused', () async {
@@ -233,7 +247,7 @@ void main() {
     await first.pause();
     await first.seek(const Duration(milliseconds: 300));
     final order = [for (final e in first.queue.items) e.song.path];
-    final natural = first.queue.naturalOrder;
+    final original = first.queue.originalPositions;
     final playing = first.song!.path;
     await first.flush();
     first.dispose();
@@ -241,7 +255,7 @@ void main() {
     final (second, engine) = open();
     await second.restore();
     expect([for (final e in second.queue.items) e.song.path], order);
-    expect(second.queue.naturalOrder, natural);
+    expect(second.queue.originalPositions, original);
     expect(second.song!.path, playing);
     expect(second.queue.shuffle, isTrue);
     expect(second.queue.repeat, RepeatMode.all);
@@ -355,9 +369,9 @@ void main() {
   });
 }
 
-/// One second of silence.
-List<int> _wav() {
-  const bytes = 8000 * 2;
+/// Silence.
+List<int> _wav({int seconds = 1}) {
+  final bytes = 8000 * 2 * seconds;
   List<int> le(int v, int n) => [for (var i = 0; i < n; i++) v >> 8 * i & 255];
   return [
     ...'RIFF'.codeUnits, ...le(36 + bytes, 4), ...'WAVEfmt '.codeUnits, //

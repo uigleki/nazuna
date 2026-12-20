@@ -1,25 +1,17 @@
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../library/song.dart';
-import 'store.dart';
+import 'database.dart';
 
-/// Points at a song by its audio, so it survives renames, moves, and retags.
-/// The path tells copies apart and covers a file whose audio was replaced.
+/// A song's place in a playlist.
 /// Compared by identity, since a playlist may hold the same song twice.
-class SongRef {
-  const SongRef(this.id, this.path);
+class PlaylistEntry {
+  PlaylistEntry(this.songId);
 
-  SongRef.of(Song song) : this(song.id, song.path);
+  PlaylistEntry.of(Song song) : this(song.id);
 
-  factory SongRef.fromJson(Object? json) {
-    final [id, path] = (json! as List).cast<String>();
-    return SongRef(id, path);
-  }
-
-  final String id;
-  final String path;
-
-  List<String> toJson() => [id, path];
+  final int songId;
 }
 
 @immutable
@@ -28,104 +20,96 @@ class Playlist {
 
   final int id;
   final String name;
-  final List<SongRef> songs;
+  final List<PlaylistEntry> songs;
 
-  Playlist copyWith({String? name, List<SongRef>? songs}) =>
+  Playlist copyWith({String? name, List<PlaylistEntry>? songs}) =>
       Playlist(id: id, name: name ?? this.name, songs: songs ?? this.songs);
 }
 
 /// Favorites and playlists.
 class Collections extends ChangeNotifier {
-  Collections(this._file);
+  Collections(this._database);
 
-  final JsonFile _file;
-  Map<String, SongRef> _favorites = {};
+  final Database _database;
+
+  /// When each favorite became one, the earliest first.
+  Map<int, DateTime> _favorites = {};
   List<Playlist> _playlists = [];
 
-  List<SongRef> get favorites => _favorites.values.toList().reversed.toList();
+  /// The ids of the favorites, the latest first.
+  List<int> get favorites => _favorites.keys.toList().reversed.toList();
   List<Playlist> get playlists => _playlists;
   Playlist? playlist(int id) => _playlists.where((p) => p.id == id).firstOrNull;
   bool isFavorite(Song song) => _favorites.containsKey(song.id);
 
   Future<void> load() async {
-    final json = await _file.read();
-    if (json is! Map) return;
-    _favorites = {
-      for (final ref in (json['favorites'] as List).map(SongRef.fromJson))
-        ref.id: ref,
-    };
+    final songs = _database.songs;
+    final favorites = await (_database.select(
+      songs,
+    )..where((s) => s.favoritedAt.isNotNull())).get();
+    _favorites = _byTime({for (final s in favorites) s.id: s.favoritedAt!});
+    final playlists = await (_database.select(
+      _database.playlists,
+    )..orderBy([(p) => OrderingTerm(expression: p.position)])).get();
+    final entries = <int, List<PlaylistEntry>>{};
+    final rows = await (_database.select(
+      _database.playlistSongs,
+    )..orderBy([(s) => OrderingTerm(expression: s.position)])).get();
+    for (final row in rows) {
+      (entries[row.playlistId] ??= []).add(PlaylistEntry(row.songId));
+    }
     _playlists = [
-      for (final p in (json['playlists'] as List).cast<Map<String, Object?>>())
-        Playlist(
-          id: p['id']! as int,
-          name: p['name']! as String,
-          songs: (p['songs']! as List).map(SongRef.fromJson).toList(),
-        ),
+      for (final p in playlists)
+        Playlist(id: p.id, name: p.name, songs: entries[p.id] ?? const []),
     ];
     notifyListeners();
   }
 
-  void _changed() {
-    notifyListeners();
-    _file.write({
-      'favorites': [for (final ref in _favorites.values) ref.toJson()],
-      'playlists': [
-        for (final p in _playlists)
-          {
-            'id': p.id,
-            'name': p.name,
-            'songs': [for (final ref in p.songs) ref.toJson()],
-          },
-      ],
-    });
-  }
+  static Map<int, DateTime> _byTime(Map<int, DateTime> favorites) =>
+      Map.fromEntries(
+        favorites.entries.toList()..sort((a, b) => a.value.compareTo(b.value)),
+      );
 
   /// Returns a function that undoes it, as all edits here do.
   /// Undoing leaves alone whatever else changed since.
   VoidCallback toggleFavorite(Song song) {
-    final refs = _favorites.values.toList();
-    final at = refs.indexWhere((r) => r.id == song.id);
-    if (at < 0) {
-      _setFavorites([...refs, SongRef.of(song)]);
-      return () => _setFavorites(
-        _favorites.values.where((r) => r.id != song.id).toList(),
-      );
-    }
-    final ref = refs.removeAt(at);
-    _setFavorites(refs);
-    return () {
-      if (_favorites.containsKey(ref.id)) return;
-      _setFavorites(_insert(_favorites.values, at, ref));
-    };
+    final before = _favorites[song.id];
+    _setFavorites({song.id: before == null ? DateTime.now().toUtc() : null});
+    return () => _setFavorites({song.id: before});
   }
 
   VoidCallback addFavorites(List<Song> songs) {
     final added = {
       for (final song in songs)
-        if (!_favorites.containsKey(song.id)) song.id: SongRef.of(song),
+        if (!_favorites.containsKey(song.id)) song.id,
     };
-    _setFavorites([..._favorites.values, ...added.values]);
-    return () => _setFavorites(
-      _favorites.values.where((r) => !added.containsKey(r.id)).toList(),
+    final now = DateTime.now().toUtc();
+    _setFavorites({
+      // Each a little later, to keep their order
+      for (final (i, id) in added.indexed)
+        id: now.add(Duration(microseconds: i)),
+    });
+    return () => _setFavorites({for (final id in added) id: null});
+  }
+
+  /// Sets when songs became favorites, or null for those that are none.
+  void _setFavorites(Map<int, DateTime?> changes) {
+    _favorites = _byTime({
+      for (final MapEntry(:key, :value) in {..._favorites, ...changes}.entries)
+        key: ?value,
+    });
+    notifyListeners();
+    _database.write(
+      () => _database.batch((batch) {
+        for (final MapEntry(:key, :value) in changes.entries) {
+          batch.update(
+            _database.songs,
+            SongsCompanion(favoritedAt: Value(value)),
+            where: (s) => s.id.equals(key),
+          );
+        }
+      }),
     );
-  }
-
-  void _setFavorites(List<SongRef> refs) {
-    _favorites = {for (final r in refs) r.id: r};
-    _changed();
-  }
-
-  /// Points favorites at where their songs are now, so that a file keeps its place even when its name and later its audio change.
-  void follow(Song? Function(SongRef) resolve) {
-    var moved = false;
-    final refs = <SongRef>[];
-    for (final ref in _favorites.values) {
-      final song = resolve(ref);
-      final same = song == null || (song.id == ref.id && song.path == ref.path);
-      refs.add(same ? ref : SongRef.of(song));
-      moved |= !same;
-    }
-    if (moved) _setFavorites(refs);
   }
 
   static List<T> _insert<T>(Iterable<T> items, int at, T item) {
@@ -137,7 +121,7 @@ class Collections extends ChangeNotifier {
     final playlist = Playlist(
       id: _freshId(),
       name: name,
-      songs: songs.map(SongRef.of).toList(),
+      songs: songs.map(PlaylistEntry.of).toList(),
     );
     _setPlaylists([..._playlists, playlist]);
     return playlist;
@@ -146,15 +130,56 @@ class Collections extends ChangeNotifier {
   int _freshId() => _playlists.fold(0, (max, p) => p.id > max ? p.id : max) + 1;
 
   void _setPlaylists(List<Playlist> playlists) {
+    final before = {for (final (i, p) in _playlists.indexed) p.id: (i, p)};
     _playlists = playlists;
-    _changed();
+    notifyListeners();
+    _database.write(
+      () => _database.batch((batch) {
+        final kept = {for (final p in playlists) p.id};
+        batch.deleteWhere(
+          _database.playlists,
+          (p) => p.id.isIn(before.keys.where((id) => !kept.contains(id))),
+        );
+        for (final (i, playlist) in playlists.indexed) {
+          final old = before[playlist.id];
+          if (old == null || old.$1 != i || old.$2.name != playlist.name) {
+            batch.insert(
+              _database.playlists,
+              PlaylistRow(id: playlist.id, name: playlist.name, position: i),
+              onConflict: DoUpdate(
+                (_) => PlaylistsCompanion(
+                  name: Value(playlist.name),
+                  position: Value(i),
+                ),
+              ),
+            );
+          }
+          if (identical(old?.$2.songs, playlist.songs)) continue;
+          batch
+            ..deleteWhere(
+              _database.playlistSongs,
+              (s) => s.playlistId.equals(playlist.id),
+            )
+            ..insertAll(_database.playlistSongs, [
+              for (final (at, entry) in playlist.songs.indexed)
+                PlaylistSongRow(
+                  playlistId: playlist.id,
+                  position: at,
+                  songId: entry.songId,
+                ),
+            ]);
+        }
+      }),
+    );
   }
 
   void _edit(int id, Playlist Function(Playlist) edit) =>
       _setPlaylists([for (final p in _playlists) p.id == id ? edit(p) : p]);
 
-  void _editSongs(int id, List<SongRef> Function(List<SongRef>) edit) =>
-      _edit(id, (p) => p.copyWith(songs: edit(p.songs)));
+  void _editSongs(
+    int id,
+    List<PlaylistEntry> Function(List<PlaylistEntry>) edit,
+  ) => _edit(id, (p) => p.copyWith(songs: edit(p.songs)));
 
   VoidCallback renamePlaylist(int id, String name) {
     final before = playlist(id)!.name;
@@ -188,7 +213,7 @@ class Collections extends ChangeNotifier {
   }
 
   VoidCallback addToPlaylist(int id, List<Song> songs) {
-    final added = songs.map(SongRef.of).toSet();
+    final added = songs.map(PlaylistEntry.of).toSet();
     _editSongs(id, (refs) => [...refs, ...added]);
     return () => _editSongs(
       id,
@@ -196,7 +221,7 @@ class Collections extends ChangeNotifier {
     );
   }
 
-  VoidCallback removeFromPlaylist(int id, Set<SongRef> removed) {
+  VoidCallback removeFromPlaylist(int id, Set<PlaylistEntry> removed) {
     final before = playlist(id)!.songs;
     _editSongs(id, (refs) => refs.where((r) => !removed.contains(r)).toList());
     return () => _editSongs(id, (refs) {
@@ -211,7 +236,11 @@ class Collections extends ChangeNotifier {
   }
 
   /// Moves [ref] to sit before [before], or last when that is null.
-  VoidCallback moveInPlaylist(int id, SongRef ref, SongRef? before) {
+  VoidCallback moveInPlaylist(
+    int id,
+    PlaylistEntry ref,
+    PlaylistEntry? before,
+  ) {
     final from = playlist(id)!.songs.indexOf(ref);
     _editSongs(id, (refs) {
       final rest = refs.where((r) => r != ref).toList();

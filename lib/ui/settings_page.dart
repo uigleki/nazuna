@@ -407,9 +407,9 @@ class _CategoryPage extends StatelessWidget {
         leading: const Icon(Icons.history_toggle_off_rounded),
         title: Text(l10n.forgetHistory),
         subtitle: Text(l10n.forgetHistoryHint),
-        onTap: () {
-          final old = app.stats.forget();
-          showUndo(context, l10n.clearedHistory, () => app.stats.restore(old));
+        onTap: () async {
+          final undo = await app.stats.forget();
+          if (context.mounted) showUndo(context, l10n.clearedHistory, undo);
         },
       ),
     ];

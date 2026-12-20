@@ -8,6 +8,7 @@ import 'tags.dart';
 class Song {
   Song({
     required this.id,
+    required this.audioId,
     required this.path,
     required this.signature,
     required this.title,
@@ -34,7 +35,6 @@ class Song {
     required Tags tags,
     required String path,
     required String signature,
-    required int added,
   }) {
     final languages = tags.list('LANGUAGE');
     final title = tags.first('TITLE') ?? p.basenameWithoutExtension(path);
@@ -44,7 +44,8 @@ class Song {
     final albumArtist = tags.first('ALBUMARTIST') ?? '';
     final genres = tags.list('GENRE');
     return Song(
-      id: tags.audioId!,
+      id: unidentified,
+      audioId: tags.audioId!,
       path: path,
       signature: signature,
       title: title,
@@ -75,40 +76,43 @@ class Song {
       sortKey: sortKeyOf(tags.first('TITLESORT') ?? title),
       artistSort: tags.first('ARTISTSORT'),
       albumSort: tags.first('ALBUMSORT'),
-      added: added,
+      added: 0,
     );
   }
 
-  factory Song.fromJson(Map<String, Object?> j) {
-    List<String> strings(String key) =>
-        (j[key] as List? ?? const []).cast<String>();
-    return Song(
-      id: j['id']! as String,
-      path: j['path']! as String,
-      signature: j['sig']! as String,
-      title: j['title']! as String,
-      artist: j['artist']! as String,
-      artists: strings('artists'),
-      album: j['album']! as String,
-      albumArtist: j['albumArtist']! as String,
-      genres: strings('genres'),
-      languages: strings('languages'),
-      track: j['track']! as int,
-      disc: j['disc']! as int,
-      date: j['date']! as String,
-      duration: Duration(microseconds: j['duration']! as int),
-      loudness: Loudness.fromJson(j['loudness']! as List<Object?>),
-      cover: j['cover'] as String?,
-      search: j['search']! as String,
-      sortKey: j['sortKey']! as String,
-      artistSort: j['artistSort'] as String?,
-      albumSort: j['albumSort'] as String?,
-      added: j['added']! as int,
-    );
-  }
+  /// The same file as the song [id].
+  Song identified({required int id, required int added}) => Song(
+    id: id,
+    audioId: audioId,
+    path: path,
+    signature: signature,
+    title: title,
+    artist: artist,
+    artists: artists,
+    album: album,
+    albumArtist: albumArtist,
+    genres: genres,
+    languages: languages,
+    track: track,
+    disc: disc,
+    date: date,
+    duration: duration,
+    loudness: loudness,
+    cover: cover,
+    search: search,
+    sortKey: sortKey,
+    artistSort: artistSort,
+    albumSort: albumSort,
+    added: added,
+  );
+
+  /// Stays the same whatever happens to the file.
+  /// [unidentified] until the library knows which song it is.
+  final int id;
+  static const unidentified = 0;
 
   /// Identifies the audio, whatever the file is called and however it is tagged.
-  final String id;
+  final String audioId;
   final String path;
 
   /// Changes whenever the file may have changed.
@@ -149,30 +153,6 @@ class Song {
   /// Album identity: same name and same album artist.
   (String, String) get albumKey =>
       (album, albumArtist.isNotEmpty ? albumArtist : artist);
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'path': path,
-    'sig': signature,
-    'title': title,
-    'artist': artist,
-    'artists': artists,
-    'album': album,
-    'albumArtist': albumArtist,
-    'genres': genres,
-    'languages': languages,
-    'track': track,
-    'disc': disc,
-    'date': date,
-    'duration': duration.inMicroseconds,
-    'loudness': loudness.toJson(),
-    'cover': cover,
-    'search': search,
-    'sortKey': sortKey,
-    'artistSort': artistSort,
-    'albumSort': albumSort,
-    'added': added,
-  };
 
   static int _leading(String? text) =>
       int.tryParse(RegExp(r'^\d+').stringMatch(text ?? '') ?? '') ?? 0;

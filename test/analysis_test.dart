@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/analysis.dart';
+import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/analyzer.dart';
 
 import 'support.dart';
@@ -76,7 +77,8 @@ void main() {
 
   group('Analyzer', () {
     late Directory temp;
-    late File song;
+    late File file;
+    late Song one;
     var decodes = 0;
 
     Future<void> decode(String path, String out) async {
@@ -86,42 +88,45 @@ void main() {
 
     setUp(() {
       temp = Directory.systemTemp.createTempSync('nazuna');
-      song = File('${temp.path}/a.flac')..writeAsStringSync('a');
+      file = File('${temp.path}/a.flac')..writeAsStringSync('a');
+      one = song('a', path: file.path);
       decodes = 0;
     });
     tearDown(() => temp.deleteSync(recursive: true));
 
-    Future<Analysis?> wait(Analyzer analyzer, String path) async {
-      analyzer.want([path]);
-      await until(() => analyzer.of(path) != null);
-      return analyzer.of(path);
+    Future<Analysis?> wait(Analyzer analyzer, Song song) async {
+      analyzer.want([song]);
+      await until(() => analyzer.of(song) != null);
+      return analyzer.of(song);
     }
 
-    test('serves an unchanged file from the cache', () async {
+    test('serves the same audio from the cache, wherever it is', () async {
       final first = Analyzer('${temp.path}/cache', decode: decode);
-      final analysis = await wait(first, song.path);
+      final analysis = await wait(first, one);
       expect(analysis!.sound!.start.inMilliseconds, 1000);
       expect(decodes, 1);
       expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
 
       final second = Analyzer('${temp.path}/cache', decode: decode);
-      expect((await wait(second, song.path))!.sound, analysis.sound);
+      expect((await wait(second, one))!.sound, analysis.sound);
       expect(decodes, 1);
 
-      song.writeAsStringSync('changed');
+      final moved = file.renameSync('${temp.path}/b.flac').path;
       final third = Analyzer('${temp.path}/cache', decode: decode);
-      await wait(third, song.path);
+      await wait(third, song('a', path: moved));
+      expect(decodes, 1);
+      await wait(third, song('b', path: moved));
       expect(decodes, 2);
     });
 
     test('analyzes again a file kept by an older version', () async {
-      await wait(Analyzer('${temp.path}/cache', decode: decode), song.path);
+      await wait(Analyzer('${temp.path}/cache', decode: decode), one);
       final cached = Directory('${temp.path}/cache').listSync().single as File;
       final old = cached.readAsBytesSync()..[3] = 0;
       cached.writeAsBytesSync(old);
 
       final again = Analyzer('${temp.path}/cache', decode: decode);
-      expect((await wait(again, song.path))!.sound, isNotNull);
+      expect((await wait(again, one))!.sound, isNotNull);
       expect(decodes, 2);
     });
 
@@ -136,9 +141,9 @@ void main() {
         var told = false;
         analyzer
           ..addListener(() => told = true)
-          ..want([song.path]);
+          ..want([one]);
         await until(() => told);
-        expect(analyzer.of(song.path), isNull);
+        expect(analyzer.of(one), isNull);
       }
       expect(decodes, 1);
     });

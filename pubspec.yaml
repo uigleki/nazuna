@@ -9,6 +9,8 @@ environment:
 
 dependencies:
   crypto: ^3.0.8
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
   file_picker: ^13.6.3
   flex_color_picker: ^4.0.0
   flutter:
@@ -34,6 +36,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   integration_test:
     sdk: flutter
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
   shared_preferences_platform_interface: ^2.4.2
 
 flutter:

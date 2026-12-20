@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show InsertMode, Value;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../data/collections.dart';
-import '../data/store.dart';
+import '../data/database.dart';
+import '../data/debouncer.dart';
 import 'scanner.dart';
 import 'search.dart';
 import 'song.dart';
@@ -35,12 +36,9 @@ abstract interface class MusicSource {
 }
 
 class Library extends ChangeNotifier {
-  Library(this._cache, this._addedFile, this._source);
+  Library(this._database, this._source);
 
-  final JsonFile _cache;
-
-  /// Outlives the cache, and keeps songs that are gone for now.
-  final JsonFile _addedFile;
+  final Database _database;
   final MusicSource _source;
 
   /// Everything scanned, including songs too short to show.
@@ -48,8 +46,11 @@ class Library extends ChangeNotifier {
   Duration _shortest = Duration.zero;
   List<Song> _songs = const [];
   Map<String, Song> _byPath = const {};
-  Map<String, Song> _byId = const {};
-  Map<String, int> _added = {};
+  Map<int, Song> _byId = const {};
+
+  /// Every song by its audio, with those whose files are gone.
+  final _identities = <String, ({int id, int added})>{};
+  int _lastId = Song.unidentified;
   bool _ready = false;
   bool _scanning = false;
   bool _again = false;
@@ -81,24 +82,37 @@ class Library extends ChangeNotifier {
   }
 
   /// Finds hidden songs as well, which a queue or a playlist keeps.
-  Song? resolve(SongRef ref) {
-    final there = _scanned[ref.path];
-    return there != null && there.id == ref.id ? there : _byId[ref.id] ?? there;
+  Song? byId(int id) => _byId[id];
+
+  /// What [song] is now, from the same file if that still holds it.
+  Song? latest(Song song) {
+    final there = _scanned[song.path];
+    return there?.id == song.id ? there : _byId[song.id];
   }
 
   Future<void> start() async {
-    if (await _addedFile.read() case final Map<String, Object?> json) {
-      _added = json.cast<String, int>();
+    final songs = {
+      for (final s in await _database.select(_database.songs).get()) s.id: s,
+    };
+    for (final MapEntry(key: id, value: song) in songs.entries) {
+      _identities[song.audioId] = (
+        id: id,
+        added: song.addedAt.millisecondsSinceEpoch,
+      );
+      _lastId = math.max(_lastId, id);
     }
-    final json = await _cache.read();
-    if (json is List && json.isNotEmpty) {
-      try {
-        _set([for (final j in json) Song.fromJson(j as Map<String, Object?>)]);
-        _ready = true;
-        notifyListeners();
-      } on TypeError {
-        // Written by another version; the scan rebuilds it
-      }
+    final files = await _database.select(_database.files).get();
+    if (files.isNotEmpty) {
+      _set([
+        for (final file in files)
+          if (songs[file.songId]! case final song)
+            file.toSong(
+              audioId: song.audioId,
+              added: song.addedAt.millisecondsSinceEpoch,
+            ),
+      ]);
+      _ready = true;
+      notifyListeners();
     }
     _changes = _source.changes.listen((_) => _rescan());
     await scanNow();
@@ -113,30 +127,22 @@ class Library extends ChangeNotifier {
     }
     _scanning = true;
     final known = _scanned.isNotEmpty;
-    var unsaved = false;
     notifyListeners();
     try {
       final request = await _source.request(_scanned);
+      final now = DateTime.now().millisecondsSinceEpoch;
       if (_error != null) {
         _error = null;
         _ready = known;
         notifyListeners();
       }
-      await for (final result in scan(request, _added)) {
+      await for (final result in scan(request)) {
         // A partial rescan would make known songs vanish for a moment.
         if (!result.done && known) continue;
-        final changed = !_same(result.songs);
-        if (changed) _set(result.songs);
-        unsaved |= changed;
+        final changed = _take(result.songs, now, all: result.done);
         if (result.done) {
           _ready = true;
           _watch(result.directories);
-          _remember();
-          if (unsaved) {
-            unawaited(
-              _cache.write([for (final s in _scanned.values) s.toJson()]),
-            );
-          }
         }
         if (changed || result.done) notifyListeners();
       }
@@ -156,19 +162,76 @@ class Library extends ChangeNotifier {
     }
   }
 
-  void _remember() {
-    final fresh = {
-      for (final s in _scanned.values)
-        if (!_added.containsKey(s.id)) s.id: s.added,
-    };
-    if (fresh.isEmpty) return;
-    _added = {..._added, ...fresh};
-    unawaited(_addedFile.write(_added));
+  /// Takes over what a scan [found], and returns whether anything changed.
+  /// Unless it found [all], other files may still turn up.
+  bool _take(List<Song> found, int now, {required bool all}) {
+    final heard = {for (final s in found) s.audioId};
+    final added = <SongsCompanion>[];
+    final replaced = <int, String>{};
+    final songs = <Song>[];
+    for (final song in found) {
+      if (song.id != Song.unidentified) {
+        songs.add(song);
+        continue;
+      }
+      var identity = _identities[song.audioId];
+      if (identity == null) {
+        // New audio in place of the old is still the same song, unless the old has only moved.
+        final before = _scanned[song.path];
+        if (before != null && !heard.contains(before.audioId)) {
+          identity = _identities.remove(before.audioId);
+        }
+        if (identity != null) {
+          replaced[identity.id] = song.audioId;
+        } else {
+          identity = (id: ++_lastId, added: now);
+          added.add(
+            SongsCompanion.insert(
+              id: Value(identity.id),
+              audioId: song.audioId,
+              addedAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
+            ),
+          );
+        }
+        _identities[song.audioId] = identity;
+      }
+      songs.add(song.identified(id: identity.id, added: identity.added));
+    }
+    final changed = [
+      for (final song in songs)
+        if (_scanned[song.path]?.signature != song.signature) song.toRow(),
+    ];
+    final paths = {for (final s in songs) s.path};
+    final gone = [
+      if (all)
+        for (final path in _scanned.keys)
+          if (!paths.contains(path)) path,
+    ];
+    if (changed.isEmpty && gone.isEmpty) return false;
+    _set(songs);
+    _database.write(
+      () => _database.batch((batch) {
+        for (final MapEntry(key: id, value: audioId) in replaced.entries) {
+          batch.update(
+            _database.songs,
+            SongsCompanion(audioId: Value(audioId)),
+            where: (s) => s.id.equals(id),
+          );
+        }
+        batch
+          ..insertAll(_database.songs, added)
+          ..insertAll(
+            _database.files,
+            changed,
+            mode: InsertMode.insertOrReplace,
+          );
+        for (final path in gone) {
+          batch.deleteWhere(_database.files, (f) => f.path.equals(path));
+        }
+      }),
+    );
+    return true;
   }
-
-  bool _same(List<Song> songs) =>
-      songs.length == _scanned.length &&
-      songs.every((s) => _scanned[s.path]?.signature == s.signature);
 
   void _set(List<Song> songs) {
     final all = List.of(songs)..sort(_byTitle);

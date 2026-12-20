@@ -151,7 +151,7 @@ class _CoverImage extends ImageProvider<_CoverImage> {
 
 /// Colors for a song without a cover, always the same for the same song.
 (Color, Color) placeholderColors(Song song) {
-  final hue = (song.id.hashCode & 0xFFFF) % 360.0;
+  final hue = (song.audioId.hashCode & 0xFFFF) % 360.0;
   return (
     HSLColor.fromAHSL(1, hue, 0.32, 0.52).toColor(),
     HSLColor.fromAHSL(1, (hue + 46) % 360, 0.38, 0.28).toColor(),

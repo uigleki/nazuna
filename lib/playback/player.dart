@@ -1,11 +1,12 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/foundation.dart';
 
-import '../data/collections.dart';
+import '../data/database.dart';
+import '../data/debouncer.dart';
 import '../data/settings.dart';
 import '../data/stats.dart';
-import '../data/store.dart';
 import '../library/analysis.dart';
 import '../library/library.dart';
 import '../library/loudness.dart';
@@ -22,8 +23,7 @@ class PlayerController extends ChangeNotifier {
     required this.library,
     required this.settings,
     required this.stats,
-    required this._queueFile,
-    required this._positionFile,
+    required this._database,
     PlayQueue? queue,
     Analyzer? analyzer,
   }) : _engine = engine,
@@ -52,22 +52,15 @@ class PlayerController extends ChangeNotifier {
   final Settings settings;
   final PlayStats stats;
   final PlayQueue queue;
-  final JsonFile _queueFile;
-  final JsonFile _positionFile;
+  final Database _database;
   late final List<StreamSubscription<Object?>> _subscriptions;
   late ReplayGain _replayGain = settings.replayGain;
   late String? _output = settings.output;
 
-  late final _saveQueue = Debouncer(const Duration(milliseconds: 500), () {
-    return _queueFile.write({
-      'songs': [for (final e in queue.items) SongRef.of(e.song).toJson()],
-      'natural': queue.naturalOrder,
-      'index': queue.index,
-      'shuffle': queue.shuffle,
-      'repeat': queue.repeat.name,
-      'library': queue.isLibrary,
-    });
-  });
+  late final _saveQueue = Debouncer(const Duration(milliseconds: 500), _save);
+
+  /// The songs and original positions last saved.
+  (List<int>, List<int>) _saved = (const [], const []);
   Timer? _positionSaver;
 
   int _token = 0;
@@ -81,7 +74,7 @@ class PlayerController extends ChangeNotifier {
 
   /// The songs the queue was last compared with.
   /// One missing from the queue since was removed by the user.
-  Set<String> _known = const {};
+  Set<int> _known = const {};
   bool _restoring = false;
 
   /// Whether to play on after a failure, which itself stops the engine.
@@ -131,7 +124,7 @@ class PlayerController extends ChangeNotifier {
   }) async {
     if (songs.isEmpty) return;
     queue.setAll(songs, start: start, shuffle: shuffle, isLibrary: isLibrary);
-    await _load(play: true, skip: true);
+    await _load(play: true, left: PlayEnding.skipped);
   }
 
   /// Plays all of [songs] in random order, from a random one.
@@ -144,7 +137,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _load({
     required bool play,
     Duration position = Duration.zero,
-    bool skip = false,
+    PlayEnding left = PlayEnding.stopped,
   }) async {
     final entry = queue.current;
     if (entry == null) return;
@@ -159,7 +152,7 @@ class PlayerController extends ChangeNotifier {
     _jumps.add(at);
     _queueChanged();
     final item = _item(entry, start: at);
-    _hear(item.token, entry.song, skipped: skip);
+    _hear(item.token, entry.song, left: left);
     await _engine.load(item, play: play);
     await _syncNext();
   }
@@ -212,19 +205,17 @@ class PlayerController extends ChangeNotifier {
   /// What is in the current song, once it is known.
   Analysis? get analysis {
     final song = this.song;
-    return song == null || !_analyzing ? null : _analyzer!.of(song.path);
+    return song == null || !_analyzing ? null : _analyzer!.of(song);
   }
 
   /// Where the sound of [song] starts and ends, when skipping silence.
   ({Duration start, Duration end})? _soundOf(Song song) =>
-      settings.skipSilence && _analyzing
-      ? _analyzer!.of(song.path)?.sound
-      : null;
+      settings.skipSilence && _analyzing ? _analyzer!.of(song)?.sound : null;
 
   /// Where [song] is to end, or null where its sound runs to the end of the file.
   Duration? _endOf(Song song) {
     final end = _soundOf(song)?.end;
-    return end == null || end >= _analyzer!.of(song.path)!.length ? null : end;
+    return end == null || end >= _analyzer!.of(song)!.length ? null : end;
   }
 
   /// Where the sound of the current song is, when skipping silence.
@@ -237,9 +228,7 @@ class PlayerController extends ChangeNotifier {
     final analyzer = _analyzer;
     if (analyzer == null) return;
     analyzer.want(
-      _analyzing
-          ? [?queue.current?.song.path, ?queue.upcoming?.song.path]
-          : const [],
+      _analyzing ? [?queue.current?.song, ?queue.upcoming?.song] : const [],
     );
   }
 
@@ -278,7 +267,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (!queue.skipToNext()) return;
-    await _load(play: playing, skip: true);
+    await _load(play: playing, left: PlayEnding.skipped);
   }
 
   /// Starts the song over, or goes back when it has only just started.
@@ -288,17 +277,18 @@ class PlayerController extends ChangeNotifier {
         !queue.skipToPrevious()) {
       return seek(Duration.zero);
     }
-    await _load(play: playing, skip: true);
+    await _load(play: playing, left: PlayEnding.skipped);
   }
 
   /// Goes back whatever the position, for a gesture that shows the previous cover.
   Future<void> back() async {
-    if (queue.skipToPrevious()) await _load(play: playing, skip: true);
+    if (!queue.skipToPrevious()) return;
+    await _load(play: playing, left: PlayEnding.skipped);
   }
 
   Future<void> jumpTo(int index) async {
     queue.jump(index);
-    await _load(play: true, skip: true);
+    await _load(play: true, left: PlayEnding.skipped);
   }
 
   Future<void> seek(Duration to) async {
@@ -437,7 +427,7 @@ class PlayerController extends ChangeNotifier {
       final at = queue.items.indexOf(entry);
       if (at >= 0) queue.jump(at);
     }
-    _hear(token, entry.song);
+    _hear(token, entry.song, left: PlayEnding.finished);
     _setAnchor(loaded.start, running: playing);
     _jumps.add(loaded.start);
     _queueChanged();
@@ -454,10 +444,10 @@ class PlayerController extends ChangeNotifier {
     } else if (queue.upcoming != null) {
       // The next song was queued too late for the engine to see it.
       queue.advance();
-      return _load(play: true);
+      return _load(play: true, left: PlayEnding.finished);
     }
     _finished = true;
-    await _load(play: false);
+    await _load(play: false, left: PlayEnding.finished);
   }
 
   Future<void> _onFailed() async {
@@ -494,7 +484,6 @@ class PlayerController extends ChangeNotifier {
   void _onPosition(Duration at) {
     if (_loaded.isEmpty) return;
     if (at > Duration.zero) _failures = 0;
-    _checkPlayed();
     // Small differences are reporting jitter, which would make lyrics and the progress bar tremble.
     final drift = (at - position).inMilliseconds.abs();
     if (drift > 60) _setAnchor(at, running: playing);
@@ -503,40 +492,25 @@ class PlayerController extends ChangeNotifier {
   // --- Listening -----------------------------------------------------------
 
   int? _heardToken;
-  Song? _heard;
-  bool _counted = false;
+  Listen? _listen;
   final _listening = Stopwatch();
 
-  /// Starts measuring how long the item [token] is listened to, and records the item before it as skipped when it was left on purpose before it counted.
-  /// Passing through songs on the way to another is not a skip.
-  void _hear(int? token, Song? song, {bool skipped = false}) {
+  /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
+  void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
     if (token == _heardToken) return;
-    final left = _heard;
-    if (left != null &&
-        skipped &&
-        !_counted &&
-        _listening.elapsed >= const Duration(seconds: 1)) {
-      stats.skipped(left);
-    }
+    _listen?.ending = left;
+    _saveListen();
     _heardToken = token;
-    _heard = song;
-    _counted = false;
+    _listen = song == null ? null : Listen(song);
     _listening.reset();
   }
 
-  /// Counts a play after half the song, or four minutes of a long one.
-  void _checkPlayed() {
-    final song = _heard;
-    if (song == null || _counted) return;
-    final half = song.duration ~/ 2;
-    final need = switch (half) {
-      Duration.zero => const Duration(seconds: 30),
-      > const Duration(minutes: 4) => const Duration(minutes: 4),
-      _ => half,
-    };
-    if (_listening.elapsed < need) return;
-    _counted = true;
-    stats.played(song);
+  void _saveListen() {
+    final listen = _listen?..time = _listening.elapsed;
+    if (listen == null) return;
+    // Passing through songs on the way to another is not listening.
+    if (listen.time < const Duration(seconds: 1) && !listen.played) return;
+    stats.save(listen);
   }
 
   void _setAnchor(Duration at, {required bool running}) {
@@ -548,7 +522,7 @@ class PlayerController extends ChangeNotifier {
   void _onLibrary() {
     if (_restoring || !library.ready || library.scanning) return;
     final before = queue.items.length;
-    queue.sync((s) => library.resolve(SongRef.of(s)), [
+    queue.sync((s) => library.latest(s), [
       for (final s in library.songs)
         if (!_known.contains(s.id)) s,
     ]);
@@ -635,37 +609,35 @@ class PlayerController extends ChangeNotifier {
   // --- Session -----------------------------------------------------------
 
   Future<void> restore() async {
-    final saved = await _queueFile.read();
-    final at = await _positionFile.read();
-    if (saved is! Map || queue.items.isNotEmpty) return;
+    final state = await _database
+        .select(_database.playbackStates)
+        .getSingleOrNull();
+    final rows = await (_database.select(
+      _database.queueSongs,
+    )..orderBy([(s) => OrderingTerm(expression: s.playPosition)])).get();
+    if (state == null || queue.items.isNotEmpty) return;
     _restoring = true;
     _known = {for (final s in library.songs) s.id};
-    final refs = (saved['songs'] as List).map(SongRef.fromJson).toList();
-    final natural = (saved['natural'] as List).cast<int>();
-    final songs = <Song>[];
-    final kept = <int, int>{};
-    for (final (i, ref) in refs.indexed) {
-      final song = library.resolve(ref);
-      if (song == null) continue;
-      kept[i] = songs.length;
-      songs.add(song);
-    }
-    final saved0 = saved['index'] as int;
+    final kept = [
+      for (final row in rows)
+        if (library.byId(row.songId) case final song?) (row, song),
+    ];
     // When the current song is gone, continue with the one after it.
-    final index = kept.entries.where((e) => e.key < saved0).length;
+    final index = kept
+        .where((k) => k.$1.playPosition < state.playPosition)
+        .length;
     queue
-      ..repeat =
-          RepeatMode.values.asNameMap()[saved['repeat']] ?? RepeatMode.off
+      ..repeat = state.repeat
       ..restore(
-        songs,
-        [for (final i in natural) ?kept[i]],
+        [for (final (_, song) in kept) song],
+        [for (final (row, _) in kept) row.originalPosition],
         index,
-        shuffle: saved['shuffle'] == true,
-        isLibrary: saved['library'] == true,
+        shuffle: state.shuffle,
+        isLibrary: state.isLibrary,
       );
     var position = Duration.zero;
-    if (at is Map && kept.containsKey(saved0) && at['id'] == song?.id) {
-      position = Duration(milliseconds: at['ms'] as int);
+    if (kept.any((k) => k.$1.playPosition == state.playPosition)) {
+      position = Duration(milliseconds: state.elapsedMs);
     }
     if (song != null) await _load(play: false, position: position);
     _restoring = false;
@@ -673,18 +645,50 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _savePosition() {
-    final song = this.song;
     if (song == null || _restoring) return;
-    _positionFile.write({'id': song.id, 'ms': position.inMilliseconds});
+    _saveListen();
+    _save();
+  }
+
+  Future<void> _save() {
+    final songs = [for (final e in queue.items) e.song.id];
+    final originals = queue.originalPositions;
+    final moved =
+        !listEquals(songs, _saved.$1) || !listEquals(originals, _saved.$2);
+    _saved = (songs, originals);
+    final state = PlaybackStateRow(
+      id: 0,
+      playPosition: queue.index,
+      elapsedMs: position.inMilliseconds,
+      shuffle: queue.shuffle,
+      repeat: queue.repeat,
+      isLibrary: queue.isLibrary,
+    );
+    return _database.write(() async {
+      if (moved) {
+        await _database.delete(_database.queueSongs).go();
+        await _database.batch(
+          (batch) => batch.insertAll(_database.queueSongs, [
+            for (final (i, id) in songs.indexed)
+              QueueSongRow(
+                playPosition: i,
+                originalPosition: originals[i],
+                songId: id,
+              ),
+          ]),
+        );
+      }
+      await _database
+          .into(_database.playbackStates)
+          .insertOnConflictUpdate(state);
+    });
   }
 
   /// Saves whatever is pending, before the app may go away.
   Future<void> flush() async {
     _savePosition();
     await _saveQueue.flush();
-    await _positionFile.settled;
-    await _queueFile.settled;
-    await stats.flush();
+    await _database.settled;
   }
 
   @override

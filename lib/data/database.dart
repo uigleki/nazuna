@@ -1,0 +1,286 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../library/loudness.dart';
+import '../library/song.dart';
+import '../playback/queue.dart';
+
+part 'database.g.dart';
+
+/// Songs whatever their files are called, with what the user did to them.
+/// They outlive their files, which may come back.
+@DataClassName('SongRow')
+class Songs extends Table {
+  late final id = integer().autoIncrement()();
+
+  /// Finds the song again in a file that was moved or retagged.
+  late final audioId = text().unique()();
+  late final addedAt = dateTime()();
+  late final favoritedAt = dateTime().nullable()();
+}
+
+/// The music files found, with their tags.
+/// Emptying it loses nothing: the next scan fills it again.
+@DataClassName('FileRow')
+@TableIndex(name: 'files_song', columns: {#songId})
+class Files extends Table {
+  late final path = text()();
+  late final songId = integer().references(Songs, #id)();
+
+  /// The real path, size, and modification time, so that it changes whenever the file may have.
+  late final signature = text()();
+  late final title = text()();
+  late final artist = text()();
+  late final artists = text().map(const _Strings())();
+  late final album = text()();
+  late final albumArtist = text()();
+  late final genres = text().map(const _Strings())();
+  late final languages = text().map(const _Strings())();
+  late final track = integer()();
+  late final disc = integer()();
+  late final date = text()();
+  late final durationUs = integer()();
+  late final trackGain = real().nullable()();
+  late final trackPeak = real().nullable()();
+  late final albumGain = real().nullable()();
+  late final albumPeak = real().nullable()();
+  late final cover = text().nullable()();
+  late final search = text()();
+  late final sortKey = text()();
+  late final artistSort = text().nullable()();
+  late final albumSort = text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {path};
+}
+
+@DataClassName('PlaylistRow')
+class Playlists extends Table {
+  late final id = integer().autoIncrement()();
+  late final name = text()();
+  late final position = integer()();
+}
+
+@DataClassName('PlaylistSongRow')
+@TableIndex(name: 'playlist_songs_song', columns: {#songId})
+class PlaylistSongs extends Table {
+  late final playlistId = integer().references(
+    Playlists,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  late final position = integer()();
+  late final songId = integer().references(Songs, #id)();
+
+  @override
+  Set<Column> get primaryKey => {playlistId, position};
+}
+
+/// How a song stopped playing.
+enum PlayEnding {
+  /// It ran to its end.
+  finished,
+
+  /// The user went on to another song.
+  skipped,
+
+  /// Anything else, such as closing the app.
+  stopped,
+}
+
+/// Every time a song was listened to, as it happened.
+/// What counts as played follows from it, so that the rule can change later.
+@DataClassName('PlayRow')
+@TableIndex(name: 'plays_song', columns: {#songId})
+class Plays extends Table {
+  late final id = integer().autoIncrement()();
+  late final songId = integer().references(Songs, #id)();
+  late final startedAt = dateTime()();
+
+  /// Without the pauses.
+  late final listenedMs = integer()();
+
+  /// The length of the song, or 0 when unknown.
+  late final durationMs = integer()();
+  late final ending = textEnum<PlayEnding>()();
+}
+
+@DataClassName('QueueSongRow')
+@TableIndex(name: 'queue_songs_song', columns: {#songId})
+class QueueSongs extends Table {
+  late final playPosition = integer()();
+
+  /// Where the song goes back to when shuffle is turned off.
+  late final originalPosition = integer()();
+  late final songId = integer().references(Songs, #id)();
+
+  @override
+  Set<Column> get primaryKey => {playPosition};
+}
+
+/// A single row.
+@DataClassName('PlaybackStateRow')
+class PlaybackStates extends Table {
+  late final id = integer().withDefault(const Constant(0))();
+
+  /// The [QueueSongs.playPosition] of the current song, or -1 without one.
+  late final playPosition = integer()();
+  late final elapsedMs = integer()();
+  late final shuffle = boolean()();
+  late final repeat = textEnum<RepeatMode>()();
+
+  /// Whether the queue is the whole library.
+  late final isLibrary = boolean()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'playback_state';
+
+  @override
+  List<String> get customConstraints => ['CHECK (id = 0)'];
+}
+
+class _Strings extends TypeConverter<List<String>, String> {
+  const _Strings();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List).cast<String>();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+}
+
+@DriftDatabase(
+  tables: [
+    Songs,
+    Files,
+    Playlists,
+    PlaylistSongs,
+    Plays,
+    QueueSongs,
+    PlaybackStates,
+  ],
+)
+class Database extends _$Database {
+  Database(super.executor);
+
+  Database.open()
+    : super(
+        driftDatabase(
+          name: 'nazuna',
+          native: const DriftNativeOptions(
+            databaseDirectory: getApplicationSupportDirectory,
+          ),
+        ),
+      );
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (_) async {
+      // SQLite leaves them off
+      await customStatement('PRAGMA foreign_keys = ON');
+      await _forgetSongs();
+    },
+  );
+
+  /// Deletes the songs that have no file and that nothing else points at.
+  /// Only done at the start, since undoing the removal of a folder brings its songs back.
+  Future<void> _forgetSongs() {
+    Expression<bool> unused(TableInfo table, GeneratedColumn<int> songId) =>
+        notExistsQuery(
+          selectOnly(table)
+            ..addColumns([songId])
+            ..where(songId.equalsExp(songs.id)),
+        );
+    return (delete(songs)..where(
+          (s) =>
+              s.favoritedAt.isNull() &
+              unused(files, files.songId) &
+              unused(playlistSongs, playlistSongs.songId) &
+              unused(plays, plays.songId) &
+              unused(queueSongs, queueSongs.songId),
+        ))
+        .go();
+  }
+
+  Future<void> _last = Future.value();
+
+  /// Completes once every [write] so far is done.
+  Future<void> get settled => _last;
+
+  /// Runs [change] whole or not at all, after the ones before it, so that callers need not wait.
+  Future<void> write(Future<void> Function() change) {
+    final done = _last.then((_) => transaction(change));
+    _last = done.catchError((_) {});
+    return done;
+  }
+}
+
+extension SongFile on FileRow {
+  Song toSong({required String audioId, required int added}) => Song(
+    id: songId,
+    audioId: audioId,
+    path: path,
+    signature: signature,
+    title: title,
+    artist: artist,
+    artists: artists,
+    album: album,
+    albumArtist: albumArtist,
+    genres: genres,
+    languages: languages,
+    track: track,
+    disc: disc,
+    date: date,
+    duration: Duration(microseconds: durationUs),
+    loudness: Loudness(
+      trackGain: trackGain,
+      trackPeak: trackPeak,
+      albumGain: albumGain,
+      albumPeak: albumPeak,
+    ),
+    cover: cover,
+    search: search,
+    sortKey: sortKey,
+    artistSort: artistSort,
+    albumSort: albumSort,
+    added: added,
+  );
+}
+
+extension SongRowOf on Song {
+  FileRow toRow() => FileRow(
+    path: path,
+    songId: id,
+    signature: signature,
+    title: title,
+    artist: artist,
+    artists: artists,
+    album: album,
+    albumArtist: albumArtist,
+    genres: genres,
+    languages: languages,
+    track: track,
+    disc: disc,
+    date: date,
+    durationUs: duration.inMicroseconds,
+    trackGain: loudness.trackGain,
+    trackPeak: loudness.trackPeak,
+    albumGain: loudness.albumGain,
+    albumPeak: loudness.albumPeak,
+    cover: cover,
+    search: search,
+    sortKey: sortKey,
+    artistSort: artistSort,
+    albumSort: albumSort,
+  );
+}
