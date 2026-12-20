@@ -55,12 +55,16 @@ class MenuButton extends StatelessWidget {
     menuChildren: [
       for (final item in items)
         MenuItemButton(
+          // As tall as the song menu's items, which the desktop doesn't make denser
+          style: MenuItemButton.styleFrom(
+            visualDensity: VisualDensity.standard,
+          ),
           leadingIcon: item.icon == null && !item.checkable
               ? null
-              : Icon(item.checked ? Icons.check_rounded : item.icon, size: 20),
+              : Icon(item.checked ? Icons.check_rounded : item.icon),
           onPressed: item.onPressed,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 140, maxWidth: 280),
+            constraints: const BoxConstraints(maxWidth: 280),
             child: Text(item.label),
           ),
         ),
