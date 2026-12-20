@@ -269,9 +269,9 @@ class MpvEngine implements AudioEngine {
     await player.sendRawCommand(['playlist-clear']);
     if (item == null) return;
     await player.add(_media(item));
-    // The kit turns off the previous button and key of Windows at the first of several entries.
+    // The kit turns off the previous button and key of the desktop at the first of several entries.
     // This one stands in for the songs before, and is never played.
-    if (Platform.isWindows && _current != null) {
+    if (!Platform.isAndroid && _current != null) {
       await player.insert(0, const Media('null://'));
     }
   });

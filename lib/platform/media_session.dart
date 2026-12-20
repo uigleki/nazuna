@@ -3,7 +3,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import '../data/collections.dart';
 import '../playback/player.dart';
 
-/// The media notification, lock screen, headset buttons, and audio focus on Android, and the media keys and panel on Windows.
+/// The media notification, lock screen, headset buttons, and audio focus on Android, and the media keys and controls of the desktop.
 /// The engine applies play, pause, and seek by itself.
 class SystemMediaSession {
   SystemMediaSession(this._engine, this._player, this._collections);
@@ -46,6 +46,7 @@ class SystemMediaSession {
             album: song.album,
             duration: song.duration,
             appName: 'Nazuna',
+            desktopEntry: 'io.github.uigleki.nazuna',
             isFavorite: _collections.isFavorite(song),
             // The engine only knows the songs around the current one
             autoApplyPlaylistNavigation: false,

@@ -13,7 +13,6 @@ import 'platform/media_session.dart';
 import 'platform/platform.dart';
 import 'playback/analyzer.dart';
 import 'playback/engine.dart';
-import 'playback/mpris.dart';
 import 'playback/player.dart';
 import 'ui/app_scope.dart';
 import 'ui/covers.dart';
@@ -87,20 +86,7 @@ Future<void> main() async {
     };
     Tray(app, platform).start();
   }
-  if (platform is LinuxPlatform) {
-    final mpris = Mpris(
-      player,
-      raise: platform.raise,
-      quit: platform.quit,
-      coverFile: () async {
-        final song = player.song;
-        return song == null ? null : app.covers.export(song);
-      },
-    );
-    unawaited(mpris.start());
-  } else {
-    SystemMediaSession(engine.player, player, collections).start();
-  }
+  SystemMediaSession(engine.player, player, collections).start();
   if (platform is AndroidPlatform) {
     platform.floatingLyrics = FloatingLyrics(settings, player, app.lyrics)
       ..start();

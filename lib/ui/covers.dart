@@ -94,24 +94,6 @@ class Covers {
       image.dispose();
     }
   }
-
-  /// Writes the cover where other programs can read it, for MPRIS.
-  Future<String?> export(Song song) async {
-    if (!song.hasCover) return null;
-    final directory = Directory(p.join(p.dirname(_thumbs), 'now-playing'));
-    final file = File(p.join(directory.path, song.cover));
-    try {
-      if (file.existsSync()) return file.path;
-      final bytes = await read(song);
-      if (bytes == null) return null;
-      if (directory.existsSync()) await directory.delete(recursive: true);
-      await directory.create(recursive: true);
-      await file.writeAsBytes(bytes);
-      return file.path;
-    } on FileSystemException {
-      return null;
-    }
-  }
 }
 
 class _Semaphore {
