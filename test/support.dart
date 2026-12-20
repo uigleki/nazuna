@@ -38,6 +38,9 @@ class FolderPlatform extends DesktopPlatform {
   List<TrayItem> tray = const [];
 
   @override
+  bool get hasTray => tray.isNotEmpty;
+
+  @override
   Future<void> showTray(List<TrayItem> items) async => tray = items;
 
   @override

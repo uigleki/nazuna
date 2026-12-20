@@ -101,6 +101,10 @@ void main() {
     expect(labels()[1], 'Play');
     app.settings.language = 'zh-Hant';
     expect(labels().first, '顯示視窗');
+    app.settings.trayIcon = false;
+    expect(platform.tray, isEmpty);
+    app.settings.trayIcon = true;
+    expect(platform.tray, hasLength(5));
     await stop(tester);
   });
 

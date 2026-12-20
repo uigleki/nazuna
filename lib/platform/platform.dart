@@ -92,7 +92,7 @@ abstract class DesktopPlatform extends AppPlatform {
 
   /// Decides what closing the window does.
   /// True hides it, false quits.
-  bool Function() keepsPlayingWhenClosed = () => false;
+  bool Function() staysWhenClosed = () => false;
 
   /// Runs before the program exits.
   Future<void> Function() beforeQuit = () async {};
@@ -101,7 +101,11 @@ abstract class DesktopPlatform extends AppPlatform {
   void Function(TrayCommand command) onTray = (_) {};
 
   /// Puts the icon in the tray, if there is one, with [items] as its menu.
+  /// No items take it away.
   Future<void> showTray(List<TrayItem> items);
+
+  /// Whether the icon is in a tray, as a way back to a hidden window.
+  bool get hasTray;
 
   bool _hidden = false;
   bool get hidden => _hidden;
@@ -110,7 +114,7 @@ abstract class DesktopPlatform extends AppPlatform {
   Future<Object?> _onCall(MethodCall call) async {
     switch (call.method) {
       case 'closing':
-        if (keepsPlayingWhenClosed()) {
+        if (staysWhenClosed()) {
           _hidden = true;
           await _channel.invokeMethod('hide');
         } else {
@@ -194,6 +198,9 @@ class LinuxPlatform extends DesktopPlatform {
   Future<void> showTray(List<TrayItem> items) => _tray.show(items);
 
   @override
+  bool get hasTray => _tray.taken;
+
+  @override
   String get defaultFolder => musicDirectory(Platform.environment);
 
   @override
@@ -210,15 +217,21 @@ class WindowsPlatform extends DesktopPlatform {
   WindowsPlatform(super.settings);
 
   @override
-  Future<void> showTray(List<TrayItem> items) =>
-      _channel.invokeMethod('showTray', [
-        for (final item in items)
-          {
-            'command': item.command.name,
-            'label': item.label,
-            'enabled': item.enabled,
-          },
-      ]);
+  bool get hasTray => _hasTray;
+  bool _hasTray = false;
+
+  @override
+  Future<void> showTray(List<TrayItem> items) {
+    _hasTray = items.isNotEmpty;
+    return _channel.invokeMethod('showTray', [
+      for (final item in items)
+        {
+          'command': item.command.name,
+          'label': item.label,
+          'enabled': item.enabled,
+        },
+    ]);
+  }
 
   @override
   String get defaultFolder => KnownFolder.music.path;

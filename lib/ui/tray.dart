@@ -39,19 +39,21 @@ class Tray with WidgetsBindingObserver {
     );
     final loaded = player.song != null;
     final items = [
-      (command: TrayCommand.show, label: l10n.showWindow, enabled: true),
-      (
-        command: TrayCommand.toggle,
-        label: player.playing ? l10n.pause : l10n.play,
-        enabled: loaded || _app.library.songs.isNotEmpty,
-      ),
-      (command: TrayCommand.previous, label: l10n.previous, enabled: loaded),
-      (
-        command: TrayCommand.next,
-        label: l10n.next,
-        enabled: player.queue.following != null,
-      ),
-      (command: TrayCommand.quit, label: l10n.quit, enabled: true),
+      if (_app.settings.trayIcon) ...[
+        (command: TrayCommand.show, label: l10n.showWindow, enabled: true),
+        (
+          command: TrayCommand.toggle,
+          label: player.playing ? l10n.pause : l10n.play,
+          enabled: loaded || _app.library.songs.isNotEmpty,
+        ),
+        (command: TrayCommand.previous, label: l10n.previous, enabled: loaded),
+        (
+          command: TrayCommand.next,
+          label: l10n.next,
+          enabled: player.queue.following != null,
+        ),
+        (command: TrayCommand.quit, label: l10n.quit, enabled: true),
+      ],
     ];
     if (listEquals(items, _shown)) return;
     _shown = items;

@@ -24,7 +24,7 @@ class TrayIcon {
   TrayIcon(const TrayIcon&) = delete;
   TrayIcon& operator=(const TrayIcon&) = delete;
 
-  // Puts the icon there the first time.
+  // Puts the icon there with the first items, and takes it away without any.
   void SetItems(std::vector<TrayItem> items);
 
   // Returns whether the message was for the icon.
@@ -32,6 +32,7 @@ class TrayIcon {
 
  private:
   void Add();
+  void Remove();
   void ShowMenu(int x, int y);
 
   HWND window_;

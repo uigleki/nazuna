@@ -575,6 +575,12 @@ class _CategoryPage extends StatelessWidget {
     final l10n = context.l10n;
     return [
       SwitchListTile(
+        secondary: const Icon(Icons.web_asset_rounded),
+        title: Text(l10n.trayIcon),
+        value: settings.trayIcon,
+        onChanged: (v) => settings.trayIcon = v,
+      ),
+      SwitchListTile(
         secondary: const Icon(Icons.logout_rounded),
         title: Text(l10n.quitOnClose),
         subtitle: Text(l10n.quitOnCloseHint),

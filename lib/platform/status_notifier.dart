@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -20,22 +21,48 @@ class StatusNotifier {
   final void Function(TrayCommand command, {String? activationToken})
   _onCommand;
 
-  late final _menu = _Menu(_onCommand);
+  _Menu? _menu;
   DBusClient? _client;
+  StreamSubscription<DBusNameOwnerChangedEvent>? _watchers;
+  Future<void> _last = Future.value();
 
-  Future<void> show(List<TrayItem> items) async {
-    _menu.items = items;
-    if (_client != null) return;
+  /// Whether a tray took the icon.
+  bool get taken => _taken;
+  bool _taken = false;
+
+  /// No items take the icon away.
+  Future<void> show(List<TrayItem> items) {
+    final next = _last.then((_) => items.isEmpty ? _remove() : _put(items));
+    _last = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _remove() async {
+    final client = _client;
+    _client = null;
+    _menu = null;
+    _taken = false;
+    await _watchers?.cancel();
+    _watchers = null;
+    await client?.close();
+  }
+
+  Future<void> _put(List<TrayItem> items) async {
+    if (_menu case final menu?) {
+      menu.items = items;
+      return;
+    }
+    final menu = _menu = _Menu(_onCommand)..items = items;
     final client = _client = DBusClient.session();
     try {
-      await client.registerObject(_menu);
+      await client.registerObject(menu);
       await client.registerObject(_Item(_onCommand, await _icons()));
       final name = '$_itemInterface-$pid-1';
       await client.requestName(name);
-      client.nameOwnerChanged.listen((event) {
-        if (event.name == _watcher && event.newOwner != null) {
-          _register(client, name);
-        }
+      _watchers = client.nameOwnerChanged.listen((event) {
+        if (event.name != _watcher) return;
+        _taken = false;
+        if (event.newOwner != null) _register(client, name);
       });
       if (await client.nameHasOwner(_watcher)) await _register(client, name);
     } on SocketException {
@@ -53,6 +80,7 @@ class StatusNotifier {
         values: [DBusString(name)],
         replySignature: DBusSignature(''),
       );
+      _taken = true;
     } on DBusMethodResponseException catch (e) {
       debugPrint('The tray did not take the icon: $e');
     }

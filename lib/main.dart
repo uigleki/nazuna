@@ -69,7 +69,8 @@ Future<void> main() async {
 
   if (platform is DesktopPlatform) {
     platform
-      ..keepsPlayingWhenClosed = (() => player.playing && !settings.quitOnClose)
+      ..staysWhenClosed = (() =>
+          !settings.quitOnClose && (player.playing || platform.hasTray))
       ..beforeQuit = () async {
         await player.flush();
         await settingsFile.settled;
@@ -77,8 +78,10 @@ Future<void> main() async {
         await addedFile.settled;
       };
     player.addListener(() {
-      // Without a window, the end of the queue is the end of the program.
-      if (platform.hidden && player.finished) platform.quit();
+      // Without a window or a tray icon, the end of the queue is the end of the program.
+      if (platform.hidden && player.finished && !platform.hasTray) {
+        platform.quit();
+      }
     });
     Tray(app, platform).start();
   }

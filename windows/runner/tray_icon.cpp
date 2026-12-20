@@ -29,16 +29,15 @@ TrayIcon::TrayIcon(HWND window,
       taskbar_created_(::RegisterWindowMessageW(L"TaskbarCreated")) {}
 
 TrayIcon::~TrayIcon() {
-  if (icon_ == nullptr) {
-    return;
-  }
-  NOTIFYICONDATAW data = DataFor(window_);
-  ::Shell_NotifyIconW(NIM_DELETE, &data);
-  ::DestroyIcon(icon_);
+  Remove();
 }
 
 void TrayIcon::SetItems(std::vector<TrayItem> items) {
   items_ = std::move(items);
+  if (items_.empty()) {
+    Remove();
+    return;
+  }
   if (icon_ != nullptr) {
     return;
   }
@@ -61,6 +60,16 @@ void TrayIcon::Add() {
   ::Shell_NotifyIconW(NIM_ADD, &data);
   data.uVersion = NOTIFYICON_VERSION_4;
   ::Shell_NotifyIconW(NIM_SETVERSION, &data);
+}
+
+void TrayIcon::Remove() {
+  if (icon_ == nullptr) {
+    return;
+  }
+  NOTIFYICONDATAW data = DataFor(window_);
+  ::Shell_NotifyIconW(NIM_DELETE, &data);
+  ::DestroyIcon(icon_);
+  icon_ = nullptr;
 }
 
 bool TrayIcon::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {

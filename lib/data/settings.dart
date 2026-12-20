@@ -44,6 +44,7 @@ class Settings extends ChangeNotifier {
   List<String>? _folders;
   Map<String, bool> _folderRules = {};
   bool _quitOnClose = false;
+  bool _trayIcon = true;
   SongSort _sort = SongSort.title;
   AlbumSort _albumSort = AlbumSort.title;
   double _volume = 1;
@@ -77,6 +78,7 @@ class Settings extends ChangeNotifier {
   /// Null until the user picks folders.
   List<String>? get folders => _folders;
   bool get quitOnClose => _quitOnClose;
+  bool get trayIcon => _trayIcon;
   SongSort get sort => _sort;
   AlbumSort get albumSort => _albumSort;
   double get volume => _volume;
@@ -145,6 +147,7 @@ class Settings extends ChangeNotifier {
       for (final f in strings('included') ?? const <String>[]) f: true,
     };
     _quitOnClose = json['quitOnClose'] == true;
+    _trayIcon = json['trayIcon'] != false;
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
     _albumSort =
         AlbumSort.values.asNameMap()[json['albumSort']] ?? AlbumSort.title;
@@ -203,6 +206,7 @@ class Settings extends ChangeNotifier {
             if (rule.value == value) rule.key,
         ],
       'quitOnClose': _quitOnClose,
+      'trayIcon': _trayIcon,
       'sort': _sort.name,
       'albumSort': _albumSort.name,
       'volume': _volume,
@@ -272,6 +276,11 @@ class Settings extends ChangeNotifier {
 
   set quitOnClose(bool value) {
     _quitOnClose = value;
+    _changed();
+  }
+
+  set trayIcon(bool value) {
+    _trayIcon = value;
     _changed();
   }
 
