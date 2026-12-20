@@ -79,11 +79,6 @@
               wtype
               # keep-sorted end
             ];
-
-            shellHook = ''
-              # git-hooks.nix sets core.hooksPath to .git/hooks, so linked worktrees skip every hook.
-              git config --local --unset-all core.hooksPath || true
-            '';
           };
 
           pre-commit.settings = {
