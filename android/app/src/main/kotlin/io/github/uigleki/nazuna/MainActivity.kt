@@ -132,7 +132,6 @@ class MainActivity : FlutterActivity() {
 
     private fun onCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "dirs" -> result.success(mapOf("data" to filesDir.path, "cache" to cacheDir.path))
             "music" ->
                 if (!allowed()) result.success(null)
                 else background(result) { music() }

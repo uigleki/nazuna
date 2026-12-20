@@ -5,29 +5,6 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
-/// Where the app keeps its own files.
-/// Music files are never written.
-class AppDirs {
-  const AppDirs({required this.data, required this.cache});
-
-  factory AppDirs.linux(Map<String, String> env) {
-    String base(String variable, String fallback) {
-      final value = env[variable];
-      return value != null && p.isAbsolute(value)
-          ? value
-          : p.join(env['HOME']!, fallback);
-    }
-
-    return AppDirs(
-      data: p.join(base('XDG_DATA_HOME', '.local/share'), 'nazuna'),
-      cache: p.join(base('XDG_CACHE_HOME', '.cache'), 'nazuna'),
-    );
-  }
-
-  final String data;
-  final String cache;
-}
-
 /// One JSON file, replaced atomically.
 class JsonFile {
   JsonFile(this.path);

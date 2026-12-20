@@ -5,15 +5,15 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_windows/path_provider_windows.dart';
+import 'package:xdg_directories/xdg_directories.dart';
 
 import '../data/settings.dart';
-import '../data/store.dart';
 import '../library/library.dart';
 import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
 import 'floating_lyrics.dart';
-import 'known_folders.dart';
 import 'status_notifier.dart';
 
 const _channel = MethodChannel('nazuna/platform');
@@ -29,23 +29,16 @@ abstract class AppPlatform implements MusicSource {
     _channel.setMethodCallHandler(_onCall);
   }
 
-  factory AppPlatform.current(Settings settings) => Platform.isAndroid
+  static Future<AppPlatform> current(Settings settings) async =>
+      Platform.isAndroid
       ? AndroidPlatform(settings)
       : Platform.isWindows
-      ? WindowsPlatform(settings)
+      ? WindowsPlatform(
+          settings,
+          await _windowsMusic() ??
+              p.join(Platform.environment['USERPROFILE']!, 'Music'),
+        )
       : LinuxPlatform(settings);
-
-  static Future<AppDirs> dirs() async {
-    if (Platform.isLinux) return AppDirs.linux(Platform.environment);
-    if (Platform.isWindows) {
-      return AppDirs(
-        data: p.join(KnownFolder.roamingAppData.path, 'Nazuna'),
-        cache: p.join(KnownFolder.localAppData.path, 'Nazuna'),
-      );
-    }
-    final dirs = (await _channel.invokeMapMethod<String, String>('dirs'))!;
-    return AppDirs(data: dirs['data']!, cache: dirs['cache']!);
-  }
 
   final _changes = StreamController<void>.broadcast();
 
@@ -206,11 +199,14 @@ class LinuxPlatform extends DesktopPlatform {
   bool get hasTray => _tray.taken;
 
   @override
-  String get defaultFolder => musicDirectory(Platform.environment);
+  late final String defaultFolder = _linuxMusic();
 }
 
 class WindowsPlatform extends DesktopPlatform {
-  WindowsPlatform(super.settings);
+  WindowsPlatform(super.settings, this.defaultFolder);
+
+  @override
+  final String defaultFolder;
 
   @override
   bool get hasTray => _hasTray;
@@ -227,32 +223,22 @@ class WindowsPlatform extends DesktopPlatform {
         },
     ]))!;
   }
-
-  @override
-  String get defaultFolder => KnownFolder.music.path;
 }
 
-/// The XDG music directory, as `user-dirs.dirs` defines it.
-@visibleForTesting
-String musicDirectory(Map<String, String> env) {
-  final home = env['HOME']!;
-  final config = env['XDG_CONFIG_HOME'] ?? p.join(home, '.config');
-  try {
-    final text = File(p.join(config, 'user-dirs.dirs')).readAsStringSync();
-    final value = RegExp(
-      r'^\s*XDG_MUSIC_DIR="(.*)"',
-      multiLine: true,
-    ).firstMatch(text)?[1];
-    if (value != null) {
-      final path = value.replaceFirst(RegExp(r'^\$HOME'), home);
-      // Set to the home folder itself, the variable means "none"
-      if (p.isAbsolute(path) && !p.equals(path, home)) return path;
-    }
-  } on FileSystemException {
-    // Not configured
-  }
-  return p.join(home, 'Music');
+String _linuxMusic() {
+  final home = Platform.environment['HOME']!;
+  final path = getUserDirectory('MUSIC')?.path;
+  // Without a music folder, xdg-user-dir gives the home folder.
+  return path == null || path.isEmpty || p.equals(path, home)
+      ? p.join(home, 'Music')
+      : path;
 }
+
+/// FOLDERID_Music, whose name in path_provider_windows the analyzer can't see.
+const _musicFolder = '{4BD8D571-6D19-48D3-BE97-422220080E43}';
+
+/// Null where the folder is missing.
+Future<String?> _windowsMusic() => PathProviderWindows().getPath(_musicFolder);
 
 class AndroidPlatform extends AppPlatform {
   AndroidPlatform(this._settings);

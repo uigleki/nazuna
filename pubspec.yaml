@@ -10,7 +10,6 @@ environment:
 dependencies:
   crypto: ^3.0.8
   dbus: ^0.8.1
-  ffi: ^2.2.0
   flex_color_picker: ^4.0.0
   flutter:
     sdk: flutter
@@ -21,8 +20,11 @@ dependencies:
   material_ui: ^1.1.0
   mpv_audio_kit: ^0.8.3
   path: ^1.9.1
+  path_provider: ^2.1.7
+  path_provider_windows: ^2.3.1
   unorm_dart: ^0.3.4
   url_launcher: ^6.3.3
+  xdg_directories: ^1.1.0
 
 dev_dependencies:
   flutter_test:

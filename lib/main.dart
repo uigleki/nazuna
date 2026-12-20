@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'data/collections.dart';
 import 'data/settings.dart';
@@ -21,8 +22,9 @@ import 'ui/tray.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final dirs = await AppPlatform.dirs();
-  JsonFile data(String name) => JsonFile(p.join(dirs.data, name));
+  final dataDir = (await getApplicationSupportDirectory()).path;
+  final cacheDir = (await getApplicationCacheDirectory()).path;
+  JsonFile data(String name) => JsonFile(p.join(dataDir, name));
 
   final settingsFile = data('settings.json');
   final collectionsFile = data('collections.json');
@@ -32,10 +34,10 @@ Future<void> main() async {
   final stats = PlayStats(data('stats.json'));
   await Future.wait([settings.load(), collections.load(), stats.load()]);
 
-  final platform = AppPlatform.current(settings);
+  final platform = await AppPlatform.current(settings);
   if (platform is AndroidPlatform) await platform.followAppLanguage();
   final library = Library(
-    JsonFile(p.join(dirs.cache, 'library.json')),
+    JsonFile(p.join(cacheDir, 'library.json')),
     addedFile,
     platform,
   );
@@ -54,14 +56,14 @@ Future<void> main() async {
     stats: stats,
     queueFile: data('queue.json'),
     positionFile: data('position.json'),
-    analyzer: Analyzer(p.join(dirs.cache, 'analysis')),
+    analyzer: Analyzer(p.join(cacheDir, 'analysis')),
   );
   final app = App(
     settings: settings,
     collections: collections,
     library: library,
     player: player,
-    covers: Covers(dirs.cache),
+    covers: Covers(cacheDir),
     platform: platform,
   );
 

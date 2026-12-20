@@ -33,10 +33,15 @@
         let
           androidComposition = pkgs.androidenv.composeAndroidPackages {
             buildToolsVersions = [ "36.0.0" ];
-            includeCmake = false;
+            # The jni package under path_provider builds with CMake and SDK 35.
+            cmakeVersions = [ "3.22.1" ];
+            includeCmake = true;
             includeNDK = true;
             ndkVersions = [ "28.2.13676358" ];
-            platformVersions = [ "36" ];
+            platformVersions = [
+              "35"
+              "36"
+            ];
             toolsVersion = null;
           };
         in
