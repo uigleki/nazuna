@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -27,6 +29,9 @@ const floatingLyricsColors = [
 
 /// The lengths below which songs can be hidden, in seconds.
 const shortestChoices = [0, 10, 30, 60];
+
+/// Android's library takes in every folder, with the voice messages and sound clips of other apps, while the desktop's are picked.
+final _defaultShortest = Platform.isAndroid ? 30 : 0;
 
 /// The sizes of the player's lyrics, relative to the size the layout picks.
 const lyricsScales = [0.85, 1.0, 1.15, 1.3];
@@ -59,7 +64,7 @@ class Settings extends ChangeNotifier {
   ReplayGain _replayGain = const ReplayGain();
   Equalizer _equalizer = const Equalizer();
   String? _output;
-  int _shortest = 0;
+  int _shortest = _defaultShortest;
   bool _coverColors = true;
   bool _pureBlack = false;
   double _lyricsScale = 1;
@@ -181,7 +186,9 @@ class Settings extends ChangeNotifier {
     final scale = (json['lyricsScale'] as num?)?.toDouble();
     _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
     final shortest = json['shortest'];
-    _shortest = shortestChoices.contains(shortest) ? shortest as int : 0;
+    _shortest = shortestChoices.contains(shortest)
+        ? shortest as int
+        : _defaultShortest;
     if (json['equalizer'] case final Map<Object?, Object?> equalizer) {
       _equalizer = Equalizer.fromJson(equalizer);
     }
