@@ -1,3 +1,4 @@
+import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
@@ -657,6 +658,29 @@ class _FloatingLook extends StatelessWidget {
 
   final Settings settings;
 
+  /// Black or white, whichever contrasts more, as the window picks it too.
+  static Color _outlineOf(Color color) =>
+      color.computeLuminance() > 0.179 ? Colors.black : Colors.white;
+
+  Future<void> _pickColor(BuildContext context) async {
+    final picked = await showColorPickerDialog(
+      context,
+      Color(settings.floatingColor),
+      title: Text(
+        context.l10n.customColor,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      pickersEnabled: const {
+        ColorPickerType.wheel: true,
+        ColorPickerType.primary: false,
+        ColorPickerType.accent: false,
+      },
+      enableShadesSelection: false,
+      showColorCode: true,
+    );
+    settings.floatingColor = picked.toARGB32();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -701,6 +725,17 @@ class _FloatingLook extends StatelessWidget {
                         selected: value == settings.floatingColor,
                         onTap: () => settings.floatingColor = value,
                       ),
+                    if (!floatingLyricsColors.contains(settings.floatingColor))
+                      _Swatch(
+                        color: color,
+                        selected: true,
+                        onTap: () => _pickColor(context),
+                      ),
+                    IconButton(
+                      tooltip: l10n.customColor,
+                      icon: const Icon(Icons.colorize_rounded),
+                      onPressed: () => _pickColor(context),
+                    ),
                   ],
                 ),
               ),
@@ -727,7 +762,7 @@ class _FloatingLook extends StatelessWidget {
                         2,
                         double.infinity,
                       )
-                      ..color = const Color(0xB3000000),
+                      ..color = _outlineOf(color).withAlpha(0xB3),
                   ),
                 ),
                 Text(

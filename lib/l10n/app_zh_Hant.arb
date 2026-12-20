@@ -138,6 +138,7 @@
   "floatingLockedHint": "觸控會穿透到下方的應用程式",
   "floatingSize": "文字大小",
   "floatingColor": "顏色",
+  "customColor": "自訂顏色",
   "floatingPreview": "歌詞會顯示成這樣",
   "generalSummary": "語言、主題和配色",
   "home": "首頁",

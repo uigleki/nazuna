@@ -138,6 +138,7 @@
   "floatingLockedHint": "タップは下のアプリに届きます",
   "floatingSize": "文字サイズ",
   "floatingColor": "色",
+  "customColor": "カスタムカラー",
   "floatingPreview": "歌詞はこのように表示されます",
   "generalSummary": "言語、テーマ、配色",
   "home": "ホーム",

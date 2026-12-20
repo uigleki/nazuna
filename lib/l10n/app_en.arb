@@ -243,6 +243,7 @@
   "floatingLockedHint": "Touches go through to the app below",
   "floatingSize": "Text size",
   "floatingColor": "Color",
+  "customColor": "Custom color",
   "floatingPreview": "This is how the lyrics look",
   "generalSummary": "Language, theme, and colors",
   "home": "Home",

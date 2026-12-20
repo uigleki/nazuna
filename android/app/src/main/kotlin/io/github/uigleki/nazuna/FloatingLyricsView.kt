@@ -407,7 +407,6 @@ private class LineView(context: Context) : View(context) {
         isFakeBoldText = true
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
-        color = 0xB3000000.toInt()
     }
     private var color = Color.WHITE
 
@@ -441,6 +440,8 @@ private class LineView(context: Context) : View(context) {
         fill.textSize = size
         outline.textSize = size
         outline.strokeWidth = max(size * 0.1f, 2f)
+        // Whichever contrasts more, as the preview in the settings picks it too
+        outline.color = if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE
         this.color = color
         applyColor()
         requestLayout()
