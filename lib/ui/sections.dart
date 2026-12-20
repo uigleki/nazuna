@@ -184,16 +184,18 @@ class _SectionViewState extends State<SectionView>
   Future<void> _import(BuildContext context, App app) async {
     final l10n = context.l10n;
     final open = PageOpener.of(context);
+    // A tiling desktop resizes the window for the dialog, which may switch the layout and unmount [context].
+    final root = Navigator.of(context, rootNavigator: true).context;
     final PlaylistFile? file;
     try {
-      file = await app.platform.openPlaylist(context.l10n.importPlaylist);
+      file = await app.platform.openPlaylist(l10n.importPlaylist);
     } on Exception catch (error) {
-      if (context.mounted) {
-        showMessage(context, l10n.importFailed(reasonOf(error)));
+      if (root.mounted) {
+        showMessage(root, l10n.importFailed(reasonOf(error)));
       }
       return;
     }
-    if (file == null || !context.mounted) return;
+    if (file == null || !root.mounted) return;
     final name = file.name.isEmpty ? l10n.newPlaylist : file.name;
     final (:songs, :missing) = readM3u(
       file.text,
@@ -201,12 +203,12 @@ class _SectionViewState extends State<SectionView>
       folder: file.folder,
     );
     if (songs.isEmpty) {
-      showMessage(context, l10n.importedNothing(name));
+      showMessage(root, l10n.importedNothing(name));
       return;
     }
     final playlist = app.collections.createPlaylist(name, songs);
     showMessage(
-      context,
+      root,
       [
         l10n.importedPlaylist(name, songs.length),
         if (missing > 0) l10n.importMissing(missing),

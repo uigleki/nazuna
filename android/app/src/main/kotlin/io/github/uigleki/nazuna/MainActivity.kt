@@ -16,7 +16,6 @@ import android.os.LocaleList
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -36,8 +35,6 @@ class MainActivity : FlutterActivity() {
         private var keepScreenOn = false
         private const val ASK_PERMISSION = 1
         private const val PICK_LYRICS = 2
-        private const val OPEN_PLAYLIST = 3
-        private const val SAVE_PLAYLIST = 4
         private val permission =
             if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
             else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -46,7 +43,6 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var picking: MethodChannel.Result? = null
-    private var saving: String? = null
     private var asked = false
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) = musicChanged()
@@ -160,24 +156,6 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
-            "openPlaylist" -> {
-                picking?.success(null)
-                picking = result
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*")
-                startActivityForResult(intent, OPEN_PLAYLIST)
-            }
-            "savePlaylist" -> {
-                picking?.success(null)
-                picking = result
-                saving = call.argument<String>("text")!!
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("audio/x-mpegurl")
-                    .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")!!)
-                startActivityForResult(intent, SAVE_PLAYLIST)
-            }
             "pickLyricsFolder" -> {
                 picking?.success(null)
                 picking = result
@@ -274,26 +252,8 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(uri?.toString())
             }
-            OPEN_PLAYLIST -> if (uri == null) result.success(null) else background(result) {
-                val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                mapOf("name" to displayName(uri), "bytes" to bytes)
-            }
-            SAVE_PLAYLIST -> {
-                val text = saving!!
-                saving = null
-                if (uri == null) result.success(false) else background(result) {
-                    contentResolver.openOutputStream(uri, "wt")!!.use {
-                        it.write(text.toByteArray(Charsets.UTF_8))
-                    }
-                    true
-                }
-            }
             else -> return
         }
         picking = null
     }
-
-    private fun displayName(uri: Uri): String? =
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
 }

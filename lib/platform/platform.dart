@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -52,10 +53,43 @@ abstract class AppPlatform implements MusicSource {
 
   /// Asks for a playlist file.
   /// Its folder is known where relative paths in it can be followed.
-  Future<PlaylistFile?> openPlaylist(String title);
+  Future<PlaylistFile?> openPlaylist(String title) async {
+    // Android has no type for every playlist, and would gray the others out.
+    final file = await (Platform.isAndroid
+        ? FilePicker.pickFile()
+        : FilePicker.pickFile(
+            dialogTitle: title,
+            type: FileType.custom,
+            allowedExtensions: _playlistExtensions,
+          ));
+    if (file == null) return null;
+    return (
+      name: p.basenameWithoutExtension(file.name),
+      text: decodeM3u(await file.readAsBytes()),
+      folder: Platform.isAndroid ? null : p.dirname(file.path!),
+    );
+  }
 
   /// Asks where to save a playlist file, and returns whether it was saved.
-  Future<bool> savePlaylist(String title, String name, String text);
+  Future<bool> savePlaylist(String title, String name, String text) async {
+    final saved = await FilePicker.saveFile(
+      dialogTitle: title,
+      fileName: '${name.replaceAll(_notInNames, '_')}.m3u8',
+      bytes: utf8.encode(text),
+      mimeType: 'audio/x-mpegurl',
+      windowsOptions: const WindowsOptions(saveExtensions: _saveExtensions),
+      linuxOptions: const LinuxOptions(saveExtensions: _saveExtensions),
+    );
+    return saved != null;
+  }
+
+  static const _playlistExtensions = ['m3u', 'm3u8'];
+  static const _saveExtensions = ['m3u8', 'm3u'];
+
+  /// What a file name may not hold.
+  static final _notInNames = RegExp(
+    Platform.isWindows ? r'[<>:"/\\|?*\x00-\x1F]' : '/',
+  );
 }
 
 typedef PlaylistFile = ({String name, String text, String? folder});
@@ -129,38 +163,11 @@ abstract class DesktopPlatform extends AppPlatform {
     await _channel.invokeMethod('quit');
   }
 
-  Future<String?> pickFolder(String title) =>
-      _channel.invokeMethod<String>('pickFolder', {'title': title});
-
-  @override
-  Future<PlaylistFile?> openPlaylist(String title) async {
-    final path = await _channel.invokeMethod<String>('openPlaylist', {
-      'title': title,
-    });
-    if (path == null) return null;
-    final bytes = await File(path).readAsBytes();
-    return (
-      name: p.basenameWithoutExtension(path),
-      text: decodeM3u(bytes),
-      folder: p.dirname(path),
-    );
+  Future<String?> pickFolder(String title) async {
+    final folder = await FilePicker.pickDirectory(dialogTitle: title);
+    // A directory URI ends with a slash, unlike the folders in the settings.
+    return folder == null ? null : p.normalize(folder.toFilePath());
   }
-
-  @override
-  Future<bool> savePlaylist(String title, String name, String text) async {
-    final path = await _channel.invokeMethod<String>('savePlaylist', {
-      'title': title,
-      'name': '${name.replaceAll(_notInNames, '_')}.m3u8',
-    });
-    if (path == null) return false;
-    await File(path).writeAsString(text);
-    return true;
-  }
-
-  /// What a file name may not hold.
-  static final _notInNames = RegExp(
-    Platform.isWindows ? r'[<>:"/\\|?*\x00-\x1F]' : '/',
-  );
 
   String get defaultFolder;
 
@@ -312,27 +319,6 @@ class AndroidPlatform extends AppPlatform {
 
   Future<String?> pickLyricsFolder() =>
       _channel.invokeMethod<String>('pickLyricsFolder');
-
-  @override
-  Future<PlaylistFile?> openPlaylist(String title) async {
-    final file = await _channel.invokeMapMethod<String, Object?>(
-      'openPlaylist',
-    );
-    if (file == null) return null;
-    return (
-      name: p.basenameWithoutExtension(file['name'] as String? ?? ''),
-      text: decodeM3u(file['bytes']! as Uint8List),
-      folder: null,
-    );
-  }
-
-  @override
-  Future<bool> savePlaylist(String title, String name, String text) async =>
-      await _channel.invokeMethod<bool>('savePlaylist', {
-        'name': '$name.m3u8',
-        'text': text,
-      }) ??
-      false;
 
   Future<void> keepScreenOn(bool on) =>
       _channel.invokeMethod('keepScreenOn', {'on': on});
