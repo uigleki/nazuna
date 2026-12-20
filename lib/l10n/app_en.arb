@@ -44,7 +44,7 @@
   "quit": "Quit",
   "trayIcon": "Show a tray icon",
   "quitOnClose": "Quit when the window closes",
-  "quitOnCloseHint": "Otherwise it stays in the tray, or plays on where there is none",
+  "quitOnCloseHint": "Otherwise it stays in the tray, or plays on if the icon is off",
   "keyboard": "Keyboard shortcuts",
   "shortcutPlayPause": "Play or pause",
   "shortcutSeek": "Seek 5 seconds",

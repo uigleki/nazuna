@@ -51,6 +51,12 @@ jobs:
       - name: Set up Flutter
         uses: $/.github/actions/flutter
 
+      # Flutter builds the native libraries of the packages for the tests as well.
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang pkg-config libgtk-3-dev
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 

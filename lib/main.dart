@@ -70,7 +70,7 @@ Future<void> main() async {
   if (platform is DesktopPlatform) {
     platform
       ..staysWhenClosed = (() =>
-          !settings.quitOnClose && (player.playing || platform.hasTray))
+          !settings.quitOnClose && (player.playing || settings.trayIcon))
       ..beforeQuit = () async {
         await player.flush();
         await settingsFile.settled;
@@ -79,13 +79,10 @@ Future<void> main() async {
       };
     player.addListener(() {
       // Without a window or a tray icon, the end of the queue is the end of the program.
-      if (platform.hidden && player.finished && !platform.hasTray) {
+      if (platform.hidden && player.finished && !settings.trayIcon) {
         platform.quit();
       }
     });
-    platform.onTrayLost = () {
-      if (platform.hidden && !player.playing) platform.quit();
-    };
     Tray(app, platform).start();
   }
   SystemMediaSession(engine.player, player, collections).start();

@@ -30,7 +30,7 @@
   "quit": "退出",
   "trayIcon": "显示托盘图标",
   "quitOnClose": "关闭窗口时退出",
-  "quitOnCloseHint": "否则会留在托盘；没有托盘时，音乐会继续播放",
+  "quitOnCloseHint": "否则会留在托盘；关闭图标时，音乐会继续播放",
   "keyboard": "键盘快捷键",
   "shortcutPlayPause": "播放或暂停",
   "shortcutSeek": "快进或快退 5 秒",

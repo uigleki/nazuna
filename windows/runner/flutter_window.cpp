@@ -5,24 +5,15 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
-#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
-#include "utils.h"
 
 namespace {
 
-using flutter::EncodableList;
-using flutter::EncodableMap;
 using flutter::EncodableValue;
 
-constexpr UINT kRaiseMessage = WM_APP + 2;
-constexpr UINT kQuitMessage = WM_APP + 3;
-
-const EncodableValue& Get(const EncodableMap& map, const char* key) {
-  return map.at(EncodableValue(key));
-}
+constexpr UINT kRaiseMessage = WM_APP + 1;
+constexpr UINT kQuitMessage = WM_APP + 2;
 
 }  // namespace
 
@@ -64,11 +55,6 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler(
       [this](const auto& call, auto result) { OnCall(call, std::move(result)); });
-  tray_ = std::make_unique<TrayIcon>(
-      GetHandle(), [this](const std::string& command) {
-        channel_->InvokeMethod("tray",
-                               std::make_unique<EncodableValue>(command));
-      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -84,7 +70,6 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  tray_ = nullptr;
   channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -97,18 +82,7 @@ void FlutterWindow::OnCall(
     const flutter::MethodCall<EncodableValue>& call,
     std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
   const std::string& method = call.method_name();
-  if (method == "showTray") {
-    std::vector<TrayItem> items;
-    for (const EncodableValue& value :
-         std::get<EncodableList>(*call.arguments())) {
-      const auto& item = std::get<EncodableMap>(value);
-      items.push_back(
-          {std::get<std::string>(Get(item, "command")),
-           Utf16FromUtf8(std::get<std::string>(Get(item, "label"))),
-           std::get<bool>(Get(item, "enabled"))});
-    }
-    result->Success(EncodableValue(tray_->SetItems(std::move(items))));
-  } else if (method == "raise") {
+  if (method == "raise") {
     Raise();
     result->Success();
   } else if (method == "hide") {
@@ -136,9 +110,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (channel_) {
-    if (tray_ && tray_->HandleMessage(message, wparam, lparam)) {
-      return 0;
-    }
     switch (message) {
       case WM_CLOSE:
         // Dart decides whether closing hides the window or quits.
@@ -151,7 +122,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       case kQuitMessage:
         // Dart has saved everything.
         // Destroying the engine would crash in mpv_audio_kit 0.8.3, whose plugin still uses the messenger when it goes.
-        tray_ = nullptr;
         ::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);
         return 0;
     }

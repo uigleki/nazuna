@@ -30,7 +30,7 @@
   "quit": "結束",
   "trayIcon": "顯示系統匣圖示",
   "quitOnClose": "關閉視窗時結束",
-  "quitOnCloseHint": "否則會留在系統匣；沒有系統匣時，音樂會繼續播放",
+  "quitOnCloseHint": "否則會留在系統匣；關閉圖示時，音樂會繼續播放",
   "keyboard": "鍵盤快捷鍵",
   "shortcutPlayPause": "播放或暫停",
   "shortcutSeek": "快轉或倒轉 5 秒",

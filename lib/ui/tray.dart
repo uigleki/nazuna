@@ -57,7 +57,7 @@ class Tray with WidgetsBindingObserver {
     ];
     if (listEquals(items, _shown)) return;
     _shown = items;
-    unawaited(_platform.showTray(items));
+    _platform.showTray(items);
   }
 
   void _run(TrayCommand command) => unawaited(switch (command) {

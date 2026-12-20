@@ -30,7 +30,7 @@
   "quit": "終了",
   "trayIcon": "トレイアイコンを表示",
   "quitOnClose": "ウィンドウを閉じたら終了",
-  "quitOnCloseHint": "オフの場合はトレイに残り、トレイがなければ再生だけ続けます",
+  "quitOnCloseHint": "オフの場合はトレイに残り、アイコンがオフなら再生だけ続けます",
   "keyboard": "キーボードショートカット",
   "shortcutPlayPause": "再生 / 一時停止",
   "shortcutSeek": "5 秒早送り / 巻き戻し",

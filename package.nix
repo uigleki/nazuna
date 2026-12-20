@@ -1,6 +1,7 @@
 {
   lib,
   alsa-lib,
+  callPackage,
   copyDesktopItems,
   fetchurl,
   flutter,
@@ -16,6 +17,8 @@ let
     url = "https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/libmpv_linux-x86_64.so";
     sha256 = "566156c41224a8616996092008540c731d040e7be755a8e631de63a730c14b51";
   };
+
+  hookPkgConfig = callPackage ./pkg-config.nix { };
 in
 flutter.buildFlutterApplication {
   pname = "nazuna";
@@ -51,6 +54,13 @@ flutter.buildFlutterApplication {
   '';
 
   nativeBuildInputs = [ copyDesktopItems ];
+
+  inherit (hookPkgConfig) buildInputs;
+
+  # nixpkgs puts its own pkg-config first
+  preBuild = ''
+    export PATH=${hookPkgConfig}/bin:$PATH
+  '';
 
   # libmpv opens its audio outputs with dlopen
   extraWrapProgramArgs = "--prefix LD_LIBRARY_PATH : ${

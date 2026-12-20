@@ -31,6 +31,8 @@
           ...
         }:
         let
+          hookPkgConfig = pkgs.callPackage ./pkg-config.nix { };
+
           androidComposition = pkgs.androidenv.composeAndroidPackages {
             buildToolsVersions = [ "36.0.0" ];
             # The jni package under path_provider builds with CMake and SDK 35.
@@ -58,7 +60,10 @@
           packages.default = pkgs.callPackage ./package.nix { };
 
           devShells.default = pkgs.mkShell {
-            inputsFrom = [ config.pre-commit.devShell ];
+            inputsFrom = [
+              config.pre-commit.devShell
+              hookPkgConfig
+            ];
 
             env = {
               ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
@@ -75,6 +80,7 @@
               androidComposition.androidsdk
               flutter
               grim
+              hookPkgConfig
               jdk17
               nixd
               playerctl

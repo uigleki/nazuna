@@ -15,7 +15,7 @@ import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
 import 'floating_lyrics.dart';
-import 'status_notifier.dart';
+import 'tray_icon.dart';
 
 const _channel = MethodChannel('nazuna/platform');
 
@@ -33,13 +33,7 @@ abstract class AppPlatform implements MusicSource {
   static Future<AppPlatform> current(Settings settings) async =>
       Platform.isAndroid
       ? AndroidPlatform(settings)
-      : Platform.isWindows
-      ? WindowsPlatform(
-          settings,
-          await _windowsMusic() ??
-              p.join(Platform.environment['USERPROFILE']!, 'Music'),
-        )
-      : LinuxPlatform(settings);
+      : DesktopPlatform(settings, await _musicFolder());
 
   final _changes = StreamController<void>.broadcast();
 
@@ -109,10 +103,11 @@ enum TrayCommand { show, toggle, previous, next, quit }
 typedef TrayItem = ({TrayCommand command, String label, bool enabled});
 
 /// What the desktop systems share: a window, and folders the user picks.
-abstract class DesktopPlatform extends AppPlatform {
-  DesktopPlatform(this._settings);
+class DesktopPlatform extends AppPlatform {
+  DesktopPlatform(this._settings, this.defaultFolder);
 
   final Settings _settings;
+  final String defaultFolder;
 
   /// Decides what closing the window does.
   /// True hides it, false quits.
@@ -124,15 +119,20 @@ abstract class DesktopPlatform extends AppPlatform {
   /// Runs a command from the tray icon.
   void Function(TrayCommand command) onTray = (_) {};
 
-  /// Puts the icon in the tray, if there is one, with [items] as its menu.
+  AppTrayIcon? _tray;
+
+  /// Puts the icon in the tray, with [items] as its menu.
   /// No items take it away.
-  Future<void> showTray(List<TrayItem> items);
-
-  /// Whether the icon is in a tray, as a way back to a hidden window.
-  bool get hasTray;
-
-  /// Runs when the tray has been gone for longer than a panel takes to restart.
-  void Function() onTrayLost = () {};
+  void showTray(List<TrayItem> items) {
+    if (items.isEmpty) {
+      _tray?.dispose();
+      _tray = null;
+    } else if (_tray case final tray?) {
+      tray.update(items);
+    } else {
+      _tray = AppTrayIcon(items, (command) => onTray(command));
+    }
+  }
 
   bool _hidden = false;
   bool get hidden => _hidden;
@@ -150,8 +150,6 @@ abstract class DesktopPlatform extends AppPlatform {
       case 'shown':
         _hidden = false;
         _changes.add(null);
-      case 'tray':
-        onTray(TrayCommand.values.byName(call.arguments as String));
     }
     return null;
   }
@@ -160,6 +158,7 @@ abstract class DesktopPlatform extends AppPlatform {
 
   Future<void> quit() async {
     await beforeQuit();
+    showTray(const []);
     await _channel.invokeMethod('quit');
   }
 
@@ -168,8 +167,6 @@ abstract class DesktopPlatform extends AppPlatform {
     // A directory URI ends with a slash, unlike the folders in the settings.
     return folder == null ? null : p.normalize(folder.toFilePath());
   }
-
-  String get defaultFolder;
 
   List<String> get folders => _settings.folders ?? [defaultFolder];
 
@@ -188,53 +185,13 @@ abstract class DesktopPlatform extends AppPlatform {
   }
 }
 
-class LinuxPlatform extends DesktopPlatform {
-  LinuxPlatform(super.settings);
-
-  late final _tray = StatusNotifier(
-    (command, {activationToken}) =>
-        command == TrayCommand.show && activationToken != null
-        ? _channel.invokeMethod('raise', {'activationToken': activationToken})
-        : onTray(command),
-    onLost: () => onTrayLost(),
-  );
-
-  @override
-  Future<void> showTray(List<TrayItem> items) => _tray.show(items);
-
-  @override
-  bool get hasTray => _tray.taken;
-
-  @override
-  late final String defaultFolder = _linuxMusic();
-}
-
-class WindowsPlatform extends DesktopPlatform {
-  WindowsPlatform(super.settings, this.defaultFolder);
-
-  @override
-  final String defaultFolder;
-
-  @override
-  bool get hasTray => _hasTray;
-  bool _hasTray = false;
-
-  @override
-  Future<void> showTray(List<TrayItem> items) async {
-    _hasTray = (await _channel.invokeMethod<bool>('showTray', [
-      for (final item in items)
-        {
-          'command': item.command.name,
-          'label': item.label,
-          'enabled': item.enabled,
-        },
-    ]))!;
-  }
-}
-
-String _linuxMusic() {
-  final home = Platform.environment['HOME']!;
-  final path = getUserDirectory('MUSIC')?.path;
+Future<String> _musicFolder() async {
+  final home =
+      Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME']!;
+  // Windows has no path for a folder that is missing.
+  final path = Platform.isWindows
+      ? await PathProviderWindows().getPath(_musicFolderId)
+      : getUserDirectory('MUSIC')?.path;
   // Without a music folder, xdg-user-dir gives the home folder.
   return path == null || path.isEmpty || p.equals(path, home)
       ? p.join(home, 'Music')
@@ -242,10 +199,7 @@ String _linuxMusic() {
 }
 
 /// FOLDERID_Music, whose name in path_provider_windows the analyzer can't see.
-const _musicFolder = '{4BD8D571-6D19-48D3-BE97-422220080E43}';
-
-/// Null where the folder is missing.
-Future<String?> _windowsMusic() => PathProviderWindows().getPath(_musicFolder);
+const _musicFolderId = '{4BD8D571-6D19-48D3-BE97-422220080E43}';
 
 class AndroidPlatform extends AppPlatform {
   AndroidPlatform(this._settings);

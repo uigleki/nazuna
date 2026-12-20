@@ -26,23 +26,12 @@ class FolderSource implements MusicSource {
 }
 
 class FolderPlatform extends DesktopPlatform {
-  FolderPlatform(super.settings, this.root);
-  final String root;
-
-  @override
-  String get defaultFolder => root;
+  FolderPlatform(super.settings, super.defaultFolder);
 
   List<TrayItem> tray = const [];
 
   @override
-  bool get hasTray => tray.isNotEmpty;
-
-  @override
-  Future<void> showTray(List<TrayItem> items) async => tray = items;
-
-  @override
-  Future<ScanRequest> request(Map<String, Song> known) async =>
-      ScanRequest(roots: [root], known: known);
+  void showTray(List<TrayItem> items) => tray = items;
 }
 
 /// Keeps what it is told, and lets a test end the song.
