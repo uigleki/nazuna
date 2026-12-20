@@ -57,8 +57,6 @@
             };
           };
 
-          packages.default = pkgs.callPackage ./package.nix { };
-
           devShells.default = pkgs.mkShell {
             inputsFrom = [
               config.pre-commit.devShell

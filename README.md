@@ -5,7 +5,7 @@ A music player for Linux, Windows, and Android.
 ## Build
 
 ```sh
-nix run                        # Linux
+nix develop -c flutter run --release   # Linux
 nix develop -c flutter build apk --release   # Android 11 or later
 flutter build windows --release   # Windows 10 or later, on Windows with Visual Studio
 ```
@@ -16,7 +16,7 @@ In the dev shell, `flutter test` runs the tests.
 
 ## Release
 
-1. Set the new version in `pubspec.yaml`, with a higher number after the `+`, and in `package.nix`.
+1. Set the new version in `pubspec.yaml`, with a higher number after the `+`.
 2. Commit and push it to `main`, and wait for CI to pass.
 3. Tag it with that version and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
 4. CI builds the packages and drafts a release.

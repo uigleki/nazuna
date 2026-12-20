@@ -8,8 +8,6 @@
 .idea/
 *.iml
 build/
-result
-result-*
 
 # gen_l10n
 lib/l10n/app_localizations*.dart
