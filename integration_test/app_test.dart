@@ -1,0 +1,131 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/data/store.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/platform/platform.dart';
+import 'package:nazuna/playback/engine.dart';
+import 'package:nazuna/playback/player.dart';
+import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/ui/covers.dart';
+import 'package:nazuna/ui/shell.dart';
+
+/// A silent mono WAV file.
+Uint8List silence(Duration length) {
+  const rate = 8000;
+  final size = rate * 2 * length.inSeconds;
+  final out = BytesBuilder();
+  void text(String s) => out.add(s.codeUnits);
+  void int32(int n) =>
+      out.add(Uint8List(4)..buffer.asByteData().setUint32(0, n, Endian.little));
+  void int16(int n) =>
+      out.add(Uint8List(2)..buffer.asByteData().setUint16(0, n, Endian.little));
+  text('RIFF');
+  int32(36 + size);
+  text('WAVEfmt ');
+  int32(16);
+  int16(1); // PCM
+  int16(1); // channels
+  int32(rate);
+  int32(rate * 2);
+  int16(2);
+  int16(16);
+  text('data');
+  int32(size);
+  out.add(Uint8List(size));
+  return out.takeBytes();
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('scans a folder and plays it with the real audio engine', (
+    tester,
+  ) async {
+    Future<void> until(String what, bool Function() done) async {
+      final clock = Stopwatch()..start();
+      while (!done()) {
+        if (clock.elapsed > const Duration(seconds: 30)) {
+          fail('Timed out: $what');
+        }
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final temp = Directory.systemTemp.createTempSync('nazuna');
+    final music = Directory('${temp.path}/music')..createSync();
+    for (final name in ['First', 'Second']) {
+      File('${music.path}/$name.wav')
+          .writeAsBytesSync(silence(const Duration(seconds: 60)));
+    }
+    JsonFile file(String name) => JsonFile('${temp.path}/$name.json');
+    final settings = Settings(file('settings'))..language = 'en';
+    final platform = DesktopPlatform(settings, music.path);
+    final library = Library(file('library'), file('added'), platform);
+    final engine = await MpvEngine.create();
+    // CI has no sound card
+    await engine.player.setAudioDriver('null');
+    final player = PlayerController(
+      engine: engine,
+      library: library,
+      settings: settings,
+      stats: PlayStats(file('stats')),
+      queueFile: file('queue'),
+      positionFile: file('position'),
+    );
+    await tester.pumpWidget(
+      NazunaApp(
+        app: App(
+          settings: settings,
+          collections: Collections(file('collections')),
+          library: library,
+          player: player,
+          covers: Covers(temp.path),
+          platform: platform,
+        ),
+      ),
+    );
+
+    await library.start();
+    final first = find.text('First');
+    await until('the songs are listed', () => first.evaluate().isNotEmpty);
+    await tester.tap(first);
+    await until(
+      'the first song plays',
+      () => player.song?.title == 'First' && player.playing,
+    );
+    await until(
+      'the position moves',
+      () => player.position > const Duration(seconds: 1),
+    );
+
+    await tester.tap(find.byTooltip('Pause').hitTestable().first);
+    await until('it pauses', () => !player.playing);
+    final paused = engine.position;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(engine.position, paused);
+
+    await player.seek(const Duration(seconds: 58));
+    await until(
+      'it seeks',
+      () => engine.position >= const Duration(seconds: 57),
+    );
+    await tester.tap(find.byTooltip('Play').hitTestable().first);
+    await until(
+      'the next song plays by itself',
+      () => player.song?.title == 'Second' && player.playing,
+    );
+    await until(
+      'its position moves',
+      () => player.position > const Duration(seconds: 1),
+    );
+    expect(player.position, lessThan(const Duration(seconds: 30)));
+
+    await player.pause();
+  });
+}
