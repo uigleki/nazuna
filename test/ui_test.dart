@@ -280,6 +280,17 @@ void main() {
     });
   }
 
+  testWidgets('a long press while picking extends to the song', (tester) async {
+    await start(tester, const Size(412, 892));
+    final rows = find.byType(SongRow);
+    for (final row in [rows.first, rows.at(1), rows.first]) {
+      await tester.longPress(row);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('2 selected'), findsOneWidget);
+    await stop(tester);
+  });
+
   testWidgets('a picked song is let go of on another page', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.longPress(find.byType(SongRow).first);

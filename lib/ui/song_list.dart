@@ -87,7 +87,10 @@ class _SongRowState extends State<SongRow> {
     return SongMenuRegion(
       song: song,
       extra: widget.extra,
-      onLongPress: selection == null ? null : () => selection.toggle(index!),
+      onLongPress: selection == null
+          ? null
+          : () =>
+                selecting ? selection.extend(index!) : selection.toggle(index!),
       child: ListRow(
         color: picked
             ? colors.primaryContainer
