@@ -40,12 +40,17 @@ class SongSelection extends ChangeNotifier {
   Iterable<int> get indices => _picked;
 
   void toggle(int index) {
-    _picked.contains(index) ? _picked.remove(index) : _picked.add(index);
-    _anchor = index;
+    if (_picked.remove(index)) {
+      // Extending from here, or from before it, would pick it again
+      _anchor = null;
+    } else {
+      _picked.add(index);
+      _anchor = index;
+    }
     _changed();
   }
 
-  /// Picks everything from the last toggled song to [index].
+  /// Picks everything from the last picked song to [index].
   void extend(int index) {
     final from = _anchor ?? index;
     for (

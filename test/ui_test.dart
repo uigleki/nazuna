@@ -295,6 +295,23 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a long press does not pick a song let go of again', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final rows = find.byType(SongRow);
+    await tester.longPress(rows.first);
+    await tester.pump(const Duration(seconds: 1));
+    for (final row in [rows.at(1), rows.first]) {
+      await tester.tap(row);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.longPress(rows.at(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 selected'), findsOneWidget);
+    await stop(tester);
+  });
+
   testWidgets('a picked song is let go of on another page', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.longPress(find.byType(SongRow).first);
