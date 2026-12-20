@@ -21,7 +21,11 @@ class AppTrayIcon {
       ..setContextMenu(_menu)
       ..setContextMenuTrigger(ContextMenuTrigger.rightClicked)
       ..addListener((event) {
-        if (event is TrayIconClickedEvent) run(TrayCommand.show);
+        // GNOME only tells of double clicks
+        if (event is TrayIconClickedEvent ||
+            event is TrayIconDoubleClickedEvent) {
+          run(TrayCommand.show);
+        }
       })
       ..setVisible(true);
   }
@@ -37,6 +41,8 @@ class AppTrayIcon {
         ..label = item.label
         ..isEnabled = item.enabled;
     }
+    // On Linux, the tray only reads the menu again once it is set.
+    _icon.setContextMenu(_menu);
   }
 
   void dispose() {
