@@ -37,7 +37,10 @@ void main() {
       expect(s.genres, ['J-pop', 'Anison']);
       expect(s.languages, ['jpn', 'eng']);
       expect(s.track, 3);
-      expect(s.loudness.factor(const ReplayGain()), closeTo(0.5, 0.001));
+      expect(
+        s.loudness.factor(const ReplayGain(mode: ReplayGainMode.track)),
+        closeTo(0.5, 0.001),
+      );
       expect(s.duration.inMilliseconds, closeTo(500, 80));
       final tags = readTags('test/fixtures/$name', withPicture: true);
       expect(tags.first('LYRICS'), '[00:01.00]line');
@@ -73,11 +76,14 @@ void main() {
               ..add('REPLAYGAIN_TRACK_GAIN', gain)
               ..add('REPLAYGAIN_TRACK_PEAK', peak ?? ''))
             .loudness
-            .factor(const ReplayGain());
+            .factor(const ReplayGain(mode: ReplayGainMode.track));
     expect(gain('+20 dB', '0.5'), 2);
     expect(gain('+6 dB'), closeTo(2, 0.01));
     expect(gain('-20.0 dB', '1.0'), closeTo(0.1, 1e-9));
-    expect(Tags().loudness.factor(const ReplayGain()), 1);
+    expect(
+      Tags().loudness.factor(const ReplayGain(mode: ReplayGainMode.track)),
+      1,
+    );
   });
 
   test('follows the ReplayGain settings', () {
@@ -88,23 +94,51 @@ void main() {
               ..add('R128_ALBUM_GAIN', '${-16 * 256}'))
             .loudness;
     double db(double factor) => 20 * math.log(factor) / math.ln10;
-    expect(db(loudness.factor(const ReplayGain())), closeTo(-6, 1e-9));
+    expect(
+      db(loudness.factor(const ReplayGain(mode: ReplayGainMode.track))),
+      closeTo(-6, 1e-9),
+    );
     const album = ReplayGain(mode: ReplayGainMode.album);
     expect(db(loudness.factor(album)), closeTo(-11, 1e-9));
-    expect(db(loudness.factor(const ReplayGain(preamp: 3))), closeTo(-3, 1e-9));
-    expect(loudness.factor(const ReplayGain(preamp: 15)), 2);
     expect(
-      db(loudness.factor(const ReplayGain(preamp: 15, preventClipping: false))),
+      db(
+        loudness.factor(
+          const ReplayGain(mode: ReplayGainMode.track, preamp: 3),
+        ),
+      ),
+      closeTo(-3, 1e-9),
+    );
+    expect(
+      loudness.factor(const ReplayGain(mode: ReplayGainMode.track, preamp: 15)),
+      2,
+    );
+    expect(
+      db(
+        loudness.factor(
+          const ReplayGain(
+            mode: ReplayGainMode.track,
+            preamp: 15,
+            preventClipping: false,
+          ),
+        ),
+      ),
       closeTo(9, 1e-9),
     );
     expect(loudness.factor(const ReplayGain(mode: ReplayGainMode.off)), 1);
 
     final albumOnly = (Tags()..add('REPLAYGAIN_ALBUM_GAIN', '-3 dB')).loudness;
-    expect(db(albumOnly.factor(const ReplayGain())), closeTo(-3, 1e-9));
+    expect(
+      db(albumOnly.factor(const ReplayGain(mode: ReplayGainMode.track))),
+      closeTo(-3, 1e-9),
+    );
 
-    const quiet = ReplayGain(untagged: -4, preamp: 5);
+    const quiet = ReplayGain(
+      mode: ReplayGainMode.track,
+      untagged: -4,
+      preamp: 5,
+    );
     expect(db(Tags().loudness.factor(quiet)), closeTo(-4, 1e-9));
-    const loud = ReplayGain(untagged: 6);
+    const loud = ReplayGain(mode: ReplayGainMode.track, untagged: 6);
     expect(db(Tags().loudness.factor(loud)), closeTo(6, 1e-9));
   });
 

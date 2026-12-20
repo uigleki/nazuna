@@ -54,6 +54,7 @@ void main() {
   }
 
   test('applies a new ReplayGain setting to the songs it holds', () async {
+    settings.replayGain = const ReplayGain(mode: ReplayGainMode.track);
     final (player, engine) = open();
     final tagged = library.songs.where((s) => s.path.endsWith('.flac'));
     await player.playSongs([...tagged, ...library.songs]);

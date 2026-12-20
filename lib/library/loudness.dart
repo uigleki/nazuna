@@ -5,7 +5,7 @@ enum ReplayGainMode { off, track, album }
 /// How songs are evened out by their ReplayGain tags.
 class ReplayGain {
   const ReplayGain({
-    this.mode = ReplayGainMode.track,
+    this.mode = ReplayGainMode.off,
     this.preamp = 0,
     this.untagged = 0,
     this.preventClipping = true,
@@ -18,8 +18,7 @@ class ReplayGain {
     );
     return ReplayGain(
       mode:
-          ReplayGainMode.values.asNameMap()[json['mode']] ??
-          ReplayGainMode.track,
+          ReplayGainMode.values.asNameMap()[json['mode']] ?? ReplayGainMode.off,
       preamp: db('preamp'),
       untagged: db('untagged'),
       preventClipping: json['preventClipping'] != false,
