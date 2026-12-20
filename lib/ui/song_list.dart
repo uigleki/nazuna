@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -246,12 +249,14 @@ class Equalizer extends StatefulWidget {
   State<Equalizer> createState() => _EqualizerState();
 }
 
-class _EqualizerState extends State<Equalizer>
-    with SingleTickerProviderStateMixin {
-  late final _beat = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
+class _EqualizerState extends State<Equalizer> {
+  static const _round = Duration(milliseconds: 1400);
+
+  /// Each step draws the whole window again, so a ticker's every frame would cost far more than the bars are worth.
+  static const _step = Duration(milliseconds: 66);
+
+  final _beat = ValueNotifier(0.0);
+  Timer? _timer;
 
   @override
   void didChangeDependencies() {
@@ -266,13 +271,25 @@ class _EqualizerState extends State<Equalizer>
   }
 
   void _update() {
-    final run = widget.playing && !MediaQuery.disableAnimationsOf(context);
-    if (run == _beat.isAnimating) return;
-    run ? _beat.repeat() : _beat.stop();
+    final run =
+        widget.playing &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    if (run == (_timer != null)) return;
+    _timer?.cancel();
+    _timer = run
+        ? Timer.periodic(
+            _step,
+            (_) => _beat.value =
+                (_beat.value + _step.inMicroseconds / _round.inMicroseconds) %
+                1,
+          )
+        : null;
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _beat.dispose();
     super.dispose();
   }
@@ -286,7 +303,7 @@ class _EqualizerState extends State<Equalizer>
 class _EqualizerPainter extends CustomPainter {
   _EqualizerPainter(this.beat, this.playing) : super(repaint: beat);
 
-  final Animation<double> beat;
+  final ValueListenable<double> beat;
   final bool playing;
 
   static double _height(double t) => 5 + 13 * (1 - (2 * (t % 1) - 1).abs());

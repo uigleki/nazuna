@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
 import '../data/settings.dart';
@@ -28,7 +28,9 @@ class SeekBar extends StatefulWidget {
 }
 
 class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  Timer? _timer;
+  bool _seen = true;
+  double _pixels = 0;
   late final _grip = SpringValue(this, spring: Springs.bouncy, tolerance: 0.01);
   final _frame = ValueNotifier(0);
   double? _scrub;
@@ -57,19 +59,32 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _seen = TickerMode.valuesOf(context).enabled;
     _update();
   }
 
   void _update() {
-    if (_player.playing && !_ticker.isActive) {
-      _ticker.start();
-    } else if (!_player.playing && _ticker.isActive) {
-      _ticker.stop();
-    }
+    _follow();
     _frame.value++;
   }
 
-  void _tick(Duration _) => _frame.value++;
+  /// Moves with the song by one pixel of the screen at a time.
+  /// A ticker would draw the whole window again on every frame, though nothing in it had moved.
+  void _follow() {
+    _timer?.cancel();
+    _timer = null;
+    if (!_player.playing || !_seen) return;
+    final pixel = _pixels == 0
+        ? _longestStep
+        : _player.duration.inMicroseconds / _pixels;
+    _timer = Timer.periodic(
+      Duration(microseconds: pixel.clamp(8000, _longestStep).round()),
+      (_) => _frame.value++,
+    );
+  }
+
+  /// Keeps the times from changing late, in microseconds.
+  static const _longestStep = 100000;
 
   void _scrubTo(double x, double width) {
     setState(() => _scrub = (x / width).clamp(0.0, 1.0));
@@ -98,7 +113,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
     _player.removeListener(_update);
     _settings.removeListener(_update);
     _mood?.dispose();
-    _ticker.dispose();
+    _timer?.cancel();
     _grip.dispose();
     _frame.dispose();
     super.dispose();
@@ -122,27 +137,34 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
       onIncrease: () => _nudge(10),
       onDecrease: () => _nudge(-10),
       child: LayoutBuilder(
-        builder: (context, box) => MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _scrubTo(d.localPosition.dx, box.maxWidth),
-            onTapUp: (_) => _release(),
-            onTapCancel: _cancel,
-            onHorizontalDragStart: (d) =>
-                _scrubTo(d.localPosition.dx, box.maxWidth),
-            onHorizontalDragUpdate: (d) =>
-                _scrubTo(d.localPosition.dx, box.maxWidth),
-            onHorizontalDragEnd: (_) => _release(),
-            child: CustomPaint(
-              size: Size(
-                box.maxWidth,
-                widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
+        builder: (context, box) {
+          final pixels = box.maxWidth * MediaQuery.devicePixelRatioOf(context);
+          if (pixels != _pixels) {
+            _pixels = pixels;
+            _follow();
+          }
+          return MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => _scrubTo(d.localPosition.dx, box.maxWidth),
+              onTapUp: (_) => _release(),
+              onTapCancel: _cancel,
+              onHorizontalDragStart: (d) =>
+                  _scrubTo(d.localPosition.dx, box.maxWidth),
+              onHorizontalDragUpdate: (d) =>
+                  _scrubTo(d.localPosition.dx, box.maxWidth),
+              onHorizontalDragEnd: (_) => _release(),
+              child: CustomPaint(
+                size: Size(
+                  box.maxWidth,
+                  widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
+                ),
+                painter: _BarPainter(this),
               ),
-              painter: _BarPainter(this),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     if (widget.inlineTimes) {
