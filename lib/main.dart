@@ -36,6 +36,10 @@ Future<void> main() async {
       library.shortest = Duration(seconds: settings.shortest);
   followShortest();
   settings.addListener(followShortest);
+  final analyzer = Analyzer(p.join(cacheDir, 'analysis'));
+  final covers = Covers(cacheDir);
+  unawaited(analyzer.trim());
+  unawaited(covers.trim());
   final engine = await MpvEngine.create();
   final player = PlayerController(
     engine: engine,
@@ -43,14 +47,14 @@ Future<void> main() async {
     settings: settings,
     stats: stats,
     database: database,
-    analyzer: Analyzer(p.join(cacheDir, 'analysis')),
+    analyzer: analyzer,
   );
   final app = App(
     settings: settings,
     collections: collections,
     library: library,
     player: player,
-    covers: Covers(cacheDir),
+    covers: covers,
     platform: platform,
   );
 

@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/data/cache.dart';
 import 'package:nazuna/library/analysis.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/analyzer.dart';
+import 'package:path/path.dart' as p;
 
 import 'support.dart';
 
@@ -73,6 +75,24 @@ void main() {
     expect(back.length, analysis.length);
     expect(back.bands, analysis.bands);
     expect(Analysis.decode(Uint8List(1)), isNull);
+  });
+
+  test('a full cache loses what was used longest ago', () async {
+    final temp = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    File file(String name) => File('${temp.path}/$name');
+    for (final (i, name) in ['a.png', 'b.png', 'c.png', 'half.part'].indexed) {
+      file(name)
+        ..writeAsBytesSync(Uint8List(10))
+        ..setLastModifiedSync(DateTime(2026, 1, 1 + i));
+    }
+    await markUsed(file('a.png'));
+    await trimCache(temp.path, extension: '.png', limit: 20);
+    expect(temp.listSync().map((f) => p.basename(f.path)).toSet(), {
+      'a.png',
+      'c.png',
+    });
+    await trimCache('${temp.path}/none', extension: '.png', limit: 20);
   });
 
   group('Analyzer', () {

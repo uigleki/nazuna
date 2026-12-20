@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/cache.dart';
 import '../library/analysis.dart';
 import '../library/song.dart';
 import 'engine.dart';
@@ -42,6 +43,7 @@ class Analyzer extends ChangeNotifier {
       final bytes = cached.readAsBytesSync();
       final result = Analysis.decode(bytes);
       if (result != null || _failed(bytes)) _keep(id, result);
+      unawaited(markUsed(cached));
       return result;
     } on FileSystemException {
       return null;
@@ -86,7 +88,13 @@ class Analyzer extends ChangeNotifier {
 
   static bool _failed(Uint8List bytes) => bytes.length == _failure.length;
 
-  File _cacheFile(String id) => File(p.join(_dir, '$id.analysis'));
+  static const _extension = '.analysis';
+
+  File _cacheFile(String id) => File(p.join(_dir, '$id$_extension'));
+
+  /// Keeps the cache from growing without end.
+  Future<void> trim() =>
+      trimCache(_dir, extension: _extension, limit: 100 * 1000 * 1000);
 
   Future<Analysis?> _analyze(Song song) async {
     final path = song.path;

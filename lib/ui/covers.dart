@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/cache.dart';
 import '../library/song.dart';
 import '../library/tags.dart';
 import '../playback/player.dart';
@@ -20,6 +21,10 @@ class Covers {
 
   /// Physical pixels of the covers in lists.
   static const thumbSize = 168;
+
+  /// Keeps the cache from growing without end.
+  Future<void> trim() =>
+      trimCache(_thumbs, extension: '.png', limit: 200 * 1000 * 1000);
 
   /// Bounds how many large covers are in memory at once.
   static final _slots = _Semaphore(3);
@@ -67,7 +72,9 @@ class Covers {
     final file = File(p.join(_thumbs, '${song.cover}.png'));
     if (small) {
       try {
-        return await decode(await file.readAsBytes(), size);
+        final image = await decode(await file.readAsBytes(), size);
+        unawaited(markUsed(file));
+        return image;
       } on Exception {
         // Not made yet, or damaged
       }
