@@ -113,7 +113,12 @@ class Analyzer extends ChangeNotifier {
     limit: 100 * 1000 * 1000,
   );
 
-  /// Null while the file is missing, to try again when next asked for.
+  /// A FLAC file has its audio ID in its header, and so already while it is being copied.
+  static bool _isPartial(Song song, Analysis analysis) =>
+      p.extension(song.path).toLowerCase() == '.flac' &&
+      analysis.length < song.duration - const Duration(seconds: 1);
+
+  /// Null while the file is missing or incomplete, to try again when next asked for.
   Future<({Analysis? result})?> _analyze(Song song) async {
     final path = song.path;
     if (!await File(path).exists()) return null;
@@ -133,6 +138,7 @@ class Analyzer extends ChangeNotifier {
       await Directory(_dir).create(recursive: true);
       await _decode(path, pcm);
       final (analysis, sound) = await _analyzeApart(pcm);
+      if (_isPartial(song, analysis)) return null;
       result = analysis;
       onSound?.call(song, sound);
     } on TimeoutException catch (e) {

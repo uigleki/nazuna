@@ -126,6 +126,9 @@ void main() {
     late Song one;
     var decodes = 0;
 
+    Song track(String name, String path) =>
+        song(name, path: path, duration: const Duration(seconds: 2));
+
     Future<void> decode(String path, String out) async {
       decodes++;
       File(out).writeAsBytesSync(pcm([(1, 0), (1, 0.5)]).buffer.asUint8List());
@@ -134,7 +137,7 @@ void main() {
     setUp(() {
       temp = Directory.systemTemp.createTempSync('nazuna');
       file = File('${temp.path}/a.flac')..writeAsStringSync('a');
-      one = song('a', path: file.path);
+      one = track('a', file.path);
       decodes = 0;
     });
     tearDown(() => temp.deleteSync(recursive: true));
@@ -160,20 +163,34 @@ void main() {
 
       final moved = file.renameSync('${temp.path}/b.flac').path;
       final third = Analyzer('${temp.path}/cache', decode: decode);
-      await wait(third, song('a', path: moved));
+      await wait(third, track('a', moved));
       expect(decodes, 1);
-      await wait(third, song('b', path: moved));
+      await wait(third, track('b', moved));
       expect(decodes, 2);
     });
 
     test('waits for a file that is away', () async {
       final analyzer = Analyzer('${temp.path}/cache', decode: decode);
-      final away = song('b', path: '${temp.path}/away/a.flac');
+      final away = track('b', '${temp.path}/away/a.flac');
       analyzer.want([away, one]);
       await until(() => analyzer.of(one) != null);
       expect(analyzer.of(away), isNull);
       file.copySync((File(away.path)..createSync(recursive: true)).path);
       expect(await wait(analyzer, away), isNotNull);
+    });
+
+    test('keeps nothing of a FLAC file still being copied', () async {
+      final analyzer = Analyzer('${temp.path}/cache', decode: decode);
+      final sounds = <Song>[];
+      analyzer.onSound = (song, _) => sounds.add(song);
+      final long = song('a', path: file.path);
+      analyzer.want([long]);
+      await until(() => decodes == 1);
+      // Nothing tells that it gave up, but the next one waits for it.
+      await wait(analyzer, track('b', file.path));
+      expect(analyzer.of(long), isNull);
+      expect(sounds.map((s) => s.audioId), ['b']);
+      expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
     });
 
     test('analyzes again a file kept by an older version', () async {
