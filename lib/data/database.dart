@@ -18,6 +18,15 @@ class Songs extends Table {
 
   /// Finds the song again in a file that was moved or retagged.
   late final audioId = text().unique()();
+
+  /// 0 when unknown.
+  late final durationMs = integer()();
+
+  /// Where its sound starts, or null until it is analyzed.
+  late final soundStartMs = integer().nullable()();
+
+  /// Where its sound ends, or null when that is not known or at the end of the file.
+  late final soundEndMs = integer().nullable()();
   late final addedAt = dateTime()();
   late final favoritedAt = dateTime().nullable()();
 }
@@ -29,9 +38,8 @@ class Songs extends Table {
 class Files extends Table {
   late final path = text()();
   late final songId = integer().references(Songs, #id)();
-
-  /// The real path, size, and modification time, so that it changes whenever the file may have.
-  late final signature = text()();
+  late final size = integer()();
+  late final modifiedAt = dateTime()();
   late final title = text()();
   late final artist = text()();
   late final artists = text().map(const _Strings())();
@@ -42,7 +50,6 @@ class Files extends Table {
   late final track = integer()();
   late final disc = integer()();
   late final date = text()();
-  late final durationUs = integer()();
   late final trackGain = real().nullable()();
   late final trackPeak = real().nullable()();
   late final albumGain = real().nullable()();
@@ -103,8 +110,6 @@ class Plays extends Table {
   /// Without the pauses.
   late final listenedMs = integer()();
 
-  /// The length of the song, or 0 when unknown.
-  late final durationMs = integer()();
   late final ending = textEnum<PlayEnding>()();
 }
 
@@ -212,6 +217,20 @@ class Database extends _$Database {
         .go();
   }
 
+  /// The audio of every song.
+  Future<Set<String>> get audioIds async {
+    final query = selectOnly(songs)..addColumns([songs.audioId]);
+    return {for (final row in await query.get()) row.read(songs.audioId)!};
+  }
+
+  /// The covers of every file.
+  Future<Set<String>> get covers async {
+    final query = selectOnly(files, distinct: true)
+      ..addColumns([files.cover])
+      ..where(files.cover.isNotNull());
+    return {for (final row in await query.get()) row.read(files.cover)!};
+  }
+
   Future<void> _last = Future.value();
 
   /// Completes once every [write] so far is done.
@@ -226,11 +245,12 @@ class Database extends _$Database {
 }
 
 extension SongFile on FileRow {
-  Song toSong({required String audioId, required int added}) => Song(
+  Song toSong(SongRow song) => Song(
     id: songId,
-    audioId: audioId,
+    audioId: song.audioId,
     path: path,
-    signature: signature,
+    size: size,
+    modified: modifiedAt,
     title: title,
     artist: artist,
     artists: artists,
@@ -241,7 +261,7 @@ extension SongFile on FileRow {
     track: track,
     disc: disc,
     date: date,
-    duration: Duration(microseconds: durationUs),
+    duration: Duration(milliseconds: song.durationMs),
     loudness: Loudness(
       trackGain: trackGain,
       trackPeak: trackPeak,
@@ -253,7 +273,7 @@ extension SongFile on FileRow {
     sortKey: sortKey,
     artistSort: artistSort,
     albumSort: albumSort,
-    added: added,
+    added: song.addedAt.millisecondsSinceEpoch,
   );
 }
 
@@ -261,7 +281,8 @@ extension SongRowOf on Song {
   FileRow toRow() => FileRow(
     path: path,
     songId: id,
-    signature: signature,
+    size: size,
+    modifiedAt: modified,
     title: title,
     artist: artist,
     artists: artists,
@@ -272,7 +293,6 @@ extension SongRowOf on Song {
     track: track,
     disc: disc,
     date: date,
-    durationUs: duration.inMicroseconds,
     trackGain: loudness.trackGain,
     trackPeak: loudness.trackPeak,
     albumGain: loudness.albumGain,

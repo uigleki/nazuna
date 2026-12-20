@@ -22,9 +22,13 @@ class Covers {
   /// Physical pixels of the covers in lists.
   static const thumbSize = 168;
 
-  /// Keeps the cache from growing without end.
-  Future<void> trim() =>
-      trimCache(_thumbs, extension: '.png', limit: 200 * 1000 * 1000);
+  /// Deletes the covers other than [ids], and keeps the cache from growing without end.
+  Future<void> trim(Set<String> ids) => trimCache(
+    _thumbs,
+    names: ids,
+    extension: '.png',
+    limit: 200 * 1000 * 1000,
+  );
 
   /// Bounds how many large covers are in memory at once.
   static final _slots = _Semaphore(3);
@@ -149,11 +153,11 @@ class _CoverImage extends ImageProvider<_CoverImage> {
   @override
   bool operator ==(Object other) =>
       other is _CoverImage &&
-      other.song.signature == song.signature &&
+      other.song.version == song.version &&
       other.size == size;
 
   @override
-  int get hashCode => Object.hash(song.signature, size);
+  int get hashCode => Object.hash(song.version, size);
 }
 
 /// Colors for a song without a cover, always the same for the same song.
@@ -268,15 +272,15 @@ class ArtworkController extends ChangeNotifier {
 
   final Covers _covers;
   final PlayerController _player;
-  final _ready = <String, Artwork>{};
-  final _loading = <String>{};
+  final _ready = <SongVersion, Artwork>{};
+  final _loading = <SongVersion>{};
 
   Artwork? _current;
 
   /// The artwork of the current song, or of the last one until it is ready.
   Artwork? get current => _current;
 
-  Artwork? of(Song? song) => song == null ? null : _ready[song.signature];
+  Artwork? of(Song? song) => song == null ? null : _ready[song.version];
 
   void _update() {
     final queue = _player.queue;
@@ -285,18 +289,18 @@ class ArtworkController extends ChangeNotifier {
       queue.following?.song,
       queue.preceding?.song,
     }.nonNulls.toList();
-    final signatures = {for (final s in wanted) s.signature};
-    _ready.removeWhere((key, _) => !signatures.contains(key));
+    final versions = {for (final s in wanted) s.version};
+    _ready.removeWhere((key, _) => !versions.contains(key));
     for (final song in wanted) {
-      if (_ready.containsKey(song.signature)) continue;
-      if (_loading.add(song.signature)) unawaited(_load(song));
+      if (_ready.containsKey(song.version)) continue;
+      if (_loading.add(song.version)) unawaited(_load(song));
     }
     _settle();
   }
 
   void _settle() {
     final song = _player.song;
-    final next = song == null ? null : _ready[song.signature] ?? _current;
+    final next = song == null ? null : _ready[song.version] ?? _current;
     if (identical(next, _current)) return;
     _current = next;
     notifyListeners();
@@ -315,8 +319,8 @@ class ArtworkController extends ChangeNotifier {
     final seed = image == null ? a : await _seed(image);
     image ??= await _placeholder(a, b);
     final artwork = Artwork(song, image, await _blur(image), seed);
-    _loading.remove(song.signature);
-    _ready[song.signature] = artwork;
+    _loading.remove(song.version);
+    _ready[song.version] = artwork;
     _update();
     notifyListeners();
   }

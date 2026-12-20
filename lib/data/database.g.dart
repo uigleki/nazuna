@@ -33,6 +33,39 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, SongRow> {
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _soundStartMsMeta = const VerificationMeta(
+    'soundStartMs',
+  );
+  @override
+  late final GeneratedColumn<int> soundStartMs = GeneratedColumn<int>(
+    'sound_start_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _soundEndMsMeta = const VerificationMeta(
+    'soundEndMs',
+  );
+  @override
+  late final GeneratedColumn<int> soundEndMs = GeneratedColumn<int>(
+    'sound_end_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _addedAtMeta = const VerificationMeta(
     'addedAt',
   );
@@ -56,7 +89,15 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, SongRow> {
     requiredDuringInsert: false,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, audioId, addedAt, favoritedAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    audioId,
+    durationMs,
+    soundStartMs,
+    soundEndMs,
+    addedAt,
+    favoritedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -79,6 +120,32 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, SongRow> {
       );
     } else if (isInserting) {
       context.missing(_audioIdMeta);
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_durationMsMeta);
+    }
+    if (data.containsKey('sound_start_ms')) {
+      context.handle(
+        _soundStartMsMeta,
+        soundStartMs.isAcceptableOrUnknown(
+          data['sound_start_ms']!,
+          _soundStartMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sound_end_ms')) {
+      context.handle(
+        _soundEndMsMeta,
+        soundEndMs.isAcceptableOrUnknown(
+          data['sound_end_ms']!,
+          _soundEndMsMeta,
+        ),
+      );
     }
     if (data.containsKey('added_at')) {
       context.handle(
@@ -114,6 +181,18 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, SongRow> {
         DriftSqlType.string,
         data['${effectivePrefix}audio_id'],
       )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+      soundStartMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sound_start_ms'],
+      ),
+      soundEndMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sound_end_ms'],
+      ),
       addedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}added_at'],
@@ -136,11 +215,23 @@ class SongRow extends DataClass implements Insertable<SongRow> {
 
   /// Finds the song again in a file that was moved or retagged.
   final String audioId;
+
+  /// 0 when unknown.
+  final int durationMs;
+
+  /// Where its sound starts, or null until it is analyzed.
+  final int? soundStartMs;
+
+  /// Where its sound ends, or null when that is not known or at the end of the file.
+  final int? soundEndMs;
   final DateTime addedAt;
   final DateTime? favoritedAt;
   const SongRow({
     required this.id,
     required this.audioId,
+    required this.durationMs,
+    this.soundStartMs,
+    this.soundEndMs,
     required this.addedAt,
     this.favoritedAt,
   });
@@ -149,6 +240,13 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['audio_id'] = Variable<String>(audioId);
+    map['duration_ms'] = Variable<int>(durationMs);
+    if (!nullToAbsent || soundStartMs != null) {
+      map['sound_start_ms'] = Variable<int>(soundStartMs);
+    }
+    if (!nullToAbsent || soundEndMs != null) {
+      map['sound_end_ms'] = Variable<int>(soundEndMs);
+    }
     map['added_at'] = Variable<DateTime>(addedAt);
     if (!nullToAbsent || favoritedAt != null) {
       map['favorited_at'] = Variable<DateTime>(favoritedAt);
@@ -160,6 +258,13 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     return SongsCompanion(
       id: Value(id),
       audioId: Value(audioId),
+      durationMs: Value(durationMs),
+      soundStartMs: soundStartMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(soundStartMs),
+      soundEndMs: soundEndMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(soundEndMs),
       addedAt: Value(addedAt),
       favoritedAt: favoritedAt == null && nullToAbsent
           ? const Value.absent()
@@ -175,6 +280,9 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     return SongRow(
       id: serializer.fromJson<int>(json['id']),
       audioId: serializer.fromJson<String>(json['audioId']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      soundStartMs: serializer.fromJson<int?>(json['soundStartMs']),
+      soundEndMs: serializer.fromJson<int?>(json['soundEndMs']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       favoritedAt: serializer.fromJson<DateTime?>(json['favoritedAt']),
     );
@@ -185,6 +293,9 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'audioId': serializer.toJson<String>(audioId),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'soundStartMs': serializer.toJson<int?>(soundStartMs),
+      'soundEndMs': serializer.toJson<int?>(soundEndMs),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'favoritedAt': serializer.toJson<DateTime?>(favoritedAt),
     };
@@ -193,11 +304,17 @@ class SongRow extends DataClass implements Insertable<SongRow> {
   SongRow copyWith({
     int? id,
     String? audioId,
+    int? durationMs,
+    Value<int?> soundStartMs = const Value.absent(),
+    Value<int?> soundEndMs = const Value.absent(),
     DateTime? addedAt,
     Value<DateTime?> favoritedAt = const Value.absent(),
   }) => SongRow(
     id: id ?? this.id,
     audioId: audioId ?? this.audioId,
+    durationMs: durationMs ?? this.durationMs,
+    soundStartMs: soundStartMs.present ? soundStartMs.value : this.soundStartMs,
+    soundEndMs: soundEndMs.present ? soundEndMs.value : this.soundEndMs,
     addedAt: addedAt ?? this.addedAt,
     favoritedAt: favoritedAt.present ? favoritedAt.value : this.favoritedAt,
   );
@@ -205,6 +322,15 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     return SongRow(
       id: data.id.present ? data.id.value : this.id,
       audioId: data.audioId.present ? data.audioId.value : this.audioId,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      soundStartMs: data.soundStartMs.present
+          ? data.soundStartMs.value
+          : this.soundStartMs,
+      soundEndMs: data.soundEndMs.present
+          ? data.soundEndMs.value
+          : this.soundEndMs,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       favoritedAt: data.favoritedAt.present
           ? data.favoritedAt.value
@@ -217,6 +343,9 @@ class SongRow extends DataClass implements Insertable<SongRow> {
     return (StringBuffer('SongRow(')
           ..write('id: $id, ')
           ..write('audioId: $audioId, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('soundStartMs: $soundStartMs, ')
+          ..write('soundEndMs: $soundEndMs, ')
           ..write('addedAt: $addedAt, ')
           ..write('favoritedAt: $favoritedAt')
           ..write(')'))
@@ -224,13 +353,24 @@ class SongRow extends DataClass implements Insertable<SongRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, audioId, addedAt, favoritedAt);
+  int get hashCode => Object.hash(
+    id,
+    audioId,
+    durationMs,
+    soundStartMs,
+    soundEndMs,
+    addedAt,
+    favoritedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SongRow &&
           other.id == this.id &&
           other.audioId == this.audioId &&
+          other.durationMs == this.durationMs &&
+          other.soundStartMs == this.soundStartMs &&
+          other.soundEndMs == this.soundEndMs &&
           other.addedAt == this.addedAt &&
           other.favoritedAt == this.favoritedAt);
 }
@@ -238,30 +378,46 @@ class SongRow extends DataClass implements Insertable<SongRow> {
 class SongsCompanion extends UpdateCompanion<SongRow> {
   final Value<int> id;
   final Value<String> audioId;
+  final Value<int> durationMs;
+  final Value<int?> soundStartMs;
+  final Value<int?> soundEndMs;
   final Value<DateTime> addedAt;
   final Value<DateTime?> favoritedAt;
   const SongsCompanion({
     this.id = const Value.absent(),
     this.audioId = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.soundStartMs = const Value.absent(),
+    this.soundEndMs = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.favoritedAt = const Value.absent(),
   });
   SongsCompanion.insert({
     this.id = const Value.absent(),
     required String audioId,
+    required int durationMs,
+    this.soundStartMs = const Value.absent(),
+    this.soundEndMs = const Value.absent(),
     required DateTime addedAt,
     this.favoritedAt = const Value.absent(),
   }) : audioId = Value(audioId),
+       durationMs = Value(durationMs),
        addedAt = Value(addedAt);
   static Insertable<SongRow> custom({
     Expression<int>? id,
     Expression<String>? audioId,
+    Expression<int>? durationMs,
+    Expression<int>? soundStartMs,
+    Expression<int>? soundEndMs,
     Expression<DateTime>? addedAt,
     Expression<DateTime>? favoritedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (audioId != null) 'audio_id': audioId,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (soundStartMs != null) 'sound_start_ms': soundStartMs,
+      if (soundEndMs != null) 'sound_end_ms': soundEndMs,
       if (addedAt != null) 'added_at': addedAt,
       if (favoritedAt != null) 'favorited_at': favoritedAt,
     });
@@ -270,12 +426,18 @@ class SongsCompanion extends UpdateCompanion<SongRow> {
   SongsCompanion copyWith({
     Value<int>? id,
     Value<String>? audioId,
+    Value<int>? durationMs,
+    Value<int?>? soundStartMs,
+    Value<int?>? soundEndMs,
     Value<DateTime>? addedAt,
     Value<DateTime?>? favoritedAt,
   }) {
     return SongsCompanion(
       id: id ?? this.id,
       audioId: audioId ?? this.audioId,
+      durationMs: durationMs ?? this.durationMs,
+      soundStartMs: soundStartMs ?? this.soundStartMs,
+      soundEndMs: soundEndMs ?? this.soundEndMs,
       addedAt: addedAt ?? this.addedAt,
       favoritedAt: favoritedAt ?? this.favoritedAt,
     );
@@ -289,6 +451,15 @@ class SongsCompanion extends UpdateCompanion<SongRow> {
     }
     if (audioId.present) {
       map['audio_id'] = Variable<String>(audioId.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (soundStartMs.present) {
+      map['sound_start_ms'] = Variable<int>(soundStartMs.value);
+    }
+    if (soundEndMs.present) {
+      map['sound_end_ms'] = Variable<int>(soundEndMs.value);
     }
     if (addedAt.present) {
       map['added_at'] = Variable<DateTime>(addedAt.value);
@@ -304,6 +475,9 @@ class SongsCompanion extends UpdateCompanion<SongRow> {
     return (StringBuffer('SongsCompanion(')
           ..write('id: $id, ')
           ..write('audioId: $audioId, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('soundStartMs: $soundStartMs, ')
+          ..write('soundEndMs: $soundEndMs, ')
           ..write('addedAt: $addedAt, ')
           ..write('favoritedAt: $favoritedAt')
           ..write(')'))
@@ -337,15 +511,24 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
       'REFERENCES songs (id)',
     ),
   );
-  static const VerificationMeta _signatureMeta = const VerificationMeta(
-    'signature',
-  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
   @override
-  late final GeneratedColumn<String> signature = GeneratedColumn<String>(
-    'signature',
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modifiedAtMeta = const VerificationMeta(
+    'modifiedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> modifiedAt = GeneratedColumn<DateTime>(
+    'modified_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
@@ -438,17 +621,6 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
     aliasedName,
     false,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _durationUsMeta = const VerificationMeta(
-    'durationUs',
-  );
-  @override
-  late final GeneratedColumn<int> durationUs = GeneratedColumn<int>(
-    'duration_us',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _trackGainMeta = const VerificationMeta(
@@ -550,7 +722,8 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
   List<GeneratedColumn> get $columns => [
     path,
     songId,
-    signature,
+    size,
+    modifiedAt,
     title,
     artist,
     artists,
@@ -561,7 +734,6 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
     track,
     disc,
     date,
-    durationUs,
     trackGain,
     trackPeak,
     albumGain,
@@ -600,13 +772,21 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
     } else if (isInserting) {
       context.missing(_songIdMeta);
     }
-    if (data.containsKey('signature')) {
+    if (data.containsKey('size')) {
       context.handle(
-        _signatureMeta,
-        signature.isAcceptableOrUnknown(data['signature']!, _signatureMeta),
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
       );
     } else if (isInserting) {
-      context.missing(_signatureMeta);
+      context.missing(_sizeMeta);
+    }
+    if (data.containsKey('modified_at')) {
+      context.handle(
+        _modifiedAtMeta,
+        modifiedAt.isAcceptableOrUnknown(data['modified_at']!, _modifiedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modifiedAtMeta);
     }
     if (data.containsKey('title')) {
       context.handle(
@@ -666,14 +846,6 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
       );
     } else if (isInserting) {
       context.missing(_dateMeta);
-    }
-    if (data.containsKey('duration_us')) {
-      context.handle(
-        _durationUsMeta,
-        durationUs.isAcceptableOrUnknown(data['duration_us']!, _durationUsMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_durationUsMeta);
     }
     if (data.containsKey('track_gain')) {
       context.handle(
@@ -750,9 +922,13 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
         DriftSqlType.int,
         data['${effectivePrefix}song_id'],
       )!,
-      signature: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}signature'],
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      )!,
+      modifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}modified_at'],
       )!,
       title: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -799,10 +975,6 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}date'],
-      )!,
-      durationUs: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}duration_us'],
       )!,
       trackGain: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
@@ -859,9 +1031,8 @@ class $FilesTable extends Files with TableInfo<$FilesTable, FileRow> {
 class FileRow extends DataClass implements Insertable<FileRow> {
   final String path;
   final int songId;
-
-  /// The real path, size, and modification time, so that it changes whenever the file may have.
-  final String signature;
+  final int size;
+  final DateTime modifiedAt;
   final String title;
   final String artist;
   final List<String> artists;
@@ -872,7 +1043,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
   final int track;
   final int disc;
   final String date;
-  final int durationUs;
   final double? trackGain;
   final double? trackPeak;
   final double? albumGain;
@@ -885,7 +1055,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
   const FileRow({
     required this.path,
     required this.songId,
-    required this.signature,
+    required this.size,
+    required this.modifiedAt,
     required this.title,
     required this.artist,
     required this.artists,
@@ -896,7 +1067,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     required this.track,
     required this.disc,
     required this.date,
-    required this.durationUs,
     this.trackGain,
     this.trackPeak,
     this.albumGain,
@@ -912,7 +1082,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     final map = <String, Expression>{};
     map['path'] = Variable<String>(path);
     map['song_id'] = Variable<int>(songId);
-    map['signature'] = Variable<String>(signature);
+    map['size'] = Variable<int>(size);
+    map['modified_at'] = Variable<DateTime>(modifiedAt);
     map['title'] = Variable<String>(title);
     map['artist'] = Variable<String>(artist);
     {
@@ -935,7 +1106,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     map['track'] = Variable<int>(track);
     map['disc'] = Variable<int>(disc);
     map['date'] = Variable<String>(date);
-    map['duration_us'] = Variable<int>(durationUs);
     if (!nullToAbsent || trackGain != null) {
       map['track_gain'] = Variable<double>(trackGain);
     }
@@ -966,7 +1136,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     return FilesCompanion(
       path: Value(path),
       songId: Value(songId),
-      signature: Value(signature),
+      size: Value(size),
+      modifiedAt: Value(modifiedAt),
       title: Value(title),
       artist: Value(artist),
       artists: Value(artists),
@@ -977,7 +1148,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
       track: Value(track),
       disc: Value(disc),
       date: Value(date),
-      durationUs: Value(durationUs),
       trackGain: trackGain == null && nullToAbsent
           ? const Value.absent()
           : Value(trackGain),
@@ -1012,7 +1182,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     return FileRow(
       path: serializer.fromJson<String>(json['path']),
       songId: serializer.fromJson<int>(json['songId']),
-      signature: serializer.fromJson<String>(json['signature']),
+      size: serializer.fromJson<int>(json['size']),
+      modifiedAt: serializer.fromJson<DateTime>(json['modifiedAt']),
       title: serializer.fromJson<String>(json['title']),
       artist: serializer.fromJson<String>(json['artist']),
       artists: serializer.fromJson<List<String>>(json['artists']),
@@ -1023,7 +1194,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
       track: serializer.fromJson<int>(json['track']),
       disc: serializer.fromJson<int>(json['disc']),
       date: serializer.fromJson<String>(json['date']),
-      durationUs: serializer.fromJson<int>(json['durationUs']),
       trackGain: serializer.fromJson<double?>(json['trackGain']),
       trackPeak: serializer.fromJson<double?>(json['trackPeak']),
       albumGain: serializer.fromJson<double?>(json['albumGain']),
@@ -1041,7 +1211,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     return <String, dynamic>{
       'path': serializer.toJson<String>(path),
       'songId': serializer.toJson<int>(songId),
-      'signature': serializer.toJson<String>(signature),
+      'size': serializer.toJson<int>(size),
+      'modifiedAt': serializer.toJson<DateTime>(modifiedAt),
       'title': serializer.toJson<String>(title),
       'artist': serializer.toJson<String>(artist),
       'artists': serializer.toJson<List<String>>(artists),
@@ -1052,7 +1223,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
       'track': serializer.toJson<int>(track),
       'disc': serializer.toJson<int>(disc),
       'date': serializer.toJson<String>(date),
-      'durationUs': serializer.toJson<int>(durationUs),
       'trackGain': serializer.toJson<double?>(trackGain),
       'trackPeak': serializer.toJson<double?>(trackPeak),
       'albumGain': serializer.toJson<double?>(albumGain),
@@ -1068,7 +1238,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
   FileRow copyWith({
     String? path,
     int? songId,
-    String? signature,
+    int? size,
+    DateTime? modifiedAt,
     String? title,
     String? artist,
     List<String>? artists,
@@ -1079,7 +1250,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     int? track,
     int? disc,
     String? date,
-    int? durationUs,
     Value<double?> trackGain = const Value.absent(),
     Value<double?> trackPeak = const Value.absent(),
     Value<double?> albumGain = const Value.absent(),
@@ -1092,7 +1262,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
   }) => FileRow(
     path: path ?? this.path,
     songId: songId ?? this.songId,
-    signature: signature ?? this.signature,
+    size: size ?? this.size,
+    modifiedAt: modifiedAt ?? this.modifiedAt,
     title: title ?? this.title,
     artist: artist ?? this.artist,
     artists: artists ?? this.artists,
@@ -1103,7 +1274,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     track: track ?? this.track,
     disc: disc ?? this.disc,
     date: date ?? this.date,
-    durationUs: durationUs ?? this.durationUs,
     trackGain: trackGain.present ? trackGain.value : this.trackGain,
     trackPeak: trackPeak.present ? trackPeak.value : this.trackPeak,
     albumGain: albumGain.present ? albumGain.value : this.albumGain,
@@ -1118,7 +1288,10 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     return FileRow(
       path: data.path.present ? data.path.value : this.path,
       songId: data.songId.present ? data.songId.value : this.songId,
-      signature: data.signature.present ? data.signature.value : this.signature,
+      size: data.size.present ? data.size.value : this.size,
+      modifiedAt: data.modifiedAt.present
+          ? data.modifiedAt.value
+          : this.modifiedAt,
       title: data.title.present ? data.title.value : this.title,
       artist: data.artist.present ? data.artist.value : this.artist,
       artists: data.artists.present ? data.artists.value : this.artists,
@@ -1131,9 +1304,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
       track: data.track.present ? data.track.value : this.track,
       disc: data.disc.present ? data.disc.value : this.disc,
       date: data.date.present ? data.date.value : this.date,
-      durationUs: data.durationUs.present
-          ? data.durationUs.value
-          : this.durationUs,
       trackGain: data.trackGain.present ? data.trackGain.value : this.trackGain,
       trackPeak: data.trackPeak.present ? data.trackPeak.value : this.trackPeak,
       albumGain: data.albumGain.present ? data.albumGain.value : this.albumGain,
@@ -1153,7 +1323,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     return (StringBuffer('FileRow(')
           ..write('path: $path, ')
           ..write('songId: $songId, ')
-          ..write('signature: $signature, ')
+          ..write('size: $size, ')
+          ..write('modifiedAt: $modifiedAt, ')
           ..write('title: $title, ')
           ..write('artist: $artist, ')
           ..write('artists: $artists, ')
@@ -1164,7 +1335,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
           ..write('track: $track, ')
           ..write('disc: $disc, ')
           ..write('date: $date, ')
-          ..write('durationUs: $durationUs, ')
           ..write('trackGain: $trackGain, ')
           ..write('trackPeak: $trackPeak, ')
           ..write('albumGain: $albumGain, ')
@@ -1182,7 +1352,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
   int get hashCode => Object.hashAll([
     path,
     songId,
-    signature,
+    size,
+    modifiedAt,
     title,
     artist,
     artists,
@@ -1193,7 +1364,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
     track,
     disc,
     date,
-    durationUs,
     trackGain,
     trackPeak,
     albumGain,
@@ -1210,7 +1380,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
       (other is FileRow &&
           other.path == this.path &&
           other.songId == this.songId &&
-          other.signature == this.signature &&
+          other.size == this.size &&
+          other.modifiedAt == this.modifiedAt &&
           other.title == this.title &&
           other.artist == this.artist &&
           other.artists == this.artists &&
@@ -1221,7 +1392,6 @@ class FileRow extends DataClass implements Insertable<FileRow> {
           other.track == this.track &&
           other.disc == this.disc &&
           other.date == this.date &&
-          other.durationUs == this.durationUs &&
           other.trackGain == this.trackGain &&
           other.trackPeak == this.trackPeak &&
           other.albumGain == this.albumGain &&
@@ -1236,7 +1406,8 @@ class FileRow extends DataClass implements Insertable<FileRow> {
 class FilesCompanion extends UpdateCompanion<FileRow> {
   final Value<String> path;
   final Value<int> songId;
-  final Value<String> signature;
+  final Value<int> size;
+  final Value<DateTime> modifiedAt;
   final Value<String> title;
   final Value<String> artist;
   final Value<List<String>> artists;
@@ -1247,7 +1418,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
   final Value<int> track;
   final Value<int> disc;
   final Value<String> date;
-  final Value<int> durationUs;
   final Value<double?> trackGain;
   final Value<double?> trackPeak;
   final Value<double?> albumGain;
@@ -1261,7 +1431,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
   const FilesCompanion({
     this.path = const Value.absent(),
     this.songId = const Value.absent(),
-    this.signature = const Value.absent(),
+    this.size = const Value.absent(),
+    this.modifiedAt = const Value.absent(),
     this.title = const Value.absent(),
     this.artist = const Value.absent(),
     this.artists = const Value.absent(),
@@ -1272,7 +1443,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     this.track = const Value.absent(),
     this.disc = const Value.absent(),
     this.date = const Value.absent(),
-    this.durationUs = const Value.absent(),
     this.trackGain = const Value.absent(),
     this.trackPeak = const Value.absent(),
     this.albumGain = const Value.absent(),
@@ -1287,7 +1457,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
   FilesCompanion.insert({
     required String path,
     required int songId,
-    required String signature,
+    required int size,
+    required DateTime modifiedAt,
     required String title,
     required String artist,
     required List<String> artists,
@@ -1298,7 +1469,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     required int track,
     required int disc,
     required String date,
-    required int durationUs,
     this.trackGain = const Value.absent(),
     this.trackPeak = const Value.absent(),
     this.albumGain = const Value.absent(),
@@ -1311,7 +1481,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     this.rowid = const Value.absent(),
   }) : path = Value(path),
        songId = Value(songId),
-       signature = Value(signature),
+       size = Value(size),
+       modifiedAt = Value(modifiedAt),
        title = Value(title),
        artist = Value(artist),
        artists = Value(artists),
@@ -1322,13 +1493,13 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
        track = Value(track),
        disc = Value(disc),
        date = Value(date),
-       durationUs = Value(durationUs),
        search = Value(search),
        sortKey = Value(sortKey);
   static Insertable<FileRow> custom({
     Expression<String>? path,
     Expression<int>? songId,
-    Expression<String>? signature,
+    Expression<int>? size,
+    Expression<DateTime>? modifiedAt,
     Expression<String>? title,
     Expression<String>? artist,
     Expression<String>? artists,
@@ -1339,7 +1510,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     Expression<int>? track,
     Expression<int>? disc,
     Expression<String>? date,
-    Expression<int>? durationUs,
     Expression<double>? trackGain,
     Expression<double>? trackPeak,
     Expression<double>? albumGain,
@@ -1354,7 +1524,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     return RawValuesInsertable({
       if (path != null) 'path': path,
       if (songId != null) 'song_id': songId,
-      if (signature != null) 'signature': signature,
+      if (size != null) 'size': size,
+      if (modifiedAt != null) 'modified_at': modifiedAt,
       if (title != null) 'title': title,
       if (artist != null) 'artist': artist,
       if (artists != null) 'artists': artists,
@@ -1365,7 +1536,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
       if (track != null) 'track': track,
       if (disc != null) 'disc': disc,
       if (date != null) 'date': date,
-      if (durationUs != null) 'duration_us': durationUs,
       if (trackGain != null) 'track_gain': trackGain,
       if (trackPeak != null) 'track_peak': trackPeak,
       if (albumGain != null) 'album_gain': albumGain,
@@ -1382,7 +1552,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
   FilesCompanion copyWith({
     Value<String>? path,
     Value<int>? songId,
-    Value<String>? signature,
+    Value<int>? size,
+    Value<DateTime>? modifiedAt,
     Value<String>? title,
     Value<String>? artist,
     Value<List<String>>? artists,
@@ -1393,7 +1564,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     Value<int>? track,
     Value<int>? disc,
     Value<String>? date,
-    Value<int>? durationUs,
     Value<double?>? trackGain,
     Value<double?>? trackPeak,
     Value<double?>? albumGain,
@@ -1408,7 +1578,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     return FilesCompanion(
       path: path ?? this.path,
       songId: songId ?? this.songId,
-      signature: signature ?? this.signature,
+      size: size ?? this.size,
+      modifiedAt: modifiedAt ?? this.modifiedAt,
       title: title ?? this.title,
       artist: artist ?? this.artist,
       artists: artists ?? this.artists,
@@ -1419,7 +1590,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
       track: track ?? this.track,
       disc: disc ?? this.disc,
       date: date ?? this.date,
-      durationUs: durationUs ?? this.durationUs,
       trackGain: trackGain ?? this.trackGain,
       trackPeak: trackPeak ?? this.trackPeak,
       albumGain: albumGain ?? this.albumGain,
@@ -1442,8 +1612,11 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     if (songId.present) {
       map['song_id'] = Variable<int>(songId.value);
     }
-    if (signature.present) {
-      map['signature'] = Variable<String>(signature.value);
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (modifiedAt.present) {
+      map['modified_at'] = Variable<DateTime>(modifiedAt.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -1480,9 +1653,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
-    }
-    if (durationUs.present) {
-      map['duration_us'] = Variable<int>(durationUs.value);
     }
     if (trackGain.present) {
       map['track_gain'] = Variable<double>(trackGain.value);
@@ -1522,7 +1692,8 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
     return (StringBuffer('FilesCompanion(')
           ..write('path: $path, ')
           ..write('songId: $songId, ')
-          ..write('signature: $signature, ')
+          ..write('size: $size, ')
+          ..write('modifiedAt: $modifiedAt, ')
           ..write('title: $title, ')
           ..write('artist: $artist, ')
           ..write('artists: $artists, ')
@@ -1533,7 +1704,6 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
           ..write('track: $track, ')
           ..write('disc: $disc, ')
           ..write('date: $date, ')
-          ..write('durationUs: $durationUs, ')
           ..write('trackGain: $trackGain, ')
           ..write('trackPeak: $trackPeak, ')
           ..write('albumGain: $albumGain, ')
@@ -2121,17 +2291,6 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, PlayRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _durationMsMeta = const VerificationMeta(
-    'durationMs',
-  );
-  @override
-  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
-    'duration_ms',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
   @override
   late final GeneratedColumnWithTypeConverter<PlayEnding, String> ending =
       GeneratedColumn<String>(
@@ -2147,7 +2306,6 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, PlayRow> {
     songId,
     startedAt,
     listenedMs,
-    durationMs,
     ending,
   ];
   @override
@@ -2189,14 +2347,6 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, PlayRow> {
     } else if (isInserting) {
       context.missing(_listenedMsMeta);
     }
-    if (data.containsKey('duration_ms')) {
-      context.handle(
-        _durationMsMeta,
-        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_durationMsMeta);
-    }
     return context;
   }
 
@@ -2221,10 +2371,6 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, PlayRow> {
       listenedMs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}listened_ms'],
-      )!,
-      durationMs: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}duration_ms'],
       )!,
       ending: $PlaysTable.$converterending.fromSql(
         attachedDatabase.typeMapping.read(
@@ -2251,16 +2397,12 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
 
   /// Without the pauses.
   final int listenedMs;
-
-  /// The length of the song, or 0 when unknown.
-  final int durationMs;
   final PlayEnding ending;
   const PlayRow({
     required this.id,
     required this.songId,
     required this.startedAt,
     required this.listenedMs,
-    required this.durationMs,
     required this.ending,
   });
   @override
@@ -2270,7 +2412,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
     map['song_id'] = Variable<int>(songId);
     map['started_at'] = Variable<DateTime>(startedAt);
     map['listened_ms'] = Variable<int>(listenedMs);
-    map['duration_ms'] = Variable<int>(durationMs);
     {
       map['ending'] = Variable<String>(
         $PlaysTable.$converterending.toSql(ending),
@@ -2285,7 +2426,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
       songId: Value(songId),
       startedAt: Value(startedAt),
       listenedMs: Value(listenedMs),
-      durationMs: Value(durationMs),
       ending: Value(ending),
     );
   }
@@ -2300,7 +2440,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
       songId: serializer.fromJson<int>(json['songId']),
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       listenedMs: serializer.fromJson<int>(json['listenedMs']),
-      durationMs: serializer.fromJson<int>(json['durationMs']),
       ending: $PlaysTable.$converterending.fromJson(
         serializer.fromJson<String>(json['ending']),
       ),
@@ -2314,7 +2453,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
       'songId': serializer.toJson<int>(songId),
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'listenedMs': serializer.toJson<int>(listenedMs),
-      'durationMs': serializer.toJson<int>(durationMs),
       'ending': serializer.toJson<String>(
         $PlaysTable.$converterending.toJson(ending),
       ),
@@ -2326,14 +2464,12 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
     int? songId,
     DateTime? startedAt,
     int? listenedMs,
-    int? durationMs,
     PlayEnding? ending,
   }) => PlayRow(
     id: id ?? this.id,
     songId: songId ?? this.songId,
     startedAt: startedAt ?? this.startedAt,
     listenedMs: listenedMs ?? this.listenedMs,
-    durationMs: durationMs ?? this.durationMs,
     ending: ending ?? this.ending,
   );
   PlayRow copyWithCompanion(PlaysCompanion data) {
@@ -2344,9 +2480,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
       listenedMs: data.listenedMs.present
           ? data.listenedMs.value
           : this.listenedMs,
-      durationMs: data.durationMs.present
-          ? data.durationMs.value
-          : this.durationMs,
       ending: data.ending.present ? data.ending.value : this.ending,
     );
   }
@@ -2358,15 +2491,13 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
           ..write('songId: $songId, ')
           ..write('startedAt: $startedAt, ')
           ..write('listenedMs: $listenedMs, ')
-          ..write('durationMs: $durationMs, ')
           ..write('ending: $ending')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, songId, startedAt, listenedMs, durationMs, ending);
+  int get hashCode => Object.hash(id, songId, startedAt, listenedMs, ending);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2375,7 +2506,6 @@ class PlayRow extends DataClass implements Insertable<PlayRow> {
           other.songId == this.songId &&
           other.startedAt == this.startedAt &&
           other.listenedMs == this.listenedMs &&
-          other.durationMs == this.durationMs &&
           other.ending == this.ending);
 }
 
@@ -2384,14 +2514,12 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
   final Value<int> songId;
   final Value<DateTime> startedAt;
   final Value<int> listenedMs;
-  final Value<int> durationMs;
   final Value<PlayEnding> ending;
   const PlaysCompanion({
     this.id = const Value.absent(),
     this.songId = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.listenedMs = const Value.absent(),
-    this.durationMs = const Value.absent(),
     this.ending = const Value.absent(),
   });
   PlaysCompanion.insert({
@@ -2399,19 +2527,16 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
     required int songId,
     required DateTime startedAt,
     required int listenedMs,
-    required int durationMs,
     required PlayEnding ending,
   }) : songId = Value(songId),
        startedAt = Value(startedAt),
        listenedMs = Value(listenedMs),
-       durationMs = Value(durationMs),
        ending = Value(ending);
   static Insertable<PlayRow> custom({
     Expression<int>? id,
     Expression<int>? songId,
     Expression<DateTime>? startedAt,
     Expression<int>? listenedMs,
-    Expression<int>? durationMs,
     Expression<String>? ending,
   }) {
     return RawValuesInsertable({
@@ -2419,7 +2544,6 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
       if (songId != null) 'song_id': songId,
       if (startedAt != null) 'started_at': startedAt,
       if (listenedMs != null) 'listened_ms': listenedMs,
-      if (durationMs != null) 'duration_ms': durationMs,
       if (ending != null) 'ending': ending,
     });
   }
@@ -2429,7 +2553,6 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
     Value<int>? songId,
     Value<DateTime>? startedAt,
     Value<int>? listenedMs,
-    Value<int>? durationMs,
     Value<PlayEnding>? ending,
   }) {
     return PlaysCompanion(
@@ -2437,7 +2560,6 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
       songId: songId ?? this.songId,
       startedAt: startedAt ?? this.startedAt,
       listenedMs: listenedMs ?? this.listenedMs,
-      durationMs: durationMs ?? this.durationMs,
       ending: ending ?? this.ending,
     );
   }
@@ -2457,9 +2579,6 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
     if (listenedMs.present) {
       map['listened_ms'] = Variable<int>(listenedMs.value);
     }
-    if (durationMs.present) {
-      map['duration_ms'] = Variable<int>(durationMs.value);
-    }
     if (ending.present) {
       map['ending'] = Variable<String>(
         $PlaysTable.$converterending.toSql(ending.value),
@@ -2475,7 +2594,6 @@ class PlaysCompanion extends UpdateCompanion<PlayRow> {
           ..write('songId: $songId, ')
           ..write('startedAt: $startedAt, ')
           ..write('listenedMs: $listenedMs, ')
-          ..write('durationMs: $durationMs, ')
           ..write('ending: $ending')
           ..write(')'))
         .toString();
@@ -3233,12 +3351,18 @@ abstract class _$Database extends GeneratedDatabase {
 typedef $$SongsTableCreateCompanionBuilder = SongsCompanion Function({
   Value<int> id,
   required String audioId,
+  required int durationMs,
+  Value<int?> soundStartMs,
+  Value<int?> soundEndMs,
   required DateTime addedAt,
   Value<DateTime?> favoritedAt,
 });
 typedef $$SongsTableUpdateCompanionBuilder = SongsCompanion Function({
   Value<int> id,
   Value<String> audioId,
+  Value<int> durationMs,
+  Value<int?> soundStartMs,
+  Value<int?> soundEndMs,
   Value<DateTime> addedAt,
   Value<DateTime?> favoritedAt,
 });
@@ -3337,6 +3461,21 @@ class $$SongsTableFilterComposer extends Composer<_$Database, $SongsTable> {
 
   ColumnFilters<String> get audioId => $composableBuilder(
     column: $table.audioId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get soundStartMs => $composableBuilder(
+    column: $table.soundStartMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get soundEndMs => $composableBuilder(
+    column: $table.soundEndMs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3469,6 +3608,21 @@ class $$SongsTableOrderingComposer extends Composer<_$Database, $SongsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get soundStartMs => $composableBuilder(
+    column: $table.soundStartMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get soundEndMs => $composableBuilder(
+    column: $table.soundEndMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get addedAt => $composableBuilder(
     column: $table.addedAt,
     builder: (column) => ColumnOrderings(column),
@@ -3493,6 +3647,21 @@ class $$SongsTableAnnotationComposer extends Composer<_$Database, $SongsTable> {
 
   GeneratedColumn<String> get audioId =>
       $composableBuilder(column: $table.audioId, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get soundStartMs => $composableBuilder(
+    column: $table.soundStartMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get soundEndMs => $composableBuilder(
+    column: $table.soundEndMs,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get addedAt =>
       $composableBuilder(column: $table.addedAt, builder: (column) => column);
@@ -3638,11 +3807,17 @@ class $$SongsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> audioId = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<int?> soundStartMs = const Value.absent(),
+                Value<int?> soundEndMs = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<DateTime?> favoritedAt = const Value.absent(),
               }) => SongsCompanion(
                 id: id,
                 audioId: audioId,
+                durationMs: durationMs,
+                soundStartMs: soundStartMs,
+                soundEndMs: soundEndMs,
                 addedAt: addedAt,
                 favoritedAt: favoritedAt,
               ),
@@ -3650,11 +3825,17 @@ class $$SongsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String audioId,
+                required int durationMs,
+                Value<int?> soundStartMs = const Value.absent(),
+                Value<int?> soundEndMs = const Value.absent(),
                 required DateTime addedAt,
                 Value<DateTime?> favoritedAt = const Value.absent(),
               }) => SongsCompanion.insert(
                 id: id,
                 audioId: audioId,
+                durationMs: durationMs,
+                soundStartMs: soundStartMs,
+                soundEndMs: soundEndMs,
                 addedAt: addedAt,
                 favoritedAt: favoritedAt,
               ),
@@ -3786,7 +3967,8 @@ typedef $$SongsTableProcessedTableManager =
 typedef $$FilesTableCreateCompanionBuilder = FilesCompanion Function({
   required String path,
   required int songId,
-  required String signature,
+  required int size,
+  required DateTime modifiedAt,
   required String title,
   required String artist,
   required List<String> artists,
@@ -3797,7 +3979,6 @@ typedef $$FilesTableCreateCompanionBuilder = FilesCompanion Function({
   required int track,
   required int disc,
   required String date,
-  required int durationUs,
   Value<double?> trackGain,
   Value<double?> trackPeak,
   Value<double?> albumGain,
@@ -3812,7 +3993,8 @@ typedef $$FilesTableCreateCompanionBuilder = FilesCompanion Function({
 typedef $$FilesTableUpdateCompanionBuilder = FilesCompanion Function({
   Value<String> path,
   Value<int> songId,
-  Value<String> signature,
+  Value<int> size,
+  Value<DateTime> modifiedAt,
   Value<String> title,
   Value<String> artist,
   Value<List<String>> artists,
@@ -3823,7 +4005,6 @@ typedef $$FilesTableUpdateCompanionBuilder = FilesCompanion Function({
   Value<int> track,
   Value<int> disc,
   Value<String> date,
-  Value<int> durationUs,
   Value<double?> trackGain,
   Value<double?> trackPeak,
   Value<double?> albumGain,
@@ -3871,8 +4052,13 @@ class $$FilesTableFilterComposer extends Composer<_$Database, $FilesTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get signature => $composableBuilder(
-    column: $table.signature,
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3926,11 +4112,6 @@ class $$FilesTableFilterComposer extends Composer<_$Database, $FilesTable> {
 
   ColumnFilters<String> get date => $composableBuilder(
     column: $table.date,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get durationUs => $composableBuilder(
-    column: $table.durationUs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4016,8 +4197,13 @@ class $$FilesTableOrderingComposer extends Composer<_$Database, $FilesTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get signature => $composableBuilder(
-    column: $table.signature,
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4068,11 +4254,6 @@ class $$FilesTableOrderingComposer extends Composer<_$Database, $FilesTable> {
 
   ColumnOrderings<String> get date => $composableBuilder(
     column: $table.date,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get durationUs => $composableBuilder(
-    column: $table.durationUs,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4156,8 +4337,13 @@ class $$FilesTableAnnotationComposer extends Composer<_$Database, $FilesTable> {
   GeneratedColumn<String> get path =>
       $composableBuilder(column: $table.path, builder: (column) => column);
 
-  GeneratedColumn<String> get signature =>
-      $composableBuilder(column: $table.signature, builder: (column) => column);
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -4190,11 +4376,6 @@ class $$FilesTableAnnotationComposer extends Composer<_$Database, $FilesTable> {
 
   GeneratedColumn<String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
-
-  GeneratedColumn<int> get durationUs => $composableBuilder(
-    column: $table.durationUs,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<double> get trackGain =>
       $composableBuilder(column: $table.trackGain, builder: (column) => column);
@@ -4279,7 +4460,8 @@ class $$FilesTableTableManager
               ({
                 Value<String> path = const Value.absent(),
                 Value<int> songId = const Value.absent(),
-                Value<String> signature = const Value.absent(),
+                Value<int> size = const Value.absent(),
+                Value<DateTime> modifiedAt = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> artist = const Value.absent(),
                 Value<List<String>> artists = const Value.absent(),
@@ -4290,7 +4472,6 @@ class $$FilesTableTableManager
                 Value<int> track = const Value.absent(),
                 Value<int> disc = const Value.absent(),
                 Value<String> date = const Value.absent(),
-                Value<int> durationUs = const Value.absent(),
                 Value<double?> trackGain = const Value.absent(),
                 Value<double?> trackPeak = const Value.absent(),
                 Value<double?> albumGain = const Value.absent(),
@@ -4304,7 +4485,8 @@ class $$FilesTableTableManager
               }) => FilesCompanion(
                 path: path,
                 songId: songId,
-                signature: signature,
+                size: size,
+                modifiedAt: modifiedAt,
                 title: title,
                 artist: artist,
                 artists: artists,
@@ -4315,7 +4497,6 @@ class $$FilesTableTableManager
                 track: track,
                 disc: disc,
                 date: date,
-                durationUs: durationUs,
                 trackGain: trackGain,
                 trackPeak: trackPeak,
                 albumGain: albumGain,
@@ -4331,7 +4512,8 @@ class $$FilesTableTableManager
               ({
                 required String path,
                 required int songId,
-                required String signature,
+                required int size,
+                required DateTime modifiedAt,
                 required String title,
                 required String artist,
                 required List<String> artists,
@@ -4342,7 +4524,6 @@ class $$FilesTableTableManager
                 required int track,
                 required int disc,
                 required String date,
-                required int durationUs,
                 Value<double?> trackGain = const Value.absent(),
                 Value<double?> trackPeak = const Value.absent(),
                 Value<double?> albumGain = const Value.absent(),
@@ -4356,7 +4537,8 @@ class $$FilesTableTableManager
               }) => FilesCompanion.insert(
                 path: path,
                 songId: songId,
-                signature: signature,
+                size: size,
+                modifiedAt: modifiedAt,
                 title: title,
                 artist: artist,
                 artists: artists,
@@ -4367,7 +4549,6 @@ class $$FilesTableTableManager
                 track: track,
                 disc: disc,
                 date: date,
-                durationUs: durationUs,
                 trackGain: trackGain,
                 trackPeak: trackPeak,
                 albumGain: albumGain,
@@ -5068,7 +5249,6 @@ typedef $$PlaysTableCreateCompanionBuilder = PlaysCompanion Function({
   required int songId,
   required DateTime startedAt,
   required int listenedMs,
-  required int durationMs,
   required PlayEnding ending,
 });
 typedef $$PlaysTableUpdateCompanionBuilder = PlaysCompanion Function({
@@ -5076,7 +5256,6 @@ typedef $$PlaysTableUpdateCompanionBuilder = PlaysCompanion Function({
   Value<int> songId,
   Value<DateTime> startedAt,
   Value<int> listenedMs,
-  Value<int> durationMs,
   Value<PlayEnding> ending,
 });
 
@@ -5122,11 +5301,6 @@ class $$PlaysTableFilterComposer extends Composer<_$Database, $PlaysTable> {
 
   ColumnFilters<int> get listenedMs => $composableBuilder(
     column: $table.listenedMs,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get durationMs => $composableBuilder(
-    column: $table.durationMs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5183,11 +5357,6 @@ class $$PlaysTableOrderingComposer extends Composer<_$Database, $PlaysTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get durationMs => $composableBuilder(
-    column: $table.durationMs,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get ending => $composableBuilder(
     column: $table.ending,
     builder: (column) => ColumnOrderings(column),
@@ -5233,11 +5402,6 @@ class $$PlaysTableAnnotationComposer extends Composer<_$Database, $PlaysTable> {
 
   GeneratedColumn<int> get listenedMs => $composableBuilder(
     column: $table.listenedMs,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get durationMs => $composableBuilder(
-    column: $table.durationMs,
     builder: (column) => column,
   );
 
@@ -5300,14 +5464,12 @@ class $$PlaysTableTableManager
                 Value<int> songId = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<int> listenedMs = const Value.absent(),
-                Value<int> durationMs = const Value.absent(),
                 Value<PlayEnding> ending = const Value.absent(),
               }) => PlaysCompanion(
                 id: id,
                 songId: songId,
                 startedAt: startedAt,
                 listenedMs: listenedMs,
-                durationMs: durationMs,
                 ending: ending,
               ),
           createCompanionCallback:
@@ -5316,14 +5478,12 @@ class $$PlaysTableTableManager
                 required int songId,
                 required DateTime startedAt,
                 required int listenedMs,
-                required int durationMs,
                 required PlayEnding ending,
               }) => PlaysCompanion.insert(
                 id: id,
                 songId: songId,
                 startedAt: startedAt,
                 listenedMs: listenedMs,
-                durationMs: durationMs,
                 ending: ending,
               ),
           withReferenceMapper: (p0) => p0

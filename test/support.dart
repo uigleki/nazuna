@@ -140,7 +140,12 @@ extension AddSongs on Database {
   Future<void> addSongs(List<Song> songs) => batch(
     (batch) => batch.insertAll(this.songs, [
       for (final s in songs)
-        SongRow(id: s.id, audioId: s.audioId, addedAt: DateTime.utc(2026)),
+        SongRow(
+          id: s.id,
+          audioId: s.audioId,
+          durationMs: s.duration.inMilliseconds,
+          addedAt: DateTime.utc(2026),
+        ),
     ]),
   );
 }
@@ -163,7 +168,8 @@ Song song(
   id: (_ids.contains(name) ? _ids : (_ids..add(name))).indexOf(name) + 1,
   audioId: name,
   path: path ?? '/music/$name.flac',
-  signature: name,
+  size: 0,
+  modified: DateTime.utc(2026),
   title: name,
   artist: '',
   artists: const [],

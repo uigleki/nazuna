@@ -21,6 +21,9 @@ class Analyzer extends ChangeNotifier {
   final String _dir;
   final Decode _decode;
 
+  /// Told where the sound of each song analyzed is.
+  void Function(Song song, Sound sound)? onSound;
+
   /// The latest results by the song's audio, or null for one that could not be analyzed.
   final _done = <String, Analysis?>{};
   List<Song> _wanted = const [];
@@ -36,7 +39,7 @@ class Analyzer extends ChangeNotifier {
   Analysis? of(Song song) {
     final id = song.audioId;
     if (_done.containsKey(id) || !_looked.add(id)) return _done[id];
-    // Read at once, small as it is, so that a song analyzed before opens trimmed.
+    // Read at once, small as it is, so that a song analyzed before opens with its moodbar.
     final cached = _cacheFile(id);
     try {
       if (!cached.existsSync()) return null;
@@ -102,16 +105,15 @@ class Analyzer extends ChangeNotifier {
 
   File _cacheFile(String id) => File(p.join(_dir, '$id$_extension'));
 
-  /// Keeps the cache from growing without end.
-  Future<void> trim() =>
-      trimCache(_dir, extension: _extension, limit: 100 * 1000 * 1000);
+  /// Deletes what is left of songs other than [audioIds], and keeps the cache from growing without end.
+  Future<void> trim(Set<String> audioIds) => trimCache(
+    _dir,
+    names: audioIds,
+    extension: _extension,
+    limit: 100 * 1000 * 1000,
+  );
 
-  /// A FLAC file has its audio ID in its header, and so already while it is being copied.
-  static bool _isPartial(Song song, Analysis result) =>
-      p.extension(song.path).toLowerCase() == '.flac' &&
-      result.length < song.duration - const Duration(seconds: 1);
-
-  /// Null while the file is missing or incomplete, to try again when next asked for.
+  /// Null while the file is missing, to try again when next asked for.
   Future<({Analysis? result})?> _analyze(Song song) async {
     final path = song.path;
     if (!await File(path).exists()) return null;
@@ -130,7 +132,9 @@ class Analyzer extends ChangeNotifier {
     try {
       await Directory(_dir).create(recursive: true);
       await _decode(path, pcm);
-      result = await _analyzeApart(pcm);
+      final (analysis, sound) = await _analyzeApart(pcm);
+      result = analysis;
+      onSound?.call(song, sound);
     } on TimeoutException catch (e) {
       // Perhaps only slow this time, so tried again in a later session.
       debugPrint('Could not analyze $path: $e');
@@ -144,7 +148,6 @@ class Analyzer extends ChangeNotifier {
         // Never written
       }
     }
-    if (result != null && _isPartial(song, result)) return null;
     try {
       // Written whole or not at all, so a crash doesn't leave one behind.
       final part = File('${cached.path}.part');
@@ -164,11 +167,11 @@ class Analyzer extends ChangeNotifier {
 }
 
 /// A closure made in an [Analyzer] method could carry the analyzer along.
-Future<Analysis> _analyzeApart(String pcm) =>
+Future<(Analysis, Sound)> _analyzeApart(String pcm) =>
     Isolate.run(() => analyzePcm(pcm));
 
 /// Reads the PCM [Decode] wrote.
-Analysis analyzePcm(String path) {
+(Analysis, Sound) analyzePcm(String path) {
   final file = File(path).openSync();
   try {
     final length = file.lengthSync();

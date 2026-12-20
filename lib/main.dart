@@ -38,8 +38,8 @@ Future<void> main() async {
   settings.addListener(followShortest);
   final analyzer = Analyzer(p.join(cacheDir, 'analysis'));
   final covers = Covers(cacheDir);
-  unawaited(analyzer.trim());
-  unawaited(covers.trim());
+  unawaited(database.audioIds.then(analyzer.trim));
+  unawaited(database.covers.then(covers.trim));
   final engine = await MpvEngine.create();
   final player = PlayerController(
     engine: engine,

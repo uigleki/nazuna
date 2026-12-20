@@ -5,12 +5,15 @@ import 'search.dart';
 import 'sort.dart';
 import 'tags.dart';
 
+typedef SongVersion = (String path, int size, DateTime modified);
+
 class Song {
   Song({
     required this.id,
     required this.audioId,
     required this.path,
-    required this.signature,
+    required this.size,
+    required this.modified,
     required this.title,
     required this.artist,
     required this.artists,
@@ -34,7 +37,8 @@ class Song {
   factory Song.fromTags({
     required Tags tags,
     required String path,
-    required String signature,
+    required int size,
+    required DateTime modified,
   }) {
     final languages = tags.list('LANGUAGE');
     final title = tags.first('TITLE') ?? p.basenameWithoutExtension(path);
@@ -47,7 +51,8 @@ class Song {
       id: unidentified,
       audioId: tags.audioId!,
       path: path,
-      signature: signature,
+      size: size,
+      modified: modified,
       title: title,
       artist: artist,
       artists: {
@@ -60,7 +65,7 @@ class Song {
       track: _leading(tags.first('TRACKNUMBER')),
       disc: _leading(tags.first('DISCNUMBER')),
       date: tags.first('DATE') ?? '',
-      duration: tags.duration,
+      duration: Duration(milliseconds: tags.duration.inMilliseconds),
       loudness: tags.loudness,
       cover: tags.pictureId,
       search: searchKey(
@@ -85,7 +90,8 @@ class Song {
     id: id,
     audioId: audioId,
     path: path,
-    signature: signature,
+    size: size,
+    modified: modified,
     title: title,
     artist: artist,
     artists: artists,
@@ -115,8 +121,11 @@ class Song {
   final String audioId;
   final String path;
 
+  final int size;
+  final DateTime modified;
+
   /// Changes whenever the file may have changed.
-  final String signature;
+  SongVersion get version => (path, size, modified);
   final String title;
 
   /// The `ARTIST` tag as written, for display.

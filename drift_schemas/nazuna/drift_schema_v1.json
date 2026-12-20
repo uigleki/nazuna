@@ -48,6 +48,36 @@
             ]
           },
           {
+            "name": "duration_ms",
+            "getter_name": "durationMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "sound_start_ms",
+            "getter_name": "soundStartMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "sound_end_ms",
+            "getter_name": "soundEndMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "added_at",
             "getter_name": "addedAt",
             "moor_type": "dateTime",
@@ -120,9 +150,19 @@
             ]
           },
           {
-            "name": "signature",
-            "getter_name": "signature",
-            "moor_type": "string",
+            "name": "size",
+            "getter_name": "size",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "modified_at",
+            "getter_name": "modifiedAt",
+            "moor_type": "dateTime",
             "nullable": false,
             "customConstraints": null,
             "default_dart": null,
@@ -235,16 +275,6 @@
             "name": "date",
             "getter_name": "date",
             "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "duration_us",
-            "getter_name": "durationUs",
-            "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
             "default_dart": null,
@@ -556,16 +586,6 @@
             "dsl_features": []
           },
           {
-            "name": "duration_ms",
-            "getter_name": "durationMs",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "ending",
             "getter_name": "ending",
             "moor_type": "string",
@@ -824,7 +844,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"songs\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"audio_id\" TEXT NOT NULL UNIQUE, \"added_at\" TEXT NOT NULL, \"favorited_at\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"songs\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"audio_id\" TEXT NOT NULL UNIQUE, \"duration_ms\" INTEGER NOT NULL, \"sound_start_ms\" INTEGER NULL, \"sound_end_ms\" INTEGER NULL, \"added_at\" TEXT NOT NULL, \"favorited_at\" TEXT NULL);"
         }
       ]
     },
@@ -833,7 +853,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"files\" (\"path\" TEXT NOT NULL, \"song_id\" INTEGER NOT NULL REFERENCES songs (id), \"signature\" TEXT NOT NULL, \"title\" TEXT NOT NULL, \"artist\" TEXT NOT NULL, \"artists\" TEXT NOT NULL, \"album\" TEXT NOT NULL, \"album_artist\" TEXT NOT NULL, \"genres\" TEXT NOT NULL, \"languages\" TEXT NOT NULL, \"track\" INTEGER NOT NULL, \"disc\" INTEGER NOT NULL, \"date\" TEXT NOT NULL, \"duration_us\" INTEGER NOT NULL, \"track_gain\" REAL NULL, \"track_peak\" REAL NULL, \"album_gain\" REAL NULL, \"album_peak\" REAL NULL, \"cover\" TEXT NULL, \"search\" TEXT NOT NULL, \"sort_key\" TEXT NOT NULL, \"artist_sort\" TEXT NULL, \"album_sort\" TEXT NULL, PRIMARY KEY (\"path\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"files\" (\"path\" TEXT NOT NULL, \"song_id\" INTEGER NOT NULL REFERENCES songs (id), \"size\" INTEGER NOT NULL, \"modified_at\" TEXT NOT NULL, \"title\" TEXT NOT NULL, \"artist\" TEXT NOT NULL, \"artists\" TEXT NOT NULL, \"album\" TEXT NOT NULL, \"album_artist\" TEXT NOT NULL, \"genres\" TEXT NOT NULL, \"languages\" TEXT NOT NULL, \"track\" INTEGER NOT NULL, \"disc\" INTEGER NOT NULL, \"date\" TEXT NOT NULL, \"track_gain\" REAL NULL, \"track_peak\" REAL NULL, \"album_gain\" REAL NULL, \"album_peak\" REAL NULL, \"cover\" TEXT NULL, \"search\" TEXT NOT NULL, \"sort_key\" TEXT NOT NULL, \"artist_sort\" TEXT NULL, \"album_sort\" TEXT NULL, PRIMARY KEY (\"path\"));"
         }
       ]
     },
@@ -860,7 +880,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"plays\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"song_id\" INTEGER NOT NULL REFERENCES songs (id), \"started_at\" TEXT NOT NULL, \"listened_ms\" INTEGER NOT NULL, \"duration_ms\" INTEGER NOT NULL, \"ending\" TEXT NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"plays\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"song_id\" INTEGER NOT NULL REFERENCES songs (id), \"started_at\" TEXT NOT NULL, \"listened_ms\" INTEGER NOT NULL, \"ending\" TEXT NOT NULL);"
         }
       ]
     },

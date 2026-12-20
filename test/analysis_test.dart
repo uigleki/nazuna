@@ -13,11 +13,9 @@ import 'support.dart';
 
 void main() {
   test('finds the sound at the outer edges only, keeping a gap', () {
-    final analysis = analyze(pcm([(1, 0), (2, 0.5), (5, 0), (2, 0.5), (1, 0)]));
-    final sound = analysis.sound!;
+    final sound = soundIn(pcm([(1, 0), (2, 0.5), (5, 0), (2, 0.5), (1, 0)]));
     expect(sound.start.inMilliseconds, closeTo(1000, 1));
-    expect(sound.end.inMilliseconds, closeTo(10000, 1));
-    expect(analysis.length, const Duration(seconds: 11));
+    expect(sound.end!.inMilliseconds, closeTo(10000, 1));
   });
 
   test('draws a song even in loudness as tall bars', () {
@@ -26,14 +24,13 @@ void main() {
   });
 
   test('leaves sound that runs to the edges of the file untrimmed', () {
-    final analysis = analyze(pcm([(1, 0.5)]));
-    expect(analysis.sound!.start, Duration.zero);
-    expect(analysis.sound!.end, analysis.length);
+    expect(soundIn(pcm([(1, 0.5)])), (start: Duration.zero, end: null));
   });
 
   test('leaves a silent file untrimmed', () {
-    expect(analyze(pcm([(3, 0)])).sound, isNull);
-    expect(analyze(pcm([(3, 0.0005)])).sound, isNull);
+    const whole = (start: Duration.zero, end: null);
+    expect(soundIn(pcm([(3, 0)])), whole);
+    expect(soundIn(pcm([(3, 0.0005)])), whole);
   });
 
   test('makes the slices of a loud passage louder than a quiet one', () {
@@ -71,7 +68,6 @@ void main() {
   test('keeps an analysis as it was', () {
     final analysis = analyze(pcm([(1, 0), (1, 0.5)]));
     final back = Analysis.decode(analysis.encode())!;
-    expect(back.sound, analysis.sound);
     expect(back.length, analysis.length);
     expect(back.bands, analysis.bands);
     expect(Analysis.decode(Uint8List(1)), isNull);
@@ -87,12 +83,41 @@ void main() {
         ..setLastModifiedSync(DateTime(2026, 1, 1 + i));
     }
     await markUsed(file('a.png'));
-    await trimCache(temp.path, extension: '.png', limit: 20);
+    await trimCache(
+      temp.path,
+      names: {'a', 'b', 'c'},
+      extension: '.png',
+      limit: 20,
+    );
     expect(temp.listSync().map((f) => p.basename(f.path)).toSet(), {
       'a.png',
       'c.png',
     });
-    await trimCache('${temp.path}/none', extension: '.png', limit: 20);
+    await trimCache(
+      '${temp.path}/none',
+      names: {},
+      extension: '.png',
+      limit: 20,
+    );
+  });
+
+  test('a cache loses at once what no song needs', () async {
+    final temp = Directory.systemTemp.createTempSync('nazuna');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    for (final name in ['kept', 'orphan', 'new']) {
+      File('${temp.path}/$name.png')
+        ..writeAsBytesSync(Uint8List(10))
+        ..setLastModifiedSync(
+          name == 'new'
+              ? DateTime.now().add(const Duration(minutes: 1))
+              : DateTime(2026),
+        );
+    }
+    await trimCache(temp.path, names: {'kept'}, extension: '.png', limit: 1000);
+    expect(temp.listSync().map((f) => p.basename(f.path)).toSet(), {
+      'kept.png',
+      'new.png',
+    });
   });
 
   group('Analyzer', () {
@@ -100,9 +125,6 @@ void main() {
     late File file;
     late Song one;
     var decodes = 0;
-
-    Song flac(String name, String path) =>
-        song(name, path: path, duration: const Duration(seconds: 2));
 
     Future<void> decode(String path, String out) async {
       decodes++;
@@ -112,7 +134,7 @@ void main() {
     setUp(() {
       temp = Directory.systemTemp.createTempSync('nazuna');
       file = File('${temp.path}/a.flac')..writeAsStringSync('a');
-      one = flac('a', file.path);
+      one = song('a', path: file.path);
       decodes = 0;
     });
     tearDown(() => temp.deleteSync(recursive: true));
@@ -125,47 +147,33 @@ void main() {
 
     test('serves the same audio from the cache, wherever it is', () async {
       final first = Analyzer('${temp.path}/cache', decode: decode);
+      Sound? sound;
+      first.onSound = (_, found) => sound = found;
       final analysis = await wait(first, one);
-      expect(analysis!.sound!.start.inMilliseconds, 1000);
+      expect(sound!.start.inMilliseconds, 1000);
       expect(decodes, 1);
       expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
 
       final second = Analyzer('${temp.path}/cache', decode: decode);
-      expect((await wait(second, one))!.sound, analysis.sound);
+      expect((await wait(second, one))!.bands, analysis!.bands);
       expect(decodes, 1);
 
       final moved = file.renameSync('${temp.path}/b.flac').path;
       final third = Analyzer('${temp.path}/cache', decode: decode);
-      await wait(third, flac('a', moved));
+      await wait(third, song('a', path: moved));
       expect(decodes, 1);
-      await wait(third, flac('b', moved));
+      await wait(third, song('b', path: moved));
       expect(decodes, 2);
     });
 
     test('waits for a file that is away', () async {
       final analyzer = Analyzer('${temp.path}/cache', decode: decode);
-      final away = flac('b', '${temp.path}/away/a.flac');
+      final away = song('b', path: '${temp.path}/away/a.flac');
       analyzer.want([away, one]);
       await until(() => analyzer.of(one) != null);
       expect(analyzer.of(away), isNull);
       file.copySync((File(away.path)..createSync(recursive: true)).path);
       expect(await wait(analyzer, away), isNotNull);
-    });
-
-    test('does not keep what it finds in half a file', () async {
-      final analyzer = Analyzer('${temp.path}/cache', decode: decode);
-      final long = song(
-        'a',
-        path: file.path,
-        duration: const Duration(minutes: 1),
-      );
-      analyzer.want([long]);
-      await until(() => decodes == 1);
-      // Nothing tells that it gave up, but the next one waits for it.
-      final other = flac('b', file.path);
-      await wait(analyzer, other);
-      expect(analyzer.of(long), isNull);
-      expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
     });
 
     test('analyzes again a file kept by an older version', () async {
@@ -175,7 +183,7 @@ void main() {
       cached.writeAsBytesSync(old);
 
       final again = Analyzer('${temp.path}/cache', decode: decode);
-      expect((await wait(again, one))!.sound, isNotNull);
+      expect(await wait(again, one), isNotNull);
       expect(decodes, 2);
     });
 
@@ -199,5 +207,9 @@ void main() {
   });
 }
 
-Analysis analyze(Int16List samples) =>
+(Analysis, Sound) _finish(Int16List samples) =>
     (AnalysisBuilder(samples.length)..add(samples)).finish();
+
+Analysis analyze(Int16List samples) => _finish(samples).$1;
+
+Sound soundIn(Int16List samples) => _finish(samples).$2;

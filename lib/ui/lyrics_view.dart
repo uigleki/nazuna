@@ -40,7 +40,7 @@ class LyricsController extends ChangeNotifier {
 
   void _update() {
     final song = _player.song;
-    if (song?.signature == _song?.signature) return;
+    if (song?.version == _song?.version) return;
     _song = song;
     _lyrics = null;
     notifyListeners();

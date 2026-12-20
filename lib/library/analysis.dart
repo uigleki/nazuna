@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// What is in a song: where its sound starts and ends, and its spectrum over time, from one pass over its decoded audio.
+/// Where the sound of a song starts, and where it ends, or null when it runs to the end of the file.
+typedef Sound = ({Duration start, Duration? end});
+
+/// The spectrum of a song over time.
 class Analysis {
-  Analysis({required this.sound, required this.length, required this.bands})
+  Analysis({required this.length, required this.bands})
     : assert(bands.length % 3 == 0);
 
   /// The PCM an analysis reads: signed 16-bit mono at this rate.
@@ -15,10 +18,7 @@ class Analysis {
 
   static const _slices = 1000;
 
-  /// Where the sound starts and ends, or null for a file silent throughout.
-  final ({Duration start, Duration end})? sound;
-
-  /// How long the decoded audio is.
+  /// How long the decoded audio is, which a file may state wrongly.
   final Duration length;
 
   /// The energy of the low, middle, and high bands of each slice, in turn, not normalized.
@@ -48,14 +48,9 @@ class Analysis {
 
   /// Each slice's height in a waveform, from 0 to 1: its loudness in dB, spread over the range most of the song's sound falls in, so that a heavily compressed song still shows its quiet and loud parts.
   late final Float32List levels = () {
-    final sound = this.sound;
     final heard = <double>[
       for (var i = 0; i < slices; i++)
-        if (loudness[i].isFinite &&
-            (sound == null ||
-                at(i) * length.inMicroseconds >= sound.start.inMicroseconds &&
-                    at(i) * length.inMicroseconds <= sound.end.inMicroseconds))
-          loudness[i],
+        if (loudness[i].isFinite) loudness[i],
     ]..sort();
     final out = Float32List(slices);
     if (heard.isEmpty) return out;
@@ -143,16 +138,13 @@ class Analysis {
   static double _min(double a, double b) =>
       a.isNaN ? b : (b.isNaN ? a : math.min(a, b));
 
-  static const _magic = 0x4E5A4132; // NZA2
-  static const _header = 32;
+  static const _magic = 0x4E5A4133; // NZA3
+  static const _header = 12;
 
   Uint8List encode() {
     final data = ByteData(_header + bands.length * 4)
       ..setUint32(0, _magic)
-      ..setInt64(4, sound?.start.inMicroseconds ?? -1)
-      ..setInt64(12, sound?.end.inMicroseconds ?? -1)
-      ..setInt64(20, length.inMicroseconds)
-      ..setInt32(28, slices);
+      ..setInt64(4, length.inMicroseconds);
     for (var i = 0; i < bands.length; i++) {
       data.setFloat32(_header + 4 * i, bands[i]);
     }
@@ -161,28 +153,20 @@ class Analysis {
 
   /// Null for anything [encode] did not make.
   static Analysis? decode(Uint8List bytes) {
-    if (bytes.length < _header) return null;
+    final size = bytes.length - _header;
+    if (size < 0 || size % 12 != 0) return null;
     final data = ByteData.sublistView(bytes);
     if (data.getUint32(0) != _magic) return null;
-    final count = data.getInt32(28);
-    if (count < 0 || bytes.length != _header + count * 12) return null;
-    final start = data.getInt64(4), end = data.getInt64(12);
     return Analysis(
-      sound: start < 0
-          ? null
-          : (
-              start: Duration(microseconds: start),
-              end: Duration(microseconds: end),
-            ),
-      length: Duration(microseconds: data.getInt64(20)),
+      length: Duration(microseconds: data.getInt64(4)),
       bands: Float32List.fromList([
-        for (var i = 0; i < count * 3; i++) data.getFloat32(_header + 4 * i),
+        for (var i = 0; i < size ~/ 4; i++) data.getFloat32(_header + 4 * i),
       ]),
     );
   }
 }
 
-/// Builds an [Analysis] from PCM fed to it in pieces of any size.
+/// Builds an [Analysis] and finds the [Sound] from PCM fed to it in pieces of any size.
 class AnalysisBuilder {
   /// [samples] is how many samples will be fed in all.
   AnalysisBuilder(this.samples)
@@ -277,11 +261,17 @@ class AnalysisBuilder {
     _frames++;
   }
 
-  Analysis finish() {
+  (Analysis, Sound) finish() {
+    final first = _first, last = _last;
     final bands = Float32List(_slices * 3);
     for (var i = 0; i < _slices; i++) {
       final n = _counts[i];
-      if (n == 0) continue;
+      if (n == 0 || first == null) continue;
+      // Silence around the sound has no color or height
+      if ((i + 1) * samples <= first * _slices ||
+          i * samples > last! * _slices) {
+        continue;
+      }
       for (var c = 0; c < 3; c++) {
         bands[i * 3 + c] = _sums[i * 3 + c] / n;
       }
@@ -290,16 +280,12 @@ class AnalysisBuilder {
         Duration(microseconds: sample * 1000000 ~/ Analysis.rate);
     // Sound this close to an edge of the file runs on from the song beside it, as on a gapless album, and must not be cut there.
     const edge = Analysis.rate ~/ 20;
-    final first = _first, last = _last;
-    return Analysis(
-      sound: first == null
-          ? null
-          : (
-              start: time(first < edge ? 0 : first),
-              end: time(_seen - last! - 1 < edge ? _seen : last + 1),
-            ),
-      length: time(_seen),
-      bands: bands,
+    return (
+      Analysis(length: time(_seen), bands: bands),
+      (
+        start: time(first == null || first < edge ? 0 : first),
+        end: last == null || _seen - last - 1 < edge ? null : time(last + 1),
+      ),
     );
   }
 

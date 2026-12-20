@@ -1142,7 +1142,7 @@ class _FullTitle extends StatelessWidget {
                 ),
                 child: SongText(
                   song,
-                  key: ValueKey(song.signature),
+                  key: ValueKey(song.version),
                   // Material 3 Expressive's emphasized title
                   titleStyle: context.text.titleLarge!.copyWith(
                     fontWeight: FontWeight.w500,

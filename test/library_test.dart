@@ -247,6 +247,29 @@ void main() {
     expect((row.id, row.audioId), (after.id, after.audioId));
   });
 
+  test('keeps where the sound is until the audio changes', () async {
+    copy('song.flac', 'music/one.flac');
+    final first = library();
+    await first.start();
+    const sound = (start: Duration(milliseconds: 10), end: null);
+    first.setSound(first.songs.single, sound);
+    await database.settled;
+    first.dispose();
+    final second = library();
+    addTearDown(second.dispose);
+    await second.start();
+    final song = second.songs.single;
+    expect(second.soundOf(song), sound);
+
+    copy('song.mp3', 'music/one.flac');
+    await second.scanNow();
+    second.setSound(song, sound);
+    expect(second.soundOf(second.songs.single), isNull);
+    await database.settled;
+    final row = await database.select(database.songs).getSingle();
+    expect(row.soundStartMs, isNull);
+  });
+
   test('a new file does not take over a song that only moved', () async {
     copy('song.flac', 'music/one.flac');
     final lib = library();
@@ -422,7 +445,8 @@ void main() {
       id: 1,
       audioId: title,
       path: '/$title',
-      signature: '',
+      size: 0,
+      modified: DateTime.utc(2026),
       title: title,
       artist: artist,
       artists: [artist],

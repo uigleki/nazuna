@@ -70,9 +70,9 @@ class PlayStats extends ChangeNotifier {
 SELECT song_id, SUM(played) AS plays, SUM(NOT played AND ending = ?) AS skips,
   MAX(CASE WHEN played THEN started_at END) AS last
 FROM (
-  SELECT *, listened_ms >= CASE duration_ms
+  SELECT song_id, started_at, ending, listened_ms >= CASE duration_ms
     WHEN 0 THEN ? ELSE MIN(duration_ms / 2, ?) END AS played
-  FROM plays
+  FROM plays JOIN songs ON songs.id = song_id
 )
 GROUP BY song_id''',
           variables: [
@@ -117,7 +117,6 @@ GROUP BY song_id''',
       songId: listen.song.id,
       startedAt: startedAt.toUtc(),
       listenedMs: listen.time.inMilliseconds,
-      durationMs: listen.song.duration.inMilliseconds,
       ending: listen.ending,
     );
     _database.write(() async {

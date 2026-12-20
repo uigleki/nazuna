@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/debouncer.dart';
+import 'analysis.dart';
 import 'scanner.dart';
 import 'search.dart';
 import 'song.dart';
@@ -51,6 +52,9 @@ class Library extends ChangeNotifier {
   /// Every song by its audio, with those whose files are gone.
   final _identities = <String, ({int id, int added})>{};
   int _lastId = Song.unidentified;
+
+  /// By song, for those analyzed.
+  final _sounds = <int, Sound>{};
   bool _ready = false;
   bool _scanning = false;
   bool _again = false;
@@ -90,6 +94,26 @@ class Library extends ChangeNotifier {
     return there?.id == song.id ? there : _byId[song.id];
   }
 
+  /// Where the sound of [song] is, or null until it is analyzed.
+  Sound? soundOf(Song song) => _sounds[song.id];
+
+  void setSound(Song song, Sound sound) {
+    // The file may hold other audio by now
+    if (_identities[song.audioId]?.id != song.id) return;
+    _sounds[song.id] = sound;
+    _database.write(
+      () =>
+          (_database.update(
+            _database.songs,
+          )..where((s) => s.id.equals(song.id))).write(
+            SongsCompanion(
+              soundStartMs: Value(sound.start.inMilliseconds),
+              soundEndMs: Value(sound.end?.inMilliseconds),
+            ),
+          ),
+    );
+  }
+
   Future<void> start() async {
     final songs = {
       for (final s in await _database.select(_database.songs).get()) s.id: s,
@@ -100,16 +124,21 @@ class Library extends ChangeNotifier {
         added: song.addedAt.millisecondsSinceEpoch,
       );
       _lastId = math.max(_lastId, id);
+      if (song.soundStartMs case final start?) {
+        _sounds[id] = (
+          start: Duration(milliseconds: start),
+          end: switch (song.soundEndMs) {
+            final end? => Duration(milliseconds: end),
+            null => null,
+          },
+        );
+      }
     }
     final files = await _database.select(_database.files).get();
     if (files.isNotEmpty) {
       _set([
         for (final file in files)
-          if (songs[file.songId]! case final song)
-            file.toSong(
-              audioId: song.audioId,
-              added: song.addedAt.millisecondsSinceEpoch,
-            ),
+          if (songs[file.songId]! case final song) file.toSong(song),
       ]);
       _ready = true;
       notifyListeners();
@@ -167,7 +196,7 @@ class Library extends ChangeNotifier {
   bool _take(List<Song> found, int now, {required bool all}) {
     final heard = {for (final s in found) s.audioId};
     final added = <SongsCompanion>[];
-    final replaced = <int, String>{};
+    final replaced = <int, Song>{};
     final songs = <Song>[];
     for (final song in found) {
       if (song.id != Song.unidentified) {
@@ -182,13 +211,15 @@ class Library extends ChangeNotifier {
           identity = _identities.remove(before.audioId);
         }
         if (identity != null) {
-          replaced[identity.id] = song.audioId;
+          replaced[identity.id] = song;
+          _sounds.remove(identity.id);
         } else {
           identity = (id: ++_lastId, added: now);
           added.add(
             SongsCompanion.insert(
               id: Value(identity.id),
               audioId: song.audioId,
+              durationMs: song.duration.inMilliseconds,
               addedAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
             ),
           );
@@ -199,7 +230,7 @@ class Library extends ChangeNotifier {
     }
     final changed = [
       for (final song in songs)
-        if (_scanned[song.path]?.signature != song.signature) song.toRow(),
+        if (_scanned[song.path]?.version != song.version) song.toRow(),
     ];
     final paths = {for (final s in songs) s.path};
     final gone = [
@@ -211,10 +242,15 @@ class Library extends ChangeNotifier {
     _set(songs);
     _database.write(
       () => _database.batch((batch) {
-        for (final MapEntry(key: id, value: audioId) in replaced.entries) {
+        for (final MapEntry(key: id, value: song) in replaced.entries) {
           batch.update(
             _database.songs,
-            SongsCompanion(audioId: Value(audioId)),
+            SongsCompanion(
+              audioId: Value(song.audioId),
+              durationMs: Value(song.duration.inMilliseconds),
+              soundStartMs: const Value(null),
+              soundEndMs: const Value(null),
+            ),
             where: (s) => s.id.equals(id),
           );
         }

@@ -38,6 +38,7 @@ class PlayerController extends ChangeNotifier {
     engine.playing.addListener(_onPlaying);
     library.addListener(_onLibrary);
     settings.addListener(_onSettings);
+    _analyzer?.onSound = library.setSound;
     analyzer?.addListener(_onAnalysis);
     engine
       ..setVolume(settings.volume)
@@ -70,7 +71,7 @@ class PlayerController extends ChangeNotifier {
 
   /// What the engine was told to play next.
   /// The file may be renamed or retagged while it waits, or its sound be found.
-  (QueueEntry, String, String, Duration, Duration?)? _queuedNext;
+  (QueueEntry, SongVersion, Duration, Duration?)? _queuedNext;
 
   /// The songs the queue was last compared with.
   /// One missing from the queue since was removed by the user.
@@ -166,7 +167,7 @@ class PlayerController extends ChangeNotifier {
       path: song.path,
       gain: song.loudness.factor(_replayGain),
       start: start ?? sound?.start ?? Duration.zero,
-      end: _endOf(song),
+      end: sound?.end,
     );
     _loaded[token] = (entry: entry, start: item.start, end: item.end);
     return item;
@@ -178,13 +179,7 @@ class PlayerController extends ChangeNotifier {
     final sound = next == null ? null : _soundOf(next.song);
     final queued = next == null
         ? null
-        : (
-            next,
-            next.song.path,
-            next.song.signature,
-            sound?.start ?? Duration.zero,
-            _endOf(next.song),
-          );
+        : (next, next.song.version, sound?.start ?? Duration.zero, sound?.end);
     if (queued != null && queued == _queuedNext) return;
     _queuedNext = queued;
     await _engine.setNext(next == null ? null : _item(next));
@@ -198,38 +193,37 @@ class PlayerController extends ChangeNotifier {
 
   // --- Analysis ------------------------------------------------------------
 
-  bool get _analyzing =>
-      _analyzer != null &&
-      (settings.skipSilence || settings.seekBarStyle != SeekBarStyle.plain);
+  bool get _showsAnalysis => settings.seekBarStyle != SeekBarStyle.plain;
 
   /// What is in the current song, once it is known.
   Analysis? get analysis {
     final song = this.song;
-    return song == null || !_analyzing ? null : _analyzer!.of(song);
+    return song == null || !_showsAnalysis ? null : _analyzer?.of(song);
   }
 
-  /// Where the sound of [song] starts and ends, when skipping silence.
-  ({Duration start, Duration end})? _soundOf(Song song) =>
-      settings.skipSilence && _analyzing ? _analyzer!.of(song)?.sound : null;
-
-  /// Where [song] is to end, or null where its sound runs to the end of the file.
-  Duration? _endOf(Song song) {
-    final end = _soundOf(song)?.end;
-    return end == null || end >= _analyzer!.of(song)!.length ? null : end;
-  }
+  /// Where the sound of [song] is, when skipping silence.
+  Sound? _soundOf(Song song) =>
+      settings.skipSilence ? library.soundOf(song) : null;
 
   /// Where the sound of the current song is, when skipping silence.
   ({Duration start, Duration end})? get sound {
     final song = this.song;
-    return song == null ? null : _soundOf(song);
+    if (song == null) return null;
+    final sound = _soundOf(song);
+    return sound == null
+        ? null
+        : (start: sound.start, end: sound.end ?? song.duration);
   }
 
   void _syncAnalysis() {
     final analyzer = _analyzer;
     if (analyzer == null) return;
-    analyzer.want(
-      _analyzing ? [?queue.current?.song, ?queue.upcoming?.song] : const [],
-    );
+    analyzer.want([
+      for (final song in [?queue.current?.song, ?queue.upcoming?.song])
+        if (_showsAnalysis ||
+            settings.skipSilence && library.soundOf(song) == null)
+          song,
+    ]);
   }
 
   void _onAnalysis() {
@@ -243,7 +237,7 @@ class PlayerController extends ChangeNotifier {
     final token = _heardToken;
     final loaded = _loaded[token];
     if (token == null || loaded == null) return;
-    final end = _endOf(loaded.entry.song);
+    final end = _soundOf(loaded.entry.song)?.end;
     if (end == loaded.end) return;
     _loaded[token] = (entry: loaded.entry, start: loaded.start, end: end);
     _engine.setEnd(token, end);

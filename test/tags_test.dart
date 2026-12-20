@@ -11,7 +11,8 @@ Song song(String name) {
   return Song.fromTags(
     tags: readTags(path, withPicture: true),
     path: path,
-    signature: '',
+    size: 0,
+    modified: DateTime.utc(2026),
   );
 }
 
@@ -59,7 +60,12 @@ void main() {
     final tags = Tags()
       ..audioId = 'x'
       ..add('ARTIST', 'A & B; C');
-    final s = Song.fromTags(tags: tags, path: '/a/b.flac', signature: '');
+    final s = Song.fromTags(
+      tags: tags,
+      path: '/a/b.flac',
+      size: 0,
+      modified: DateTime.utc(2026),
+    );
     expect(s.artists, ['A & B; C']);
     expect(s.title, 'b');
   });

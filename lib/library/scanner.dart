@@ -108,15 +108,20 @@ ScanResult scanSync(
       final real = File(path).resolveSymbolicLinksSync();
       if (!seen.add(real)) continue;
       final stat = File(real).statSync();
-      // The real path is part of it because a read-only store resets every modification time.
-      final signature =
-          '$real:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      final modified = stat.modified.toUtc();
       final known = request.known[path];
-      if (known != null && known.signature == signature) {
+      if (known != null && known.version == (path, stat.size, modified)) {
         songs.add(known);
       } else {
         final tags = readTags(path, withPicture: true);
-        songs.add(Song.fromTags(tags: tags, path: path, signature: signature));
+        songs.add(
+          Song.fromTags(
+            tags: tags,
+            path: path,
+            size: stat.size,
+            modified: modified,
+          ),
+        );
       }
     } on FileSystemException {
       // Gone or unreadable since it was listed

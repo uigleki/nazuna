@@ -3,10 +3,11 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
-/// Deletes the files used longest ago until [directory] holds at most [limit] bytes, and whatever a crash left half written.
-/// A finished file ends in [extension].
+/// Deletes what is not for any of [names] from [directory], whatever a crash left half written, and then the files used longest ago until the rest takes at most [limit] bytes.
+/// A file is named after what it is for, and ends in [extension] once finished.
 Future<void> trimCache(
   String directory, {
+  required Set<String> names,
   required String extension,
   required int limit,
 }) {
@@ -16,9 +17,13 @@ Future<void> trimCache(
     try {
       for (final file in Directory(directory).listSync().whereType<File>()) {
         final stat = file.statSync();
-        if (p.extension(file.path) == extension) {
+        final wanted =
+            p.extension(file.path) == extension &&
+            names.contains(p.basenameWithoutExtension(file.path));
+        // Something new since is for a song that [names] can't have yet
+        if (wanted || !stat.modified.isBefore(now)) {
           kept.add((file, stat));
-        } else if (stat.modified.isBefore(now)) {
+        } else {
           _delete(file);
         }
       }
