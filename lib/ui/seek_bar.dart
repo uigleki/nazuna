@@ -288,7 +288,6 @@ class _BarPainter extends CustomPainter {
         final columns = state._mood = _Moodbar.of(
           state._mood,
           analysis: analysis!,
-          total: total,
           from: from,
           to: to,
           width: size.width,
@@ -315,7 +314,6 @@ class _BarPainter extends CustomPainter {
         final waveform = state._waveform = _Waveform.of(
           state._waveform,
           analysis: analysis!,
-          total: total,
           from: from,
           to: to,
           left: left,
@@ -445,11 +443,9 @@ abstract final class _Bar {
   static const bar = step / 2;
 }
 
-/// The moodbar's color at [fraction] of the song, which lasts [total] microseconds.
-Color _moodAt(Analysis analysis, int total, double fraction) {
-  final length = analysis.length.inMicroseconds;
-  final at = length == 0 ? 0.0 : fraction * total / length;
-  final i = (at * analysis.slices).floor().clamp(0, analysis.slices - 1);
+/// The moodbar's color at [fraction] of the song.
+Color _moodAt(Analysis analysis, double fraction) {
+  final i = (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
   final mood = analysis.mood;
   return Color.from(
     alpha: 1,
@@ -466,20 +462,18 @@ class _Moodbar {
   static _Moodbar of(
     _Moodbar? last, {
     required Analysis analysis,
-    required int total,
     required double from,
     required double to,
     required double width,
   }) {
-    final key = (analysis, total, from, to, width);
+    final key = (analysis, from, to, width);
     if (last != null && last._key == key) return last;
     last?.dispose();
     final positions = <Offset>[];
     final colors = <Color>[];
     final mood = analysis.mood;
-    final length = analysis.length.inMicroseconds;
     int sliceAt(double x) {
-      final fraction = x / width * total / math.max(length, 1);
+      final fraction = x / width;
       return (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
     }
 
@@ -531,20 +525,18 @@ class _Waveform {
   static _Waveform of(
     _Waveform? last, {
     required Analysis analysis,
-    required int total,
     required double from,
     required double to,
     required double left,
     required double right,
   }) {
-    final key = (analysis, total, from, to, left, right);
+    final key = (analysis, from, to, left, right);
     if (last != null && last._key == key) return last;
     final levels = analysis.levels;
-    final length = analysis.length.inMicroseconds;
     final span = right - left;
     // The slice under a point of the bar
     int sliceAt(double x) {
-      final fraction = (x - left) / span * total / math.max(length, 1);
+      final fraction = (x - left) / span;
       return (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
     }
 
@@ -562,7 +554,7 @@ class _Waveform {
         sum += levels[i];
       }
       rects.add((x, sum / (b - a + 1)));
-      colors.add(_moodAt(analysis, total, (x + _width / 2 - left) / span));
+      colors.add(_moodAt(analysis, (x + _width / 2 - left) / span));
     }
     return _Waveform._(key, rects, colors);
   }

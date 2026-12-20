@@ -78,7 +78,7 @@ void main() {
     setUp(() {
       settings.skipSilence = true;
       analyzer = Analyzer('${temp.path}/analysis', decode: decode)
-        ..onSound = library.setSound;
+        ..onAnalyzed = library.setAnalyzed;
     });
 
     Future<void> analyzed(List<Song> songs) async {

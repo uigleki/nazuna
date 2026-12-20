@@ -86,7 +86,11 @@ class Song {
   }
 
   /// The same file as the song [id].
-  Song identified({required int id, required int added}) => Song(
+  Song identified({
+    required int id,
+    required int added,
+    required Duration duration,
+  }) => Song(
     id: id,
     audioId: audioId,
     path: path,

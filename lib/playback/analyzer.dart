@@ -21,8 +21,8 @@ class Analyzer extends ChangeNotifier {
   final String _dir;
   final Decode _decode;
 
-  /// Told where the sound of each song analyzed is.
-  void Function(Song song, Sound sound)? onSound;
+  /// Told where the sound of each song analyzed is, and how long its audio is.
+  void Function(Song song, Sound sound, Duration length)? onAnalyzed;
 
   /// The latest results by the song's audio, or null for one that could not be analyzed.
   final _done = <String, Analysis?>{};
@@ -114,9 +114,9 @@ class Analyzer extends ChangeNotifier {
   );
 
   /// A FLAC file has its audio ID in its header, and so already while it is being copied.
-  static bool _isPartial(Song song, Analysis analysis) =>
+  static bool _isPartial(Song song, Duration length) =>
       p.extension(song.path).toLowerCase() == '.flac' &&
-      analysis.length < song.duration - const Duration(seconds: 1);
+      length < song.duration - const Duration(seconds: 1);
 
   /// Null while the file is missing or incomplete, to try again when next asked for.
   Future<({Analysis? result})?> _analyze(Song song) async {
@@ -137,10 +137,10 @@ class Analyzer extends ChangeNotifier {
     try {
       await Directory(_dir).create(recursive: true);
       await _decode(path, pcm);
-      final (analysis, sound) = await _analyzeApart(pcm);
-      if (_isPartial(song, analysis)) return null;
+      final (analysis, sound, length) = await _analyzeApart(pcm);
+      if (_isPartial(song, length)) return null;
       result = analysis;
-      onSound?.call(song, sound);
+      onAnalyzed?.call(song, sound, length);
     } on TimeoutException catch (e) {
       // Perhaps only slow this time, so tried again in a later session.
       debugPrint('Could not analyze $path: $e');
@@ -173,11 +173,11 @@ class Analyzer extends ChangeNotifier {
 }
 
 /// A closure made in an [Analyzer] method could carry the analyzer along.
-Future<(Analysis, Sound)> _analyzeApart(String pcm) =>
+Future<(Analysis, Sound, Duration)> _analyzeApart(String pcm) =>
     Isolate.run(() => analyzePcm(pcm));
 
 /// Reads the PCM [Decode] wrote.
-(Analysis, Sound) analyzePcm(String path) {
+(Analysis, Sound, Duration) analyzePcm(String path) {
   final file = File(path).openSync();
   try {
     final length = file.lengthSync();

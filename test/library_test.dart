@@ -252,7 +252,7 @@ void main() {
     final first = library();
     await first.start();
     const sound = (start: Duration(milliseconds: 10), end: null);
-    first.setSound(first.songs.single, sound);
+    first.setAnalyzed(first.songs.single, sound, first.songs.single.duration);
     await database.settled;
     first.dispose();
     final second = library();
@@ -263,11 +263,28 @@ void main() {
 
     copy('song.mp3', 'music/one.flac');
     await second.scanNow();
-    second.setSound(song, sound);
+    second.setAnalyzed(song, sound, song.duration);
     expect(second.soundOf(second.songs.single), isNull);
     await database.settled;
     final row = await database.select(database.songs).getSingle();
     expect(row.soundStartMs, isNull);
+  });
+
+  test('takes the true length from the analysis, for every file', () async {
+    copy('song.mp3', 'music/one.mp3');
+    copy('song.mp3', 'music/two.mp3');
+    final first = library();
+    await first.start();
+    final song = first.songs.first;
+    const length = Duration(seconds: 42);
+    first.setAnalyzed(song, (start: Duration.zero, end: null), length);
+    expect(first.songs.map((s) => s.duration), [length, length]);
+    await database.settled;
+    first.dispose();
+    final second = library();
+    addTearDown(second.dispose);
+    await second.start();
+    expect(second.songs.map((s) => s.duration), [length, length]);
   });
 
   test('a new file does not take over a song that only moved', () async {

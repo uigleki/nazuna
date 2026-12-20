@@ -50,7 +50,7 @@ class Library extends ChangeNotifier {
   Map<int, Song> _byId = const {};
 
   /// Every song by its audio, with those whose files are gone.
-  final _identities = <String, ({int id, int added})>{};
+  final _identities = <String, _Identity>{};
   int _lastId = Song.unidentified;
 
   /// By song, for those analyzed.
@@ -97,16 +97,33 @@ class Library extends ChangeNotifier {
   /// Where the sound of [song] is, or null until it is analyzed.
   Sound? soundOf(Song song) => _sounds[song.id];
 
-  void setSound(Song song, Sound sound) {
+  /// Takes what the analysis of [song] found, which includes its true [length].
+  void setAnalyzed(Song song, Sound sound, Duration length) {
     // The file may hold other audio by now
-    if (_identities[song.audioId]?.id != song.id) return;
+    final identity = _identities[song.audioId];
+    if (identity?.id != song.id) return;
     _sounds[song.id] = sound;
+    // Decoding and resampling move the end by a few milliseconds, while a guess from the bitrate is off by seconds.
+    final wrong = (length - song.duration).abs() > const Duration(seconds: 1);
+    if (wrong) {
+      identity!.duration = length;
+      _set([
+        for (final s in _scanned.values)
+          s.id == song.id
+              ? s.identified(id: s.id, added: s.added, duration: length)
+              : s,
+      ]);
+      notifyListeners();
+    }
     _database.write(
       () =>
           (_database.update(
             _database.songs,
           )..where((s) => s.id.equals(song.id))).write(
             SongsCompanion(
+              durationMs: wrong
+                  ? Value(length.inMilliseconds)
+                  : const Value.absent(),
               soundStartMs: Value(sound.start.inMilliseconds),
               soundEndMs: Value(sound.end?.inMilliseconds),
             ),
@@ -119,9 +136,10 @@ class Library extends ChangeNotifier {
       for (final s in await _database.select(_database.songs).get()) s.id: s,
     };
     for (final MapEntry(key: id, value: song) in songs.entries) {
-      _identities[song.audioId] = (
-        id: id,
-        added: song.addedAt.millisecondsSinceEpoch,
+      _identities[song.audioId] = _Identity(
+        id,
+        song.addedAt.millisecondsSinceEpoch,
+        Duration(milliseconds: song.durationMs),
       );
       _lastId = math.max(_lastId, id);
       if (song.soundStartMs case final start?) {
@@ -213,8 +231,9 @@ class Library extends ChangeNotifier {
         if (identity != null) {
           replaced[identity.id] = song;
           _sounds.remove(identity.id);
+          identity.duration = song.duration;
         } else {
-          identity = (id: ++_lastId, added: now);
+          identity = _Identity(++_lastId, now, song.duration);
           added.add(
             SongsCompanion.insert(
               id: Value(identity.id),
@@ -226,7 +245,13 @@ class Library extends ChangeNotifier {
         }
         _identities[song.audioId] = identity;
       }
-      songs.add(song.identified(id: identity.id, added: identity.added));
+      songs.add(
+        song.identified(
+          id: identity.id,
+          added: identity.added,
+          duration: identity.duration,
+        ),
+      );
     }
     final changed = [
       for (final song in songs)
@@ -502,4 +527,15 @@ int? _spread(String line, String term) {
   final gaps = end - start + 1 - term.length;
   if (gaps > term.length - 2 + starts * 2) return null;
   return math.max(0, gaps * 2 - starts);
+}
+
+/// A song as the library knows it, whatever its files are.
+class _Identity {
+  _Identity(this.id, this.added, this.duration);
+
+  final int id;
+  final int added;
+
+  /// The true length, once the audio is decoded.
+  Duration duration;
 }

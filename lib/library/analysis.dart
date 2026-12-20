@@ -6,8 +6,7 @@ typedef Sound = ({Duration start, Duration? end});
 
 /// The spectrum of a song over time.
 class Analysis {
-  Analysis({required this.length, required this.bands})
-    : assert(bands.length % 3 == 0);
+  Analysis({required this.bands}) : assert(bands.length % 3 == 0);
 
   /// The PCM an analysis reads: signed 16-bit mono at this rate.
   /// High enough for the moodbar's top band, which starts at 15.5 kHz.
@@ -18,15 +17,12 @@ class Analysis {
 
   static const _slices = 1000;
 
-  /// How long the decoded audio is, which a file may state wrongly.
-  final Duration length;
-
   /// The energy of the low, middle, and high bands of each slice, in turn, not normalized.
   final Float32List bands;
 
   int get slices => bands.length ~/ 3;
 
-  /// The middle of slice [i], as a fraction of [length].
+  /// The middle of slice [i], as a fraction of the song.
   double at(int i) => (i + 0.5) / slices;
 
   /// Each slice's loudness in dB below the loudest one, from 0 down.
@@ -138,13 +134,11 @@ class Analysis {
   static double _min(double a, double b) =>
       a.isNaN ? b : (b.isNaN ? a : math.min(a, b));
 
-  static const _magic = 0x4E5A4133; // NZA3
-  static const _header = 12;
+  static const _magic = 0x4E5A4134; // NZA4
+  static const _header = 4;
 
   Uint8List encode() {
-    final data = ByteData(_header + bands.length * 4)
-      ..setUint32(0, _magic)
-      ..setInt64(4, length.inMicroseconds);
+    final data = ByteData(_header + bands.length * 4)..setUint32(0, _magic);
     for (var i = 0; i < bands.length; i++) {
       data.setFloat32(_header + 4 * i, bands[i]);
     }
@@ -158,7 +152,6 @@ class Analysis {
     final data = ByteData.sublistView(bytes);
     if (data.getUint32(0) != _magic) return null;
     return Analysis(
-      length: Duration(microseconds: data.getInt64(4)),
       bands: Float32List.fromList([
         for (var i = 0; i < size ~/ 4; i++) data.getFloat32(_header + 4 * i),
       ]),
@@ -261,7 +254,8 @@ class AnalysisBuilder {
     _frames++;
   }
 
-  (Analysis, Sound) finish() {
+  /// The decoded audio, with how long it is, which a file may state wrongly.
+  (Analysis, Sound, Duration) finish() {
     final first = _first, last = _last;
     final bands = Float32List(_slices * 3);
     for (var i = 0; i < _slices; i++) {
@@ -281,11 +275,12 @@ class AnalysisBuilder {
     // Sound this close to an edge of the file runs on from the song beside it, as on a gapless album, and must not be cut there.
     const edge = Analysis.rate ~/ 20;
     return (
-      Analysis(length: time(_seen), bands: bands),
+      Analysis(bands: bands),
       (
         start: time(first == null || first < edge ? 0 : first),
         end: last == null || _seen - last - 1 < edge ? null : time(last + 1),
       ),
+      time(_seen),
     );
   }
 

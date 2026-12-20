@@ -68,7 +68,6 @@ void main() {
   test('keeps an analysis as it was', () {
     final analysis = analyze(pcm([(1, 0), (1, 0.5)]));
     final back = Analysis.decode(analysis.encode())!;
-    expect(back.length, analysis.length);
     expect(back.bands, analysis.bands);
     expect(Analysis.decode(Uint8List(1)), isNull);
   });
@@ -151,7 +150,7 @@ void main() {
     test('serves the same audio from the cache, wherever it is', () async {
       final first = Analyzer('${temp.path}/cache', decode: decode);
       Sound? sound;
-      first.onSound = (_, found) => sound = found;
+      first.onAnalyzed = (_, found, _) => sound = found;
       final analysis = await wait(first, one);
       expect(sound!.start.inMilliseconds, 1000);
       expect(decodes, 1);
@@ -182,7 +181,7 @@ void main() {
     test('keeps nothing of a FLAC file still being copied', () async {
       final analyzer = Analyzer('${temp.path}/cache', decode: decode);
       final sounds = <Song>[];
-      analyzer.onSound = (song, _) => sounds.add(song);
+      analyzer.onAnalyzed = (song, _, _) => sounds.add(song);
       final long = song('a', path: file.path);
       analyzer.want([long]);
       await until(() => decodes == 1);
@@ -224,7 +223,7 @@ void main() {
   });
 }
 
-(Analysis, Sound) _finish(Int16List samples) =>
+(Analysis, Sound, Duration) _finish(Int16List samples) =>
     (AnalysisBuilder(samples.length)..add(samples)).finish();
 
 Analysis analyze(Int16List samples) => _finish(samples).$1;
