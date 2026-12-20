@@ -68,13 +68,23 @@ class Analyzer extends ChangeNotifier {
   Future<void> _work() async {
     if (_busy) return;
     _busy = true;
+    final notReady = <String>{};
     try {
       while (!_disposed) {
         final song = _wanted
-            .where((s) => !_done.containsKey(s.audioId))
+            .where(
+              (s) =>
+                  !_done.containsKey(s.audioId) &&
+                  !notReady.contains(s.audioId),
+            )
             .firstOrNull;
         if (song == null) return;
-        _keep(song.audioId, await _analyze(song));
+        final analyzed = await _analyze(song);
+        if (analyzed == null) {
+          notReady.add(song.audioId);
+          continue;
+        }
+        _keep(song.audioId, analyzed.result);
         if (!_disposed) notifyListeners();
       }
     } finally {
@@ -96,7 +106,13 @@ class Analyzer extends ChangeNotifier {
   Future<void> trim() =>
       trimCache(_dir, extension: _extension, limit: 100 * 1000 * 1000);
 
-  Future<Analysis?> _analyze(Song song) async {
+  /// A FLAC file has its audio ID in its header, and so already while it is being copied.
+  static bool _isPartial(Song song, Analysis result) =>
+      p.extension(song.path).toLowerCase() == '.flac' &&
+      result.length < song.duration - const Duration(seconds: 1);
+
+  /// Null while the file is missing or incomplete, to try again when next asked for.
+  Future<({Analysis? result})?> _analyze(Song song) async {
     final path = song.path;
     if (!await File(path).exists()) return null;
     final cached = _cacheFile(song.audioId);
@@ -104,7 +120,7 @@ class Analyzer extends ChangeNotifier {
       if (await cached.exists()) {
         final bytes = await cached.readAsBytes();
         final result = Analysis.decode(bytes);
-        if (result != null || _failed(bytes)) return result;
+        if (result != null || _failed(bytes)) return (result: result);
       }
     } on FileSystemException {
       // Analyzed again below
@@ -118,7 +134,7 @@ class Analyzer extends ChangeNotifier {
     } on TimeoutException catch (e) {
       // Perhaps only slow this time, so tried again in a later session.
       debugPrint('Could not analyze $path: $e');
-      return null;
+      return (result: null);
     } on Object catch (e) {
       debugPrint('Could not analyze $path: $e');
     } finally {
@@ -128,6 +144,7 @@ class Analyzer extends ChangeNotifier {
         // Never written
       }
     }
+    if (result != null && _isPartial(song, result)) return null;
     try {
       // Written whole or not at all, so a crash doesn't leave one behind.
       final part = File('${cached.path}.part');
@@ -136,7 +153,7 @@ class Analyzer extends ChangeNotifier {
     } on FileSystemException catch (e) {
       debugPrint('Could not keep the analysis of $path: $e');
     }
-    return result;
+    return (result: result);
   }
 
   @override
