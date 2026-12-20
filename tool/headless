@@ -83,13 +83,12 @@ C
   settle
 }
 
-# Waits until the window fills the screen, which is black where it doesn't,
-# then for the screen to stop changing, which it never does while something
-# moves.
+# Waits until the window has drawn itself at the size of the screen, then for
+# the screen to stop changing, which it never does while something moves.
 settle() {
   local size last="" now until=$((SECONDS + 20))
   size=$(<"$state/size")
-  until [[ $(grim -g "$((${size%x*} - 1)),$((${size#*x} - 1)) 1x1" -t ppm - | tail -c 3 | od -An -tx1) != " 00 00 00" ]]; do
+  until [[ $(swaymsg -t get_tree | jq -r '.. | select(.app_id? != null) | .geometry | "\(.width)x\(.height)"') == "$size" ]]; do
     ((SECONDS < until)) || die "The window does not fill the screen."
     sleep 0.2
   done
