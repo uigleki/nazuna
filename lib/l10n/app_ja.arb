@@ -226,6 +226,7 @@
   "presetClassical": "クラシック",
   "reset": "リセット",
   "exportPlaylist": "書き出す…",
+  "exportPlaylistTitle": "プレイリストを書き出す",
   "exportedPlaylist": "「{name}」を保存しました",
   "importPlaylist": "プレイリストを読み込む",
   "importedPlaylist": "「{name}」を {count} 曲で読み込みました",

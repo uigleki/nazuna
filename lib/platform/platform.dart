@@ -62,10 +62,10 @@ abstract class AppPlatform implements MusicSource {
 
   /// Asks for a playlist file.
   /// Its folder is known where relative paths in it can be followed.
-  Future<PlaylistFile?> openPlaylist();
+  Future<PlaylistFile?> openPlaylist(String title);
 
   /// Asks where to save a playlist file, and returns whether it was saved.
-  Future<bool> savePlaylist(String name, String text);
+  Future<bool> savePlaylist(String title, String name, String text);
 }
 
 typedef PlaylistFile = ({String name, String text, String? folder});
@@ -136,11 +136,14 @@ abstract class DesktopPlatform extends AppPlatform {
     await _channel.invokeMethod('quit');
   }
 
-  Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
+  Future<String?> pickFolder(String title) =>
+      _channel.invokeMethod<String>('pickFolder', {'title': title});
 
   @override
-  Future<PlaylistFile?> openPlaylist() async {
-    final path = await _channel.invokeMethod<String>('openPlaylist');
+  Future<PlaylistFile?> openPlaylist(String title) async {
+    final path = await _channel.invokeMethod<String>('openPlaylist', {
+      'title': title,
+    });
     if (path == null) return null;
     final bytes = await File(path).readAsBytes();
     return (
@@ -151,8 +154,9 @@ abstract class DesktopPlatform extends AppPlatform {
   }
 
   @override
-  Future<bool> savePlaylist(String name, String text) async {
+  Future<bool> savePlaylist(String title, String name, String text) async {
     final path = await _channel.invokeMethod<String>('savePlaylist', {
+      'title': title,
       'name': '${name.replaceAll(_notInNames, '_')}.m3u8',
     });
     if (path == null) return false;
@@ -337,7 +341,7 @@ class AndroidPlatform extends AppPlatform {
       _channel.invokeMethod<String>('pickLyricsFolder');
 
   @override
-  Future<PlaylistFile?> openPlaylist() async {
+  Future<PlaylistFile?> openPlaylist(String title) async {
     final file = await _channel.invokeMapMethod<String, Object?>(
       'openPlaylist',
     );
@@ -350,7 +354,7 @@ class AndroidPlatform extends AppPlatform {
   }
 
   @override
-  Future<bool> savePlaylist(String name, String text) async =>
+  Future<bool> savePlaylist(String title, String name, String text) async =>
       await _channel.invokeMethod<bool>('savePlaylist', {
         'name': '$name.m3u8',
         'text': text,

@@ -390,6 +390,7 @@
   "presetClassical": "Classical",
   "reset": "Reset",
   "exportPlaylist": "Export…",
+  "exportPlaylistTitle": "Export playlist",
   "exportedPlaylist": "Saved {name}",
   "@exportedPlaylist": {
     "placeholders": {

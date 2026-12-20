@@ -502,6 +502,7 @@ class PlaylistMenu extends StatelessWidget {
           final bool saved;
           try {
             saved = await app.platform.savePlaylist(
+              context.l10n.exportPlaylistTitle,
               playlist.name,
               writeM3u(songs),
             );

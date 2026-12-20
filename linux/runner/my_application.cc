@@ -54,13 +54,19 @@ static void path_chosen_cb(GtkNativeDialog* dialog, int response,
   g_object_unref(dialog);
 }
 
+// The title Dart gives a file dialog, in the app's language.
+static const gchar* title_of(FlMethodCall* call) {
+  return fl_value_get_string(
+      fl_value_lookup_string(fl_method_call_get_args(call), "title"));
+}
+
 static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
   const gchar* method = fl_method_call_get_name(call);
   if (strcmp(method, "pickFolder") == 0) {
     GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
-        "Choose a music folder", self->window,
+        title_of(call), self->window,
         GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, nullptr, nullptr);
     g_signal_connect(dialog, "response", G_CALLBACK(path_chosen_cb),
                      g_object_ref(call));
@@ -71,7 +77,7 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
       strcmp(method, "savePlaylist") == 0) {
     const gboolean save = strcmp(method, "savePlaylist") == 0;
     GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
-        save ? "Export playlist" : "Import playlist", self->window,
+        title_of(call), self->window,
         save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
         nullptr, nullptr);
     GtkFileFilter* filter = gtk_file_filter_new();

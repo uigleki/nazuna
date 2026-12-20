@@ -186,7 +186,7 @@ class _SectionViewState extends State<SectionView>
     final open = PageOpener.of(context);
     final PlaylistFile? file;
     try {
-      file = await app.platform.openPlaylist();
+      file = await app.platform.openPlaylist(context.l10n.importPlaylist);
     } on Exception catch (error) {
       if (context.mounted) {
         showMessage(context, l10n.importFailed(reasonOf(error)));
@@ -648,7 +648,7 @@ class EmptyLibrary extends StatelessWidget {
         text: l10n.noMusicInFolders(platform.folders.join(', ')),
         action: FilledButton(
           onPressed: () async {
-            final folder = await platform.pickFolder();
+            final folder = await platform.pickFolder(context.l10n.addFolder);
             if (folder == null) return;
             app.settings.setFolders([...platform.folders, folder]);
             app.library.rescanSoon();

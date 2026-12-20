@@ -226,6 +226,7 @@
   "presetClassical": "古典",
   "reset": "重置",
   "exportPlaylist": "导出…",
+  "exportPlaylistTitle": "导出播放列表",
   "exportedPlaylist": "已保存“{name}”",
   "importPlaylist": "导入播放列表",
   "importedPlaylist": "已导入“{name}”，共 {count} 首",

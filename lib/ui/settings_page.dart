@@ -354,7 +354,7 @@ class _CategoryPage extends StatelessWidget {
           leading: const Icon(Icons.add_rounded),
           title: Text(l10n.addFolder),
           onTap: () async {
-            final folder = await platform.pickFolder();
+            final folder = await platform.pickFolder(l10n.addFolder);
             if (folder == null || platform.folders.contains(folder)) return;
             settings.setFolders([...platform.folders, folder]);
             app.library.rescanSoon();
