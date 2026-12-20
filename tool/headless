@@ -65,6 +65,7 @@ start() {
   cat >"$state/sway.conf" <<C
 xwayland disable
 output HEADLESS-1 mode ${1:-412x892}@60Hz
+output HEADLESS-1 bg #ff00ff solid_color
 default_border none
 exec $PWD/tool/headless _inside
 C
@@ -83,12 +84,12 @@ C
   settle
 }
 
-# Waits until the window has drawn itself at the size of the screen, then for
-# the screen to stop changing, which it never does while something moves.
+# Waits until the window covers the background, then for the screen to stop
+# changing, which it never does while something moves.
 settle() {
   local size last="" now until=$((SECONDS + 20))
   size=$(<"$state/size")
-  until [[ $(swaymsg -t get_tree | jq -r '.. | select(.app_id? != null) | .geometry | "\(.width)x\(.height)"') == "$size" ]]; do
+  until [[ $(grim -g "$((${size%x*} - 1)),$((${size#*x} - 1)) 1x1" -t ppm - | tail -c 3 | od -An -tx1) != " ff 00 ff" ]]; do
     ((SECONDS < until)) || die "The window does not fill the screen."
     sleep 0.2
   done
