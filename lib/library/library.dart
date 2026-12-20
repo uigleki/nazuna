@@ -218,7 +218,17 @@ class Library extends ChangeNotifier {
     final songs = <Song>[];
     for (final song in found) {
       if (song.id != Song.unidentified) {
-        songs.add(song);
+        // The analysis may have found its true length since the scan began
+        final duration = _identities[song.audioId]?.duration ?? song.duration;
+        songs.add(
+          duration == song.duration
+              ? song
+              : song.identified(
+                  id: song.id,
+                  added: song.added,
+                  duration: duration,
+                ),
+        );
         continue;
       }
       var identity = _identities[song.audioId];

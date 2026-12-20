@@ -24,6 +24,12 @@ class Analyzer extends ChangeNotifier {
   /// Told where the sound of each song analyzed is, and how long its audio is.
   void Function(Song song, Sound sound, Duration length)? onAnalyzed;
 
+  /// Whether [song] still needs what [onAnalyzed] tells, which the cache doesn't hold.
+  bool Function(Song song)? needsSound;
+
+  /// Files that gave nothing for their audio, not tried again until they change.
+  final _givenUp = <SongVersion>{};
+
   /// The latest results by the song's audio, or null for one that could not be analyzed.
   final _done = <String, Analysis?>{};
   List<Song> _wanted = const [];
@@ -68,6 +74,8 @@ class Analyzer extends ChangeNotifier {
     unawaited(_work());
   }
 
+  bool _needsSound(Song song) => needsSound?.call(song) ?? false;
+
   Future<void> _work() async {
     if (_busy) return;
     _busy = true;
@@ -77,8 +85,9 @@ class Analyzer extends ChangeNotifier {
         final song = _wanted
             .where(
               (s) =>
-                  !_done.containsKey(s.audioId) &&
-                  !notReady.contains(s.audioId),
+                  (!_done.containsKey(s.audioId) || _needsSound(s)) &&
+                  !notReady.contains(s.audioId) &&
+                  !_givenUp.contains(s.version),
             )
             .firstOrNull;
         if (song == null) return;
@@ -88,6 +97,8 @@ class Analyzer extends ChangeNotifier {
           continue;
         }
         _keep(song.audioId, analyzed.result);
+        // A file that can't be decoded gives no sound, and the next one would fail the same way
+        if (_needsSound(song)) _givenUp.add(song.version);
         if (!_disposed) notifyListeners();
       }
     } finally {
@@ -124,7 +135,7 @@ class Analyzer extends ChangeNotifier {
     if (!await File(path).exists()) return null;
     final cached = _cacheFile(song.audioId);
     try {
-      if (await cached.exists()) {
+      if (!_needsSound(song) && await cached.exists()) {
         final bytes = await cached.readAsBytes();
         final result = Analysis.decode(bytes);
         if (result != null || _failed(bytes)) return (result: result);
@@ -138,7 +149,10 @@ class Analyzer extends ChangeNotifier {
       await Directory(_dir).create(recursive: true);
       await _decode(path, pcm);
       final (analysis, sound, length) = await _analyzeApart(pcm);
-      if (_isPartial(song, length)) return null;
+      if (_isPartial(song, length)) {
+        _givenUp.add(song.version);
+        return null;
+      }
       result = analysis;
       onAnalyzed?.call(song, sound, length);
     } on TimeoutException catch (e) {

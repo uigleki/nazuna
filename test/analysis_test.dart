@@ -186,10 +186,28 @@ void main() {
       analyzer.want([long]);
       await until(() => decodes == 1);
       // Nothing tells that it gave up, but the next one waits for it.
-      await wait(analyzer, track('b', file.path));
+      final other = file.copySync('${temp.path}/b.flac');
+      await wait(analyzer, track('b', other.path));
       expect(analyzer.of(long), isNull);
       expect(sounds.map((s) => s.audioId), ['b']);
       expect(Directory('${temp.path}/cache').listSync(), hasLength(1));
+      analyzer.want([long]);
+      await pumpEventQueue();
+      expect(decodes, 2, reason: 'not again until the file changes');
+    });
+
+    test('decodes again for the sound a cached analysis lacks', () async {
+      await wait(Analyzer('${temp.path}/cache', decode: decode), one);
+      var known = false;
+      var told = false;
+      final again = Analyzer('${temp.path}/cache', decode: decode)
+        ..needsSound = ((_) => !known)
+        ..onAnalyzed = ((_, _, _) => known = true)
+        ..addListener(() => told = true);
+      again.want([one]);
+      await until(() => told);
+      expect(known, isTrue);
+      expect(decodes, 2);
     });
 
     test('analyzes again a file kept by an older version', () async {

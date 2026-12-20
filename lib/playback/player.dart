@@ -38,7 +38,9 @@ class PlayerController extends ChangeNotifier {
     engine.playing.addListener(_onPlaying);
     library.addListener(_onLibrary);
     settings.addListener(_onSettings);
-    _analyzer?.onAnalyzed = library.setAnalyzed;
+    _analyzer
+      ?..onAnalyzed = library.setAnalyzed
+      ..needsSound = (song) => library.soundOf(song) == null;
     analyzer?.addListener(_onAnalysis);
     engine
       ..setVolume(settings.volume)
