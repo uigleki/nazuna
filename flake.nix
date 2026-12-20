@@ -126,8 +126,6 @@
               };
               # keep-sorted end
             };
-
-            package = pkgs.prek;
           };
         };
 
