@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../library/loudness.dart';
@@ -138,8 +139,21 @@ class Settings extends ChangeNotifier {
   /// The audio output's mpv name, or null for the system's default.
   String? get output => _output;
 
+  /// On Linux and Windows the preferences are one file, not replaced whole, so a crash may damage it.
+  Future<Map<String, Object?>> _read() async {
+    try {
+      return await _preferences.getAll();
+    } on FormatException catch (e) {
+      debugPrint('Could not read the settings: $e');
+      final directory = await getApplicationSupportDirectory();
+      final file = p.join(directory.path, 'shared_preferences.json');
+      await File(file).rename('$file.damaged');
+      return _preferences.getAll();
+    }
+  }
+
   Future<void> load() async {
-    final json = await _preferences.getAll();
+    final json = await _read();
     Map<String, Object?> group(String name) => {
       for (final MapEntry(:key, :value) in json.entries)
         if (key.startsWith('$name.')) key.substring(name.length + 1): value,
