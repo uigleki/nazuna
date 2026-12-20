@@ -4,6 +4,10 @@ A music player for Linux, Windows, and Android.
 
 ## Build
 
+The Flutter version is in `.fvmrc`; `nix develop -c fvm install` gets it.
+On NixOS, Flutter and the Android tools are Google's builds, which run with [nix-ld](https://github.com/nix-community/nix-ld).
+Android builds also need the [command-line tools](https://developer.android.com/tools) with `platform-tools`, in `~/Android/Sdk`, and `flutter doctor --android-licenses`.
+
 ```sh
 nix develop -c flutter run --release   # Linux
 nix develop -c flutter build apk --release   # Android 11 or later

@@ -27,36 +27,12 @@
           config,
           lib,
           pkgs,
-          system,
           ...
         }:
         let
           hookPkgConfig = pkgs.callPackage ./pkg-config.nix { };
-
-          androidComposition = pkgs.androidenv.composeAndroidPackages {
-            buildToolsVersions = [ "36.0.0" ];
-            # The jni package under path_provider builds with CMake and SDK 35.
-            cmakeVersions = [ "3.22.1" ];
-            includeCmake = true;
-            includeNDK = true;
-            ndkVersions = [ "28.2.13676358" ];
-            platformVersions = [
-              "35"
-              "36"
-            ];
-            toolsVersion = null;
-          };
         in
         {
-          _module.args.pkgs = import inputs.nixpkgs {
-            inherit system;
-
-            config = {
-              allowUnfree = true;
-              android_sdk.accept_license = true;
-            };
-          };
-
           devShells.default = pkgs.mkShell {
             inputsFrom = [
               config.pre-commit.devShell
@@ -64,25 +40,32 @@
             ];
 
             env = {
-              ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
-              # libmpv opens its audio outputs with dlopen.
+              # libmpv opens its audio outputs with dlopen; Flutter's prebuilt engine needs the rest to link and run, and GTK doesn't bring them.
               LD_LIBRARY_PATH = lib.makeLibraryPath [
                 pkgs.alsa-lib
+                pkgs.fontconfig
+                pkgs.libepoxy
                 pkgs.libpulseaudio
                 pkgs.pipewire
+                pkgs.wayland
               ];
             };
 
-            # Each shell gets a temporary directory of its own, and Flutter's build hooks compile everything again when it changes.
-            shellHook = "unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP";
+            shellHook = ''
+              # Each shell gets a temporary directory of its own, and Flutter's build hooks compile everything again when it changes.
+              unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP
+              PATH="$PWD/.fvm/flutter_sdk/bin:$HOME/Android/Sdk/platform-tools:$PATH"
+            '';
 
             packages = with pkgs; [
               # keep-sorted start
-              androidComposition.androidsdk
-              flutter
+              clang
+              cmake
+              fvm
               grim
               hookPkgConfig
               jdk17
+              ninja
               nixd
               playerctl
               pulseaudio
@@ -102,10 +85,6 @@
                 # Scans the files it is given; the official `git --staged` would ignore them.
                 entry = "${lib.getExe pkgs.betterleaks} dir --redact --no-banner --verbose";
                 types = [ "text" ];
-              };
-              dart-format = {
-                enable = true;
-                package = pkgs.flutter;
               };
               deadnix.enable = true;
               keep-sorted.enable = true;
