@@ -71,15 +71,19 @@ flutter.buildFlutterApplication {
   '';
 
   # libmpv opens its audio outputs with dlopen
-  extraWrapProgramArgs = toString [
-    "--prefix LD_LIBRARY_PATH : ${
-      lib.makeLibraryPath [
-        alsa-lib
-        libpulseaudio
-        pipewire
-      ]
-    }"
-    "--suffix PATH : ${lib.makeBinPath [ xdg-user-dirs ]}"
+  extraWrapProgramArgs = [
+    "--prefix"
+    "LD_LIBRARY_PATH"
+    ":"
+    (lib.makeLibraryPath [
+      alsa-lib
+      libpulseaudio
+      pipewire
+    ])
+    "--suffix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ xdg-user-dirs ])
   ];
 
   postInstall = ''
