@@ -108,7 +108,11 @@ void main() {
     await until('it pauses', () => !player.playing);
     final paused = engine.position;
     await tester.pump(const Duration(milliseconds: 500));
-    expect(engine.position, paused);
+    // The engine may still report the last moments before the pause
+    expect(
+      engine.position - paused,
+      lessThan(const Duration(milliseconds: 250)),
+    );
 
     await player.seek(const Duration(seconds: 58));
     await until(
