@@ -19,11 +19,10 @@ Native changes under `linux/` need `stop` and `start`, not `reload`.
 - **Tabs:** at phone width, a title that slid out of view is reached by a sideways `drag` across the page.
 - After `stop --wipe` every song has the same added time, so "Recently added" shows title order.
 
-## Probes
+## Smoothness and sound
 
-Debug frames are many times slower: judge smoothness with `tool/frame_probe.dart` or from `nix run` (release).
-`tool/engine_probe.dart` plays files back to back, for recording gapless playback and ReplayGain.
-Each probe says at its top how to run it.
+Debug frames are many times slower: judge smoothness from `nix run` (release).
+`tool/engine_probe.dart` plays files back to back, for recording gapless playback and ReplayGain; its top says how to run it.
 
 ## Android
 

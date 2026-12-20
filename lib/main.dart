@@ -8,7 +8,6 @@ import 'data/settings.dart';
 import 'data/stats.dart';
 import 'data/store.dart';
 import 'library/library.dart';
-import 'platform/display_binding.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/media_session.dart';
 import 'platform/platform.dart';
@@ -22,7 +21,7 @@ import 'ui/shell.dart';
 import 'ui/tray.dart';
 
 Future<void> main() async {
-  DisplayBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
   final dirs = await AppPlatform.dirs();
   JsonFile data(String name) => JsonFile(p.join(dirs.data, name));
 
