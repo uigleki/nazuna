@@ -4,6 +4,7 @@
 After it reboots, plug in USB and run `adb tcpip 5555`, then `adb connect` to the hotspot address `adb shell ip -4 addr` shows.
 
 - Wake: `adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard`.
+- Build: `flutter build apk --release --target-platform android-arm64`.
 - Install: `adb install -r build/app/outputs/flutter-apk/app-release.apk`; if it waits, `adb exec-out screencap -p` and `adb shell input tap` the confirmation yourself.
 - Music sits where the user's own phone keeps it, under `/sdcard/syncthing/`.
   Files pushed with adb stay pending, which hides them from the app, until `adb shell content call --uri content://media --method scan_volume --arg external_primary`.
