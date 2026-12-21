@@ -10,7 +10,7 @@ Android builds also need the [command-line tools](https://developer.android.com/
 
 ```sh
 nix develop -c flutter run --release   # Linux
-nix develop -c flutter build apk --release   # Android 11 or later
+nix develop -c flutter build apk --release --target-platform android-arm64   # Android 11 or later
 flutter build windows --release   # Windows 10 or later, on Windows with Visual Studio
 ```
 
