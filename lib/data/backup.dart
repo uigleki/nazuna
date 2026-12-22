@@ -58,7 +58,7 @@ class Backup {
   }
 
   /// Puts what [text] holds in the place of what is here.
-  /// Throws a [FormatException] and changes nothing if it is not a backup.
+  /// Changes nothing if it fails, as with a [FormatException] when it is not a backup.
   Future<void> restore(String text) async {
     final json = jsonDecode(text);
     if (json is! Map<String, Object?> || json[_key] != _version) {
@@ -68,6 +68,7 @@ class Backup {
     final List<PlaylistRow> playlists;
     final List<PlaylistSongRow> playlistSongs;
     final List<PlayRow> plays;
+    final settings = _settings.portable;
     try {
       List<T> rows<T>(
         String name,
@@ -92,23 +93,31 @@ class Backup {
       _settings.restore(json['settings']! as Map<String, Object?>);
     } on TypeError catch (e) {
       throw FormatException('$e');
+    } on ArgumentError catch (e) {
+      throw FormatException('$e');
     }
-    final ids = _library.adopt(songs);
-    _collections.restore(
-      favorites: {for (final song in songs) ids[song.id]!: ?song.favoritedAt},
-      playlists: [
-        for (final playlist in playlists)
-          (
-            playlist.name,
-            [
-              for (final song in playlistSongs)
-                if (song.playlistId == playlist.id) ids[song.songId]!,
-            ],
-          ),
-      ],
-    );
-    await _stats.restore([
-      for (final play in plays) play.copyWith(songId: ids[play.songId]),
-    ]);
+    try {
+      await _library.adopt(songs, (ids) async {
+        await _collections.replace(
+          favorites: {
+            for (final song in songs) ids[song.id]!: ?song.favoritedAt,
+          },
+          playlists: playlists,
+          songs: [
+            for (final song in playlistSongs)
+              song.copyWith(songId: ids[song.songId]),
+          ],
+        );
+        await _stats.replace([
+          for (final play in plays) play.copyWith(songId: ids[play.songId]),
+        ]);
+      });
+    } on Object {
+      _settings.restore(settings);
+      rethrow;
+    }
+    await _database.settled;
+    await _collections.load();
+    await _stats.reload();
   }
 }

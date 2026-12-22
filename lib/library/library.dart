@@ -150,22 +150,56 @@ class Library extends ChangeNotifier {
     );
   }
 
-  /// Takes in [songs] from a backup, with when they were added, and returns the ids here by the ones there.
-  Map<int, int> adopt(List<SongRow> songs) {
+  /// Takes in [songs] from a backup, with when they were added.
+  /// Saves them together with what [rest] writes, which gets the ids here by the ones there, or changes nothing.
+  Future<void> adopt(
+    List<SongRow> songs,
+    Future<void> Function(Map<int, int> ids) rest,
+  ) async {
     final ids = <int, int>{};
     final rows = <SongRow>[];
+    final fresh = <SongRow>[];
     for (final song in songs) {
+      // Known at once, so that a scan meanwhile gives it no other id
       final known = _identities[song.audioId];
-      final id = known?.id ?? ++_lastId;
-      ids[song.id] = id;
-      final row = song.copyWith(id: id, favoritedAt: const Value(null));
-      rows.add(row);
-      _identities[song.audioId] = _Identity(
-        id,
-        song.addedAt.millisecondsSinceEpoch,
-        known?.duration ?? Duration(milliseconds: song.durationMs),
+      final row = song.copyWith(
+        id: known?.id ?? ++_lastId,
+        favoritedAt: const Value(null),
       );
-      if (known == null) _keepSound(row);
+      ids[song.id] = row.id;
+      rows.add(row);
+      if (known != null) continue;
+      fresh.add(row);
+      _identities[song.audioId] = _Identity(
+        row.id,
+        row.addedAt.millisecondsSinceEpoch,
+        Duration(milliseconds: row.durationMs),
+      );
+    }
+    try {
+      await _database.write(() async {
+        await _database.batch((batch) {
+          for (final row in rows) {
+            batch.insert(
+              _database.songs,
+              row,
+              onConflict: DoUpdate(
+                (_) => SongsCompanion(addedAt: Value(row.addedAt)),
+              ),
+            );
+          }
+        });
+        await rest(ids);
+      });
+    } on Object {
+      for (final row in fresh) {
+        _identities.remove(row.audioId);
+      }
+      rethrow;
+    }
+    fresh.forEach(_keepSound);
+    for (final row in rows) {
+      _identities[row.audioId]?.added = row.addedAt.millisecondsSinceEpoch;
     }
     _set([
       for (final song in _scanned.values)
@@ -177,20 +211,6 @@ class Library extends ChangeNotifier {
           ),
     ]);
     notifyListeners();
-    _database.write(
-      () => _database.batch((batch) {
-        for (final row in rows) {
-          batch.insert(
-            _database.songs,
-            row,
-            onConflict: DoUpdate(
-              (_) => SongsCompanion(addedAt: Value(row.addedAt)),
-            ),
-          );
-        }
-      }),
-    );
-    return ids;
   }
 
   void _keepSound(SongRow song) {
@@ -285,16 +305,14 @@ class Library extends ChangeNotifier {
     final songs = <Song>[];
     for (final song in found) {
       if (song.id != Song.unidentified) {
-        // The analysis may have found its true length since the scan began
-        final duration = _identities[song.audioId]?.duration ?? song.duration;
+        // The analysis or a backup may have changed these since the scan began
+        final identity = _identities[song.audioId];
+        final duration = identity?.duration ?? song.duration;
+        final since = identity?.added ?? song.added;
         songs.add(
-          duration == song.duration
+          duration == song.duration && since == song.added
               ? song
-              : song.identified(
-                  id: song.id,
-                  added: song.added,
-                  duration: duration,
-                ),
+              : song.identified(id: song.id, added: since, duration: duration),
         );
         continue;
       }
@@ -611,7 +629,7 @@ class _Identity {
   _Identity(this.id, this.added, this.duration);
 
   final int id;
-  final int added;
+  int added;
 
   /// The true length, once the audio is decoded.
   Duration duration;

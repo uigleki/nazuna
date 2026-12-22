@@ -38,7 +38,9 @@ class Listen {
   static const _unknown = Duration(seconds: 30);
 
   /// Whether it counts as a play: half the song, or four minutes of a long one, as on Last.fm.
-  bool get played {
+  bool get played => _isPlay(time);
+
+  bool _isPlay(Duration time) {
     final half = song.duration ~/ 2;
     return time >=
         (half == Duration.zero
@@ -64,6 +66,11 @@ class PlayStats extends ChangeNotifier {
   SongStats of(Song song) => _stats[song.id] ?? const SongStats();
 
   Future<void> load() async {
+    _stats = await _read();
+    notifyListeners();
+  }
+
+  Future<Map<int, SongStats>> _read() async {
     final rows = await _database
         .customSelect(
           '''
@@ -82,7 +89,7 @@ GROUP BY song_id''',
           ],
         )
         .get();
-    _stats = {
+    return {
       for (final row in rows)
         row.read('song_id'): SongStats(
           plays: row.read('plays'),
@@ -90,7 +97,6 @@ GROUP BY song_id''',
           last: row.read<DateTime?>('last')?.toLocal(),
         ),
     };
-    notifyListeners();
   }
 
   /// Saves [listen] as it is so far.
@@ -151,43 +157,55 @@ GROUP BY song_id''',
         ),
       );
       await load();
-      _count(_latest);
+      if (_latest case final listen?) {
+        listen
+          .._played = listen.played
+          .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
+      }
     };
   }
 
-  /// Notes that the stats hold [listen] as it is.
-  void _count(Listen? listen) => listen
-    ?.._played = listen.played
-    .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
-
-  /// Replaces every song's history with [plays], for a backup.
-  Future<void> restore(List<PlayRow> plays) async {
-    await forget();
-    await _database.write(
-      () => _database.batch(
-        (batch) => batch.insertAll(_database.plays, [
+  /// Replaces every saved play with [plays], for a backup.
+  /// Runs inside a [Database.write], and needs a [reload] after it.
+  Future<void> replace(List<PlayRow> plays) async {
+    await _database.batch(
+      (batch) => batch
+        ..deleteAll(_database.plays)
+        ..insertAll(_database.plays, [
           for (final play in plays)
             play.toCompanion(false).copyWith(id: const Value.absent()),
         ]),
-      ),
     );
-    await load();
-    final listen = _latest;
-    final startedAt = listen?._startedAt;
-    if (listen == null || startedAt == null) return;
     // The song playing may be in the backup, under another number
-    final row =
-        await (_database.select(_database.plays)
-              ..where(
-                (p) =>
-                    p.songId.equals(listen.song.id) &
-                    p.startedAt.equals(startedAt.toUtc()),
-              )
-              ..limit(1))
-            .getSingleOrNull();
-    listen._id = row?.id;
-    if (row != null) _count(listen);
+    if (_latest case final listen?) listen._id = (await _rowOf(listen))?.id;
   }
+
+  /// Loads again while a song may be playing.
+  Future<void> reload() async {
+    final listen = _latest;
+    final (stats, row) = await _database.transaction(
+      () async => (await _read(), listen == null ? null : await _rowOf(listen)),
+    );
+    _stats = stats;
+    if (listen != null) {
+      final played =
+          row != null && listen._isPlay(Duration(milliseconds: row.listenedMs));
+      listen
+        .._played = played
+        .._skipped = !played && row?.ending == PlayEnding.skipped;
+    }
+    notifyListeners();
+  }
+
+  Future<PlayRow?> _rowOf(Listen listen) =>
+      (_database.select(_database.plays)
+            ..where(
+              (p) =>
+                  p.songId.equals(listen.song.id) &
+                  p.startedAt.equals(listen._startedAt!.toUtc()),
+            )
+            ..limit(1))
+          .getSingleOrNull();
 
   /// Played songs, the latest first.
   List<Song> recent(List<Song> songs) => _sorted(

@@ -156,8 +156,57 @@ void main() {
     expect(plays.single.listenedMs, playing.time.inMilliseconds);
   });
 
+  test('a restore that fails halfway changes nothing', () async {
+    final old = await device('old', ['song.flac', 'song.mp3']);
+    old.collections.createPlaylist('Both', [old.song('flac'), old.song('mp3')]);
+    old.settings.theme = ThemeChoice.dark;
+    final broken = (await old.backup.write()).replaceFirst(
+      '"position":1',
+      '"position":0',
+    );
+    final fresh = await device('new', ['song.flac']);
+    fresh.collections
+      ..addFavorites([fresh.song('flac')])
+      ..createPlaylist('Mine', [fresh.song('flac')]);
+    fresh.stats.save(listen(fresh.song('flac')));
+    final before = await fresh.backup.write();
+    await expectLater(fresh.backup.restore(broken), throwsException);
+    expect(await fresh.backup.write(), before);
+    expect(fresh.collections.playlists.single.name, 'Mine');
+    expect(fresh.stats.of(fresh.song('flac')).plays, 1);
+    // The song only the backup had can still be found
+    File('test/fixtures/song.mp3').copySync('${temp.path}/new/song.mp3');
+    await fresh.library.scanNow();
+    await fresh.database.settled;
+    expect(
+      await fresh.database.select(fresh.database.songs).get(),
+      hasLength(2),
+    );
+  });
+
+  test(
+    'a play begun before the backup counts once it is long enough',
+    () async {
+      final one = await device('music', ['song.flac']);
+      final song = one.song('flac');
+      final playing = listen(song, seconds: 0);
+      one.stats.save(playing);
+      final early = await one.backup.write();
+      playing.time = song.duration;
+      one.stats.save(playing);
+      expect(one.stats.of(song).plays, 1);
+      await one.backup.restore(early);
+      expect(one.stats.of(song).plays, 0);
+      one.stats.save(playing);
+      expect(one.stats.of(song).plays, 1);
+      await one.database.settled;
+      expect(await one.database.select(one.database.plays).get(), hasLength(1));
+    },
+  );
+
   test('another file changes nothing', () async {
     final one = await device('music', ['song.flac']);
+    one.stats.save(listen(one.song('flac')));
     one.collections.addFavorites([one.song('flac')]);
     one.settings.theme = ThemeChoice.dark;
     final whole = await one.backup.write();
@@ -168,6 +217,7 @@ void main() {
       '{}',
       whole.replaceFirst('"songs":[', '"songs":[{},'),
       whole.replaceFirst('"language":null', '"language":1'),
+      whole.replaceFirst('"ending":"', '"ending":"un'),
       whole.replaceFirst('"plays":[', '"plays":7,"was":['),
     ]) {
       await expectLater(

@@ -173,6 +173,7 @@ class Settings extends ChangeNotifier {
     'folders',
     'excluded',
     'included',
+    'shortest',
     'volume',
     'lyricsTree',
     'floatingLyrics.on',

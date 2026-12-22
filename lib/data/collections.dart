@@ -112,21 +112,29 @@ class Collections extends ChangeNotifier {
     );
   }
 
-  /// Replaces every favorite and playlist, for a backup.
-  void restore({
+  /// Replaces every saved favorite and playlist, for a backup.
+  /// Runs inside a [Database.write], and needs a [load] after it.
+  Future<void> replace({
     required Map<int, DateTime> favorites,
-    required List<(String, List<int>)> playlists,
-  }) {
-    _setFavorites({for (final id in _favorites.keys) id: null, ...favorites});
-    _setPlaylists([
-      for (final (i, (name, songs)) in playlists.indexed)
-        Playlist(
-          id: i + 1,
-          name: name,
-          songs: songs.map(PlaylistEntry.new).toList(),
-        ),
-    ]);
-  }
+    required List<PlaylistRow> playlists,
+    required List<PlaylistSongRow> songs,
+  }) => _database.batch((batch) {
+    batch.update(
+      _database.songs,
+      const SongsCompanion(favoritedAt: Value(null)),
+    );
+    for (final MapEntry(:key, :value) in favorites.entries) {
+      batch.update(
+        _database.songs,
+        SongsCompanion(favoritedAt: Value(value)),
+        where: (s) => s.id.equals(key),
+      );
+    }
+    batch
+      ..deleteAll(_database.playlists)
+      ..insertAll(_database.playlists, playlists)
+      ..insertAll(_database.playlistSongs, songs);
+  });
 
   static List<T> _insert<T>(Iterable<T> items, int at, T item) {
     final out = items.toList();
