@@ -77,7 +77,7 @@ class Settings extends ChangeNotifier {
   bool _pureBlack = false;
   double _lyricsScale = 1;
   bool _keepScreenOn = false;
-  bool _fades = true;
+  bool _fades = false;
   bool _skipSilence = false;
   SeekBarStyle _seekBarStyle = SeekBarStyle.plain;
 
@@ -255,7 +255,7 @@ class Settings extends ChangeNotifier {
     _coverSeed = json['coverSeed'] as int?;
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
-    _fades = json['fades'] != false;
+    _fades = json['fades'] == true;
     _skipSilence = json['skipSilence'] == true;
     _seekBarStyle =
         SeekBarStyle.values.asNameMap()[json['seekBarStyle']] ??
