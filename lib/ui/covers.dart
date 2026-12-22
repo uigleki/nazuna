@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -394,13 +395,18 @@ class ArtworkController extends ChangeNotifier {
   }
 
   static Future<Color?> _seed(ui.Image image) async {
+    const side = 112;
     final small = await _draw(
-      24,
-      (c) => paintCover(c, const Rect.fromLTWH(0, 0, 24, 24), image),
+      side,
+      (c) => paintCover(
+        c,
+        Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()),
+        image,
+      ),
     );
     final data = await small.toByteData();
     small.dispose();
-    return data == null ? null : seedOf(data);
+    return data == null ? null : compute(seedOf, data);
   }
 
   @override
@@ -410,39 +416,19 @@ class ArtworkController extends ChangeNotifier {
   }
 }
 
-/// Finds the hue that colors most of an RGBA image.
+/// The color [ColorScheme.fromImageProvider] would seed its scheme with, from an RGBA image.
+/// Null for an image without one, where that falls back to blue.
 @visibleForTesting
-Color? seedOf(ByteData pixels) {
-  const bins = 24;
-  final weight = List.filled(bins, 0.0);
-  final saturation = List.filled(bins, 0.0);
-  final hue = List.filled(bins, 0.0);
-  for (var i = 0; i + 3 < pixels.lengthInBytes; i += 4) {
-    final color = HSVColor.fromColor(
-      Color.fromARGB(
-        255,
-        pixels.getUint8(i),
-        pixels.getUint8(i + 1),
-        pixels.getUint8(i + 2),
-      ),
-    );
-    final chroma = color.saturation * color.value;
-    if (chroma < 0.08) continue;
-    final bin = (color.hue / 360 * bins).floor() % bins;
-    weight[bin] += chroma;
-    saturation[bin] += color.saturation * chroma;
-    hue[bin] += color.hue * chroma;
-  }
-  var best = 0;
-  for (var i = 1; i < bins; i++) {
-    if (weight[i] > weight[best]) best = i;
-  }
-  final total = weight[best];
-  if (total < 2) return null;
-  return HSLColor.fromAHSL(
-    1,
-    hue[best] / total,
-    (saturation[best] / total).clamp(0.25, 0.8),
-    0.5,
-  ).toColor();
+Future<Color?> seedOf(ByteData pixels) async {
+  final colors = await QuantizerCelebi().quantize([
+    for (var i = 0; i + 3 < pixels.lengthInBytes; i += 4)
+      0xFF000000 | pixels.getUint32(i) >> 8,
+  ], 128);
+  const none = 0;
+  final best = Score.score(
+    colors.colorToCount,
+    desired: 1,
+    fallbackColorARGB: none,
+  ).first;
+  return best == none ? null : Color(best);
 }
