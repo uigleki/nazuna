@@ -272,6 +272,37 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('back lets go of picked songs before it ends a search', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    await tester.ensureVisible(find.text('Albums'));
+    await frames(tester, 250);
+    await tester.tap(find.text('Albums').hitTestable());
+    await frames(tester, 250);
+    await tester.tap(find.text('Album').hitTestable());
+    await frames(tester, 250);
+    await tester.tap(find.byIcon(Icons.search_rounded).last);
+    await frames(tester, 250);
+    final field = find.descendant(
+      of: find.byType(GroupPage),
+      matching: find.byType(TextField),
+    );
+    await tester.longPress(find.byType(SongRow).last);
+    await frames(tester, 250);
+    expect(SongSelection.picking.value, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await frames(tester, 250);
+    expect(SongSelection.picking.value, isFalse);
+    expect(field, findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await frames(tester, 250);
+    expect(field, findsNothing);
+    expect(find.byType(GroupPage), findsOneWidget);
+    await stop(tester);
+  });
+
   testWidgets('the back gesture previews, cancels, and collapses', (
     tester,
   ) async {

@@ -310,7 +310,8 @@ class _GroupPageState extends State<GroupPage> {
     return PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) _closeSearch();
+        // A blocked pop calls every pop scope of the route, the selection's too.
+        if (!popped && !SongSelection.picking.value) _closeSearch();
       },
       child: SelectableSongs(
         songs: songs,
