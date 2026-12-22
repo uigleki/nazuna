@@ -42,6 +42,13 @@ const _sectionIcons = {
   Section.playlists: Icons.queue_music_rounded,
 };
 
+/// Whether the sections are in a [SectionRail], as Material 3 has it for a window of medium width.
+bool hasRail(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return WindowClass.of(size.width) == WindowClass.medium &&
+      size.height >= compactHeight;
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.home});
 
@@ -57,8 +64,8 @@ class HomePage extends StatelessWidget {
         return Scaffold(
           resizeToAvoidBottomInset: false,
           backgroundColor: Theme.of(context).colorScheme.surface,
-          body: isDesktop(context)
-              ? _DesktopHome(home: home)
+          body: isDesktop(context) || hasRail(context)
+              ? _WideHome(home: home)
               : _PhoneHome(
                   key: ValueKey(sections.join()),
                   home: home,
@@ -108,10 +115,13 @@ class SearchField extends StatelessWidget {
 
 /// Shuffles the whole library, as the screen's main action.
 class ShuffleButton extends StatelessWidget {
-  const ShuffleButton({super.key, this.lowered = false});
+  const ShuffleButton({super.key, this.lowered = false, this.extended = true});
 
   /// Whether it sits on a surface of its own, as in the navigation drawer.
   final bool lowered;
+
+  /// Whether it is wide enough for its label.
+  final bool extended;
 
   @override
   Widget build(BuildContext context) {
@@ -120,16 +130,27 @@ class ShuffleButton extends StatelessWidget {
       listenable: app.library,
       builder: (context, _) {
         final empty = app.library.songs.isEmpty;
-        return FloatingActionButton.extended(
-          heroTag: null,
-          elevation: lowered ? 0 : null,
-          onPressed: empty
-              ? null
-              : () =>
-                    app.player.shuffleSongs(app.library.songs, isLibrary: true),
-          icon: const Icon(Icons.shuffle_rounded),
-          label: Text(context.l10n.shuffle),
-        );
+        final shuffle = empty
+            ? null
+            : () => app.player.shuffleSongs(app.library.songs, isLibrary: true);
+        const icon = Icon(Icons.shuffle_rounded);
+        final label = context.l10n.shuffle;
+        final elevation = lowered ? 0.0 : null;
+        return extended
+            ? FloatingActionButton.extended(
+                heroTag: null,
+                elevation: elevation,
+                onPressed: shuffle,
+                icon: icon,
+                label: Text(label),
+              )
+            : FloatingActionButton(
+                heroTag: null,
+                elevation: elevation,
+                tooltip: label,
+                onPressed: shuffle,
+                child: icon,
+              );
       },
     );
   }
@@ -317,8 +338,9 @@ class _PhoneHomeState extends State<_PhoneHome>
   }
 }
 
-class _DesktopHome extends StatelessWidget {
-  const _DesktopHome({required this.home});
+/// The section beside the [Sidebar] or the [SectionRail].
+class _WideHome extends StatelessWidget {
+  const _WideHome({required this.home});
 
   final HomeController home;
 
@@ -332,6 +354,7 @@ class _DesktopHome extends StatelessWidget {
         final section = home.section.value;
         return Column(
           children: [
+            SizedBox(height: MediaQuery.viewPaddingOf(context).top),
             // Material 3's small top app bar, with the search in it.
             SizedBox(
               height: Sizes.bar,
@@ -378,6 +401,55 @@ class _DesktopHome extends StatelessWidget {
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// The navigation of a window of medium width, which stays while pages change beside it.
+class SectionRail extends StatelessWidget {
+  const SectionRail({
+    super.key,
+    required this.home,
+    required this.onSection,
+    required this.onSettings,
+  });
+
+  final HomeController home;
+  final ValueChanged<Section> onSection;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    return ListenableBuilder(
+      listenable: Listenable.merge([app.settings, home.section]),
+      builder: (context, _) {
+        final sections = app.settings.visibleSections;
+        final selected = sections.indexOf(home.section.value);
+        return NavigationRail(
+          labelType: NavigationRailLabelType.all,
+          scrollable: true,
+          leading: const ShuffleButton(lowered: true, extended: false),
+          destinations: [
+            for (final section in sections)
+              NavigationRailDestination(
+                icon: Icon(_sectionIcons[section]),
+                label: Text(section.label(context.l10n)),
+              ),
+          ],
+          selectedIndex: selected < 0 ? null : selected,
+          onDestinationSelected: (i) => onSection(sections[i]),
+          trailingAtBottom: true,
+          trailing: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset(context)),
+            child: IconButton(
+              tooltip: context.l10n.settings,
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_rounded),
+            ),
+          ),
         );
       },
     );

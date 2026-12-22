@@ -9,8 +9,10 @@ import 'app_scope.dart';
 import 'frozen.dart';
 import 'home.dart';
 import 'l10n.dart';
+import 'pages.dart';
 import 'player_sheet.dart';
 import 'selection.dart';
+import 'settings_page.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
 import 'theme.dart';
@@ -416,22 +418,35 @@ class ShellState extends State<Shell>
                 children: [
                   _Behind(
                     sheet: sheet,
-                    child: Row(
-                      children: [
-                        if (desktop)
-                          Sidebar(
-                            home: _home,
-                            onSection: _goTo,
-                            onOpen: (id, page) {
-                              _navigator.currentState!.popUntil(
-                                (route) => route.isFirst,
-                              );
-                              _open(page);
-                              _home.page.value = id;
-                            },
-                          ),
-                        Expanded(child: navigator),
-                      ],
+                    child: AbovePlayer(
+                      child: Row(
+                        children: [
+                          if (desktop)
+                            Sidebar(
+                              home: _home,
+                              onSection: _goTo,
+                              onOpen: (id, page) {
+                                _navigator.currentState!.popUntil(
+                                  (route) => route.isFirst,
+                                );
+                                _open(page);
+                                _home.page.value = id;
+                              },
+                            )
+                          else if (hasRail(context))
+                            SectionRail(
+                              home: _home,
+                              onSection: _goTo,
+                              onSettings: () {
+                                _navigator.currentState!.popUntil(
+                                  (route) => route.isFirst,
+                                );
+                                _open(const SettingsPage());
+                              },
+                            ),
+                          Expanded(child: navigator),
+                        ],
+                      ),
                     ),
                   ),
                   ListenableBuilder(

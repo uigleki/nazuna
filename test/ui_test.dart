@@ -587,6 +587,30 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a window of medium width has a rail', (tester) async {
+    await start(tester, const Size(700, 900));
+    expect(find.byType(TabBar), findsNothing);
+    final rail = find.byType(NavigationRail);
+    int? selected() => tester.widget<NavigationRail>(rail).selectedIndex;
+    expect(selected(), 0);
+    await tester.tap(
+      find.descendant(of: rail, matching: find.byTooltip('Settings')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await tester.tap(find.descendant(of: rail, matching: find.text('Albums')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(selected(), 2);
+    // Turned, the same window keeps its section
+    tester.view.physicalSize = const Size(412, 892);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 2);
+    await stop(tester);
+  });
+
   for (final mouse in [false, true]) {
     testWidgets('a touch beside the dots of a row menu opens it, '
         '${mouse ? 'with' : 'without'} a mouse', (tester) async {

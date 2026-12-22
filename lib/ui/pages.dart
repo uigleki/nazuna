@@ -16,12 +16,35 @@ import 'song_list.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
-double bottomInset(BuildContext context) {
-  final playing = context.app.player.song != null;
-  final bottom = MediaQuery.viewPaddingOf(context).bottom;
-  return playing
-      ? SheetLayout.inset(MediaQuery.sizeOf(context), bottom)
-      : bottom + Space.s;
+/// The space to leave free at the bottom of a page, which [AbovePlayer] gives.
+double bottomInset(BuildContext context) =>
+    MediaQuery.viewPaddingOf(context).bottom;
+
+/// Counts the mini player, while there is one, among what covers the bottom of [child].
+class AbovePlayer extends StatelessWidget {
+  const AbovePlayer({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: context.app.player,
+    builder: (context, child) {
+      final media = MediaQuery.of(context);
+      final bottom = media.viewPadding.bottom;
+      return MediaQuery(
+        data: media.copyWith(
+          viewPadding: media.viewPadding.copyWith(
+            bottom: context.app.player.song == null
+                ? bottom + Space.s
+                : SheetLayout.inset(media.size, bottom),
+          ),
+        ),
+        child: child!,
+      );
+    },
+    child: child,
+  );
 }
 
 /// What an artist, album, folder, genre, or playlist page shows.
