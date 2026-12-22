@@ -720,90 +720,36 @@ class _SheetPainter extends CustomPainter {
 
 // --- Controls --------------------------------------------------------------
 
-/// The play button, Material 3 Expressive's filled toggle icon button: round while paused, square while playing.
-class PlayButton extends StatefulWidget {
-  const PlayButton({super.key, required this.player, required this.size});
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.player, required this.size});
 
   final PlayerController player;
   final ButtonSizeVariant size;
 
   @override
-  State<PlayButton> createState() => _PlayButtonState();
-}
-
-class _PlayButtonState extends State<PlayButton>
-    with SingleTickerProviderStateMixin {
-  late final _shape = SpringValue(
-    this,
-    value: widget.player.playing ? 1 : 0,
-    spring: Springs.bouncy,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    widget.player.addListener(_update);
-  }
-
-  void _update() {
-    final to = widget.player.playing ? 1.0 : 0.0;
-    if (to == _shape.target) return;
-    reducedMotion(context) ? _shape.jump(to) : _shape.to(to);
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    widget.player.removeListener(_update);
-    _shape.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final playing = widget.player.playing;
-    final button = ExpressiveButton.of(widget.size);
-    final icon = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      transitionBuilder: (child, animation) => ScaleTransition(
-        scale: Tween(begin: 0.6, end: 1.0).animate(animation),
-        child: FadeTransition(opacity: animation, child: child),
+    final playing = player.playing;
+    return IconButton.filled(
+      tooltip: playing ? context.l10n.pause : context.l10n.play,
+      onPressed: player.toggle,
+      isSelected: playing,
+      style: IconButton.styleFrom(
+        sizeVariant: size,
+        visualDensity: VisualDensity.standard,
+        foregroundColor: colors.onPrimary,
+        backgroundColor: colors.primary,
       ),
-      child: Icon(
-        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        key: ValueKey(playing),
-        size: button.icon,
-        color: colors.onPrimary,
-      ),
-    );
-    return Tooltip(
-      message: playing ? context.l10n.pause : context.l10n.play,
-      child: AnimatedBuilder(
-        animation: _shape,
-        child: SizedBox.square(
-          dimension: button.side,
-          child: Center(child: icon),
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: Tween(begin: 0.6, end: 1.0).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
         ),
-        builder: (context, child) {
-          final shape = RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(
-              math.max(
-                0,
-                ui.lerpDouble(button.side / 2, button.square, _shape.value)!,
-              ),
-            ),
-          );
-          return Material(
-            color: colors.primary,
-            shape: shape,
-            child: InkWell(
-              customBorder: shape,
-              onTap: widget.player.toggle,
-              child: child,
-            ),
-          );
-        },
+        child: Icon(
+          playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          key: ValueKey(playing),
+        ),
       ),
     );
   }
@@ -874,7 +820,7 @@ List<Widget> _transport(
       width: IconButtonWidthVariant.narrow,
       onPressed: player.song == null ? null : player.previous,
     ),
-    PlayButton(player: player, size: play),
+    _PlayButton(player: player, size: play),
     _PlayerIcon(
       Icons.skip_next_rounded,
       label: l10n.next,

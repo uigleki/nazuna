@@ -62,20 +62,3 @@ abstract final class Sizes {
 extension TextRoles on BuildContext {
   TextTheme get text => Theme.of(this).textTheme;
 }
-
-/// Material 3 Expressive's icon buttons by size, from material_ui's generated tokens: the side, the icon, and the corners a round toggle takes while on.
-class ExpressiveButton {
-  const ExpressiveButton._(this.side, this.icon, this.square);
-
-  factory ExpressiveButton.of(ButtonSizeVariant size) => switch (size) {
-    ButtonSizeVariant.xSmall => const ExpressiveButton._(32, 20, 12),
-    ButtonSizeVariant.small => const ExpressiveButton._(40, 24, 12),
-    ButtonSizeVariant.medium => const ExpressiveButton._(56, 24, 16),
-    ButtonSizeVariant.large => const ExpressiveButton._(96, 32, 28),
-    ButtonSizeVariant.xLarge => const ExpressiveButton._(136, 40, 28),
-  };
-
-  final double side;
-  final double icon;
-  final double square;
-}
