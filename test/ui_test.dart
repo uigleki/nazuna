@@ -693,7 +693,39 @@ void main() {
     final left = app.player.sleepAt!.difference(DateTime.now());
     expect(left.inSeconds, closeTo(25 * 60, 5));
     expect(find.text('Custom'), findsNothing);
+    app.player.sleepAfterCurrent();
+    unawaited(showSleepTimer(tester.element(find.byType(TabBar)), app.player));
+    await frames(tester, 40);
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
     app.player.cancelSleep();
+    await stop(tester);
+  });
+
+  testWidgets('scrolling the settings leaves their sliders alone', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings
+      ..language = 'en'
+      ..shortest = 0;
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.settings_rounded));
+    await frames(tester, 80);
+    await tester.tap(find.text('Library'));
+    await frames(tester, 80);
+    final slider = find.byType(Slider);
+    final finger = await tester.startGesture(
+      tester.getCenter(slider) + const Offset(80, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.up();
+    await frames(tester, 20);
+    expect(app.settings.shortest, 0);
+    await tester.drag(slider, const Offset(100, 0));
+    await frames(tester, 20);
+    expect(app.settings.shortest, greaterThan(0));
     await stop(tester);
   });
 

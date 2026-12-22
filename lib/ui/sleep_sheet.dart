@@ -103,7 +103,9 @@ class _SleepTimerState extends State<_SleepTimer> {
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.finishLastSong),
             value: player.sleepFinishesSong,
-            onChanged: (v) => setState(() => player.sleepFinishesSong = v),
+            onChanged: player.stopsAfterCurrent
+                ? null
+                : (v) => setState(() => player.sleepFinishesSong = v),
           ),
           if (on)
             TextButton.icon(

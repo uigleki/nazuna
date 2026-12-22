@@ -963,6 +963,8 @@ class _SliderTileState extends State<_SliderTile> {
           divisions: widget.divisions,
           label: label,
           semanticFormatterCallback: widget.label,
+          // A tap would also set it where a finger rests before it scrolls the page
+          allowedInteraction: SliderInteraction.slideOnly,
           value: value,
           onChanged: widget.enabled
               ? (v) => setState(() => _dragging = v)
