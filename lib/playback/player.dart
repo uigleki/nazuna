@@ -103,10 +103,6 @@ class PlayerController extends ChangeNotifier {
   Song? get song => queue.current?.song;
   bool get playing => _engine.playing.value;
 
-  /// Whether playback ran to the end of the queue and stopped there.
-  bool get finished => _finished;
-  bool _finished = false;
-
   Duration get duration => song?.duration ?? Duration.zero;
   double get volume => settings.volume;
 
@@ -442,7 +438,6 @@ class PlayerController extends ChangeNotifier {
       queue.advance();
       return _load(play: true, left: PlayEnding.finished);
     }
-    _finished = true;
     await _load(play: false, left: PlayEnding.finished);
   }
 
@@ -463,10 +458,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _onPlaying() {
-    if (playing) {
-      _finished = false;
-      _playOn = true;
-    }
+    if (playing) _playOn = true;
     playing ? _listening.start() : _listening.stop();
     _setAnchor(position, running: playing);
     _positionSaver?.cancel();

@@ -28,6 +28,7 @@ List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
   ('Ctrl F', l10n.shortcutSearch),
   ('Ctrl 1 – 5', l10n.shortcutSection),
   ('Esc', l10n.shortcutBack),
+  ('Ctrl Q', l10n.quit),
 ];
 
 enum _Category {
@@ -129,6 +130,17 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                 ),
               ),
+            if (context.app.platform case final DesktopPlatform platform) ...[
+              const Divider(),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: split ? Space.m : 0),
+                child: ListTile(
+                  leading: const Icon(Icons.power_settings_new_rounded),
+                  title: Text(l10n.quit),
+                  onTap: platform.quit,
+                ),
+              ),
+            ],
           ],
         );
         if (!split) return list;
@@ -583,11 +595,10 @@ class _CategoryPage extends StatelessWidget {
         onChanged: (v) => settings.trayIcon = v,
       ),
       SwitchListTile(
-        secondary: const Icon(Icons.logout_rounded),
-        title: Text(l10n.quitOnClose),
-        subtitle: Text(l10n.quitOnCloseHint),
-        value: settings.quitOnClose,
-        onChanged: (v) => settings.quitOnClose = v,
+        secondary: const Icon(Icons.move_to_inbox_rounded),
+        title: Text(l10n.closeToTray),
+        value: settings.closeToTray,
+        onChanged: settings.trayIcon ? (v) => settings.closeToTray = v : null,
       ),
     ];
   }

@@ -115,10 +115,6 @@ class DesktopPlatform extends AppPlatform {
   final Settings _settings;
   final String defaultFolder;
 
-  /// Decides what closing the window does.
-  /// True hides it, false quits.
-  bool Function() staysWhenClosed = () => false;
-
   /// Runs before the program exits.
   Future<void> Function() beforeQuit = () async {};
 
@@ -140,21 +136,16 @@ class DesktopPlatform extends AppPlatform {
     }
   }
 
-  bool _hidden = false;
-  bool get hidden => _hidden;
-
   @override
   Future<Object?> _onCall(MethodCall call) async {
     switch (call.method) {
       case 'closing':
-        if (staysWhenClosed()) {
-          _hidden = true;
+        if (_settings.closeToTray) {
           await _channel.invokeMethod('hide');
         } else {
           await quit();
         }
       case 'shown':
-        _hidden = false;
         _changes.add(null);
     }
     return null;

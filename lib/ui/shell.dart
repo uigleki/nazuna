@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
+import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'frozen.dart';
 import 'home.dart';
@@ -336,6 +337,9 @@ class ShellState extends State<Shell>
         action = () => _goTo(sections[digit]);
       } else if (key == LogicalKeyboardKey.keyF) {
         action = _search;
+      } else if (_app.platform case final DesktopPlatform platform
+          when key == LogicalKeyboardKey.keyQ) {
+        action = platform.quit;
       } else if (!typing) {
         action = switch (key) {
           LogicalKeyboardKey.arrowRight => player.next,

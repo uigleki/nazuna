@@ -107,6 +107,44 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('closing quits, unless it is set to keep the tray icon', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    const channel = MethodChannel('nazuna/platform');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      return null;
+    });
+    Future<String> close() async {
+      calls.clear();
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('closing')),
+        (_) {},
+      );
+      return calls.single;
+    }
+
+    app.player.play();
+    expect(await close(), 'quit');
+    app.settings.closeToTray = true;
+    expect(await close(), 'hide');
+    app.settings.trayIcon = false;
+    expect(await close(), 'quit');
+
+    calls.clear();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(calls, ['quit']);
+    await stop(tester);
+  });
+
   testWidgets('the wheel over the volume bar changes the volume', (
     tester,
   ) async {
