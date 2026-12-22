@@ -13,6 +13,9 @@ import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
+import 'package:nazuna/library/lyrics.dart';
+import 'package:nazuna/l10n/app_localizations.dart';
+import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/pages.dart';
 import 'package:nazuna/ui/settings_page.dart';
@@ -591,6 +594,39 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(pages.page, 0);
+    await stop(tester);
+  });
+
+  testWidgets('the lines of lyrics show their times while scrolled by hand', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final lyrics = Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Material(
+          child: LyricsView(
+            song: app.library.songs.first,
+            lyrics: lyrics,
+            player: app.player,
+            style: const TextStyle(fontSize: 24),
+            plainStyle: const TextStyle(fontSize: 16),
+          ),
+        ),
+      ),
+    );
+    await frames(tester, 40);
+    await tester.drag(find.byType(LyricsView), const Offset(0, -120));
+    await frames(tester, 80);
+    final flow = find.descendant(
+      of: find.byType(LyricsView),
+      matching: find.byType(Flow),
+    );
+    expect(flow, paints..paragraph());
+    await tester.tap(find.byIcon(Icons.my_location_rounded));
+    await frames(tester, 120);
+    expect(flow, isNot(paints..paragraph()));
     await stop(tester);
   });
 

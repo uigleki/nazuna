@@ -244,6 +244,9 @@ class _Line {
 abstract final class _LinePadding {
   static const horizontal = Space.s;
   static const vertical = Space.s;
+
+  /// Room on the right for the time of a line.
+  static const time = Space.xxxl;
 }
 
 class _TimedLyrics extends StatefulWidget {
@@ -284,6 +287,9 @@ class _TimedLyricsState extends State<_TimedLyrics>
   bool _calm = false;
   double _scroll = 0;
   double _fling = 0;
+
+  /// How much the times of the lines show, which they do while scrolled by hand.
+  double _times = 0;
   Timer? _wake;
   StreamSubscription<Duration>? _jumps;
 
@@ -361,7 +367,9 @@ class _TimedLyricsState extends State<_TimedLyrics>
             )..layout(
               maxWidth: math.max(
                 0,
-                viewport.width - 2 * _LinePadding.horizontal,
+                viewport.width -
+                    2 * _LinePadding.horizontal -
+                    _LinePadding.time,
               ),
             ),
           ),
@@ -425,6 +433,13 @@ class _TimedLyricsState extends State<_TimedLyrics>
     var target = _following.value
         ? _viewport.height * _anchor - _topOf(math.max(0, _active))
         : _scroll;
+    final times = _following.value ? 0.0 : 1.0;
+    _times += (times - _times) * (1 - math.exp(-dt * 11));
+    if ((times - _times).abs() > 0.004) {
+      moving = true;
+    } else {
+      _times = times;
+    }
     for (final (i, line) in _lines.indexed) {
       final distance = (i - math.max(0, _active)).abs();
       final far = (target - line.y).abs() > _viewport.height * 2;
@@ -604,6 +619,21 @@ class _TimedLyricsState extends State<_TimedLyrics>
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTap: () => _seekTo(i),
+          child: ExcludeSemantics(
+            child: Container(
+              alignment: AlignmentDirectional.centerEnd,
+              padding: const EdgeInsets.symmetric(
+                horizontal: _LinePadding.horizontal,
+              ),
+              child: Text(
+                formatDuration(widget.lyrics.lines[i].time!),
+                style: context.text.labelMedium!.copyWith(
+                  color: context.onPlayer.withValues(alpha: 0.7),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -688,7 +718,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   }
 }
 
-/// Keeps what the pointer touches where the lines are drawn.
+/// Keeps the times, and what the pointer touches, where the lines are drawn.
 class _LyricsDelegate extends FlowDelegate {
   _LyricsDelegate(this.state) : super(repaint: state._repaint);
 
@@ -702,7 +732,13 @@ class _LyricsDelegate extends FlowDelegate {
   void paintChildren(FlowPaintingContext context) {
     for (final (i, line) in state._lines.indexed) {
       if (line.y > context.size.height || line.y + line.height < 0) continue;
-      context.paintChild(i, transform: Matrix4.translationValues(0, line.y, 0));
+      final y = (line.y + line.height / 2) / context.size.height;
+      context.paintChild(
+        i,
+        transform: Matrix4.translationValues(0, line.y, 0),
+        // Fades at the edges as the shader does
+        opacity: state._times * math.min(y / 0.12, (1 - y) / 0.18).clamp(0, 1),
+      );
     }
   }
 
@@ -731,7 +767,7 @@ class _LyricsPainter extends CustomPainter {
             Rect.fromLTWH(
               0,
               middle - line.height / 2 * line.scale,
-              size.width * line.scale,
+              size.width,
               line.height * line.scale,
             ),
             Radius.circular(Corner.medium * line.scale),
