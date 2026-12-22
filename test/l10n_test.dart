@@ -51,9 +51,6 @@ void main() {
     });
   }
 
-  Locale resolveLocale(List<Locale>? preferred) =>
-      basicLocaleListResolution(preferred, supportedLocales);
-
   test('Chinese follows the script, or the region without one', () {
     Locale resolve(String tag) => resolveLocale([localeFromTag(tag)]);
     for (final tag in ['zh_TW', 'zh_HK', 'zh_MO', 'zh-Hant', 'zh-Hant-CN']) {
@@ -70,9 +67,22 @@ void main() {
   test('the first language the app has wins, then English', () {
     expect(
       resolveLocale([const Locale('fr', 'FR'), const Locale('ja', 'JP')]),
-      const Locale('ja'),
+      const Locale('ja', 'JP'),
+    );
+    expect(
+      resolveLocale([
+        const Locale('ko', 'KR'),
+        const Locale('en', 'GB'),
+        const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hans',
+          countryCode: 'CN',
+        ),
+      ]),
+      const Locale('en', 'GB'),
     );
     expect(resolveLocale([const Locale('fr', 'FR')]), const Locale('en'));
+    expect(resolveLocale([const Locale('pt', 'MO')]), const Locale('en'));
     expect(resolveLocale(null), const Locale('en'));
   });
 
