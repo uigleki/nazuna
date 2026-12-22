@@ -381,20 +381,29 @@ class SongMenuRegion extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onSecondaryTapUp: (d) =>
-        showSongMenu(context, song, at: d.globalPosition, extra: extra),
-    onLongPressStart: (d) => onLongPress != null
-        ? onLongPress!()
-        : showSongMenu(context, song, at: d.globalPosition, extra: extra),
-    supportedDevices: const {
-      PointerDeviceKind.touch,
-      PointerDeviceKind.mouse,
-      PointerDeviceKind.stylus,
-      PointerDeviceKind.trackpad,
-    },
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    void open(Offset at) => showSongMenu(context, song, at: at, extra: extra);
+    void press(Offset at) => onLongPress != null ? onLongPress!() : open(at);
+    // The detector counts a right click as a tap, which would keep a screen reader from taking the row as one.
+    return Semantics(
+      onLongPress: () {
+        final box = context.findRenderObject()! as RenderBox;
+        press(box.localToGlobal(box.size.center(Offset.zero)));
+      },
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onSecondaryTapUp: (d) => open(d.globalPosition),
+        onLongPressStart: (d) => press(d.globalPosition),
+        supportedDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.trackpad,
+        },
+        child: child,
+      ),
+    );
+  }
 }
 
 class SongMenuButton extends StatelessWidget {
