@@ -154,9 +154,13 @@ void main() {
     final pointer = TestPointer(1, PointerDeviceKind.mouse)
       ..hover(tester.getCenter(find.byType(Slider).first));
     await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
-    expect(app.player.volume, closeTo(0.45, 1e-9));
+    expect(app.player.volume, 0.4);
     await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
-    expect(app.player.volume, closeTo(0.5, 1e-9));
+    expect(app.player.volume, 0.5);
+    for (var i = 0; i < 10; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
+    }
+    expect(app.player.volume, 0);
     await stop(tester);
   });
 

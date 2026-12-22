@@ -1050,7 +1050,7 @@ class VolumeControl extends StatelessWidget {
                 GestureBinding.instance.pointerSignalResolver.register(
                   event,
                   (_) => player.setVolume(
-                    player.volume - event.scrollDelta.dy.sign * 0.05,
+                    player.volume - event.scrollDelta.dy / 1000,
                   ),
                 );
               },

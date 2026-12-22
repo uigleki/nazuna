@@ -321,7 +321,8 @@ class PlayerController extends ChangeNotifier {
   }
 
   void setVolume(double volume) {
-    settings.volume = volume.clamp(0, 1);
+    // Repeated steps would otherwise end just short of silence.
+    settings.volume = (volume.clamp(0, 1) * 1000).round() / 1000;
     _engine.setVolume(settings.volume);
     notifyListeners();
   }
