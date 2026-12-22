@@ -130,11 +130,12 @@ class _SectionViewState extends State<SectionView>
     final library = app.library;
     final open = PageOpener.of(context);
     final l10n = context.l10n;
+    final grid = app.settings.isGrid(widget.section);
     switch (widget.section) {
       case Section.songs:
         final songs = _songs(app);
         if (songs.isEmpty) return _noMatches(context);
-        return [SongSliver(songs: songs, isLibrary: !_searching)];
+        return [SongSliver(songs: songs, isLibrary: !_searching, grid: grid)];
       case Section.artists:
         final groups = _groups(library.artists);
         if (groups.isEmpty) return _noMatches(context);
@@ -143,6 +144,7 @@ class _SectionViewState extends State<SectionView>
             groups: groups,
             subtitle: (g) => l10n.songCount(g.songs.length),
             round: true,
+            grid: grid,
             onTap: (g) => open(GroupPage.artist(g.name)),
           ),
         ];
@@ -153,8 +155,10 @@ class _SectionViewState extends State<SectionView>
         );
         if (groups.isEmpty) return _noMatches(context);
         return [
-          _AlbumGrid(
+          _GroupSliver(
             groups: groups,
+            subtitle: (g) => g.songs.first.albumKey.$2,
+            grid: grid,
             onTap: (g) => open(GroupPage.album(g.songs.first.albumKey)),
           ),
         ];
@@ -444,6 +448,7 @@ class _GroupSliver extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.round = false,
+    this.grid = false,
     this.icon,
   });
 
@@ -451,11 +456,33 @@ class _GroupSliver extends StatelessWidget {
   final String Function(SongGroup) subtitle;
   final void Function(SongGroup) onTap;
   final bool round;
+  final bool grid;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (grid) {
+      return CoverGrid(
+        itemCount: groups.length,
+        itemBuilder: (context, i, side) {
+          final group = groups[i];
+          return CoverTile(
+            cover: CoverBox(
+              group.face,
+              covers: context.app.covers,
+              size: side,
+              radius: round ? side / 2 : Corner.medium,
+            ),
+            title: group.name,
+            subtitle: subtitle(group),
+            locale: songLocale(group.face),
+            centered: round,
+            onTap: () => onTap(group),
+          );
+        },
+      );
+    }
     return SliverFixedExtentList.builder(
       itemExtent: SongRow.height,
       itemCount: groups.length,
@@ -549,80 +576,6 @@ class _IconTile extends StatelessWidget {
     ),
     child: Icon(icon, color: ink),
   );
-}
-
-class _AlbumGrid extends StatelessWidget {
-  const _AlbumGrid({required this.groups, required this.onTap});
-
-  final List<SongGroup> groups;
-  final void Function(SongGroup) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = context.text.titleSmall!;
-    final artist = context.text.bodyMedium!;
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle style) =>
-        scaler.scale(style.fontSize!) * (style.height ?? 1);
-    final text = Space.s + line(title) + line(artist) + Space.s;
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
-        final window = WindowClass.of(constraints.crossAxisExtent);
-        final gap = window.margin;
-        final columns = window.index + 2;
-        final width = constraints.crossAxisExtent - gap * 2;
-        final side = (width - gap * (columns - 1)) / columns;
-        return SliverPadding(
-          padding: EdgeInsets.fromLTRB(gap, Space.s, gap, 0),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              crossAxisSpacing: gap,
-              mainAxisSpacing: Space.s,
-              mainAxisExtent: side + text,
-            ),
-            itemCount: groups.length,
-            itemBuilder: (context, i) {
-              final group = groups[i];
-              final locale = songLocale(group.face);
-              return InkWell(
-                onTap: () => onTap(group),
-                borderRadius: BorderRadius.circular(Corner.medium),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CoverBox(
-                      group.face,
-                      covers: context.app.covers,
-                      size: side,
-                      radius: Corner.medium,
-                    ),
-                    const SizedBox(height: Space.s),
-                    Text(
-                      group.name,
-                      locale: locale,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: title,
-                    ),
-                    Text(
-                      group.songs.first.albumKey.$2,
-                      locale: locale,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: artist.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
 }
 
 class EmptyLibrary extends StatelessWidget {

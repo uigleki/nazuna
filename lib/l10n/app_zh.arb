@@ -240,5 +240,9 @@
   "seekBarPlain": "简单线条",
   "seekBarMoodbar": "情绪条",
   "seekBarWaveform": "波形",
-  "seekBarColoredWaveform": "彩色波形"
+  "seekBarColoredWaveform": "彩色波形",
+  "sortAndLayout": "排序和布局",
+  "layout": "布局",
+  "layoutList": "列表",
+  "layoutGrid": "大图"
 }

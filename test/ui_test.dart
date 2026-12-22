@@ -597,6 +597,28 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('the sort menu switches a section to a grid', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    await tester.pump();
+    expect(find.byType(CoverGrid), findsNothing);
+    await tester.tap(find.byTooltip('Sort and layout'));
+    await frames(tester, 80);
+    await tester.tap(find.text('Grid'));
+    await frames(tester, 80);
+    expect(find.byType(CoverGrid), findsOneWidget);
+    expect(app.settings.isGrid(Section.songs), isTrue);
+    expect(app.settings.isGrid(Section.albums), isFalse);
+    await tester.tap(find.byType(CoverTile).last);
+    await tester.pump();
+    expect(app.player.song, app.library.songs.last);
+    await tester.longPress(find.byType(CoverTile).first);
+    await frames(tester, 40);
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stop(tester);
+  });
+
   testWidgets('the lines of lyrics show their times while scrolled by hand', (
     tester,
   ) async {

@@ -22,6 +22,7 @@ class SongRow extends StatefulWidget {
     required this.onTap,
     this.extra = const [],
     this.trailing,
+    this.side,
   });
 
   static const height = Sizes.listItem;
@@ -36,6 +37,9 @@ class SongRow extends StatefulWidget {
   final List<MenuAction> extra;
   final Widget? trailing;
 
+  /// The size of its cover in a grid, or null in a list.
+  final double? side;
+
   @override
   State<SongRow> createState() => _SongRowState();
 }
@@ -49,11 +53,12 @@ class _SongRowState extends State<SongRow> {
     final song = widget.song;
     final colors = Theme.of(context).colorScheme;
     final desktop = isDesktop(context);
+    final side = widget.side;
     final cover = CoverBox(
       song,
       covers: context.app.covers,
-      size: Sizes.listImage,
-      radius: Corner.small,
+      size: side ?? Sizes.listImage,
+      radius: side == null ? Corner.small : Corner.medium,
     );
     final index = widget.index;
     final selection = index == null ? null : SelectableSongs.of(context);
@@ -83,6 +88,22 @@ class _SongRowState extends State<SongRow> {
         : widget.current
         ? colors.onSecondaryContainer
         : colors.onSurface;
+    final color = picked
+        ? colors.primaryContainer
+        : widget.current
+        ? colors.secondaryContainer
+        : null;
+    void onTap() {
+      if (selection != null) {
+        final keys = HardwareKeyboard.instance;
+        if (keys.isShiftPressed) return selection.extend(index!);
+        if (keys.isControlPressed || selecting) {
+          return selection.toggle(index!);
+        }
+      }
+      widget.onTap();
+    }
+
     return SongMenuRegion(
       song: song,
       extra: widget.extra,
@@ -90,61 +111,59 @@ class _SongRowState extends State<SongRow> {
           ? null
           : () =>
                 selecting ? selection.extend(index!) : selection.toggle(index!),
-      child: ListRow(
-        color: picked
-            ? colors.primaryContainer
-            : widget.current
-            ? colors.secondaryContainer
-            : null,
-        onTap: () {
-          if (selection != null) {
-            final keys = HardwareKeyboard.instance;
-            if (keys.isShiftPressed) return selection.extend(index!);
-            if (keys.isControlPressed || selecting) {
-              return selection.toggle(index!);
-            }
-          }
-          widget.onTap();
-        },
-        onHover: (v) => setState(() => _hover = v),
-        onFocusChange: (v) => setState(() => _focus = v),
-        leading: leading,
-        trailing: [
-          if (desktop) ...[
-            Expanded(
-              flex: 4,
-              child: Text(
-                song.album,
-                locale: songLocale(song),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.bodyMedium!.copyWith(
-                  color: colors.onSurfaceVariant,
+      child: side != null
+          ? CoverTile(
+              cover: leading,
+              title: song.title,
+              subtitle: song.artist,
+              locale: songLocale(song),
+              color: color,
+              ink: ink,
+              onTap: onTap,
+              onHover: (v) => setState(() => _hover = v),
+            )
+          : ListRow(
+              color: color,
+              onTap: onTap,
+              onHover: (v) => setState(() => _hover = v),
+              onFocusChange: (v) => setState(() => _focus = v),
+              leading: leading,
+              trailing: [
+                if (desktop) ...[
+                  Expanded(
+                    flex: 4,
+                    child: Text(
+                      song.album,
+                      locale: songLocale(song),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium!.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Space.l),
+                  Text(
+                    formatDuration(song.duration),
+                    style: context.text.bodyMedium!.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+                SongMenuButton(
+                  song: song,
+                  extra: widget.extra,
+                  resting:
+                      desktop &&
+                      !_hover &&
+                      !_focus &&
+                      RendererBinding.instance.mouseTracker.mouseIsConnected,
                 ),
-              ),
+                ?widget.trailing,
+              ],
+              child: SongText(song, titleStyle: TextStyle(color: ink)),
             ),
-            const SizedBox(width: Space.l),
-            Text(
-              formatDuration(song.duration),
-              style: context.text.bodyMedium!.copyWith(
-                color: colors.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-          SongMenuButton(
-            song: song,
-            extra: widget.extra,
-            resting:
-                desktop &&
-                !_hover &&
-                !_focus &&
-                RendererBinding.instance.mouseTracker.mouseIsConnected,
-          ),
-          ?widget.trailing,
-        ],
-        child: SongText(song, titleStyle: TextStyle(color: ink)),
-      ),
     );
   }
 }
@@ -157,7 +176,7 @@ class _Marked extends StatelessWidget {
     required this.child,
   });
 
-  final Widget cover;
+  final CoverBox cover;
   final Color color;
   final Widget child;
 
@@ -167,11 +186,11 @@ class _Marked extends StatelessWidget {
     children: [
       cover,
       Container(
-        width: Sizes.listImage,
-        height: Sizes.listImage,
+        width: cover.size,
+        height: cover.size,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(Corner.small),
+          borderRadius: BorderRadius.circular(cover.radius),
         ),
         child: Center(
           child: SizedBox.square(dimension: Sizes.icon, child: child),
@@ -239,6 +258,121 @@ class ListRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A grid of [CoverTile]s, with more columns in a wider window.
+class CoverGrid extends StatelessWidget {
+  const CoverGrid({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int itemCount;
+
+  /// Builds an item with a cover of the size [side].
+  final Widget Function(BuildContext context, int i, double side) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle style) =>
+        scaler.scale(style.fontSize!) * (style.height ?? 1);
+    final text =
+        Space.s +
+        line(context.text.titleSmall!) +
+        line(context.text.bodyMedium!) +
+        Space.s;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final window = WindowClass.of(constraints.crossAxisExtent);
+        final gap = window.margin;
+        final columns = window.index + 2;
+        final width = constraints.crossAxisExtent - gap * 2;
+        final side = (width - gap * (columns - 1)) / columns;
+        return SliverPadding(
+          padding: EdgeInsets.fromLTRB(gap, Space.s, gap, 0),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: Space.s,
+              mainAxisExtent: side + text,
+            ),
+            itemCount: itemCount,
+            itemBuilder: (context, i) => itemBuilder(context, i, side),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A large cover over two lines of text, filling [color] when it stands out.
+class CoverTile extends StatelessWidget {
+  const CoverTile({
+    super.key,
+    required this.cover,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.locale,
+    this.centered = false,
+    this.color,
+    this.ink,
+    this.onHover,
+  });
+
+  final Widget cover;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Locale? locale;
+  final bool centered;
+  final Color? color;
+
+  /// The color of the title.
+  final Color? ink;
+  final ValueChanged<bool>? onHover;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(String text, TextStyle style) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: color == null ? 0 : Space.s),
+      child: Text(
+        text,
+        locale: locale,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+    return Material(
+      color: color ?? Colors.transparent,
+      borderRadius: BorderRadius.circular(Corner.medium),
+      child: InkWell(
+        onTap: onTap,
+        onHover: onHover,
+        borderRadius: BorderRadius.circular(Corner.medium),
+        child: Column(
+          crossAxisAlignment: centered
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            cover,
+            const SizedBox(height: Space.s),
+            line(title, context.text.titleSmall!.copyWith(color: ink)),
+            line(
+              subtitle,
+              context.text.bodyMedium!.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Three bars that move while music plays.
@@ -331,29 +465,40 @@ class SongSliver extends StatelessWidget {
     super.key,
     required this.songs,
     this.isLibrary = false,
+    this.grid = false,
     this.extra,
   });
 
   final List<Song> songs;
   final bool isLibrary;
+  final bool grid;
   final List<MenuAction> Function(int index)? extra;
 
   @override
   Widget build(BuildContext context) {
     final player = context.app.player;
     return _NowPlaying(
-      builder: (context, current, playing) => SliverFixedExtentList.builder(
-        itemExtent: SongRow.height,
-        itemCount: songs.length,
-        itemBuilder: (context, i) => SongRow(
+      builder: (context, current, playing) {
+        SongRow item(int i, [double? side]) => SongRow(
           song: songs[i],
           index: i,
           current: songs[i].path == current,
           playing: playing,
           extra: extra?.call(i) ?? const [],
+          side: side,
           onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
-        ),
-      ),
+        );
+        return grid
+            ? CoverGrid(
+                itemCount: songs.length,
+                itemBuilder: (context, i, side) => item(i, side),
+              )
+            : SliverFixedExtentList.builder(
+                itemExtent: SongRow.height,
+                itemCount: songs.length,
+                itemBuilder: (context, i) => item(i),
+              );
+      },
     );
   }
 }

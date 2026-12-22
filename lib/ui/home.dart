@@ -156,50 +156,54 @@ class ShuffleButton extends StatelessWidget {
   }
 }
 
-class SortButton extends StatelessWidget {
-  const SortButton({super.key, required this.section});
+/// How a section is sorted and laid out.
+class ViewButton extends StatelessWidget {
+  const ViewButton({super.key, required this.section});
 
   final Section section;
 
-  /// Whether [section] can be sorted in more than one way.
-  static bool sorts(Section section) =>
-      section == Section.songs || section == Section.albums;
+  /// Whether [section] can be shown in more than one way.
+  static bool applies(Section section) => switch (section) {
+    Section.songs || Section.artists || Section.albums => true,
+    Section.folders || Section.playlists => false,
+  };
 
   @override
   Widget build(BuildContext context) {
     final settings = context.app.settings;
     final l10n = context.l10n;
-    Widget menu<T>(
+    List<MenuEntry> choices<T>(
+      String group,
       T current,
-      List<T> choices,
-      String Function(T) label,
+      Map<T, String> labels,
       void Function(T) choose,
-    ) => MenuButton(
-      tooltip: l10n.sort,
+    ) => [
+      for (final MapEntry(key: choice, value: label) in labels.entries)
+        MenuEntry.choice(
+          label,
+          () => choose(choice),
+          group: group,
+          checked: choice == current,
+        ),
+    ];
+    return MenuButton(
+      tooltip: l10n.sortAndLayout,
       icon: Icons.sort_rounded,
       items: [
-        for (final choice in choices)
-          MenuEntry.choice(
-            label(choice),
-            () => choose(choice),
-            checked: choice == current,
-          ),
+        if (section == Section.songs)
+          ...choices(l10n.sort, settings.sort, {
+            for (final sort in SongSort.values) sort: sort.label(l10n),
+          }, (sort) => settings.sort = sort),
+        if (section == Section.albums)
+          ...choices(l10n.sort, settings.albumSort, {
+            for (final sort in AlbumSort.values) sort: sort.label(l10n),
+          }, (sort) => settings.albumSort = sort),
+        ...choices(l10n.layout, settings.isGrid(section), {
+          false: l10n.layoutList,
+          true: l10n.layoutGrid,
+        }, (grid) => settings.setGrid(section, grid)),
       ],
     );
-    return switch (section) {
-      Section.albums => menu(
-        settings.albumSort,
-        AlbumSort.values,
-        (sort) => sort.label(l10n),
-        (sort) => settings.albumSort = sort,
-      ),
-      _ => menu(
-        settings.sort,
-        SongSort.values,
-        (sort) => sort.label(l10n),
-        (sort) => settings.sort = sort,
-      ),
-    };
   }
 }
 
@@ -268,8 +272,8 @@ class _PhoneHomeState extends State<_PhoneHome>
                 actions: [
                   ValueListenableBuilder(
                     valueListenable: home.section,
-                    builder: (_, section, _) => SortButton.sorts(section)
-                        ? SortButton(section: section)
+                    builder: (_, section, _) => ViewButton.applies(section)
+                        ? ViewButton(section: section)
                         : const SizedBox.shrink(),
                   ),
                   IconButton(
@@ -380,7 +384,8 @@ class _WideHome extends StatelessWidget {
                         ),
                       ),
                     const Spacer(),
-                    if (SortButton.sorts(section)) SortButton(section: section),
+                    if (ViewButton.applies(section))
+                      ViewButton(section: section),
                     Flexible(
                       child: ConstrainedBox(
                         // Material 3's widest search bar

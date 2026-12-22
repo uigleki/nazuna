@@ -58,6 +58,7 @@ class Settings extends ChangeNotifier {
   bool _closeToTray = false;
   SongSort _sort = SongSort.title;
   AlbumSort _albumSort = AlbumSort.title;
+  Set<Section> _grids = {};
   double _volume = 1;
   String? _lyricsTree;
   String? _language;
@@ -95,6 +96,9 @@ class Settings extends ChangeNotifier {
   bool get closeToTray => _trayIcon && _closeToTray;
   SongSort get sort => _sort;
   AlbumSort get albumSort => _albumSort;
+
+  /// Whether [section] shows large covers instead of a list.
+  bool isGrid(Section section) => _grids.contains(section);
   double get volume => _volume;
 
   /// The folder Android lets the app read `.lrc` files from.
@@ -184,6 +188,9 @@ class Settings extends ChangeNotifier {
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
     _albumSort =
         AlbumSort.values.asNameMap()[json['albumSort']] ?? AlbumSort.title;
+    _grids = {
+      for (final name in strings('grids') ?? const <String>[]) ?byName[name],
+    };
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
     _lyricsTree = json['lyricsTree'] as String?;
     _language = json['language'] as String?;
@@ -266,6 +273,7 @@ class Settings extends ChangeNotifier {
       'closeToTray': _closeToTray,
       'sort': _sort.name,
       'albumSort': _albumSort.name,
+      'grids': [for (final s in _grids) s.name],
       'volume': _volume,
       'lyricsTree': _lyricsTree,
       'language': _language,
@@ -349,6 +357,15 @@ class Settings extends ChangeNotifier {
 
   set albumSort(AlbumSort value) {
     _albumSort = value;
+    _changed();
+  }
+
+  void setGrid(Section section, bool grid) {
+    _grids = {
+      for (final s in _grids)
+        if (s != section) s,
+      if (grid) section,
+    };
     _changed();
   }
 

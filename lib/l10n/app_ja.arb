@@ -240,5 +240,9 @@
   "seekBarPlain": "シンプルな線",
   "seekBarMoodbar": "ムードバー",
   "seekBarWaveform": "波形",
-  "seekBarColoredWaveform": "カラー波形"
+  "seekBarColoredWaveform": "カラー波形",
+  "sortAndLayout": "並べ替えとレイアウト",
+  "layout": "レイアウト",
+  "layoutList": "リスト",
+  "layoutGrid": "グリッド"
 }

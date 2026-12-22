@@ -449,5 +449,9 @@
   "seekBarPlain": "Plain line",
   "seekBarMoodbar": "Moodbar",
   "seekBarWaveform": "Waveform",
-  "seekBarColoredWaveform": "Colored waveform"
+  "seekBarColoredWaveform": "Colored waveform",
+  "sortAndLayout": "Sort and layout",
+  "layout": "Layout",
+  "layoutList": "List",
+  "layoutGrid": "Grid"
 }
