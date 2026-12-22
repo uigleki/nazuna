@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:fftea/fftea.dart';
+
 /// Where the sound of a song starts, and where it ends, or null when it runs to the end of the file.
 typedef Sound = ({Duration start, Duration? end});
 
@@ -200,12 +202,16 @@ class AnalysisBuilder {
       0.5 - 0.5 * math.cos(2 * math.pi * i / (_size - 1)),
   ]);
 
+  static final _fft = FFT(_size);
+
+  static double _magnitude(Float64x2 bin) =>
+      math.sqrt(bin.x * bin.x + bin.y * bin.y);
+
   /// Scales a bin's magnitude so that a full-scale sine reads about 1.
   static final _scale = 2 / _window.fold(0.0, (a, b) => a + b);
 
   final _frame = Float64List(_size);
-  final _re = Float64List(_size);
-  final _im = Float64List(_size);
+  final _spectrum = Float64x2List(_size);
   int _filled = 0;
   int _seen = 0;
   int _frames = 0;
@@ -232,13 +238,12 @@ class AnalysisBuilder {
 
   void _addFrame() {
     for (var i = 0; i < _size; i++) {
-      _re[i] = _frame[i] * _window[i];
-      _im[i] = 0;
+      _spectrum[i] = Float64x2(_frame[i] * _window[i], 0);
     }
-    _fft(_re, _im);
+    _fft.inPlaceFft(_spectrum);
     final bark = Float64List(_bark.length);
     for (var i = 0; i < _bins; i++) {
-      final magnitude = math.sqrt(_re[i] * _re[i] + _im[i] * _im[i]) * _scale;
+      final magnitude = _magnitude(_spectrum[i]) * _scale;
       bark[_barkOf[i]] += magnitude;
     }
     final rgb = Float64List(3);
@@ -282,43 +287,5 @@ class AnalysisBuilder {
       ),
       time(_seen),
     );
-  }
-
-  static void _fft(Float64List re, Float64List im) {
-    final n = re.length;
-    for (var i = 1, j = 0; i < n; i++) {
-      var bit = n >> 1;
-      for (; j & bit != 0; bit >>= 1) {
-        j ^= bit;
-      }
-      j ^= bit;
-      if (i < j) {
-        var t = re[i];
-        re[i] = re[j];
-        re[j] = t;
-        t = im[i];
-        im[i] = im[j];
-        im[j] = t;
-      }
-    }
-    for (var len = 2; len <= n; len <<= 1) {
-      final angle = -2 * math.pi / len;
-      final wr = math.cos(angle), wi = math.sin(angle);
-      for (var i = 0; i < n; i += len) {
-        var cr = 1.0, ci = 0.0;
-        for (var k = 0; k < len ~/ 2; k++) {
-          final a = i + k, b = a + len ~/ 2;
-          final tr = re[b] * cr - im[b] * ci;
-          final ti = re[b] * ci + im[b] * cr;
-          re[b] = re[a] - tr;
-          im[b] = im[a] - ti;
-          re[a] += tr;
-          im[a] += ti;
-          final next = cr * wr - ci * wi;
-          ci = cr * wi + ci * wr;
-          cr = next;
-        }
-      }
-    }
   }
 }
