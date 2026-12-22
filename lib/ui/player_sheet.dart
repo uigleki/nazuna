@@ -1057,6 +1057,7 @@ class VolumeControl extends StatelessWidget {
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 4,
+                  inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
                   trackShape: const RoundedRectSliderTrackShape(),
                   thumbShape: const RoundSliderThumbShape(
                     enabledThumbRadius: 6,
