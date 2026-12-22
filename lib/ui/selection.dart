@@ -24,12 +24,7 @@ class SongSelection extends ChangeNotifier {
   static final picking = ValueNotifier(false);
 
   /// Clears the selection in use, if any.
-  static bool clearActive() {
-    final active = _active;
-    if (active == null) return false;
-    active.clear();
-    return true;
-  }
+  static void clearActive() => _active?.clear();
 
   final _picked = SplayTreeSet<int>();
   int? _anchor;
@@ -168,34 +163,44 @@ class _SelectableSongsState extends State<SelectableSongs> {
   @override
   Widget build(BuildContext context) => _Scope(
     selection: _selection,
-    // Above the page, which may float bars of its own over the list.
-    child: OverlayPortal.overlayChildLayoutBuilder(
-      controller: _portal,
-      overlayChildBuilder: (context, info) {
-        final area = MatrixUtils.transformRect(
-          info.childPaintTransform,
-          Offset.zero & info.childSize,
-        );
-        // A page scaled away in a transition has no area
-        final margin = WindowClass.of(area.width).margin;
-        if (!area.isFinite || area.width < 2 * margin) {
-          return const SizedBox.shrink();
-        }
-        return Positioned(
-          left: area.left + margin,
-          width: area.width - 2 * margin,
-          bottom:
-              info.overlaySize.height -
-              area.bottom +
-              bottomInset(context) +
-              Space.l,
-          child: ListenableBuilder(
-            listenable: _selection,
-            builder: (context, _) => _bar(context),
-          ),
-        );
-      },
-      child: widget.child,
+    child: ListenableBuilder(
+      listenable: _selection,
+      builder: (context, child) => PopScope(
+        canPop: !_selection.active,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _selection.clear();
+        },
+        child: child!,
+      ),
+      // Above the page, which may float bars of its own over the list.
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: _portal,
+        overlayChildBuilder: (context, info) {
+          final area = MatrixUtils.transformRect(
+            info.childPaintTransform,
+            Offset.zero & info.childSize,
+          );
+          // A page scaled away in a transition has no area
+          final margin = WindowClass.of(area.width).margin;
+          if (!area.isFinite || area.width < 2 * margin) {
+            return const SizedBox.shrink();
+          }
+          return Positioned(
+            left: area.left + margin,
+            width: area.width - 2 * margin,
+            bottom:
+                info.overlaySize.height -
+                area.bottom +
+                bottomInset(context) +
+                Space.l,
+            child: ListenableBuilder(
+              listenable: _selection,
+              builder: (context, _) => _bar(context),
+            ),
+          );
+        },
+        child: widget.child,
+      ),
     ),
   );
 

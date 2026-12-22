@@ -111,7 +111,6 @@ class ShellState extends State<Shell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    sheet.addListener(_syncBack);
     _app.player.addListener(_onPlayer);
     _app.settings.addListener(_leaveHidden);
     _leaveHidden();
@@ -143,7 +142,7 @@ class ShellState extends State<Shell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _app.library.rescanSoon();
-      _syncBack();
+      _resendBack();
     } else {
       _app.player.flush();
     }
@@ -180,13 +179,15 @@ class ShellState extends State<Shell>
 
   // --- Back ----------------------------------------------------------------
 
-  bool get _canGoBack => sheet.isOpen || _pages.depth > 1;
-
-  /// Android only previews leaving the app when nothing here wants back.
-  void _syncBack() => SystemNavigator.setFrameworkHandlesBack(_canGoBack);
+  /// The engine outlives Android's activity, and a new activity starts out taking back for itself.
+  void _resendBack() => SystemNavigator.setFrameworkHandlesBack(
+    sheet.isOpen ||
+        SongSelection.picking.value ||
+        _navigator.currentState!.canPop() ||
+        Navigator.canPop(context),
+  );
 
   void _onPages() {
-    _syncBack();
     if (_pages.depth <= 1 && _home.page.value != null) {
       // Pages may change while the tree builds
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -195,17 +196,12 @@ class ShellState extends State<Shell>
     }
   }
 
-  bool _back() {
+  void _back() {
     if (sheet.isOpen) {
       sheet.collapse();
-      return true;
-    }
-    if (SongSelection.clearActive()) return true;
-    if (_pages.depth > 1) {
+    } else {
       _navigator.currentState!.maybePop();
-      return true;
     }
-    return false;
   }
 
   bool get _ownsBack =>
@@ -315,7 +311,8 @@ class ShellState extends State<Shell>
             : _home.clear();
         return KeyEventResult.handled;
       }
-      return _back() ? KeyEventResult.handled : KeyEventResult.ignored;
+      _back();
+      return KeyEventResult.handled;
     }
     if (keyboard.isAltPressed || keyboard.isMetaPressed) {
       return KeyEventResult.ignored;
@@ -388,7 +385,7 @@ class ShellState extends State<Shell>
     final desktop = isDesktop(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final navigator = NavigatorPopHandler(
-      onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+      onPopWithResult: (_) => _back(),
       child: Navigator(
         key: _navigator,
         observers: [_pages],
@@ -398,11 +395,10 @@ class ShellState extends State<Shell>
     );
     return PageOpener(
       open: _open,
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (popped, _) {
-          if (!popped && !_back()) SystemNavigator.pop();
-        },
+      child: ListenableBuilder(
+        listenable: sheet,
+        builder: (context, child) =>
+            PopScope(canPop: !sheet.isOpen, child: child!),
         child: Focus(
           focusNode: _keys,
           autofocus: true,

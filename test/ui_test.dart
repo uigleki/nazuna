@@ -13,6 +13,7 @@ import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/motion.dart';
+import 'package:nazuna/ui/pages.dart';
 import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/home.dart';
@@ -196,6 +197,78 @@ void main() {
     expect(find.byType(SettingsPage), findsNothing);
     final pages = tester.state<NavigatorState>(find.byType(Navigator).last);
     expect(pages.userGestureInProgress, isFalse);
+    await stop(tester);
+  });
+
+  testWidgets('back goes to what is open, and else to Android', (tester) async {
+    bool? handled;
+    var left = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handled = call.arguments as bool;
+        } else if (call.method == 'SystemNavigator.pop') {
+          left = true;
+        }
+        return null;
+      },
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final open = await start(tester, const Size(412, 892));
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await frames(tester, 250);
+    }
+
+    Future<void> pick() async {
+      await tester.longPress(find.byType(SongRow).last);
+      await frames(tester, 250);
+      expect(SongSelection.picking.value, isTrue);
+      expect(handled, isTrue);
+    }
+
+    expect(handled, isNot(isTrue));
+
+    await pick();
+    await back();
+    expect(SongSelection.picking.value, isFalse);
+    expect(handled, isFalse);
+
+    await tester.tap(find.byIcon(Icons.settings_rounded));
+    await frames(tester, 250);
+    expect(handled, isTrue);
+    handled = null;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(handled, isTrue);
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await frames(tester, 250);
+    await back();
+    expect(open.value, 0);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(handled, isTrue);
+    await back();
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(handled, isFalse);
+
+    await tester.ensureVisible(find.text('Albums'));
+    await frames(tester, 250);
+    await tester.tap(find.text('Albums').hitTestable());
+    await frames(tester, 250);
+    await tester.tap(find.text('Album').hitTestable());
+    await frames(tester, 250);
+    await pick();
+    await back();
+    expect(SongSelection.picking.value, isFalse);
+    expect(find.byType(GroupPage), findsOneWidget);
+    expect(handled, isTrue);
+    await back();
+    expect(find.byType(GroupPage), findsNothing);
+
+    expect(left, isFalse);
+    await back();
+    expect(left, isTrue);
     await stop(tester);
   });
 
