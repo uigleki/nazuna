@@ -606,7 +606,14 @@ void main() {
     expect(find.byType(CoverGrid), findsNothing);
     await tester.tap(find.byTooltip('Sort and layout'));
     await frames(tester, 80);
+    await tester.tap(find.text('Artist'));
+    await frames(tester, 40);
+    expect(app.settings.sort, SongSort.artist);
+    await tester.tap(find.text('Title'));
     await tester.tap(find.text('Grid'));
+    await frames(tester, 40);
+    expect(app.settings.sort, SongSort.title);
+    await tester.tapAt(const Offset(200, 20));
     await frames(tester, 80);
     expect(find.byType(CoverGrid), findsOneWidget);
     expect(app.settings.isGrid(Section.songs), isTrue);
