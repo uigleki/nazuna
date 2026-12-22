@@ -107,7 +107,6 @@ class ShellState extends State<Shell>
   final _navigator = GlobalKey<NavigatorState>();
   late final _pages = _PageWatcher(_onPages);
   StreamSubscription<String>? _problems;
-  final _keys = FocusNode(debugLabel: 'shortcuts');
   bool _peeking = false;
 
   App get _app => widget.app;
@@ -119,7 +118,6 @@ class ShellState extends State<Shell>
     _app.player.addListener(_onPlayer);
     _app.settings.addListener(_leaveHidden);
     _leaveHidden();
-    FocusManager.instance.addListener(_keepFocus);
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
@@ -134,8 +132,6 @@ class ShellState extends State<Shell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    FocusManager.instance.removeListener(_keepFocus);
-    _keys.dispose();
     _problems?.cancel();
     _app.player.removeListener(_onPlayer);
     _app.settings.removeListener(_leaveHidden);
@@ -293,12 +289,6 @@ class ShellState extends State<Shell>
 
   // --- Keyboard ------------------------------------------------------------
 
-  /// Focus leaves this subtree when its holder is hidden or removed, and the shortcuts would go with it.
-  void _keepFocus() {
-    if (!mounted || _keys.hasFocus) return;
-    if (ModalRoute.of(context)?.isCurrent ?? true) _keys.requestFocus();
-  }
-
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final player = _app.player;
@@ -407,8 +397,7 @@ class ShellState extends State<Shell>
         listenable: sheet,
         builder: (context, child) =>
             PopScope(canPop: !sheet.isOpen, child: child!),
-        child: Focus(
-          focusNode: _keys,
+        child: FocusScope(
           autofocus: true,
           onKeyEvent: _onKey,
           child: Scaffold(

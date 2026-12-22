@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -149,6 +150,40 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(calls, ['quit']);
+    await stop(tester);
+  });
+
+  testWidgets('leaves the focus to the tray menu, and takes keys again after', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    void focus(ViewFocusState state) => tester.binding.handleViewFocusChanged(
+      ViewFocusEvent(
+        viewId: tester.view.viewId,
+        state: state,
+        direction: ViewFocusDirection.undefined,
+      ),
+    );
+    Future<void> mutes(String when) async {
+      final volume = app.player.volume;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      expect(app.player.volume, isNot(volume), reason: when);
+    }
+
+    await mutes('at the start');
+    focus(ViewFocusState.unfocused);
+    await tester.pump();
+    final manager = FocusManager.instance;
+    expect(manager.primaryFocus, manager.rootScope);
+    focus(ViewFocusState.focused);
+    await tester.pump();
+    await mutes('back in the window');
+
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await mutes('after leaving the search');
     await stop(tester);
   });
 
