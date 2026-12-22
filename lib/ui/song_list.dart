@@ -104,6 +104,15 @@ class _SongRowState extends State<SongRow> {
       widget.onTap();
     }
 
+    final menu = SongMenuButton(
+      song: song,
+      extra: widget.extra,
+      resting:
+          desktop &&
+          !_hover &&
+          !_focus &&
+          RendererBinding.instance.mouseTracker.mouseIsConnected,
+    );
     return SongMenuRegion(
       song: song,
       extra: widget.extra,
@@ -121,6 +130,8 @@ class _SongRowState extends State<SongRow> {
               ink: ink,
               onTap: onTap,
               onHover: (v) => setState(() => _hover = v),
+              onFocusChange: (v) => setState(() => _focus = v),
+              trailing: menu,
             )
           : ListRow(
               color: color,
@@ -151,15 +162,7 @@ class _SongRowState extends State<SongRow> {
                     ),
                   ),
                 ],
-                SongMenuButton(
-                  song: song,
-                  extra: widget.extra,
-                  resting:
-                      desktop &&
-                      !_hover &&
-                      !_focus &&
-                      RendererBinding.instance.mouseTracker.mouseIsConnected,
-                ),
+                menu,
                 ?widget.trailing,
               ],
               child: SongText(song, titleStyle: TextStyle(color: ink)),
@@ -321,6 +324,8 @@ class CoverTile extends StatelessWidget {
     this.color,
     this.ink,
     this.onHover,
+    this.onFocusChange,
+    this.trailing,
   });
 
   final Widget cover;
@@ -334,6 +339,10 @@ class CoverTile extends StatelessWidget {
   /// The color of the title.
   final Color? ink;
   final ValueChanged<bool>? onHover;
+  final ValueChanged<bool>? onFocusChange;
+
+  /// Beside the text.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -347,12 +356,27 @@ class CoverTile extends StatelessWidget {
         style: style,
       ),
     );
+    final text = Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        line(title, context.text.titleSmall!.copyWith(color: ink)),
+        line(
+          subtitle,
+          context.text.bodyMedium!.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
     return Material(
       color: color ?? Colors.transparent,
       borderRadius: BorderRadius.circular(Corner.medium),
       child: InkWell(
         onTap: onTap,
         onHover: onHover,
+        onFocusChange: onFocusChange,
         borderRadius: BorderRadius.circular(Corner.medium),
         child: Column(
           crossAxisAlignment: centered
@@ -361,13 +385,15 @@ class CoverTile extends StatelessWidget {
           children: [
             cover,
             const SizedBox(height: Space.s),
-            line(title, context.text.titleSmall!.copyWith(color: ink)),
-            line(
-              subtitle,
-              context.text.bodyMedium!.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            if (trailing case final trailing?)
+              Row(
+                children: [
+                  Expanded(child: text),
+                  trailing,
+                ],
+              )
+            else
+              text,
           ],
         ),
       ),

@@ -22,6 +22,7 @@ import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/selection.dart';
+import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 import 'package:nazuna/ui/tray.dart';
@@ -613,6 +614,16 @@ void main() {
     await tester.tap(find.byType(CoverTile).last);
     await tester.pump();
     expect(app.player.song, app.library.songs.last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CoverTile).first,
+        matching: find.byType(SongMenuButton),
+      ),
+    );
+    await frames(tester, 80);
+    expect(find.text('Song info'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20));
+    await frames(tester, 80);
     await tester.longPress(find.byType(CoverTile).first);
     await frames(tester, 40);
     expect(find.text('1 selected'), findsOneWidget);
