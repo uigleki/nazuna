@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
@@ -1043,17 +1044,33 @@ class VolumeControl extends StatelessWidget {
           ),
           SizedBox(
             width: _volumeWidth,
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: context.onPlayer,
-                inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
-                thumbColor: context.onPlayer,
-              ),
-              child: Slider(
-                value: volume,
-                onChanged: player.setVolume,
-                semanticFormatterCallback: (v) =>
-                    context.l10n.volumePercent((v * 100).round()),
+            child: Listener(
+              onPointerSignal: (event) {
+                if (event is! PointerScrollEvent) return;
+                GestureBinding.instance.pointerSignalResolver.register(
+                  event,
+                  (_) => player.setVolume(
+                    player.volume - event.scrollDelta.dy.sign * 0.05,
+                  ),
+                );
+              },
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  trackShape: const RoundedRectSliderTrackShape(),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 16,
+                  ),
+                ),
+                child: Slider(
+                  value: volume,
+                  onChanged: player.setVolume,
+                  semanticFormatterCallback: (v) =>
+                      context.l10n.volumePercent((v * 100).round()),
+                ),
               ),
             ),
           ),

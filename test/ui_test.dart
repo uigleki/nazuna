@@ -107,6 +107,21 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('the wheel over the volume bar changes the volume', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    app.player.setVolume(0.5);
+    await tester.pump();
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.byType(Slider).first));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+    expect(app.player.volume, closeTo(0.45, 1e-9));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+    expect(app.player.volume, closeTo(0.5, 1e-9));
+    await stop(tester);
+  });
+
   testWidgets('a grab halfway through opening carries on from there', (
     tester,
   ) async {
