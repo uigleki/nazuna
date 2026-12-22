@@ -61,7 +61,7 @@ class _NazunaAppState extends State<NazunaApp> {
       listenable: _app.artwork,
       builder: (context, _) {
         final (language, theme, coverColors, pureBlack) = _looks;
-        final artwork = coverColors ? _app.artwork.current : null;
+        final colors = coverColors ? _app.artwork.colors : null;
         return MaterialApp(
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,
@@ -71,9 +71,9 @@ class _NazunaAppState extends State<NazunaApp> {
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
-          theme: appTheme(artwork?.light, Brightness.light),
+          theme: appTheme(colors?.light, Brightness.light),
           darkTheme: appTheme(
-            artwork?.dark,
+            colors?.dark,
             Brightness.dark,
             pureBlack: pureBlack,
           ),
@@ -82,7 +82,6 @@ class _NazunaAppState extends State<NazunaApp> {
             ThemeChoice.light => ThemeMode.light,
             ThemeChoice.dark => ThemeMode.dark,
           },
-          themeAnimationDuration: const Duration(milliseconds: 500),
           home: _home,
         );
       },

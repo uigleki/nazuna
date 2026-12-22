@@ -72,6 +72,7 @@ class Settings extends ChangeNotifier {
   String? _output;
   int _shortest = _defaultShortest;
   bool _coverColors = true;
+  int? _coverSeed;
   bool _pureBlack = false;
   double _lyricsScale = 1;
   bool _keepScreenOn = false;
@@ -105,6 +106,9 @@ class Settings extends ChangeNotifier {
 
   /// Whether the playing song's cover colors the app.
   bool get coverColors => _coverColors;
+
+  /// The color the last playing song's cover gave, as ARGB, for the app to open in.
+  int? get coverSeed => _coverSeed;
 
   /// Whether the dark theme uses black instead of dark gray.
   bool get pureBlack => _pureBlack;
@@ -198,6 +202,7 @@ class Settings extends ChangeNotifier {
     _floatingColor = floating['color'] as int? ?? _floatingColor;
     _output = json['output'] as String?;
     _coverColors = json['coverColors'] != false;
+    _coverSeed = json['coverSeed'] as int?;
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
     _fades = json['fades'] != false;
@@ -278,6 +283,7 @@ class Settings extends ChangeNotifier {
       'output': _output,
       'shortest': _shortest,
       'coverColors': _coverColors,
+      'coverSeed': _coverSeed,
       'pureBlack': _pureBlack,
       'lyricsScale': _lyricsScale,
       'keepScreenOn': _keepScreenOn,
@@ -436,6 +442,12 @@ class Settings extends ChangeNotifier {
   set coverColors(bool value) {
     if (value == _coverColors) return;
     _coverColors = value;
+    _changed();
+  }
+
+  set coverSeed(int? value) {
+    if (value == _coverSeed) return;
+    _coverSeed = value;
     _changed();
   }
 

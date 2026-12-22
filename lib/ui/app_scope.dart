@@ -18,7 +18,7 @@ class App {
     required this.player,
     required this.covers,
     required this.platform,
-  }) : artwork = ArtworkController(covers, player),
+  }) : artwork = ArtworkController(covers, player, settings),
        lyrics = LyricsController(player, platform, settings);
 
   final Settings settings;

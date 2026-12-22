@@ -1,0 +1,18 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/ui/covers.dart';
+
+void main() {
+  test('a cover seeds the theme with its own color', () async {
+    const teal = Color(0xFF009688);
+    final pixels = ByteData.sublistView(
+      Uint8List.fromList([
+        for (var i = 0; i < 300; i++) ...[255, 255, 255, 255],
+        for (var i = 0; i < 200; i++) ...[0x00, 0x96, 0x88, 255],
+      ]),
+    );
+    expect(Color(await seedOf(pixels)), teal);
+  });
+}
