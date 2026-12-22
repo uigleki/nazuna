@@ -20,7 +20,7 @@ dependencies:
   intl: ^0.20.2
   lpinyin: ^2.0.3
   material_ui: ^1.1.0
-  mpv_audio_kit: ^0.8.3
+  mpv_audio_kit: ^0.8.4
   path: ^1.9.1
   path_provider: ^2.1.7
   path_provider_windows: ^2.3.1
