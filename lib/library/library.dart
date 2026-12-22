@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:drift/drift.dart' show InsertMode, Value;
+import 'package:drift/drift.dart' show DoUpdate, InsertMode, Value;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -150,6 +150,61 @@ class Library extends ChangeNotifier {
     );
   }
 
+  /// Takes in [songs] from a backup, with when they were added, and returns the ids here by the ones there.
+  Map<int, int> adopt(List<SongRow> songs) {
+    final ids = <int, int>{};
+    final rows = <SongRow>[];
+    for (final song in songs) {
+      final known = _identities[song.audioId];
+      final id = known?.id ?? ++_lastId;
+      ids[song.id] = id;
+      final row = song.copyWith(id: id, favoritedAt: const Value(null));
+      rows.add(row);
+      _identities[song.audioId] = _Identity(
+        id,
+        song.addedAt.millisecondsSinceEpoch,
+        known?.duration ?? Duration(milliseconds: song.durationMs),
+      );
+      if (known == null) _keepSound(row);
+    }
+    _set([
+      for (final song in _scanned.values)
+        if (_identities[song.audioId] case final identity?)
+          song.identified(
+            id: identity.id,
+            added: identity.added,
+            duration: identity.duration,
+          ),
+    ]);
+    notifyListeners();
+    _database.write(
+      () => _database.batch((batch) {
+        for (final row in rows) {
+          batch.insert(
+            _database.songs,
+            row,
+            onConflict: DoUpdate(
+              (_) => SongsCompanion(addedAt: Value(row.addedAt)),
+            ),
+          );
+        }
+      }),
+    );
+    return ids;
+  }
+
+  void _keepSound(SongRow song) {
+    if (song.soundStartMs case final start?) {
+      _sounds[song.id] = (
+        start: Duration(milliseconds: start),
+        end: switch (song.soundEndMs) {
+          final end? => Duration(milliseconds: end),
+          null => null,
+        },
+      );
+    }
+  }
+
   Future<void> start() async {
     final songs = {
       for (final s in await _database.select(_database.songs).get()) s.id: s,
@@ -161,15 +216,7 @@ class Library extends ChangeNotifier {
         Duration(milliseconds: song.durationMs),
       );
       _lastId = math.max(_lastId, id);
-      if (song.soundStartMs case final start?) {
-        _sounds[id] = (
-          start: Duration(milliseconds: start),
-          end: switch (song.soundEndMs) {
-            final end? => Duration(milliseconds: end),
-            null => null,
-          },
-        );
-      }
+      _keepSound(song);
     }
     final files = await _database.select(_database.files).get();
     if (files.isNotEmpty) {

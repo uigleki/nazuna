@@ -139,7 +139,7 @@
   "floatingColor": "色",
   "customColor": "カスタムカラー",
   "floatingPreview": "歌詞はこのように表示されます",
-  "generalSummary": "言語、テーマ、配色",
+  "generalSummary": "言語、テーマ、配色、バックアップ",
   "home": "ホーム",
   "homeSummary": "表示するセクションと並び順",
   "librarySummary": "音楽フォルダ、短いファイル、再スキャン",
@@ -244,5 +244,15 @@
   "sortAndLayout": "並べ替えとレイアウト",
   "layout": "レイアウト",
   "layoutList": "リスト",
-  "layoutGrid": "グリッド"
+  "layoutGrid": "グリッド",
+  "backup": "バックアップ",
+  "saveBackup": "バックアップする",
+  "saveBackupHint": "お気に入り、プレイリスト、再生履歴、設定をファイルに保存します",
+  "restoreBackup": "バックアップを復元",
+  "restoreBackupHint": "今のお気に入り、プレイリスト、再生履歴、設定を置き換えます",
+  "savedBackup": "バックアップを保存しました",
+  "restoredBackup": "バックアップを復元しました",
+  "notBackup": "このファイルは Nazuna のバックアップではありません",
+  "saveBackupFailed": "バックアップを保存できませんでした: {reason}",
+  "restoreBackupFailed": "バックアップを復元できませんでした: {reason}"
 }

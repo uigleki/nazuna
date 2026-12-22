@@ -63,6 +63,7 @@ void main() {
         ),
         covers: Covers(temp.path),
         platform: platform,
+        database: database,
       );
     });
     await tester.pumpWidget(NazunaApp(app: app));

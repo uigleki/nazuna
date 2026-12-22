@@ -93,6 +93,7 @@ void main() {
           player: player,
           covers: Covers(temp.path),
           platform: platform,
+          database: database,
         ),
       ),
     );

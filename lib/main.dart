@@ -62,6 +62,7 @@ Future<void> main(List<String> arguments) async {
     player: player,
     covers: covers,
     platform: platform,
+    database: database,
   );
 
   if (platform is DesktopPlatform) {

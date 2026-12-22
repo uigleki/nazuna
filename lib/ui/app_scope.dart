@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../data/backup.dart';
 import '../data/collections.dart';
+import '../data/database.dart';
 import '../data/settings.dart';
 import '../data/stats.dart';
 import '../library/library.dart';
@@ -18,8 +20,16 @@ class App {
     required this.player,
     required this.covers,
     required this.platform,
+    required Database database,
   }) : artwork = ArtworkController(covers, player, settings),
-       lyrics = LyricsController(player, platform, settings);
+       lyrics = LyricsController(player, platform, settings),
+       backup = Backup(
+         database: database,
+         settings: settings,
+         library: library,
+         collections: collections,
+         stats: player.stats,
+       );
 
   final Settings settings;
   final Collections collections;
@@ -29,6 +39,7 @@ class App {
   final AppPlatform platform;
   final ArtworkController artwork;
   final LyricsController lyrics;
+  final Backup backup;
 
   PlayStats get stats => player.stats;
 }

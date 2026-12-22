@@ -139,7 +139,7 @@
   "floatingColor": "顏色",
   "customColor": "自訂顏色",
   "floatingPreview": "歌詞會顯示成這樣",
-  "generalSummary": "語言、主題和配色",
+  "generalSummary": "語言、主題、配色和備份",
   "home": "首頁",
   "homeSummary": "顯示哪些分類，以及它們的順序",
   "librarySummary": "音樂資料夾、過短的檔案和重新掃描",
@@ -244,5 +244,15 @@
   "sortAndLayout": "排序和版面",
   "layout": "版面",
   "layoutList": "清單",
-  "layoutGrid": "大圖"
+  "layoutGrid": "大圖",
+  "backup": "備份",
+  "saveBackup": "備份",
+  "saveBackupHint": "將最愛、播放清單、播放記錄和設定儲存到檔案",
+  "restoreBackup": "還原備份",
+  "restoreBackupHint": "會取代目前的最愛、播放清單、播放記錄和設定",
+  "savedBackup": "已儲存備份",
+  "restoredBackup": "已還原備份",
+  "notBackup": "這個檔案不是 Nazuna 的備份",
+  "saveBackupFailed": "無法儲存備份：{reason}",
+  "restoreBackupFailed": "無法還原備份：{reason}"
 }

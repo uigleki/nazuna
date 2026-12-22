@@ -82,6 +82,36 @@ abstract class AppPlatform implements MusicSource {
     return saved != null;
   }
 
+  /// Asks for a backup file, and returns its text.
+  Future<String?> openBackup(String title) async {
+    final file = await FilePicker.pickFile(
+      dialogTitle: title,
+      type: FileType.custom,
+      allowedExtensions: _backupExtensions,
+      windowsOptions: const WindowsOptions(lockParentWindow: true),
+    );
+    return file == null ? null : utf8.decode(await file.readAsBytes());
+  }
+
+  /// Asks where to save a backup file, and returns whether it was saved.
+  Future<bool> saveBackup(String title, String text) async {
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final saved = await FilePicker.saveFile(
+      dialogTitle: title,
+      fileName: 'nazuna-$day.json',
+      bytes: utf8.encode(text),
+      mimeType: 'application/json',
+      windowsOptions: const WindowsOptions(
+        saveExtensions: _backupExtensions,
+        lockParentWindow: true,
+      ),
+      linuxOptions: const LinuxOptions(saveExtensions: _backupExtensions),
+    );
+    return saved != null;
+  }
+
+  static const _backupExtensions = ['json'];
+
   /// Linux tells upper case from lower.
   static const _playlistExtensions = ['m3u', 'm3u8', 'M3U', 'M3U8'];
   static const _saveExtensions = ['m3u8', 'm3u'];

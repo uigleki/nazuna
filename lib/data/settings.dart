@@ -163,7 +163,49 @@ class Settings extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final json = await _read();
+    _apply(await _read());
+    _saved = _values;
+    notifyListeners();
+  }
+
+  /// What only makes sense on this device.
+  static const _local = {
+    'folders',
+    'excluded',
+    'included',
+    'volume',
+    'lyricsTree',
+    'floatingLyrics.on',
+    'floatingLyrics.x',
+    'floatingLyrics.y',
+    'output',
+    'coverSeed',
+  };
+
+  /// The settings to take to another device.
+  Map<String, Object?> get portable => {
+    for (final MapEntry(:key, :value) in _values.entries)
+      if (!_local.contains(key)) key: value,
+  };
+
+  /// Takes the settings [portable] gave.
+  /// Throws a [TypeError] and changes nothing if one has the wrong type.
+  void restore(Map<String, Object?> settings) {
+    final before = _values;
+    try {
+      _apply({
+        ...before,
+        for (final key in portable.keys)
+          if (settings.containsKey(key)) key: settings[key],
+      });
+    } on TypeError {
+      _apply(before);
+      rethrow;
+    }
+    _changed();
+  }
+
+  void _apply(Map<String, Object?> json) {
     Map<String, Object?> group(String name) => {
       for (final MapEntry(:key, :value) in json.entries)
         if (key.startsWith('$name.')) key.substring(name.length + 1): value,
@@ -225,8 +267,6 @@ class Settings extends ChangeNotifier {
         : _defaultShortest;
     _equalizer = Equalizer.fromJson(group('equalizer'));
     _replayGain = ReplayGain.fromJson(group('replayGain'));
-    _saved = _values;
-    notifyListeners();
   }
 
   void _changed() {

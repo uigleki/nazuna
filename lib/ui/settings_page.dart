@@ -299,7 +299,64 @@ class _CategoryPage extends StatelessWidget {
         },
         onChanged: (style) => settings.seekBarStyle = style,
       ),
+      _Heading(l10n.backup),
+      ListTile(
+        leading: const Icon(Icons.save_alt_rounded),
+        title: Text(l10n.saveBackup),
+        subtitle: Text(l10n.saveBackupHint),
+        onTap: () => _saveBackup(context),
+      ),
+      ListTile(
+        leading: const Icon(Icons.settings_backup_restore_rounded),
+        title: Text(l10n.restoreBackup),
+        subtitle: Text(l10n.restoreBackupHint),
+        onTap: () => _restoreBackup(context),
+      ),
     ];
+  }
+
+  Future<void> _saveBackup(BuildContext context) async {
+    final app = context.app;
+    final l10n = context.l10n;
+    // The window may switch its layout while the dialog is open, and unmount [context]
+    final root = Navigator.of(context, rootNavigator: true).context;
+    final bool saved;
+    try {
+      saved = await app.platform.saveBackup(
+        l10n.saveBackup,
+        await app.backup.write(),
+      );
+    } on Exception catch (error) {
+      if (root.mounted) {
+        showMessage(root, l10n.saveBackupFailed(reasonOf(error)));
+      }
+      return;
+    }
+    if (saved && root.mounted) showMessage(root, l10n.savedBackup);
+  }
+
+  Future<void> _restoreBackup(BuildContext context) async {
+    final app = context.app;
+    final l10n = context.l10n;
+    final root = Navigator.of(context, rootNavigator: true).context;
+    final String before;
+    try {
+      final text = await app.platform.openBackup(l10n.restoreBackup);
+      if (text == null) return;
+      before = await app.backup.write();
+      await app.backup.restore(text);
+    } on FormatException {
+      if (root.mounted) showMessage(root, l10n.notBackup);
+      return;
+    } on Exception catch (error) {
+      if (root.mounted) {
+        showMessage(root, l10n.restoreBackupFailed(reasonOf(error)));
+      }
+      return;
+    }
+    if (root.mounted) {
+      showUndo(root, l10n.restoredBackup, () => app.backup.restore(before));
+    }
   }
 
   List<Widget> _home(BuildContext context) {

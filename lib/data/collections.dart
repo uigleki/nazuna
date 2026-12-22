@@ -112,6 +112,22 @@ class Collections extends ChangeNotifier {
     );
   }
 
+  /// Replaces every favorite and playlist, for a backup.
+  void restore({
+    required Map<int, DateTime> favorites,
+    required List<(String, List<int>)> playlists,
+  }) {
+    _setFavorites({for (final id in _favorites.keys) id: null, ...favorites});
+    _setPlaylists([
+      for (final (i, (name, songs)) in playlists.indexed)
+        Playlist(
+          id: i + 1,
+          name: name,
+          songs: songs.map(PlaylistEntry.new).toList(),
+        ),
+    ]);
+  }
+
   static List<T> _insert<T>(Iterable<T> items, int at, T item) {
     final out = items.toList();
     return out..insert(at.clamp(0, out.length), item);

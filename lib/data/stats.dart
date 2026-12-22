@@ -151,12 +151,42 @@ GROUP BY song_id''',
         ),
       );
       await load();
-      if (_latest case final listen?) {
-        listen
-          .._played = listen.played
-          .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
-      }
+      _count(_latest);
     };
+  }
+
+  /// Notes that the stats hold [listen] as it is.
+  void _count(Listen? listen) => listen
+    ?.._played = listen.played
+    .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
+
+  /// Replaces every song's history with [plays], for a backup.
+  Future<void> restore(List<PlayRow> plays) async {
+    await forget();
+    await _database.write(
+      () => _database.batch(
+        (batch) => batch.insertAll(_database.plays, [
+          for (final play in plays)
+            play.toCompanion(false).copyWith(id: const Value.absent()),
+        ]),
+      ),
+    );
+    await load();
+    final listen = _latest;
+    final startedAt = listen?._startedAt;
+    if (listen == null || startedAt == null) return;
+    // The song playing may be in the backup, under another number
+    final row =
+        await (_database.select(_database.plays)
+              ..where(
+                (p) =>
+                    p.songId.equals(listen.song.id) &
+                    p.startedAt.equals(startedAt.toUtc()),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    listen._id = row?.id;
+    if (row != null) _count(listen);
   }
 
   /// Played songs, the latest first.

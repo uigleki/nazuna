@@ -244,7 +244,7 @@
   "floatingColor": "Color",
   "customColor": "Custom color",
   "floatingPreview": "This is how the lyrics look",
-  "generalSummary": "Language, theme, and colors",
+  "generalSummary": "Language, theme, colors, and backup",
   "home": "Home",
   "homeSummary": "Which sections show, and in what order",
   "librarySummary": "Music folders, short files, and rescanning",
@@ -453,5 +453,29 @@
   "sortAndLayout": "Sort and layout",
   "layout": "Layout",
   "layoutList": "List",
-  "layoutGrid": "Grid"
+  "layoutGrid": "Grid",
+  "backup": "Backup",
+  "saveBackup": "Back up",
+  "saveBackupHint": "Save favorites, playlists, play history, and settings to a file",
+  "restoreBackup": "Restore a backup",
+  "restoreBackupHint": "Replaces the favorites, playlists, play history, and settings here",
+  "savedBackup": "Saved the backup",
+  "restoredBackup": "Restored the backup",
+  "notBackup": "This file is not a backup of Nazuna",
+  "saveBackupFailed": "Couldn't save the backup: {reason}",
+  "@saveBackupFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreBackupFailed": "Couldn't restore the backup: {reason}",
+  "@restoreBackupFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }
