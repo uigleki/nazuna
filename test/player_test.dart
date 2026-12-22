@@ -8,6 +8,7 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/song.dart';
+import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/playback/queue.dart';
@@ -62,6 +63,23 @@ void main() {
     expect(engine.gains[engine.next!.path], 1);
     await player.next();
     expect(engine.current!.gain, 1);
+  });
+
+  test('plays files another app opens, even ones not scanned yet', () async {
+    final music = p.join(temp.path, 'music');
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final platform = DesktopPlatform(settings, music);
+    final (player, engine) = open();
+    final problems = <String>[];
+    player.problems.listen(problems.add);
+    final flac = p.join(music, 'song.flac');
+    final late = File(flac).copySync(p.join(music, 'late.flac')).path;
+    platform.open([flac, late, p.join(temp.path, 'elsewhere.mp3')]);
+    await player.open(await platform.opened.first);
+    expect([for (final e in player.queue.items) e.song.path], [flac, late]);
+    expect(engine.current!.path, flac);
+    expect(player.playing, isTrue);
+    expect(problems, ['elsewhere.mp3']);
   });
 
   group('skipping silence', () {

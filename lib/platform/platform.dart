@@ -41,6 +41,11 @@ abstract class AppPlatform implements MusicSource {
   @override
   Stream<void> get changes => _changes.stream;
 
+  final _opened = StreamController<List<OpenedFile>>();
+
+  /// The files other apps open with this one, kept until something listens.
+  Stream<List<OpenedFile>> get opened => _opened.stream;
+
   Future<Object?> _onCall(MethodCall call);
 
   /// Reads the `.lrc` file beside [song].
@@ -147,9 +152,19 @@ class DesktopPlatform extends AppPlatform {
         }
       case 'shown':
         _changes.add(null);
+      case 'open':
+        open((call.arguments as List).cast());
     }
     return null;
   }
+
+  void open(List<String> paths) => _opened.add([
+    for (final path in paths)
+      (
+        name: p.basename(path),
+        matches: (song) => p.equals(song.path, p.absolute(path)),
+      ),
+  ]);
 
   Future<void> raise() => _channel.invokeMethod('raise');
 
@@ -223,10 +238,29 @@ class AndroidPlatform extends AppPlatform {
     switch (call.method) {
       case 'musicChanged':
         _changes.add(null);
+      case 'opened':
+        await takeOpened();
       case 'languageChanged' when _hasAppLanguage:
         await _readAppLanguage();
     }
     return null;
+  }
+
+  /// Takes the file this app was last asked to open.
+  /// The apps that share one give its name and size, but rarely its path.
+  Future<void> takeOpened() async {
+    final file = await _channel.invokeMapMethod<String, Object?>('takeOpened');
+    if (file == null) return;
+    final name = file['name']! as String;
+    final size = file['size'] as int?;
+    _opened.add([
+      (
+        name: name,
+        matches: (song) =>
+            p.basename(song.path) == name &&
+            (size == null || song.size == size),
+      ),
+    ]);
   }
 
   /// From Android 13 on, the language setting is Android's per-app language, which its own settings change as well.

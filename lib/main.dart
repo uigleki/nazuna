@@ -20,7 +20,7 @@ import 'ui/covers.dart';
 import 'ui/shell.dart';
 import 'ui/tray.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   final cacheDir = (await getApplicationCacheDirectory()).path;
   final database = Database.open();
@@ -30,7 +30,13 @@ Future<void> main() async {
   await Future.wait([settings.load(), collections.load(), stats.load()]);
 
   final platform = await AppPlatform.current(settings);
-  if (platform is AndroidPlatform) await platform.followAppLanguage();
+  switch (platform) {
+    case AndroidPlatform():
+      await platform.followAppLanguage();
+      unawaited(platform.takeOpened());
+    case DesktopPlatform():
+      if (arguments.isNotEmpty) platform.open(arguments);
+  }
   final library = Library(database, platform);
   void followShortest() =>
       library.shortest = Duration(seconds: settings.shortest);
@@ -85,6 +91,7 @@ Future<void> main() async {
     await cached.future;
     library.removeListener(onReady);
     await player.restore();
+    platform.opened.listen(player.open);
   }());
 
   runApp(NazunaApp(app: app));

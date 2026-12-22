@@ -16,6 +16,7 @@ import android.os.LocaleList
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -23,6 +24,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.io.FileNotFoundException
 import kotlin.concurrent.thread
 
@@ -44,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var picking: MethodChannel.Result? = null
     private var asked = false
+    private var opened: Uri? = null
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) = musicChanged()
     }
@@ -70,6 +73,12 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyKeepScreenOn()
+        // Android hands a window it brings back the file it was once opened with
+        if (savedInstanceState == null &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        ) {
+            open(intent)
+        }
         // Some phones hold an app at 60 Hz until it asks for more.
         val screen = display ?: return
         val now = screen.mode
@@ -79,6 +88,18 @@ class MainActivity : FlutterActivity() {
             }
             .maxByOrNull { it.refreshRate } ?: return
         window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        opened = intent.data
+        // Unheard while Dart starts, which then asks by itself
+        channel?.invokeMethod("opened", null)
     }
 
     override fun onStart() {
@@ -131,6 +152,11 @@ class MainActivity : FlutterActivity() {
             "music" ->
                 if (!allowed()) result.success(null)
                 else background(result) { music() }
+            "takeOpened" -> {
+                val uri = opened
+                opened = null
+                if (uri == null) result.success(null) else background(result) { describe(uri) }
+            }
             "askPermission" -> {
                 // Android reports no rationale both before the first request and after a final refusal.
                 if (asked && !shouldShowRequestPermissionRationale(permission)) {
@@ -204,6 +230,21 @@ class MainActivity : FlutterActivity() {
             while (it.moveToNext()) it.getString(0)?.let(paths::add)
         }
         return paths
+    }
+
+    private fun describe(uri: Uri): Map<String, Any?>? {
+        if (uri.scheme == "file") {
+            return File(uri.path!!).let { mapOf("name" to it.name, "size" to it.length()) }
+        }
+        return contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null,
+        )?.use {
+            if (!it.moveToFirst() || it.isNull(0)) return null
+            mapOf(
+                "name" to it.getString(0),
+                "size" to if (it.isNull(1)) null else it.getLong(1),
+            )
+        }
     }
 
     /** Finds [path] inside a folder the user shared, as `.lrc` files are not media. */

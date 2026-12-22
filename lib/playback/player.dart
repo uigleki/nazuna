@@ -133,6 +133,16 @@ class PlayerController extends ChangeNotifier {
     return playSongs(songs, start: start, shuffle: true, isLibrary: isLibrary);
   }
 
+  /// Plays files another app opened.
+  Future<void> open(List<OpenedFile> files) async {
+    final songs = <Song>[];
+    for (final file in files) {
+      final song = await library.find(file.matches);
+      song == null ? _problems.add(file.name) : songs.add(song);
+    }
+    await playSongs(songs);
+  }
+
   Future<void> _load({
     required bool play,
     Duration position = Duration.zero,

@@ -7,6 +7,8 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "win32_window.h"
 
@@ -17,9 +19,9 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
-  // Shows the window of the instance that is already running.
+  // Shows the window of the instance that is already running, which opens |files|.
   // Returns false if it has none.
-  static bool ShowRunning();
+  static bool ShowRunning(const std::vector<std::string>& files);
 
  protected:
   // Win32Window:
@@ -33,6 +35,7 @@ class FlutterWindow : public Win32Window {
               std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                   result);
   void Raise();
+  void Open(const COPYDATASTRUCT& files);
 
   // The project to run.
   flutter::DartProject project_;

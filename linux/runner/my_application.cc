@@ -105,6 +105,22 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
+// Implements GApplication::open.
+static void my_application_open(GApplication* application, GFile** files,
+                                gint count, const gchar* hint) {
+  MyApplication* self = MY_APPLICATION(application);
+  g_application_activate(application);
+  g_autoptr(FlValue) paths = fl_value_new_list();
+  for (gint i = 0; i < count; i++) {
+    g_autofree gchar* path = g_file_get_path(files[i]);
+    if (path != nullptr) {
+      fl_value_append_take(paths, fl_value_new_string(path));
+    }
+  }
+  fl_method_channel_invoke_method(self->channel, "open", paths, nullptr,
+                                  nullptr, nullptr);
+}
+
 // Implements GApplication::local_command_line.
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
@@ -120,7 +136,19 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  // Dart gets the files of the first launch as its arguments
+  gint count = g_strv_length(self->dart_entrypoint_arguments);
+  if (count > 0 && g_application_get_is_remote(application)) {
+    g_autoptr(GPtrArray) files = g_ptr_array_new_with_free_func(g_object_unref);
+    for (gint i = 0; i < count; i++) {
+      g_ptr_array_add(files, g_file_new_for_commandline_arg(
+                                 self->dart_entrypoint_arguments[i]));
+    }
+    g_application_open(application, reinterpret_cast<GFile**>(files->pdata),
+                       count, "");
+  } else {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -136,6 +164,7 @@ static void my_application_dispose(GObject* object) {
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
@@ -152,5 +181,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
+                                     G_APPLICATION_HANDLES_OPEN, nullptr));
 }

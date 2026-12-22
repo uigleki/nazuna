@@ -7,6 +7,9 @@ import 'tags.dart';
 
 typedef SongVersion = (String path, int size, DateTime modified);
 
+/// A file to look for in the library.
+typedef OpenedFile = ({String name, bool Function(Song song) matches});
+
 class Song {
   Song({
     required this.id,

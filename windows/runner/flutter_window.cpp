@@ -3,6 +3,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -10,10 +11,14 @@
 
 namespace {
 
+using flutter::EncodableList;
 using flutter::EncodableValue;
 
 constexpr UINT kRaiseMessage = WM_APP + 1;
 constexpr UINT kQuitMessage = WM_APP + 2;
+
+// Marks a WM_COPYDATA message with the paths of files, a line each.
+constexpr ULONG_PTR kOpenFiles = 1;
 
 }  // namespace
 
@@ -22,7 +27,7 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
 
 FlutterWindow::~FlutterWindow() {}
 
-bool FlutterWindow::ShowRunning() {
+bool FlutterWindow::ShowRunning(const std::vector<std::string>& files) {
   HWND window = FindRunning();
   if (window == nullptr) {
     return false;
@@ -31,7 +36,19 @@ bool FlutterWindow::ShowRunning() {
   DWORD process = 0;
   ::GetWindowThreadProcessId(window, &process);
   ::AllowSetForegroundWindow(process);
-  return ::PostMessageW(window, kRaiseMessage, 0, 0);
+  if (!::PostMessageW(window, kRaiseMessage, 0, 0)) {
+    return false;
+  }
+  if (!files.empty()) {
+    std::string lines;
+    for (const std::string& file : files) {
+      lines += file + '\n';
+    }
+    COPYDATASTRUCT data = {kOpenFiles, static_cast<DWORD>(lines.size()),
+                           lines.data()};
+    ::SendMessageW(window, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data));
+  }
+  return true;
 }
 
 bool FlutterWindow::OnCreate() {
@@ -105,6 +122,16 @@ void FlutterWindow::Raise() {
   channel_->InvokeMethod("shown", nullptr);
 }
 
+void FlutterWindow::Open(const COPYDATASTRUCT& files) {
+  std::istringstream lines(
+      std::string(static_cast<const char*>(files.lpData), files.cbData));
+  EncodableList paths;
+  for (std::string path; std::getline(lines, path);) {
+    paths.push_back(EncodableValue(path));
+  }
+  channel_->InvokeMethod("open", std::make_unique<EncodableValue>(paths));
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
@@ -122,6 +149,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       case kQuitMessage:
         Destroy();
         return 0;
+      case WM_COPYDATA: {
+        const auto& data = *reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+        if (data.dwData != kOpenFiles) {
+          break;
+        }
+        Open(data);
+        return TRUE;
+      }
     }
   }
 

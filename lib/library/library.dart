@@ -58,6 +58,7 @@ class Library extends ChangeNotifier {
   bool _ready = false;
   bool _scanning = false;
   bool _again = false;
+  Completer<void> _scan = Completer();
   Object? _error;
   List<SongGroup>? _artists;
   List<SongGroup>? _albums;
@@ -92,6 +93,14 @@ class Library extends ChangeNotifier {
   Song? latest(Song song) {
     final there = _scanned[song.path];
     return there?.id == song.id ? there : _byId[song.id];
+  }
+
+  /// The song of the first file that [matches], hidden ones included, which may be too new to be known yet.
+  Future<Song?> find(bool Function(Song song) matches) async {
+    Song? known() => _scanned.values.where(matches).firstOrNull;
+    if (known() case final song?) return song;
+    _scanning ? await _scan.future : await scanNow();
+    return known();
   }
 
   /// Where the sound of [song] is, or null until it is analyzed.
@@ -173,6 +182,7 @@ class Library extends ChangeNotifier {
       return;
     }
     _scanning = true;
+    _scan = Completer();
     final known = _scanned.isNotEmpty;
     notifyListeners();
     try {
@@ -201,6 +211,7 @@ class Library extends ChangeNotifier {
       _ready = true;
     } finally {
       _scanning = false;
+      _scan.complete();
       notifyListeners();
     }
     if (_again) {
