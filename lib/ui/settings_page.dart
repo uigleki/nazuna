@@ -452,15 +452,15 @@ class _CategoryPage extends StatelessWidget {
           ),
         ),
       if (platform is DesktopPlatform) _Heading(l10n.songs),
-      _Choice(
+      _SliderTile(
         title: l10n.hideShort,
         icon: Icons.timer_off_outlined,
-        value: settings.shortest,
-        choices: {
-          for (final seconds in shortestChoices)
-            seconds: seconds == 0 ? l10n.off : l10n.shorterThan(seconds),
-        },
-        onChanged: (seconds) => settings.shortest = seconds,
+        value: settings.shortest.toDouble(),
+        min: 0,
+        max: longestShortest.toDouble(),
+        divisions: longestShortest,
+        label: (v) => v == 0 ? l10n.off : l10n.shorterThan(v.round()),
+        onChanged: (v) => settings.shortest = v.round(),
       ),
       ListTile(
         leading: const Icon(Icons.refresh_rounded),
@@ -532,17 +532,25 @@ class _CategoryPage extends StatelessWidget {
         },
         onChanged: (mode) => settings.replayGain = gain.copyWith(mode: mode),
       ),
-      _Decibels(
+      _SliderTile(
         title: l10n.preamp,
         icon: Icons.volume_up_rounded,
         value: gain.preamp,
+        min: -replayGainRange,
+        max: replayGainRange,
+        divisions: (replayGainRange * 4).round(),
+        label: (db) => l10n.decibels(_gain(db)),
         enabled: on,
         onChanged: (db) => settings.replayGain = gain.copyWith(preamp: db),
       ),
-      _Decibels(
+      _SliderTile(
         title: l10n.untaggedGain,
         icon: Icons.label_off_outlined,
         value: gain.untagged,
+        min: -replayGainRange,
+        max: replayGainRange,
+        divisions: (replayGainRange * 4).round(),
+        label: (db) => l10n.decibels(_gain(db)),
         enabled: on,
         onChanged: (db) => settings.replayGain = gain.copyWith(untagged: db),
       ),
@@ -583,17 +591,15 @@ class _CategoryPage extends StatelessWidget {
     final settings = context.app.settings;
     final platform = context.app.platform;
     final l10n = context.l10n;
-    final size = _Choice(
+    final size = _SliderTile(
       title: l10n.lyricsSize,
       icon: Icons.format_size_rounded,
       value: settings.lyricsScale,
-      choices: {
-        lyricsScales[0]: l10n.sizeSmall,
-        lyricsScales[1]: l10n.sizeDefault,
-        lyricsScales[2]: l10n.sizeLarge,
-        lyricsScales[3]: l10n.sizeLargest,
-      },
-      onChanged: (scale) => settings.lyricsScale = scale,
+      min: lyricsScales.min,
+      max: lyricsScales.max,
+      divisions: 14,
+      label: (v) => '${(v * 100).round()}%',
+      onChanged: (v) => settings.lyricsScale = v,
     );
     if (platform is! AndroidPlatform) return [size];
     return [
@@ -899,38 +905,46 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// A gain in dB, set once the slider is let go, since every change is heard at once.
-class _Decibels extends StatefulWidget {
-  const _Decibels({
+String _gain(double db) {
+  final text = db.toStringAsFixed(db.roundToDouble() == db ? 0 : 1);
+  return db > 0 ? '+$text' : text;
+}
+
+/// A setting on a range, set once the slider is let go, since the whole app follows every change.
+class _SliderTile extends StatefulWidget {
+  const _SliderTile({
     required this.title,
     required this.icon,
     required this.value,
-    required this.enabled,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.label,
     required this.onChanged,
+    this.enabled = true,
   });
 
   final String title;
   final IconData icon;
   final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String Function(double value) label;
   final bool enabled;
   final ValueChanged<double> onChanged;
 
   @override
-  State<_Decibels> createState() => _DecibelsState();
+  State<_SliderTile> createState() => _SliderTileState();
 }
 
-class _DecibelsState extends State<_Decibels> {
+class _SliderTileState extends State<_SliderTile> {
   double? _dragging;
-
-  static String _format(double db) {
-    final text = db.toStringAsFixed(db.roundToDouble() == db ? 0 : 1);
-    return db > 0 ? '+$text' : text;
-  }
 
   @override
   Widget build(BuildContext context) {
     final value = _dragging ?? widget.value;
-    final label = context.l10n.decibels(_format(value));
+    final label = widget.label(value);
     return ListTile(
       enabled: widget.enabled,
       leading: Icon(widget.icon),
@@ -941,12 +955,14 @@ class _DecibelsState extends State<_Decibels> {
         ],
       ),
       subtitle: SliderTheme(
-        data: SliderThemeData(tickMarkShape: SliderTickMarkShape.noTickMark),
+        data: SliderTheme.of(context)
+            .copyWith(tickMarkShape: SliderTickMarkShape.noTickMark),
         child: Slider(
-          min: -replayGainRange,
-          max: replayGainRange,
-          divisions: (replayGainRange * 4).round(),
+          min: widget.min,
+          max: widget.max,
+          divisions: widget.divisions,
           label: label,
+          semanticFormatterCallback: widget.label,
           value: value,
           onChanged: widget.enabled
               ? (v) => setState(() => _dragging = v)

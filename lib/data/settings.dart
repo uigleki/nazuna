@@ -28,14 +28,14 @@ const floatingLyricsColors = [
   0xFFFFAB91,
 ];
 
-/// The lengths below which songs can be hidden, in seconds.
-const shortestChoices = [0, 10, 30, 60];
+/// The highest length below which songs can be hidden, in seconds.
+const longestShortest = 60;
 
 /// Android's library takes in every folder, with the voice messages and sound clips of other apps, while the desktop's are picked.
 final _defaultShortest = Platform.isAndroid ? 30 : 0;
 
-/// The sizes of the player's lyrics, relative to the size the layout picks.
-const lyricsScales = [0.85, 1.0, 1.15, 1.3];
+/// The range of the player's lyrics size, relative to the size the layout picks.
+const lyricsScales = (min: 0.8, max: 1.5);
 
 /// The text sizes the floating lyrics offer, in sp.
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
@@ -117,7 +117,7 @@ class Settings extends ChangeNotifier {
   /// Whether the dark theme uses black instead of dark gray.
   bool get pureBlack => _pureBlack;
 
-  /// One of [lyricsScales].
+  /// Within [lyricsScales].
   double get lyricsScale => _lyricsScale;
 
   /// Whether Android's screen stays on while lyrics show and music plays.
@@ -260,12 +260,14 @@ class Settings extends ChangeNotifier {
     _seekBarStyle =
         SeekBarStyle.values.asNameMap()[json['seekBarStyle']] ??
         SeekBarStyle.plain;
-    final scale = (json['lyricsScale'] as num?)?.toDouble();
-    _lyricsScale = lyricsScales.contains(scale) ? scale! : 1;
-    final shortest = json['shortest'];
-    _shortest = shortestChoices.contains(shortest)
-        ? shortest as int
-        : _defaultShortest;
+    _lyricsScale = ((json['lyricsScale'] as num?)?.toDouble() ?? 1).clamp(
+      lyricsScales.min,
+      lyricsScales.max,
+    );
+    _shortest = (json['shortest'] as int? ?? _defaultShortest).clamp(
+      0,
+      longestShortest,
+    );
     _equalizer = Equalizer.fromJson(group('equalizer'));
     _replayGain = ReplayGain.fromJson(group('replayGain'));
   }
