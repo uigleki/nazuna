@@ -31,10 +31,11 @@ class Tray with WidgetsBindingObserver {
     final player = _app.player;
     final language = _app.settings.language;
     final l10n = lookupAppLocalizations(
-      resolveLocale(
+      basicLocaleListResolution(
         language == null
             ? WidgetsBinding.instance.platformDispatcher.locales
             : [localeFromTag(language)],
+        supportedLocales,
       ),
     );
     final loaded = player.song != null;
