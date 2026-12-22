@@ -14,6 +14,7 @@ import '../library/library.dart';
 import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
+import '../library/utf16.dart';
 import 'floating_lyrics.dart';
 import 'tray_icon.dart';
 
@@ -298,16 +299,5 @@ class AndroidPlatform extends AppPlatform {
 }
 
 @visibleForTesting
-String decodeLyrics(Uint8List bytes) {
-  if (bytes.length >= 2) {
-    final big = bytes[0] == 0xFE && bytes[1] == 0xFF;
-    if (big || (bytes[0] == 0xFF && bytes[1] == 0xFE)) {
-      final data = ByteData.sublistView(bytes);
-      return String.fromCharCodes([
-        for (var i = 2; i + 1 < bytes.length; i += 2)
-          data.getUint16(i, big ? Endian.big : Endian.little),
-      ]);
-    }
-  }
-  return const Utf8Codec(allowMalformed: true).decode(bytes);
-}
+String decodeLyrics(Uint8List bytes) =>
+    decodeUtf16(bytes) ?? utf8.decode(bytes, allowMalformed: true);

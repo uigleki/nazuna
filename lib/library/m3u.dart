@@ -1,14 +1,15 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
 import 'song.dart';
+import 'utf16.dart';
 
 /// The text of a playlist file.
 /// Plain .m3u files from Windows are often in its code page, Windows-1252 in the West, and some in UTF-16.
-String decodeM3u(List<int> bytes) {
-  if (bytes case [0xFF, 0xFE, ...]) return _utf16(bytes.skip(2), little: true);
-  if (bytes case [0xFE, 0xFF, ...]) return _utf16(bytes.skip(2), little: false);
+String decodeM3u(Uint8List bytes) {
+  if (decodeUtf16(bytes) case final text?) return text;
   try {
     return utf8.decode(bytes);
   } on FormatException {
@@ -16,14 +17,6 @@ String decodeM3u(List<int> bytes) {
       for (final b in bytes) b >= 0x80 && b < 0xA0 ? _cp1252[b - 0x80] : b,
     ]);
   }
-}
-
-String _utf16(Iterable<int> bytes, {required bool little}) {
-  final list = bytes.toList();
-  return String.fromCharCodes([
-    for (var i = 0; i + 1 < list.length; i += 2)
-      little ? list[i] | list[i + 1] << 8 : list[i] << 8 | list[i + 1],
-  ]);
 }
 
 /// Windows-1252 from 0x80 to 0x9F, where it differs from Latin-1.

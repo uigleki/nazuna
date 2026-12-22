@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'loudness.dart';
+import 'utf16.dart';
 
 /// What the app reads from a music file.
 /// Text is kept exactly as tagged.
@@ -347,12 +348,9 @@ List<String> _id3Text(Uint8List data, int from, int encoding) {
 String _decode(Uint8List b, int encoding) {
   switch (encoding) {
     case 1:
-      if (b.length < 2) return '';
-      final big = b[0] == 0xFE && b[1] == 0xFF;
-      final bom = big || (b[0] == 0xFF && b[1] == 0xFE);
-      return _utf16(b, bom ? 2 : 0, big);
+      return decodeUtf16(b, Endian.little)!.replaceAll('\u0000', '');
     case 2:
-      return _utf16(b, 0, true);
+      return decodeUtf16(b, Endian.big)!.replaceAll('\u0000', '');
     case 3:
       return utf8.decode(b, allowMalformed: true).replaceAll('\u0000', '');
     default:
@@ -363,15 +361,6 @@ String _decode(Uint8List b, int encoding) {
         return latin1.decode(b).replaceAll('\u0000', '');
       }
   }
-}
-
-String _utf16(Uint8List b, int from, bool big) {
-  final units = <int>[];
-  for (var i = from; i + 1 < b.length; i += 2) {
-    final unit = big ? b[i] << 8 | b[i + 1] : b[i + 1] << 8 | b[i];
-    if (unit != 0) units.add(unit);
-  }
-  return String.fromCharCodes(units);
 }
 
 const _genres = [
