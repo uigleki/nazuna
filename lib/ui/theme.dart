@@ -60,10 +60,6 @@ ThemeData appTheme(
   );
 }
 
-/// The theme of everything on the player, which follows the app's brightness.
-ThemeData playerTheme(Color? seed, Brightness brightness) =>
-    appTheme(seed, brightness);
-
 /// The ink on the player, from the theme its cover seeds.
 extension PlayerInk on BuildContext {
   Color get onPlayer => Theme.of(this).colorScheme.onSurface;

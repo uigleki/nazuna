@@ -36,7 +36,6 @@ abstract final class Space {
 
 /// Material 3's shape scale.
 abstract final class Corner {
-  static const extraSmall = 4.0;
   static const small = 8.0;
   static const medium = 12.0;
   static const large = 16.0;

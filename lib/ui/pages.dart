@@ -519,9 +519,8 @@ class PlaylistMenu extends StatelessWidget {
         }),
         MenuEntry(l10n.delete, icon: Icons.delete_outline_rounded, () {
           final name = collections.playlist(id)!.name;
-          final messenger = context;
           final undo = collections.deletePlaylist(id);
-          showUndo(messenger, l10n.deletedPlaylist(name), undo);
+          showUndo(context, l10n.deletedPlaylist(name), undo);
           onDeleted?.call();
         }),
       ],

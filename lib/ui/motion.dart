@@ -24,11 +24,6 @@ abstract final class Springs {
     stiffness: 320,
     ratio: 0.58,
   );
-  static final gentle = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 120,
-    ratio: 1,
-  );
 }
 
 /// A value that a finger can hold and a spring carries on from, always keeping its position and velocity.
@@ -87,13 +82,6 @@ class SpringValue extends ChangeNotifier implements ValueListenable<double> {
   void jump(double target) {
     _target = target;
     _controller.value = target;
-  }
-
-  /// Shifts the value without disturbing its motion to [target].
-  void shift(double by, {required double target}) {
-    final speed = velocity;
-    _controller.value = value + by;
-    to(target, velocity: speed);
   }
 
   @override

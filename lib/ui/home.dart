@@ -317,8 +317,6 @@ class _PhoneHomeState extends State<_PhoneHome>
   }
 }
 
-/// Material 3's height of a floating action button.
-
 class _DesktopHome extends StatelessWidget {
   const _DesktopHome({required this.home});
 

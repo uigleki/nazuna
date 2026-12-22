@@ -323,7 +323,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   Widget build(BuildContext context) {
     final mode = _mode;
-    final theme = playerTheme(
+    final theme = appTheme(
       _app.artwork.current?.seed,
       Theme.of(context).brightness,
     );
@@ -340,9 +340,7 @@ class _PlayerSheetState extends State<PlayerSheet>
             )
           : _PhoneMini(player: _player, textStart: _layout().miniText),
     );
-    final title = RepaintBoundary(
-      child: _FullTitle(player: _player, centered: false),
-    );
+    final title = RepaintBoundary(child: _FullTitle(player: _player));
     final controls = RepaintBoundary(
       child: _FullControls(
         player: _player,
@@ -1119,10 +1117,9 @@ class VolumeControl extends StatelessWidget {
 }
 
 class _FullTitle extends StatelessWidget {
-  const _FullTitle({required this.player, required this.centered});
+  const _FullTitle({required this.player});
 
   final PlayerController player;
-  final bool centered;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -1133,23 +1130,21 @@ class _FullTitle extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [...previous, ?current],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
+              child: SongText(
+                song,
+                key: ValueKey(song.version),
+                // Material 3 Expressive's emphasized title
+                titleStyle: context.text.titleLarge!.copyWith(
+                  fontWeight: FontWeight.w500,
                 ),
-                child: SongText(
-                  song,
-                  key: ValueKey(song.version),
-                  // Material 3 Expressive's emphasized title
-                  titleStyle: context.text.titleLarge!.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                  artistStyle: context.text.bodyLarge!.copyWith(
-                    color: context.onPlayerDim,
-                  ),
+                artistStyle: context.text.bodyLarge!.copyWith(
+                  color: context.onPlayerDim,
                 ),
               ),
             ),
