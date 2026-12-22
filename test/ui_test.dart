@@ -111,6 +111,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
+    final platform = app.platform as DesktopPlatform;
     const channel = MethodChannel('nazuna/platform');
     final calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
@@ -135,6 +136,12 @@ void main() {
     expect(await close(), 'hide');
     app.settings.trayIcon = false;
     expect(await close(), 'quit');
+
+    platform.beforeQuit = () async => throw const FileSystemException();
+    calls.clear();
+    await expectLater(platform.quit(), throwsA(isA<FileSystemException>()));
+    expect(calls, ['quit'], reason: 'saving failed');
+    platform.beforeQuit = () async {};
 
     calls.clear();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

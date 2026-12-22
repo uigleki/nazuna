@@ -154,9 +154,12 @@ class DesktopPlatform extends AppPlatform {
   Future<void> raise() => _channel.invokeMethod('raise');
 
   Future<void> quit() async {
-    await beforeQuit();
-    showTray(const []);
-    await _channel.invokeMethod('quit');
+    try {
+      await beforeQuit();
+    } finally {
+      showTray(const []);
+      await _channel.invokeMethod('quit');
+    }
   }
 
   Future<String?> pickFolder(String title) async {

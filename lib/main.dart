@@ -61,6 +61,7 @@ Future<void> main() async {
   if (platform is DesktopPlatform) {
     platform.beforeQuit = () async {
       await player.flush();
+      await engine.dispose();
       await settings.settled;
       await database.close();
     };
