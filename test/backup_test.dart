@@ -10,6 +10,7 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/equalizer.dart';
+import 'package:path/path.dart' as p;
 
 import 'support.dart';
 
@@ -37,7 +38,11 @@ class _Device {
       library.songs.firstWhere((s) => s.path.endsWith(name));
 
   List<String> titles(List<int> ids) => [
-    for (final id in ids) library.byId(id)?.path.split('/').last ?? 'missing',
+    for (final id in ids)
+      switch (library.byId(id)) {
+        final song? => p.basename(song.path),
+        null => 'missing',
+      },
   ];
 }
 
