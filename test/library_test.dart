@@ -13,7 +13,6 @@ import 'package:nazuna/library/scanner.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/library/sort.dart';
-import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/ui/sections.dart';
 import 'package:path/path.dart' as p;
 
@@ -137,6 +136,19 @@ void main() {
     expect(seen.last, (true, count));
     await database.settled;
     expect(await database.select(database.files).get(), hasLength(count));
+  });
+
+  test('finds a file once access is given', () async {
+    copy('song.mp3', 'music/song.mp3');
+    final source = _LockedSource(at('music'));
+    final lib = Library(database, source);
+    addTearDown(lib.dispose);
+    await lib.start();
+    final found = lib.find((song) => song.path == at('music/song.mp3'));
+    await pumpEventQueue();
+    source.locked = false;
+    await lib.scanNow();
+    expect((await found)?.path, at('music/song.mp3'));
   });
 
   test('keeps the songs of a folder that is away for now', () async {

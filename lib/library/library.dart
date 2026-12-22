@@ -28,6 +28,11 @@ class SongGroup {
       songs.firstWhere((s) => s.hasCover, orElse: () => songs.first);
 }
 
+/// The music permission was refused.
+class NoPermission implements Exception {
+  const NoPermission();
+}
+
 /// Where the files to scan come from on this platform.
 abstract interface class MusicSource {
   Future<ScanRequest> request(Map<String, Song> known);
@@ -58,7 +63,7 @@ class Library extends ChangeNotifier {
   bool _ready = false;
   bool _scanning = false;
   bool _again = false;
-  Completer<void> _scan = Completer();
+  final _scans = StreamController<void>.broadcast();
   Object? _error;
   List<SongGroup>? _artists;
   List<SongGroup>? _albums;
@@ -96,10 +101,15 @@ class Library extends ChangeNotifier {
   }
 
   /// The song of the first file that [matches], hidden ones included, which may be too new to be known yet.
+  /// Waits for the permission to see any.
   Future<Song?> find(bool Function(Song song) matches) async {
     Song? known() => _scanned.values.where(matches).firstOrNull;
-    if (known() case final song?) return song;
-    _scanning ? await _scan.future : await scanNow();
+    if (_scanning && known() == null) await _scans.stream.first;
+    // The scan that ran may have passed the folder before the file was there
+    if (known() == null) await scanNow();
+    while (_error is NoPermission) {
+      await _scans.stream.first;
+    }
     return known();
   }
 
@@ -182,7 +192,6 @@ class Library extends ChangeNotifier {
       return;
     }
     _scanning = true;
-    _scan = Completer();
     final known = _scanned.isNotEmpty;
     notifyListeners();
     try {
@@ -211,7 +220,7 @@ class Library extends ChangeNotifier {
       _ready = true;
     } finally {
       _scanning = false;
-      _scan.complete();
+      _scans.add(null);
       notifyListeners();
     }
     if (_again) {

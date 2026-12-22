@@ -68,6 +68,9 @@ class PlayerController extends ChangeNotifier {
 
   int _token = 0;
 
+  /// Counts what the user chose to play, so that a file found late does not replace a newer choice.
+  int _choice = 0;
+
   /// The entry behind each token still in the engine, with where the engine was told it starts and ends.
   final _loaded = <int, ({QueueEntry entry, Duration start, Duration? end})>{};
 
@@ -122,6 +125,7 @@ class PlayerController extends ChangeNotifier {
     bool isLibrary = false,
   }) async {
     if (songs.isEmpty) return;
+    _choice++;
     queue.setAll(songs, start: start, shuffle: shuffle, isLibrary: isLibrary);
     await _load(play: true, left: PlayEnding.skipped);
   }
@@ -135,12 +139,13 @@ class PlayerController extends ChangeNotifier {
 
   /// Plays files another app opened.
   Future<void> open(List<OpenedFile> files) async {
+    final choice = ++_choice;
     final songs = <Song>[];
     for (final file in files) {
       final song = await library.find(file.matches);
       song == null ? _problems.add(file.name) : songs.add(song);
     }
-    await playSongs(songs);
+    if (choice == _choice) await playSongs(songs);
   }
 
   Future<void> _load({
@@ -289,6 +294,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> jumpTo(int index) async {
+    _choice++;
     queue.jump(index);
     await _load(play: true, left: PlayEnding.skipped);
   }

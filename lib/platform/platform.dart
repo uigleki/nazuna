@@ -20,11 +20,6 @@ import 'tray_icon.dart';
 
 const _channel = MethodChannel('nazuna/platform');
 
-/// The music permission was refused.
-class NoPermission implements Exception {
-  const NoPermission();
-}
-
 /// What differs between the systems outside the interface.
 abstract class AppPlatform implements MusicSource {
   AppPlatform() {
@@ -160,11 +155,25 @@ class DesktopPlatform extends AppPlatform {
 
   void open(List<String> paths) => _opened.add([
     for (final path in paths)
-      (
-        name: p.basename(path),
-        matches: (song) => p.equals(song.path, p.absolute(path)),
-      ),
+      (name: p.basename(path), matches: _sameFile(p.absolute(path))),
   ]);
+
+  /// The library may reach the file at [path] through a link.
+  static bool Function(Song) _sameFile(String path) {
+    final size = File(path).statSync().size;
+    final real = _resolve(path);
+    return (song) =>
+        p.equals(song.path, path) ||
+        song.size == size && p.equals(_resolve(song.path), real);
+  }
+
+  static String _resolve(String path) {
+    try {
+      return File(path).resolveSymbolicLinksSync();
+    } on FileSystemException {
+      return path;
+    }
+  }
 
   Future<void> raise() => _channel.invokeMethod('raise');
 

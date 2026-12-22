@@ -33,7 +33,11 @@ std::vector<std::string> GetCommandLineArguments() {
 
   // Skip the first argument as it's the binary name.
   for (int i = 1; i < argc; i++) {
-    command_line_arguments.push_back(Utf8FromUtf16(argv[i]));
+    // They are files, which the running instance would look for in its own directory
+    std::wstring path(::GetFullPathNameW(argv[i], 0, nullptr, nullptr), L'\0');
+    ::GetFullPathNameW(argv[i], static_cast<DWORD>(path.size()), path.data(),
+                       nullptr);
+    command_line_arguments.push_back(Utf8FromUtf16(path.c_str()));
   }
 
   ::LocalFree(argv);

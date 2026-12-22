@@ -232,20 +232,26 @@ class MainActivity : FlutterActivity() {
         return paths
     }
 
-    private fun describe(uri: Uri): Map<String, Any?>? {
+    private fun describe(uri: Uri): Map<String, Any?> {
         if (uri.scheme == "file") {
             return File(uri.path!!).let { mapOf("name" to it.name, "size" to it.length()) }
         }
-        return contentResolver.query(
+        val described = runCatching { query(uri) }.getOrNull()
+        return described ?: mapOf(
+            "name" to (uri.lastPathSegment ?: uri.toString()).substringAfterLast('/'),
+        )
+    }
+
+    private fun query(uri: Uri): Map<String, Any?>? =
+        contentResolver.query(
             uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null,
         )?.use {
-            if (!it.moveToFirst() || it.isNull(0)) return null
+            if (!it.moveToFirst() || it.isNull(0)) return@use null
             mapOf(
                 "name" to it.getString(0),
                 "size" to if (it.isNull(1)) null else it.getLong(1),
             )
         }
-    }
 
     /** Finds [path] inside a folder the user shared, as `.lrc` files are not media. */
     private fun lyricsFile(tree: Uri, path: String): ByteArray? {

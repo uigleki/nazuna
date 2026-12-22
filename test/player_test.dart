@@ -82,6 +82,32 @@ void main() {
     expect(problems, ['elsewhere.mp3']);
   });
 
+  test('finds an opened file behind a link', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final music = p.join(temp.path, 'music');
+    final link = Link(p.join(temp.path, 'link'))..createSync(music);
+    final platform = DesktopPlatform(settings, music)
+      ..open([p.join(link.path, 'song.flac')]);
+    final (player, engine) = open();
+    await player.open(await platform.opened.first);
+    expect(engine.current!.path, p.join(music, 'song.flac'));
+  });
+
+  test('a file found late does not replace a newer choice', () async {
+    final (player, engine) = open();
+    final late = File(library.songs.first.path)
+        .copySync(p.join(temp.path, 'music', 'late.flac'))
+        .path;
+    final opening = player.open([
+      (name: 'late', matches: (song) => song.path == late),
+    ]);
+    final chosen = library.songs.last;
+    await player.playSongs([chosen]);
+    await opening;
+    expect(engine.current!.path, chosen.path);
+    expect(library.byPath(late), isNotNull);
+  });
+
   group('skipping silence', () {
     const start = Duration(milliseconds: 100);
     const end = Duration(milliseconds: 400);
