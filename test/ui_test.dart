@@ -71,6 +71,13 @@ void main() {
   Future<void> stop(WidgetTester tester) async {
     await app.player.pause();
     await tester.pumpWidget(const SizedBox());
+    // A rescan runs in an isolate, in real time
+    while (app.library.scanning) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     app.player.dispose();
     app.library.dispose();
     await tester.pump(const Duration(seconds: 5));
