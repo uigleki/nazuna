@@ -65,13 +65,11 @@ class _NazunaAppState extends State<NazunaApp> {
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,
           locale: language == null ? null : localeFromTag(language),
-          supportedLocales: AppLocalizations.supportedLocales,
+          supportedLocales: supportedLocales,
           localizationsDelegates: const [
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
-          localeListResolutionCallback: (preferred, _) =>
-              resolveLocale(preferred),
           theme: appTheme(artwork?.light, Brightness.light),
           darkTheme: appTheme(
             artwork?.dark,

@@ -35,32 +35,35 @@ Locale localeFromTag(String tag) {
   );
 }
 
-/// Picks the first preferred language the app has.
-/// Chinese is matched by script, which a system that gives only a region leaves out.
-Locale resolveLocale(List<Locale>? preferred) {
-  for (final locale in preferred ?? const <Locale>[]) {
-    switch (locale.languageCode) {
-      case 'en' || 'ja':
-        return locale;
-      case 'zh':
-        final script =
-            locale.scriptCode ??
-            (const {'TW', 'HK', 'MO'}.contains(locale.countryCode)
-                ? 'Hant'
-                : 'Hans');
-        return Locale.fromSubtags(
-          languageCode: 'zh',
-          scriptCode: script == 'Hant' ? 'Hant' : 'Hans',
-          countryCode: locale.countryCode,
-        );
-    }
-  }
-  return const Locale('en');
-}
+/// The locales to match the preferred ones with, by region as well.
+/// Flutter passes over a match by language alone for a closer one further down the user's list.
+const supportedLocales = [
+  Locale('en'),
+  Locale('en', 'AU'),
+  Locale('en', 'CA'),
+  Locale('en', 'GB'),
+  Locale('en', 'IE'),
+  Locale('en', 'IN'),
+  Locale('en', 'NZ'),
+  Locale('en', 'SG'),
+  Locale('en', 'US'),
+  Locale('en', 'ZA'),
+  Locale('ja'),
+  Locale('ja', 'JP'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans', countryCode: 'CN'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans', countryCode: 'SG'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'HK'),
+  Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'MO'),
+];
 
 /// The entry of [languages] that [tag] falls under.
 String languageOf(String tag) {
-  final locale = resolveLocale([localeFromTag(tag)]);
+  final locale = basicLocaleListResolution([
+    localeFromTag(tag),
+  ], supportedLocales);
   return switch (locale) {
     Locale(languageCode: 'zh', scriptCode: final script) => 'zh-$script',
     Locale(:final languageCode) => languageCode,

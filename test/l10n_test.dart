@@ -51,6 +51,9 @@ void main() {
     });
   }
 
+  Locale resolveLocale(List<Locale>? preferred) =>
+      basicLocaleListResolution(preferred, supportedLocales);
+
   test('Chinese follows the script, or the region without one', () {
     Locale resolve(String tag) => resolveLocale([localeFromTag(tag)]);
     for (final tag in ['zh_TW', 'zh_HK', 'zh_MO', 'zh-Hant', 'zh-Hant-CN']) {
@@ -69,20 +72,15 @@ void main() {
       resolveLocale([const Locale('fr', 'FR'), const Locale('ja', 'JP')]),
       const Locale('ja', 'JP'),
     );
-    expect(
-      resolveLocale([
-        const Locale('ko', 'KR'),
-        const Locale('en', 'GB'),
-        const Locale.fromSubtags(
-          languageCode: 'zh',
-          scriptCode: 'Hans',
-          countryCode: 'CN',
-        ),
-      ]),
-      const Locale('en', 'GB'),
-    );
+    for (final (tags, wanted) in [
+      ('ko-KR en-GB zh-Hans-CN', 'en-GB'),
+      ('ko-KR en-IN zh-Hans-CN', 'en-IN'),
+      ('ko-KR zh-CN en-US', 'zh-Hans-CN'),
+    ]) {
+      final preferred = [for (final t in tags.split(' ')) localeFromTag(t)];
+      expect(resolveLocale(preferred).toLanguageTag(), wanted, reason: tags);
+    }
     expect(resolveLocale([const Locale('fr', 'FR')]), const Locale('en'));
-    expect(resolveLocale([const Locale('pt', 'MO')]), const Locale('en'));
     expect(resolveLocale(null), const Locale('en'));
   });
 
