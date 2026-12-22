@@ -5,17 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../library/song.dart';
 
 ThemeData appTheme(
-  Color? seed,
+  ColorScheme? cover,
   Brightness brightness, {
   bool pureBlack = false,
 }) {
-  var scheme = ColorScheme.fromSeed(
-    seedColor: seed ?? const Color(0xFF6FA84B),
-    brightness: brightness,
-    dynamicSchemeVariant: seed == null
-        ? DynamicSchemeVariant.neutral
-        : DynamicSchemeVariant.tonalSpot,
-  );
+  var scheme =
+      cover ??
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF6FA84B),
+        brightness: brightness,
+        dynamicSchemeVariant: DynamicSchemeVariant.neutral,
+      );
   if (pureBlack && brightness == Brightness.dark) {
     // Each container moves a step down, so they still stand apart.
     scheme = scheme.copyWith(

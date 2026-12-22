@@ -4,7 +4,6 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -250,7 +249,7 @@ class CoverBox extends StatelessWidget {
 
 /// Everything the player draws from one cover.
 class Artwork {
-  const Artwork(this.song, this.image, this.blurred, this.seed);
+  const Artwork(this.song, this.image, this.blurred, this.light, this.dark);
 
   final Song song;
   final ui.Image image;
@@ -258,8 +257,11 @@ class Artwork {
   /// Tiny and soft, to be stretched over the whole background.
   final ui.Image blurred;
 
-  /// Null when the cover has no color to speak of.
-  final Color? seed;
+  final ColorScheme light;
+  final ColorScheme dark;
+
+  ColorScheme scheme(Brightness brightness) =>
+      brightness == Brightness.light ? light : dark;
 }
 
 /// Keeps the artwork of the current song and its neighbors ready.
@@ -308,18 +310,25 @@ class ArtworkController extends ChangeNotifier {
   }
 
   Future<void> _load(Song song) async {
+    final (a, b) = placeholderColors(song);
     ui.Image? image;
+    var light = ColorScheme.fromSeed(seedColor: a);
+    var dark = ColorScheme.fromSeed(seedColor: a, brightness: Brightness.dark);
     if (song.hasCover) {
       try {
+        final cover = _covers.thumb(song);
+        light = await ColorScheme.fromImageProvider(provider: cover);
+        dark = await ColorScheme.fromImageProvider(
+          provider: cover,
+          brightness: Brightness.dark,
+        );
         image = await _covers._load(song, _pixels);
       } on Object {
         // Shown as a song without a cover
       }
     }
-    final (a, b) = placeholderColors(song);
-    final seed = image == null ? a : await _seed(image);
     image ??= await _placeholder(a, b);
-    final artwork = Artwork(song, image, await _blur(image), seed);
+    final artwork = Artwork(song, image, await _blur(image), light, dark);
     _loading.remove(song.version);
     _ready[song.version] = artwork;
     _update();
@@ -394,41 +403,9 @@ class ArtworkController extends ChangeNotifier {
     );
   }
 
-  static Future<Color?> _seed(ui.Image image) async {
-    const side = 112;
-    final small = await _draw(
-      side,
-      (c) => paintCover(
-        c,
-        Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()),
-        image,
-      ),
-    );
-    final data = await small.toByteData();
-    small.dispose();
-    return data == null ? null : compute(seedOf, data);
-  }
-
   @override
   void dispose() {
     _player.removeListener(_update);
     super.dispose();
   }
-}
-
-/// The color [ColorScheme.fromImageProvider] would seed its scheme with, from an RGBA image.
-/// Null for an image without one, where that falls back to blue.
-@visibleForTesting
-Future<Color?> seedOf(ByteData pixels) async {
-  final colors = await QuantizerCelebi().quantize([
-    for (var i = 0; i + 3 < pixels.lengthInBytes; i += 4)
-      0xFF000000 | pixels.getUint32(i) >> 8,
-  ], 128);
-  const none = 0;
-  final best = Score.score(
-    colors.colorToCount,
-    desired: 1,
-    fallbackColorARGB: none,
-  ).first;
-  return best == none ? null : Color(best);
 }

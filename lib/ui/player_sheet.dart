@@ -323,9 +323,10 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   Widget build(BuildContext context) {
     final mode = _mode;
+    final brightness = Theme.of(context).brightness;
     final theme = appTheme(
-      _app.artwork.current?.seed,
-      Theme.of(context).brightness,
+      _app.artwork.current?.scheme(brightness),
+      brightness,
     );
     _light = theme.brightness == Brightness.light;
     _empty = theme.colorScheme.surfaceContainerHighest;
