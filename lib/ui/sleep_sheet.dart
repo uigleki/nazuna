@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/player.dart';
@@ -20,7 +21,6 @@ class _SleepTimer extends StatefulWidget {
 }
 
 class _SleepTimerState extends State<_SleepTimer> {
-  late bool _finish = widget.player.sleepFinishesSong;
   late final Timer _clock = Timer.periodic(
     const Duration(seconds: 1),
     (_) => setState(() {}),
@@ -38,9 +38,17 @@ class _SleepTimerState extends State<_SleepTimer> {
     super.dispose();
   }
 
-  void _set(Duration delay, {bool? finish}) {
-    widget.player.sleepIn(delay, finishSong: finish ?? _finish);
+  void _set(int minutes) {
+    widget.player.sleepIn(Duration(minutes: minutes));
     Navigator.pop(context);
+  }
+
+  Future<void> _setCustom() async {
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (_) => const _MinutesDialog(),
+    );
+    if (minutes != null && mounted) _set(minutes);
   }
 
   String _status(AppLocalizations l10n) {
@@ -78,20 +86,24 @@ class _SleepTimerState extends State<_SleepTimer> {
               for (final minutes in const [10, 20, 30, 45, 60, 90])
                 ActionChip(
                   label: Text(l10n.minutes(minutes)),
-                  onPressed: () => _set(Duration(minutes: minutes)),
+                  onPressed: () => _set(minutes),
                 ),
+              ActionChip(label: Text(l10n.customTime), onPressed: _setCustom),
               ActionChip(
                 label: Text(l10n.endOfThisSong),
-                onPressed: () => _set(Duration.zero, finish: true),
+                onPressed: () {
+                  player.sleepAfterCurrent();
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
           const SizedBox(height: Space.s),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(l10n.finishCurrentSong),
-            value: _finish,
-            onChanged: (v) => setState(() => _finish = v),
+            title: Text(l10n.finishLastSong),
+            value: player.sleepFinishesSong,
+            onChanged: (v) => setState(() => player.sleepFinishesSong = v),
           ),
           if (on)
             TextButton.icon(
@@ -104,6 +116,54 @@ class _SleepTimerState extends State<_SleepTimer> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _MinutesDialog extends StatefulWidget {
+  const _MinutesDialog();
+
+  @override
+  State<_MinutesDialog> createState() => _MinutesDialogState();
+}
+
+class _MinutesDialogState extends State<_MinutesDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final minutes = int.tryParse(_controller.text) ?? 0;
+    if (minutes > 0) Navigator.pop(context, minutes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.sleepTimer),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(3),
+        ],
+        decoration: InputDecoration(labelText: l10n.minutesUntilSleep),
+        onSubmitted: (_) => _done(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _done, child: Text(l10n.start)),
+      ],
     );
   }
 }

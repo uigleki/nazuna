@@ -566,17 +566,29 @@ class PlayerController extends ChangeNotifier {
   // --- Sleep timer -------------------------------------------------------
 
   DateTime? get sleepAt => _sleepAt;
+
+  /// Whether the song playing when the time is up still ends.
   bool get sleepFinishesSong => _finishSong;
+  set sleepFinishesSong(bool value) {
+    _finishSong = value;
+    notifyListeners();
+  }
 
   /// Whether playback stops when the current song ends.
   bool get stopsAfterCurrent => _stopAfterCurrent;
 
-  /// Stops after [delay], or when the song playing then ends.
-  void sleepIn(Duration delay, {required bool finishSong}) {
+  /// Stops after [delay], as [sleepFinishesSong] says.
+  void sleepIn(Duration delay) {
     _clearSleep();
-    _finishSong = finishSong;
     _sleepAt = DateTime.now().add(delay);
     _sleep = Timer(delay, _fallAsleep);
+    notifyListeners();
+  }
+
+  void sleepAfterCurrent() {
+    _clearSleep();
+    _stopAfterCurrent = true;
+    _syncNext();
     notifyListeners();
   }
 

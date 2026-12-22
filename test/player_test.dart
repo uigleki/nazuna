@@ -377,7 +377,9 @@ void main() {
   test('the sleep timer can let the song finish', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);
-    player.sleepIn(Duration.zero, finishSong: true);
+    player
+      ..sleepIn(Duration.zero)
+      ..sleepFinishesSong = true;
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(player.playing, isTrue);
     expect(player.stopsAfterCurrent, isTrue);
@@ -386,6 +388,24 @@ void main() {
     await pumpEventQueue();
     expect(player.playing, isFalse);
     expect(player.song, library.songs[1]);
+    player.dispose();
+  });
+
+  test('the sleep timer can stop after the song playing', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs);
+    player.sleepAfterCurrent();
+    await pumpEventQueue();
+    expect(player.sleepFinishesSong, isFalse);
+    expect(engine.next, isNull);
+    player.cancelSleep();
+    await pumpEventQueue();
+    expect(engine.next, isNotNull);
+    player.sleepAfterCurrent();
+    engine.finish();
+    await pumpEventQueue();
+    expect(player.playing, isFalse);
+    expect(player.stopsAfterCurrent, isFalse);
     player.dispose();
   });
 

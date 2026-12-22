@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -22,6 +23,7 @@ import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/selection.dart';
+import 'package:nazuna/ui/sleep_sheet.dart';
 import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
@@ -668,6 +670,30 @@ void main() {
     await tester.tap(find.byIcon(Icons.my_location_rounded));
     await frames(tester, 120);
     expect(flow, isNot(paints..paragraph()));
+    await stop(tester);
+  });
+
+  testWidgets('the sleep timer takes any number of minutes', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    await tester.pump();
+    unawaited(showSleepTimer(tester.element(find.byType(TabBar)), app.player));
+    await frames(tester, 40);
+    await tester.tap(find.byType(Switch));
+    expect(app.player.sleepFinishesSong, isTrue);
+    await tester.tap(find.text('Custom'));
+    await frames(tester, 40);
+    await tester.enterText(find.byType(TextField).last, '0');
+    await tester.tap(find.text('Start'));
+    await frames(tester, 40);
+    expect(app.player.sleepAt, isNull);
+    await tester.enterText(find.byType(TextField).last, '25');
+    await tester.tap(find.text('Start'));
+    await frames(tester, 80);
+    final left = app.player.sleepAt!.difference(DateTime.now());
+    expect(left.inSeconds, closeTo(25 * 60, 5));
+    expect(find.text('Custom'), findsNothing);
+    app.player.cancelSleep();
     await stop(tester);
   });
 

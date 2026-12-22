@@ -221,7 +221,10 @@
     }
   },
   "endOfThisSong": "End of this song",
-  "finishCurrentSong": "Finish the current song",
+  "finishLastSong": "When time is up, finish the song first",
+  "customTime": "Custom",
+  "minutesUntilSleep": "Minutes until playback stops",
+  "start": "Start",
   "turnOff": "Turn off",
   "position": "Position",
   "forward10": "Forward 10 seconds",
