@@ -22,6 +22,9 @@ chmod +x "$work/appimagetool"
 
 flutter build linux --release
 cp -r build/linux/x64/release/bundle/. "$work/AppDir"
+# GTK comes from the system, along with its themes and input methods.
+# This library is only there for GTK itself on some systems, such as NixOS, out of Flutter's reach.
+cp -L "$(pkg-config --variable=libdir epoxy)/libepoxy.so.0" "$work/AppDir/lib"
 cp linux/appimage/io.github.uigleki.nazuna.desktop "$work/AppDir"
 cp assets/icon.svg "$work/AppDir/io.github.uigleki.nazuna.svg"
 ln -s io.github.uigleki.nazuna.svg "$work/AppDir/.DirIcon"
