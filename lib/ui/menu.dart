@@ -53,6 +53,16 @@ class MenuButton extends StatelessWidget {
     if (context.mounted) chosen?.onPressed();
   }
 
+  // As tall as the song menu's items, which the desktop doesn't make denser
+  static final _itemStyle = MenuItemButton.styleFrom(
+    visualDensity: VisualDensity.standard,
+  );
+
+  static Widget _label(MenuEntry item) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 280),
+    child: Text(item.label),
+  );
+
   Widget _menu() => MenuAnchor(
     useRootOverlay: true,
     menuChildren: [
@@ -65,24 +75,30 @@ class MenuButton extends StatelessWidget {
                 horizontal: Space.m,
                 vertical: Space.s,
               ),
-              child: Text(group, style: context.text.titleSmall),
+              child: Text(
+                group,
+                style: context.text.labelMedium!.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             ),
           ),
         ],
-        MenuItemButton(
-          // As tall as the song menu's items, which the desktop doesn't make denser
-          style: MenuItemButton.styleFrom(
-            visualDensity: VisualDensity.standard,
+        if (item.group == null)
+          MenuItemButton(
+            style: _itemStyle,
+            leadingIcon: item.icon == null ? null : Icon(item.icon),
+            onPressed: item.onPressed,
+            child: _label(item),
+          )
+        else
+          RadioMenuButton<bool>(
+            style: _itemStyle,
+            value: true,
+            groupValue: item.checked,
+            onChanged: (_) => item.onPressed(),
+            child: _label(item),
           ),
-          leadingIcon: item.icon == null && !item.checkable
-              ? null
-              : Icon(item.checked ? Icons.check_rounded : item.icon),
-          onPressed: item.onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: Text(item.label),
-          ),
-        ),
       ],
     ],
     builder: (context, controller, _) => IconButton(
@@ -97,7 +113,6 @@ class MenuButton extends StatelessWidget {
 class MenuEntry {
   const MenuEntry(this.label, this.onPressed, {this.icon})
     : group = null,
-      checkable = false,
       checked = false;
 
   /// One of the choices of a [group], marked when it is the one in use.
@@ -106,8 +121,7 @@ class MenuEntry {
     this.onPressed, {
     required String this.group,
     required this.checked,
-  }) : icon = null,
-       checkable = true;
+  }) : icon = null;
 
   final String label;
   final VoidCallback onPressed;
@@ -115,6 +129,5 @@ class MenuEntry {
 
   /// The title above the choices it belongs to.
   final String? group;
-  final bool checkable;
   final bool checked;
 }
