@@ -37,7 +37,7 @@
             unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP NIX_GCROOT
             PATH=$(printf %s "$PATH" | ${lib.getExe pkgs.gawk} -v RS=: -v ORS=: '!/\/\.claude\/rm-guard\// && !seen[$0]++')
             PATH=''${PATH%:}
-            exec "$(type -ap flutter | ${lib.getExe pkgs.gnused} -n 2p)" "$@"
+            exec "$FLUTTER_SDK/bin/flutter" "$@"
           '';
         in
         {
@@ -63,7 +63,8 @@
             };
 
             shellHook = ''
-              PATH="${stableFlutter}/bin:$PWD/.fvm/flutter_sdk/bin:$HOME/Android/Sdk/platform-tools:$PATH"
+              export FLUTTER_SDK="$PWD/.fvm/flutter_sdk"
+              PATH="${stableFlutter}/bin:$FLUTTER_SDK/bin:$HOME/Android/Sdk/platform-tools:$PATH"
             '';
 
             packages = with pkgs; [
