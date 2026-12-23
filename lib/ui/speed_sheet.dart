@@ -44,9 +44,10 @@ class _Speed extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: Sizes.target,
+                width: MediaQuery.textScalerOf(context).scale(Sizes.target),
                 child: Text(
                   speedLabel(player.speed),
+                  softWrap: false,
                   textAlign: TextAlign.end,
                   style: context.text.titleMedium,
                 ),
