@@ -118,7 +118,6 @@ class _NazunaAppState extends State<NazunaApp> {
             ThemeChoice.light => ThemeMode.light,
             ThemeChoice.dark => ThemeMode.dark,
           },
-          themeAnimationStyle: AnimationStyle.noAnimation,
           home: _home,
         );
       },
