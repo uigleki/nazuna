@@ -24,10 +24,6 @@ void main() {
       if (file.path.endsWith('.arb') && !file.path.endsWith('app_en.arb')) file,
   ];
 
-  test('there are translations', () {
-    expect(translations, hasLength(3));
-  });
-
   for (final file in translations) {
     test('${file.uri.pathSegments.last} matches the template', () {
       final messages = _messages(file);

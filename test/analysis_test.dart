@@ -59,10 +59,20 @@ void main() {
     expect(analysis.levels.first, 0);
   });
 
-  test('colors the moodbar within range', () {
-    final mood = analyze(pcm([(2, 0.5), (2, 0.1), (2, 0.3)])).mood;
-    expect(mood.every((v) => v >= 0 && v <= 1), isTrue);
-    expect(mood.any((v) => v > 0.5), isTrue);
+  test('colors low sound red and high sound blue', () {
+    Int16List tone(int hertz) => Int16List.fromList([
+      for (var i = 0; i < 2 * Analysis.rate; i++)
+        (math.sin(2 * math.pi * hertz * i / Analysis.rate) * 16000).round(),
+    ]);
+    final mood = analyze(Int16List.fromList([...tone(100), ...tone(17000)]))
+        .mood;
+    final last = mood.length ~/ 3 - 1;
+    (double, double) redAndBlue(int slice) =>
+        (mood[3 * slice], mood[3 * slice + 2]);
+    final (lowRed, lowBlue) = redAndBlue(last ~/ 4);
+    final (highRed, highBlue) = redAndBlue(last * 3 ~/ 4);
+    expect(lowRed, greaterThan(lowBlue + 0.5));
+    expect(highBlue, greaterThan(highRed + 0.5));
   });
 
   test('keeps an analysis as it was', () {
