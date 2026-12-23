@@ -10,9 +10,12 @@ import 'theme.dart';
 import 'tokens.dart';
 
 class QueueView extends StatefulWidget {
-  const QueueView({super.key, required this.player});
+  const QueueView({super.key, required this.player, this.heading});
 
   final PlayerController player;
+
+  /// What follows the title, or null where something else names the queue.
+  final List<Widget>? heading;
 
   @override
   State<QueueView> createState() => _QueueViewState();
@@ -46,6 +49,7 @@ class _QueueViewState extends State<QueueView> {
     listenable: _player,
     builder: (context, _) {
       final queue = _player.queue;
+      final heading = widget.heading;
       final left = queue.items.length - queue.index - 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,24 +57,28 @@ class _QueueViewState extends State<QueueView> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.s, Space.s),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+              spacing: Space.s,
               children: [
-                Text(
-                  context.l10n.queue,
-                  style: context.text.titleLarge!.copyWith(
-                    color: context.onPlayer,
+                if (heading != null)
+                  Text(
+                    context.l10n.queue,
+                    style: context.text.titleLarge!.copyWith(
+                      color: context.onPlayer,
+                    ),
+                  ),
+                Expanded(
+                  child: Text(
+                    left <= 0
+                        ? context.l10n.lastSong
+                        : context.l10n.songsLeft(left),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodyMedium!.copyWith(
+                      color: context.onPlayerDim,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  left <= 0
-                      ? context.l10n.lastSong
-                      : context.l10n.songsLeft(left),
-                  style: context.text.bodyMedium!.copyWith(
-                    color: context.onPlayerDim,
-                  ),
-                ),
+                ...?heading,
               ],
             ),
           ),
@@ -139,68 +147,61 @@ class _QueueRow extends StatelessWidget {
     final song = entry.song;
     final on = index == current;
     final played = index < current;
-    final desktop = isDesktop(context);
-    return Dismissible(
-      key: ObjectKey(entry),
-      direction: desktop ? DismissDirection.none : DismissDirection.endToStart,
-      onDismissed: (_) => onRemove(),
-      child: SongMenuRegion(
-        song: song,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(Corner.large),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: on ? context.onPlayer.withValues(alpha: 0.16) : null,
-              borderRadius: BorderRadius.circular(Corner.large),
-            ),
-            padding: const EdgeInsetsDirectional.only(start: Space.s),
-            child: Row(
-              spacing: Space.l,
-              children: [
-                CoverBox(
+    return SongMenuRegion(
+      song: song,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Corner.large),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: on ? context.onPlayer.withValues(alpha: 0.16) : null,
+            borderRadius: BorderRadius.circular(Corner.large),
+          ),
+          padding: const EdgeInsetsDirectional.only(start: Space.s),
+          child: Row(
+            spacing: Space.l,
+            children: [
+              CoverBox(
+                song,
+                covers: context.app.covers,
+                size: Sizes.listImage,
+                radius: Corner.small,
+              ),
+              Expanded(
+                child: SongText(
                   song,
-                  covers: context.app.covers,
-                  size: Sizes.listImage,
-                  radius: Corner.small,
-                ),
-                Expanded(
-                  child: SongText(
-                    song,
-                    titleStyle: TextStyle(
-                      color: played ? context.onPlayerDim : context.onPlayer,
-                      fontWeight: on ? FontWeight.w500 : null,
-                    ),
-                    artistStyle: TextStyle(color: context.onPlayerDim),
+                  titleStyle: TextStyle(
+                    color: played ? context.onPlayerDim : context.onPlayer,
+                    fontWeight: on ? FontWeight.w500 : null,
                   ),
+                  artistStyle: TextStyle(color: context.onPlayerDim),
                 ),
-                Row(
-                  children: [
-                    if (desktop)
-                      IconButton(
-                        tooltip: context.l10n.remove,
-                        onPressed: onRemove,
-                        icon: const Icon(Icons.close_rounded),
-                        color: context.onPlayerDim,
-                      ),
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: SizedBox.square(
-                          dimension: Sizes.target,
-                          child: Icon(
-                            Icons.drag_handle_rounded,
-                            color: context.onPlayerDim,
-                            semanticLabel: context.l10n.reorder,
-                          ),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: context.l10n.remove,
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.close_rounded),
+                    color: context.onPlayerDim,
+                  ),
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: SizedBox.square(
+                        dimension: Sizes.target,
+                        child: Icon(
+                          Icons.drag_handle_rounded,
+                          color: context.onPlayerDim,
+                          semanticLabel: context.l10n.reorder,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

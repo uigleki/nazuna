@@ -138,7 +138,7 @@ class Shell extends StatefulWidget {
 
 class ShellState extends State<Shell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final sheet = SheetController(this);
+  late final sheet = SheetController(this, _app.settings);
   final _home = HomeController();
   final _navigator = GlobalKey<NavigatorState>();
   late final _pages = _PageWatcher(_onPages);
@@ -317,10 +317,14 @@ class ShellState extends State<Shell>
     );
   }
 
-  void _panel(PlayerPanel panel) {
-    final showing = sheet.isOpen && sheet.panel == panel;
+  void _showPage(PlayerPage page) {
+    // Side by side with the cover, there is no page to go back to
+    final leave =
+        sheet.isOpen &&
+        sheet.page == page &&
+        sheetModeFor(MediaQuery.sizeOf(context)) == SheetMode.phone;
     sheet
-      ..panel = showing ? PlayerPanel.none : panel
+      ..page = leave ? PlayerPage.cover : page
       ..expand();
   }
 
@@ -408,11 +412,11 @@ class ShellState extends State<Shell>
           () => _app.collections.toggleFavorite(song),
         LogicalKeyboardKey.keyP when song != null =>
           () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
-        LogicalKeyboardKey.keyL when song != null => () => _panel(
-          PlayerPanel.lyrics,
+        LogicalKeyboardKey.keyL when song != null => () => _showPage(
+          PlayerPage.lyrics,
         ),
-        LogicalKeyboardKey.keyQ when song != null => () => _panel(
-          PlayerPanel.queue,
+        LogicalKeyboardKey.keyQ when song != null => () => _showPage(
+          PlayerPage.queue,
         ),
         _ => null,
       };
@@ -537,7 +541,7 @@ class _Behind extends StatelessWidget {
           top: media.viewPadding.top,
           bottom: media.viewPadding.bottom,
           open: p,
-          panel: 0,
+          page: 0,
         );
         // Where the sheet is in this scaled page, within its round corners.
         Offset inside(Offset at) => center + (at - center) / scale;

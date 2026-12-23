@@ -33,16 +33,21 @@ class LyricsController extends ChangeNotifier {
   String? _tree;
   Song? _song;
   Lyrics? _lyrics;
+  bool _read = false;
 
   /// The song [lyrics] belongs to.
   Song? get song => _song;
   Lyrics? get lyrics => _lyrics;
+
+  /// Whether the song is known to have no lyrics, rather than still being read.
+  bool get missing => _read && _lyrics == null;
 
   void _update() {
     final song = _player.song;
     if (song?.version == _song?.version) return;
     _song = song;
     _lyrics = null;
+    _read = false;
     notifyListeners();
     if (song != null) unawaited(_load(song));
   }
@@ -62,8 +67,9 @@ class LyricsController extends ChangeNotifier {
     } on Object {
       // A file that went away has no lyrics to show
     }
-    if (!identical(_song, song) || lyrics == null) return;
+    if (!identical(_song, song)) return;
     _lyrics = lyrics;
+    _read = true;
     notifyListeners();
   }
 

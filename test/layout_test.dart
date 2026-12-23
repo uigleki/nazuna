@@ -1,6 +1,3 @@
-import 'dart:ui';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
@@ -8,6 +5,16 @@ import 'package:nazuna/ui/sections.dart';
 import 'package:nazuna/ui/shell.dart';
 
 import 'ui_support.dart';
+
+/// Beside the cover a choice, and under it the song that comes next.
+Finder queueControl() => find
+    .byWidgetPredicate(
+      (w) =>
+          w is Tooltip && w.message == 'Queue' ||
+          w is Text && w.data == 'Queue',
+    )
+    .hitTestable()
+    .first;
 
 void main() {
   for (final (name, size) in const [
@@ -40,8 +47,7 @@ void main() {
       shell.sheet.expand();
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byTooltip('Queue').hitTestable(), findsOneWidget);
-      await tester.tap(find.byTooltip('Queue').hitTestable());
+      await tester.tap(queueControl());
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       await stop(tester);
@@ -87,7 +93,7 @@ void main() {
         }
         shell.sheet.expand();
         await check('player');
-        await tester.tap(find.byTooltip('Queue').hitTestable());
+        await tester.tap(queueControl());
         await check('queue');
         shell.sheet.collapse();
         await tester.pump(const Duration(seconds: 2));

@@ -18,6 +18,9 @@ enum ThemeChoice { system, light, dark }
 
 enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
 
+/// The player's pages, from left to right.
+enum PlayerPage { queue, cover, lyrics }
+
 /// The colors the floating lyrics offer for the current line.
 const floatingLyricsColors = [
   0xFFFFFFFF,
@@ -80,6 +83,7 @@ class Settings extends ChangeNotifier {
   bool _fades = false;
   bool _skipSilence = false;
   SeekBarStyle _seekBarStyle = SeekBarStyle.plain;
+  PlayerPage _playerPage = PlayerPage.cover;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -127,6 +131,9 @@ class Settings extends ChangeNotifier {
   bool get fades => _fades;
   bool get skipSilence => _skipSilence;
   SeekBarStyle get seekBarStyle => _seekBarStyle;
+
+  /// The page the player was left on.
+  PlayerPage get playerPage => _playerPage;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -181,6 +188,7 @@ class Settings extends ChangeNotifier {
     'floatingLyrics.y',
     'output',
     'coverSeed',
+    'playerPage',
   };
 
   /// The settings to take to another device.
@@ -260,6 +268,8 @@ class Settings extends ChangeNotifier {
     _seekBarStyle =
         SeekBarStyle.values.asNameMap()[json['seekBarStyle']] ??
         SeekBarStyle.plain;
+    _playerPage =
+        PlayerPage.values.asNameMap()[json['playerPage']] ?? PlayerPage.cover;
     _lyricsScale = ((json['lyricsScale'] as num?)?.toDouble() ?? 1).clamp(
       lyricsScales.min,
       lyricsScales.max,
@@ -341,6 +351,7 @@ class Settings extends ChangeNotifier {
       'fades': _fades,
       'skipSilence': _skipSilence,
       'seekBarStyle': _seekBarStyle.name,
+      'playerPage': _playerPage.name,
     };
   }
 
@@ -430,6 +441,12 @@ class Settings extends ChangeNotifier {
 
   set theme(ThemeChoice value) {
     _theme = value;
+    _changed();
+  }
+
+  set playerPage(PlayerPage value) {
+    if (value == _playerPage) return;
+    _playerPage = value;
     _changed();
   }
 

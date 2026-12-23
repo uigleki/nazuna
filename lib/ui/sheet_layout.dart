@@ -29,14 +29,14 @@ abstract final class PlayerButtons {
   static const snugRow = narrowToggle * 2 + skip * 2 + play;
 }
 
-/// Where everything on the player sits, as a pure function of its size, how far it is open, and how far the lyrics or queue panel is shown.
+/// Where everything on the player sits, as a pure function of its size, how far it is open, and which page it shows.
 class SheetLayout {
   SheetLayout({
     required this.size,
     required this.top,
     required this.bottom,
     required this.open,
-    required this.panel,
+    required this.page,
   }) : mode = sheetModeFor(size);
 
   final Size size;
@@ -49,8 +49,8 @@ class SheetLayout {
   /// Slightly outside while a finger overstretches it.
   final double open;
 
-  /// 0 for the large cover alone, 1 with the panel shown.
-  final double panel;
+  /// The page a phone shows: the queue at -1, the cover at 0, and the lyrics at 1.
+  final double page;
   final SheetMode mode;
 
   /// The phone's mini player: a small top app bar's height.
@@ -125,14 +125,11 @@ class SheetLayout {
   /// The mini player's text starts after its cover.
   double get miniText => _miniCover.right + Space.l;
 
-  /// The seek bar with its times in the type of [timeLine], the row of large buttons, and the row of toggles.
-  static const _controlsHeight =
-      Sizes.target +
-      timeLine +
-      Space.s +
-      PlayerButtons.play +
-      Space.s +
-      Sizes.target;
+  /// The seek bar with its times in the type of [timeLine].
+  static const _seekHeight = Sizes.target + timeLine;
+
+  /// The seek bar and the row of large buttons.
+  static const _controlsHeight = _seekHeight + Space.s + PlayerButtons.play;
 
   /// A line of Material 3's small body type, which the times are in.
   static const timeLine = 16.0;
@@ -143,59 +140,121 @@ class SheetLayout {
   /// The close button along the top.
   static const _bar = Sizes.target + Space.s;
 
-  /// The width of the desktop's column of cover, title and controls.
-  double get _column => math.max(_desktopBig, PlayerButtons.row);
+  /// How far a phone's page is from the cover, which decides between the large controls and the compact ones.
+  double get away => mode == SheetMode.phone ? page.abs().clamp(0.0, 1.0) : 0;
 
-  /// The left pane while the panel shows, and the whole window otherwise.
-  double get _paneWidth => lerpDouble(
-    size.width - _edge * 2,
-    (size.width - _edge * 2 - Space.xl) / 2,
-    panel,
-  )!;
+  /// The large controls are gone before the compact ones appear in their place.
+  double get largeOpacity => (1 - away * 2).clamp(0.0, 1.0);
+  double get compactOpacity => (away * 2 - 1).clamp(0.0, 1.0);
 
-  double get _desktopBig => math.min(
-    (size.width - _edge * 2 - Space.xl) / 2,
-    size.height - _edge * 2 - Space.l - _titleHeight - _controlsHeight,
+  // --- On a phone ----------------------------------------------------------
+
+  /// What comes next, along the bottom under the large controls.
+  Rect get next => Rect.fromLTRB(
+    0,
+    size.height - bottom - Sizes.bar,
+    size.width,
+    size.height,
   );
 
-  double get _desktopLeft => _edge + (_paneWidth - _column) / 2;
+  double get _largeTop => next.top - Space.l - _controlsHeight;
 
-  double get _desktopTop =>
-      (size.height - _desktopBig - Space.l - _titleHeight - _controlsHeight) /
-      2;
+  /// The song and its buttons in one row, under the queue and the lyrics.
+  Rect get compact => Rect.fromLTWH(
+    _edge,
+    size.height - bottom - Space.s - Sizes.bar,
+    size.width - _edge * 2,
+    Sizes.bar,
+  );
 
-  /// The left edge of the right pane on a phone held sideways.
-  double get _split => (size.width + Space.xl) / 2;
+  double get _compactTop => compact.top - _seekHeight;
+
+  /// The cover's place in [compact].
+  static const compactCover = Sizes.target;
+
+  Rect get _smallCover => Rect.fromLTWH(
+    compact.left,
+    compact.center.dy - compactCover / 2,
+    compactCover,
+    compactCover,
+  );
+
+  // --- Side by side --------------------------------------------------------
+
+  double get _height => size.height - top - bottom;
+
+  double get _panes => size.width - _edge * 2 - Space.xl;
+
+  /// The smaller pane, of cover and controls.
+  double get _left =>
+      math.max(_panes * 0.4, math.min(PlayerButtons.row, _panes / 2));
+
+  double get _sideCover => switch (mode) {
+    SheetMode.landscape => math.max(
+      Sizes.listImage,
+      math.min(_left / 4, _height - _bar - Space.s * 2 - _controlsHeight),
+    ),
+    _ => math.max(
+      Sizes.listImage,
+      math.min(
+        _left,
+        _height - _bar * 2 - Space.l - _titleHeight - _controlsHeight,
+      ),
+    ),
+  };
+
+  /// The width of the title and controls in the left pane.
+  double get _column => mode == SheetMode.landscape
+      ? _left
+      : math.max(_sideCover, PlayerButtons.row);
+
+  double get _columnLeft => _edge + (_left - _column) / 2;
+
+  double get _columnTop {
+    final height = switch (mode) {
+      SheetMode.landscape =>
+        math.max(_sideCover, _titleHeight) + Space.s + _controlsHeight,
+      _ => _sideCover + Space.l + _titleHeight + _controlsHeight,
+    };
+    return top + math.max(_bar, (_height - height) / 2);
+  }
+
+  double get _sideControlsTop => switch (mode) {
+    SheetMode.landscape =>
+      _columnTop + math.max(_sideCover, _titleHeight) + Space.s,
+    _ => _columnTop + _sideCover + Space.l + _titleHeight,
+  };
+
+  /// The choice between the queue and the lyrics, over them.
+  Rect get header => Rect.fromLTWH(
+    _edge + _left + Space.xl,
+    top + (mode == SheetMode.landscape ? Space.s : _edge),
+    _panes - _left,
+    Sizes.target,
+  );
+
+  // --- Everywhere ----------------------------------------------------------
 
   Rect get _bigCover {
     switch (mode) {
       case SheetMode.desktop:
         return Rect.fromLTWH(
-          _desktopLeft + (_column - _desktopBig) / 2,
-          _desktopTop,
-          _desktopBig,
-          _desktopBig,
+          _columnLeft + (_column - _sideCover) / 2,
+          _columnTop,
+          _sideCover,
+          _sideCover,
         );
       case SheetMode.landscape:
-        final side = math.min(
-          size.height - top - bottom - _edge * 2,
-          _split - Space.xl - _edge * 2,
-        );
-        return Rect.fromLTWH(
-          (_split - Space.xl - side) / 2,
-          top + (size.height - top - bottom - side) / 2,
-          side,
-          side,
-        );
+        return Rect.fromLTWH(_columnLeft, _columnTop, _sideCover, _sideCover);
       case SheetMode.phone:
         final above = top + _bar;
-        final room = _controlsTop - _titleHeight - Space.l - above;
+        final room = _largeTop - _titleHeight - Space.l - above;
         final side = math.max(
           Sizes.listImage,
           math.min(size.width - _edge * 2, room),
         );
         return Rect.fromLTWH(
-          (size.width - side) / 2,
+          (size.width - side) / 2 - page * size.width,
           above + (room - side) / 2,
           side,
           side,
@@ -203,124 +262,83 @@ class SheetLayout {
     }
   }
 
-  Rect get _panelCover => switch (mode) {
-    SheetMode.desktop => _bigCover,
-    _ => Rect.fromLTWH(_edge, top + Space.s, Sizes.listImage, Sizes.listImage),
-  };
+  Rect _opening(Rect full) => Rect.fromLTWH(
+    _mix(_miniCover.left, full.left),
+    _mix(_miniCover.top, full.top),
+    _mix(_miniCover.width, full.width),
+    _mix(_miniCover.height, full.height),
+  );
 
-  /// The cover's place when open, whatever the state of opening.
-  Rect get fullCover => Rect.lerp(_bigCover, _panelCover, panel)!;
+  /// The cover, which leaves with its page and is the small one on the others.
+  Rect get cover => _opening(away < 1 ? _bigCover : _smallCover);
 
-  Rect get cover {
-    final full = fullCover;
-    return Rect.fromLTWH(
-      _mix(_miniCover.left, full.left),
-      _mix(_miniCover.top, full.top),
-      _mix(_miniCover.width, full.width),
-      _mix(_miniCover.height, full.height),
-    );
-  }
+  /// The small cover, while the large one is still leaving.
+  Rect? get secondCover => away > 0 && away < 1 ? _opening(_smallCover) : null;
 
-  /// Concentric with the mini player, and as round as a large surface when open, or as a list's image beside the panel.
-  double get coverRadius => lerpDouble(
+  /// Concentric with the mini player, and as round as a large surface when open, or as a list's image where it is as small as one.
+  double coverRadius({bool small = false}) => lerpDouble(
     Corner.large - Space.s,
-    mode == SheetMode.desktop
-        ? Corner.extraLarge
-        : lerpDouble(Corner.extraLarge, Corner.small, panel)!,
+    small || mode == SheetMode.landscape || away == 1
+        ? Corner.small
+        : Corner.extraLarge,
     _t,
   )!;
 
-  double get _controlsTop => size.height - bottom - _controlsHeight - _edge;
-
-  /// Beside the small cover over the panel.
-  Rect get _besideCover => Rect.fromLTWH(
-    _panelCover.right + Space.l,
-    _panelCover.center.dy - _titleHeight / 2,
-    (mode == SheetMode.landscape ? _split - Space.xl : size.width - _edge) -
-        _panelCover.right -
-        Space.l,
-    _titleHeight,
-  );
-
-  Rect get title {
-    switch (mode) {
-      case SheetMode.desktop:
-        return Rect.fromLTWH(
-          _desktopLeft,
-          _desktopTop + _desktopBig + Space.l,
-          _column,
-          _titleHeight,
-        );
-      case SheetMode.landscape:
-        return Rect.lerp(
-          Rect.fromLTWH(
-            _split,
-            _landscapeTop,
-            size.width - _split - _edge,
-            _titleHeight,
-          ),
-          _besideCover,
-          panel,
-        )!;
-      case SheetMode.phone:
-        return Rect.lerp(
-          Rect.fromLTWH(
-            _edge,
-            _controlsTop - _titleHeight - Space.l,
-            size.width - _edge * 2,
-            _titleHeight,
-          ),
-          _besideCover,
-          panel,
-        )!;
-    }
-  }
-
-  double get _landscapeTop =>
-      top +
-      (size.height - top - bottom - _titleHeight - Space.l - _controlsHeight) /
-          2;
-
-  Rect get controls => switch (mode) {
+  Rect get title => switch (mode) {
     SheetMode.desktop => Rect.fromLTWH(
-      _desktopLeft,
-      _desktopTop + _desktopBig + Space.l + _titleHeight,
+      _columnLeft,
+      _bigCover.bottom + Space.l,
       _column,
-      _controlsHeight,
+      _titleHeight,
     ),
-    SheetMode.landscape => Rect.fromLTWH(
-      _split,
-      _landscapeTop + _titleHeight + Space.l,
-      size.width - _split - _edge,
-      _controlsHeight,
+    SheetMode.landscape => Rect.fromLTRB(
+      _bigCover.right + Space.l,
+      _bigCover.center.dy - _titleHeight / 2,
+      _columnLeft + _column,
+      _bigCover.center.dy + _titleHeight / 2,
     ),
     SheetMode.phone => Rect.fromLTWH(
-      _edge,
-      _controlsTop,
+      _edge - page * size.width,
+      _largeTop - _titleHeight - Space.l,
       size.width - _edge * 2,
-      _controlsHeight,
+      _titleHeight,
     ),
   };
 
-  Rect get panelArea => switch (mode) {
-    // The right pane's width throughout, sliding in as the left one narrows.
-    SheetMode.desktop => Rect.fromLTWH(
-      _edge + _paneWidth + Space.xl,
+  /// The seek bar, which moves between the large controls and the compact ones.
+  Rect get seek => switch (mode) {
+    SheetMode.phone => Rect.fromLTWH(
       _edge,
-      (size.width - _edge * 2 - Space.xl) / 2,
-      size.height - _edge * 2,
+      lerpDouble(_largeTop, _compactTop, away)!,
+      size.width - _edge * 2,
+      _seekHeight,
     ),
-    SheetMode.landscape => Rect.fromLTRB(
-      _edge,
-      _panelCover.bottom + Space.l,
-      _split - Space.xl,
-      size.height - bottom,
-    ),
+    _ => Rect.fromLTWH(_columnLeft, _sideControlsTop, _column, _seekHeight),
+  };
+
+  Rect get transport {
+    final phone = mode == SheetMode.phone;
+    return Rect.fromLTWH(
+      phone ? _edge : _columnLeft,
+      (phone ? _largeTop : _sideControlsTop) + _seekHeight + Space.s,
+      phone ? size.width - _edge * 2 : _column,
+      PlayerButtons.play,
+    );
+  }
+
+  /// Where the queue at -1 and the lyrics at 1 are, which share one place beside the cover.
+  Rect panel(double at) => switch (mode) {
     SheetMode.phone => Rect.fromLTRB(
       _edge,
-      _panelCover.bottom + Space.l,
+      top + _bar,
       size.width - _edge,
-      _controlsTop - Space.l,
+      _compactTop,
+    ).translate((at - page) * size.width, 0),
+    _ => Rect.fromLTRB(
+      header.left,
+      header.bottom + Space.s,
+      header.right,
+      size.height - bottom - (mode == SheetMode.desktop ? _edge : 0),
     ),
   };
 }

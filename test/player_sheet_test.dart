@@ -1,17 +1,32 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
+import 'package:nazuna/ui/player_sheet.dart';
+import 'package:nazuna/ui/queue_view.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/sleep_sheet.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 
 import 'ui_support.dart';
+
+/// The lyrics are read in an isolate, in real time.
+Future<void> lyricsRead(WidgetTester tester) async {
+  while (app.lyrics.lyrics == null && !app.lyrics.missing) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+}
 
 void main() {
   testWidgets('a grab halfway through opening carries on from there', (
@@ -82,6 +97,148 @@ void main() {
     await tester.pump();
     expect(open.value, 0);
     expect(find.text('Artists').hitTestable(), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('a phone swipes between the queue, the cover, and the lyrics', (
+    tester,
+  ) async {
+    final open = await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await settle(tester);
+    await lyricsRead(tester);
+    final song = app.player.song;
+    final queue = find.byType(QueueView).hitTestable();
+    final lyrics = find.byType(LyricsView).hitTestable();
+    Future<void> swipe(double by) async {
+      await tester.timedDragFrom(
+        const Offset(200, 300),
+        Offset(by, 0),
+        const Duration(milliseconds: 200),
+      );
+      await settle(tester);
+    }
+
+    expect(queue, findsNothing);
+    await swipe(250);
+    expect(queue, findsOneWidget);
+    await swipe(250);
+    expect(queue, findsOneWidget, reason: 'nothing further left');
+    await swipe(-250);
+    expect(queue, findsNothing);
+    expect(shell.sheet.page, PlayerPage.cover);
+    await swipe(-250);
+    expect(lyrics, findsOneWidget);
+    expect(app.player.song, song, reason: 'pages turn, not songs');
+
+    shell.sheet.collapse();
+    await settle(tester);
+    expect(open.value, 0);
+    shell.sheet.expand();
+    await settle(tester);
+    expect(lyrics, findsOneWidget, reason: 'opens where it was left');
+    await stop(tester);
+  });
+
+  testWidgets('the cover leads to the lyrics, and the next song to the queue', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await settle(tester);
+    await tester.tapAt(const Offset(200, 300));
+    await settle(tester);
+    expect(shell.sheet.page, PlayerPage.lyrics);
+    expect(find.byTooltip('Close player').hitTestable(), findsOneWidget);
+    // The small cover
+    await tester.tapAt(const Offset(40, 850));
+    await settle(tester);
+    expect(shell.sheet.page, PlayerPage.cover);
+    await tester.tap(find.byTooltip('Queue').hitTestable());
+    await settle(tester);
+    expect(find.byType(QueueView).hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove').hitTestable().last);
+    await tester.pump();
+    expect(app.player.queue.items, hasLength(1));
+    await stop(tester);
+  });
+
+  testWidgets('a wide window always has the queue or the lyrics', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    app.settings.language = 'en';
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await lyricsRead(tester);
+    await settle(tester);
+    expect(find.byType(LyricsView).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await settle(tester);
+    expect(find.byType(LyricsView).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    await settle(tester);
+    expect(find.byType(QueueView).hitTestable(), findsOneWidget);
+    expect(app.settings.playerPage, PlayerPage.queue);
+    await stop(tester);
+  });
+
+  testWidgets('a song without lyrics says so, once they have been looked for', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    app.settings.language = 'en';
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await tester.runAsync(() => File(app.library.songs.last.path).delete());
+    await app.player.next();
+    await tester.pump();
+    expect(app.lyrics.missing, isFalse);
+    await lyricsRead(tester);
+    await settle(tester);
+    expect(app.lyrics.missing, isTrue);
+    expect(find.text('No lyrics').hitTestable(), findsOneWidget);
+    expect(find.byType(QueueView), findsNothing);
+    await stop(tester);
+  });
+
+  testWidgets('the volume slider unfolds for the mouse', (tester) async {
+    await start(tester, const Size(1180, 760));
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    final control = find.byWidgetPredicate(
+      (w) => w is VolumeControl && w.folds,
+    );
+    final slider = find
+        .descendant(of: control, matching: find.byType(Slider))
+        .hitTestable();
+    expect(slider, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(control));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(control) + const Offset(1, 0));
+    await settle(tester);
+    expect(slider, findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('a running sleep timer shows on the player', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    expect(find.text('25 min'), findsNothing);
+    app.player.sleepIn(const Duration(minutes: 25));
+    await tester.pump();
+    await tester.tap(find.text('25 min').hitTestable());
+    await settle(tester);
+    await tester.tap(find.text('Turn off'));
+    await settle(tester);
+    expect(app.player.sleepAt, isNull);
+    expect(find.text('25 min'), findsNothing);
     await stop(tester);
   });
 

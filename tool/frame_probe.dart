@@ -16,7 +16,6 @@ import 'package:nazuna/ui/jump_bar.dart';
 import 'package:nazuna/ui/l10n.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/pages.dart';
-import 'package:nazuna/ui/player_sheet.dart';
 import 'package:nazuna/ui/queue_view.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 import 'package:nazuna/ui/settings_page.dart';
@@ -182,14 +181,17 @@ Future<void> _run() async {
   });
 
   sheet
-    ..panel = PlayerPanel.none
+    ..page = PlayerPage.cover
     ..expand();
   await _wait(1500);
   await _measure('player open, nothing touched', () => _wait(5000));
-  await _measure(
-    'swipe the cover to the next song',
-    () => swipe(Offset(middle.dx, size.height * 0.35), -1),
-  );
+  await _measure('swipe through the pages', () async {
+    final cover = Offset(middle.dx, size.height * 0.35);
+    for (final way in [-1, 1, 1, -1]) {
+      await _drag(cover, Offset(way * size.width * 0.5, 0), 150);
+      await _wait(1000);
+    }
+  });
   await _measure('press next', () async {
     for (var i = 0; i < 5; i++) {
       player.next();
@@ -203,15 +205,15 @@ Future<void> _run() async {
     await _wait(1000);
   });
   await _measure('open, scroll, and close the queue', () async {
-    sheet.panel = PlayerPanel.queue;
+    sheet.page = PlayerPage.queue;
     await _wait(1200);
     await scroll(inside: find.byType(QueueView), times: 2);
-    sheet.panel = PlayerPanel.none;
+    sheet.page = PlayerPage.cover;
     await _wait(800);
   });
   final sung = songs.indexWhere((s) => s.title == 'Alone');
   await player.playSongs(songs, start: sung < 0 ? 0 : sung);
-  sheet.panel = PlayerPanel.lyrics;
+  sheet.page = PlayerPage.lyrics;
   await _wait(2500);
   if (find.byType(LyricsView).evaluate().isEmpty) {
     print('PROBE   no lyrics to follow');
