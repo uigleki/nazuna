@@ -354,13 +354,12 @@ class ArtworkController extends ChangeNotifier {
       try {
         final small = await _covers._load(song, Covers.thumbSize);
         final pixels = await small.toByteData();
-        if (_current == null && song.version == _player.song?.version) {
-          _ready[song.version] = Artwork(
-            song,
-            small,
-            await _blur(small),
-            _colors ?? CoverColors(a),
-          );
+        final last = _colors;
+        if (_current == null &&
+            last != null &&
+            song.version == _player.song?.version) {
+          image = small;
+          _ready[song.version] = Artwork(song, small, await _blur(small), last);
           _settle();
         } else {
           small.dispose();
