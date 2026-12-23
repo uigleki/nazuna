@@ -142,7 +142,10 @@ class _PlayerSheetState extends State<PlayerSheet>
     _syncAwake();
     setState(() {});
     final to = _placeOf(_sheet.page);
-    if (_page.target == to) return;
+    final dragged = _turning && _mode == SheetMode.phone && _sheet.isOpen;
+    final settled = _page.value == to || _page.isMoving || dragged;
+    if (_page.target == to && settled) return;
+    _turning = false;
     if (_mode != SheetMode.phone || _sheet.calm || _sheet.open.value < 0.01) {
       _page.jump(to);
     } else {
@@ -229,7 +232,14 @@ class _PlayerSheetState extends State<PlayerSheet>
     _sheet.isOpen ? _sheet.expand() : _sheet.collapse();
   }
 
+  /// Whether a finger holds the page.
+  /// Closing the player or turning the phone takes it away without an end to the drag.
+  bool _turning = false;
+
+  void _onPageDragStart(DragStartDetails _) => _turning = true;
+
   void _onPageDrag(DragUpdateDetails d) {
+    if (!_turning) return;
     final by = -d.delta.dx / MediaQuery.sizeOf(context).width;
     final at = _page.value + by;
     final past = at.abs() > 1 && at.abs() > _page.value.abs();
@@ -237,6 +247,8 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 
   void _onPageDragEnd(DragEndDetails d) {
+    if (!_turning) return;
+    _turning = false;
     final from = _placeOf(_sheet.page);
     final speed =
         -d.velocity.pixelsPerSecond.dx / MediaQuery.sizeOf(context).width;
@@ -519,6 +531,9 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
+                      onHorizontalDragStart: l.open >= 0.5 && phone
+                          ? _onPageDragStart
+                          : null,
                       onHorizontalDragUpdate: l.open < 0.5
                           ? _onSwipe
                           : phone
@@ -764,7 +779,7 @@ class _SheetPainter extends CustomPainter {
     final queue = state._player.queue;
 
     void draw(Song? song, Artwork? art, Rect slot, double scale, double round) {
-      if (art == null && song == null) return;
+      if (art == null && song == null || slot.width < 1) return;
       final box = Rect.fromCenter(
         center: slot.center,
         width: slot.width * scale,
@@ -1222,12 +1237,20 @@ class _DesktopMini extends StatelessWidget {
 const _volumeWidth = 160.0;
 
 class VolumeControl extends StatefulWidget {
-  const VolumeControl({super.key, required this.player, this.folds = false});
+  const VolumeControl({
+    super.key,
+    required this.player,
+    this.folds = false,
+    this.room = true,
+  });
 
   final PlayerController player;
 
   /// Whether the slider only shows while pointed at or focused.
   final bool folds;
+
+  /// Whether the slider fits when unfolded.
+  final bool room;
 
   @override
   State<VolumeControl> createState() => _VolumeControlState();
@@ -1302,7 +1325,10 @@ class _VolumeControlState extends State<VolumeControl> {
                       ClipRect(
                         child: AnimatedAlign(
                           alignment: AlignmentDirectional.centerEnd,
-                          widthFactor: _hovered || _focused || _held ? 1 : 0,
+                          widthFactor:
+                              widget.room && (_hovered || _focused || _held)
+                              ? 1
+                              : 0,
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOutCubic,
                           child: slider,
@@ -1325,7 +1351,8 @@ class _FullTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
+    // The menu tells whether the floating lyrics are on
+    listenable: Listenable.merge([player, context.app.settings]),
     builder: (context, _) {
       final song = player.song;
       if (song == null) return const SizedBox.shrink();
@@ -1491,17 +1518,27 @@ class _FullTransport extends StatelessWidget {
       final large = box.maxWidth >= PlayerButtons.snugRow;
       return ListenableBuilder(
         listenable: player,
-        builder: (context, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: _transport(
-            player,
-            context.l10n,
-            play: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
-            skip: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
-            toggle: ButtonSizeVariant.medium,
-            toggleWidth: box.maxWidth >= PlayerButtons.row
-                ? IconButtonWidthVariant.standard
-                : IconButtonWidthVariant.narrow,
+        builder: (context, _) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: math.max(box.maxWidth, PlayerButtons.leastRow),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: _transport(
+                player,
+                context.l10n,
+                play: large
+                    ? ButtonSizeVariant.large
+                    : ButtonSizeVariant.medium,
+                skip: large
+                    ? ButtonSizeVariant.large
+                    : ButtonSizeVariant.medium,
+                toggle: ButtonSizeVariant.medium,
+                toggleWidth: box.maxWidth >= PlayerButtons.row
+                    ? IconButtonWidthVariant.standard
+                    : IconButtonWidthVariant.narrow,
+              ),
+            ),
           ),
         ),
       );
@@ -1646,41 +1683,50 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Row(
-      children: [
-        const SizedBox(width: Space.s),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SegmentedButton<PlayerPage>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                // Animated, they would still wear an old theme's colors when the player opens
-                animationDuration: Duration.zero,
-                foregroundColor: context.onPlayerDim,
-                selectedForegroundColor: context.onPlayer,
-                selectedBackgroundColor: context.onPlayer.withValues(
-                  alpha: 0.12,
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          const SizedBox(width: Space.s),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SegmentedButton<PlayerPage>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  // Animated, they would still wear an old theme's colors when the player opens
+                  animationDuration: Duration.zero,
+                  foregroundColor: context.onPlayerDim,
+                  selectedForegroundColor: context.onPlayer,
+                  selectedBackgroundColor: context.onPlayer.withValues(
+                    alpha: 0.12,
+                  ),
+                  side: BorderSide(
+                    color: context.onPlayer.withValues(alpha: 0.24),
+                  ),
                 ),
-                side: BorderSide(
-                  color: context.onPlayer.withValues(alpha: 0.24),
-                ),
+                segments: [
+                  ButtonSegment(
+                    value: PlayerPage.queue,
+                    label: Text(l10n.queue, softWrap: false),
+                  ),
+                  ButtonSegment(
+                    value: PlayerPage.lyrics,
+                    label: Text(l10n.lyrics, softWrap: false),
+                  ),
+                ],
+                selected: {page},
+                onSelectionChanged: (chosen) => onPage(chosen.single),
               ),
-              segments: [
-                ButtonSegment(value: PlayerPage.queue, label: Text(l10n.queue)),
-                ButtonSegment(
-                  value: PlayerPage.lyrics,
-                  label: Text(l10n.lyrics),
-                ),
-              ],
-              selected: {page},
-              onSelectionChanged: (chosen) => onPage(chosen.single),
             ),
           ),
-        ),
-        if (context.app.platform is DesktopPlatform)
-          VolumeControl(player: player, folds: true),
-      ],
+          if (context.app.platform is DesktopPlatform)
+            VolumeControl(
+              player: player,
+              folds: true,
+              room: box.maxWidth >= 400,
+            ),
+        ],
+      ),
     );
   }
 }

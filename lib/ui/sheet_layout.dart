@@ -27,6 +27,9 @@ abstract final class PlayerButtons {
 
   /// The row with narrow toggles.
   static const snugRow = narrowToggle * 2 + skip * 2 + play;
+
+  /// The row a size smaller, with a play button of 56 between narrow buttons.
+  static const leastRow = narrowToggle * 4 + 56;
 }
 
 /// Where everything on the player sits, as a pure function of its size, how far it is open, and which page it shows.
@@ -190,6 +193,8 @@ class SheetLayout {
       math.max(_panes * 0.4, math.min(PlayerButtons.row, _panes / 2));
 
   double get _sideCover => switch (mode) {
+    // The title needs all of a pane this narrow, as in a split screen
+    SheetMode.landscape when _left < 240 => 0,
     SheetMode.landscape => math.max(
       Sizes.listImage,
       math.min(_left / 4, _height - _bar - Space.s * 2 - _controlsHeight),
@@ -218,6 +223,9 @@ class SheetLayout {
     };
     return top + math.max(_bar, (_height - height) / 2);
   }
+
+  double get _titleMiddle =>
+      _columnTop + math.max(_sideCover, _titleHeight) / 2;
 
   double get _sideControlsTop => switch (mode) {
     SheetMode.landscape =>
@@ -292,10 +300,10 @@ class SheetLayout {
       _titleHeight,
     ),
     SheetMode.landscape => Rect.fromLTRB(
-      _bigCover.right + Space.l,
-      _bigCover.center.dy - _titleHeight / 2,
+      _sideCover == 0 ? _columnLeft : _bigCover.right + Space.l,
+      _titleMiddle - _titleHeight / 2,
       _columnLeft + _column,
-      _bigCover.center.dy + _titleHeight / 2,
+      _titleMiddle + _titleHeight / 2,
     ),
     SheetMode.phone => Rect.fromLTWH(
       _edge - page * size.width,

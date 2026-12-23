@@ -21,6 +21,7 @@ void main() {
     ('phone', Size(412, 892)),
     ('small phone', Size(320, 568)),
     ('landscape phone', Size(800, 360)),
+    ('split screen', Size(412, 350)),
     ('small window', Size(760, 560)),
     ('desktop', Size(1920, 1080)),
   ]) {

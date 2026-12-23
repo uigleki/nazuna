@@ -142,6 +142,42 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a page swipe cut short leaves no half-turned page', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    final shell = tester.state<ShellState>(find.byType(Shell));
+    shell.sheet.expand();
+    await settle(tester);
+    final more = find.byTooltip('More').hitTestable();
+    final rest = tester.getCenter(more);
+
+    Future<void> hold(Future<void> Function() cut) async {
+      final finger = await tester.startGesture(const Offset(300, 300));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(const Offset(-16, 0));
+        await tester.pump();
+      }
+      expect(tester.getCenter(more).dx, lessThan(rest.dx - 80));
+      await cut();
+      await settle(tester);
+      await finger.up();
+      await settle(tester);
+    }
+
+    await hold(() async => shell.sheet.collapse());
+    shell.sheet.expand();
+    await settle(tester);
+    expect(tester.getCenter(more), rest);
+
+    await hold(() async => tester.view.physicalSize = const Size(892, 412));
+    tester.view.physicalSize = const Size(412, 892);
+    await settle(tester);
+    expect(tester.getCenter(more), rest);
+    await stop(tester);
+  });
+
   testWidgets('the cover leads to the lyrics, and the next song to the queue', (
     tester,
   ) async {

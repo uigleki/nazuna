@@ -45,84 +45,87 @@ class _QueueViewState extends State<QueueView> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _player,
-    builder: (context, _) {
-      final queue = _player.queue;
-      final heading = widget.heading;
-      final left = queue.items.length - queue.index - 1;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.s, Space.s),
-            child: Row(
-              spacing: Space.s,
-              children: [
-                if (heading != null)
-                  Text(
-                    context.l10n.queue,
-                    style: context.text.titleLarge!.copyWith(
-                      color: context.onPlayer,
-                    ),
-                  ),
-                Expanded(
-                  child: Text(
-                    left <= 0
-                        ? context.l10n.lastSong
-                        : context.l10n.songsLeft(left),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.bodyMedium!.copyWith(
-                      color: context.onPlayerDim,
-                    ),
-                  ),
-                ),
-                ...?heading,
-              ],
-            ),
-          ),
-          Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: CustomScrollView(
-                controller: _scroll,
-                slivers: [
-                  SliverReorderableList(
-                    itemCount: queue.items.length,
-                    itemExtent: _extent,
-                    onReorderItem: _player.moveInQueue,
-                    proxyDecorator: (child, _, animation) => ScaleTransition(
-                      scale: Tween(begin: 1.0, end: 1.03).animate(animation),
-                      // Material 3's dragged list item, raised to level 4
-                      child: Material(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHigh,
-                        elevation: 8,
-                        borderRadius: BorderRadius.circular(Corner.large),
-                        child: child,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ListenableBuilder(
+      listenable: _player,
+      builder: (context, _) {
+        final queue = _player.queue;
+        final heading = widget.heading;
+        final left = queue.items.length - queue.index - 1;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.s, Space.s),
+              child: Row(
+                spacing: Space.s,
+                children: [
+                  if (heading != null)
+                    Text(
+                      context.l10n.queue,
+                      style: context.text.titleLarge!.copyWith(
+                        color: context.onPlayer,
                       ),
                     ),
-                    itemBuilder: (context, i) => _QueueRow(
-                      key: ObjectKey(queue.items[i]),
-                      entry: queue.items[i],
-                      index: i,
-                      current: queue.index,
-                      onTap: () => _player.jumpTo(i),
-                      onRemove: () => _remove(i),
+                  Expanded(
+                    child: Text(
+                      left <= 0
+                          ? context.l10n.lastSong
+                          : context.l10n.songsLeft(left),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium!.copyWith(
+                        color: context.onPlayerDim,
+                      ),
                     ),
                   ),
-                  const SliverPadding(
-                    padding: EdgeInsets.only(bottom: Space.xxl),
-                  ),
+                  ...?heading,
                 ],
               ),
             ),
-          ),
-        ],
-      );
-    },
+            Expanded(
+              child: Material(
+                type: MaterialType.transparency,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverReorderableList(
+                      itemCount: queue.items.length,
+                      itemExtent: _extent,
+                      onReorderItem: _player.moveInQueue,
+                      proxyDecorator: (child, _, animation) => ScaleTransition(
+                        scale: Tween(begin: 1.0, end: 1.03).animate(animation),
+                        // Material 3's dragged list item, raised to level 4
+                        child: Material(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh,
+                          elevation: 8,
+                          borderRadius: BorderRadius.circular(Corner.large),
+                          child: child,
+                        ),
+                      ),
+                      itemBuilder: (context, i) => _QueueRow(
+                        key: ObjectKey(queue.items[i]),
+                        entry: queue.items[i],
+                        index: i,
+                        current: queue.index,
+                        cover: box.maxWidth >= 240,
+                        onTap: () => _player.jumpTo(i),
+                        onRemove: () => _remove(i),
+                      ),
+                    ),
+                    const SliverPadding(
+                      padding: EdgeInsets.only(bottom: Space.xxl),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
   );
 }
 
@@ -132,6 +135,7 @@ class _QueueRow extends StatelessWidget {
     required this.entry,
     required this.index,
     required this.current,
+    required this.cover,
     required this.onTap,
     required this.onRemove,
   });
@@ -139,6 +143,9 @@ class _QueueRow extends StatelessWidget {
   final QueueEntry entry;
   final int index;
   final int current;
+
+  /// Whether there is room for the cover.
+  final bool cover;
   final VoidCallback onTap;
   final VoidCallback onRemove;
 
@@ -161,12 +168,13 @@ class _QueueRow extends StatelessWidget {
           child: Row(
             spacing: Space.l,
             children: [
-              CoverBox(
-                song,
-                covers: context.app.covers,
-                size: Sizes.listImage,
-                radius: Corner.small,
-              ),
+              if (cover)
+                CoverBox(
+                  song,
+                  covers: context.app.covers,
+                  size: Sizes.listImage,
+                  radius: Corner.small,
+                ),
               Expanded(
                 child: SongText(
                   song,
