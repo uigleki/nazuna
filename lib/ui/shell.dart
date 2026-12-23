@@ -69,6 +69,8 @@ class _NazunaAppState extends State<NazunaApp> {
   /// Groups the songs ahead of the first visit to a section, since spelling every name takes longer than a frame.
   void _groupSongs() {
     final library = _app.library;
+    // Each part of a first scan would undo the work
+    if (library.scanning) return;
     final groups = [
       () => library.artists,
       () => library.albums,
