@@ -21,7 +21,8 @@ Native changes under `linux/` need `stop` and `start`, not `reload`.
 
 ## Smoothness and sound
 
-Debug frames are many times slower: judge smoothness from `flutter run --release`.
+Debug frames are many times slower: judge smoothness with `tool/headless probe` and `tool/phone probe`, which list the slow frames of common actions.
+Single worst frames vary between runs by a factor of three; compare how many are slow.
 `tool/engine_probe.dart` plays files back to back, for recording gapless playback and ReplayGain; its top says how to run it.
 
 ## Android

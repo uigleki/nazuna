@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Works the Android phone that adb is connected to.
+set -euo pipefail
+
+usage() {
+  cat <<'U'
+tool/phone install FILE.apk   install, and confirm it on the phone if asked
+tool/phone probe [NAME]       measure the frames of common actions, or of those
+                              with NAME in theirs
+U
+  exit 2
+}
+
+cd "$(dirname "$0")/.."
+
+wake() {
+  adb shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'
+}
+
+# ColorOS asks on the phone before it installs an app that is not there yet,
+# and adb waits for the answer without a word.
+install() {
+  local apk=$1 job bar left top right bottom
+  wake
+  adb install -r "$apk" &
+  job=$!
+  for _ in {1..60}; do
+    sleep 1
+    kill -0 "$job" 2>/dev/null || break
+    adb shell dumpsys window | grep -q 'mCurrentFocus=.*packageinstaller' || continue
+    # The button itself is hidden from uiautomator, but not the bar it is in
+    bar=$(adb exec-out uiautomator dump /dev/tty | grep -oE 'confirm_bottom_button_layout"[^>]*' |
+      grep -oE '[0-9]+,[0-9]+' | tr ',\n' '  ') || continue
+    read -r left top right bottom <<<"$bar"
+    adb shell input tap $(((left + right) / 2)) $((top + (bottom - top) / 3))
+  done
+  if kill -0 "$job" 2>/dev/null; then
+    kill "$job"
+    echo "The phone still waits for an answer; see: adb exec-out screencap -p" >&2
+    return 1
+  fi
+  wait "$job"
+}
+
+probe() {
+  local id=io.github.uigleki.nazuna.profile log=$PWD/build/phone.log reader
+  flutter build apk --profile --target-platform android-arm64 -t tool/frame_probe.dart "--dart-define=only=${1:-}"
+  install build/app/outputs/flutter-apk/app-profile.apk
+  adb shell "pm grant $id android.permission.READ_MEDIA_AUDIO; pm grant $id android.permission.POST_NOTIFICATIONS"
+  wake
+  adb logcat -c
+  # The phone keeps too little to be asked at the end
+  adb logcat -s flutter >"$log" &
+  reader=$!
+  adb shell am start -W -n "$id/io.github.uigleki.nazuna.MainActivity" >/dev/null
+  for _ in {1..200}; do
+    sleep 2
+    ! grep -q "PROBE done" "$log" || break
+  done
+  kill "$reader"
+  adb shell am force-stop "$id"
+  sed -n 's/.*PROBE //p' "$log"
+}
+
+command=${1:-}
+shift || true
+case $command in
+install) [[ $# == 1 ]] || usage; install "$1" ;;
+probe) probe "$@" ;;
+*) usage ;;
+esac

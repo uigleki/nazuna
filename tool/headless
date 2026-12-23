@@ -17,6 +17,8 @@ tool/headless type TEXT
 tool/headless run COMMAND...         such as playerctl, on that desktop
 tool/headless log                    what the app printed
 tool/headless stop [--wipe]          stop, and delete the app's data if asked
+tool/headless probe [WIDTHxHEIGHT [NAME]]
+                                     measure the frames of common actions, or of those with NAME in theirs
 U
   exit 2
 }
@@ -54,6 +56,7 @@ signal() {
   ! tail -n "+$((before + 1))" "$log" | grep -qE "rejected|Error|failed"
 }
 
+# Starts the app, or whatever else `flutter run` is given after the size.
 start() {
   ! running || die "Already running."
   mkdir -p "$state"/{data,cache,run}
@@ -67,7 +70,7 @@ xwayland disable
 output HEADLESS-1 mode ${1:-412x892}@60Hz
 output HEADLESS-1 bg #ff00ff solid_color
 default_border none
-exec $PWD/tool/headless _inside
+exec $PWD/tool/headless _inside ${*:2}
 C
   pactl load-module module-null-sink sink_name=nazuna_headless >"$state/sink"
   env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK \
@@ -78,7 +81,7 @@ C
     setsid dbus-run-session sway -c "$state/sway.conf" \
     >"$state/sway.log" 2>&1 </dev/null &
   echo $! >"$state/pid"
-  await "Flutter run key commands|Dart VM Service.*available" 0 300
+  await "Flutter run key commands|Dart VM Service.*available" 0 600
   # shellcheck disable=SC1091
   source "$state/env"
   settle
@@ -107,7 +110,7 @@ inside() {
   export -p | grep -E " (XDG_RUNTIME_DIR|PIPEWIRE_RUNTIME_DIR|PULSE_RUNTIME_PATH|WAYLAND_DISPLAY|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=" >"$state/env"
   # Opened both ways, so that no end of file reaches either side.
   dart tool/virtual_mouse.dart <>"$state/mouse" 1<>"$state/mouse-done" 2>>"$state/sway.log" &
-  flutter run --debug -d linux --pid-file "$state/flutter.pid" >"$log" 2>&1 </dev/null || true
+  flutter run "${@:---debug}" -d linux --pid-file "$state/flutter.pid" >"$log" 2>&1 </dev/null || true
   swaymsg exit
 }
 
@@ -125,6 +128,13 @@ stop() {
   [[ ${1:-} != --wipe ]] || rm -rf "$state"
 }
 
+probe() {
+  start "${1:-412x892}" --profile -t tool/frame_probe.dart "--dart-define=only='${2:-}'"
+  await "PROBE done" 0 400 || true
+  stop
+  sed -n 's/^\(flutter: \)\?PROBE //p' "$log"
+}
+
 mouse() {
   local size reply
   size=$(<"$state/size")
@@ -138,7 +148,8 @@ case $command in
 start) start "$@"; exit ;;
 stop) stop "$@"; exit ;;
 log) cat "$log"; exit ;;
-_inside) inside; exit ;;
+_inside) inside "$@"; exit ;;
+probe) probe "$@"; exit ;;
 reload | restart | size | shot | click | drag | scroll | key | type | run) ;;
 *) usage ;;
 esac
