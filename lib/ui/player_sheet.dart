@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
 
 import '../library/song.dart';
@@ -88,9 +87,11 @@ class _PlayerSheetState extends State<PlayerSheet>
     value: 1,
     duration: const Duration(milliseconds: 700),
   );
-  late final Ticker _drift = createTicker(_onDrift);
+  static const _driftStep = Duration(milliseconds: 33);
+  late final _drift = SlowTicker(
+    () => _time.value += _driftStep.inMicroseconds / 1e6,
+  );
   final _time = ValueNotifier(0.0);
-  Duration _lastDrift = Duration.zero;
 
   _Backdrop? _backdrop;
   bool _light = false;
@@ -204,18 +205,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   /// The background drifts only while music plays in view.
   void _syncDrift() {
     final run = _player.playing && !_sheet.calm && _sheet.open.value > 0.01;
-    if (run == _drift.isActive) return;
-    if (run) {
-      _lastDrift = Duration.zero;
-      _drift.start();
-    } else {
-      _drift.stop();
-    }
-  }
-
-  void _onDrift(Duration elapsed) {
-    _time.value += (elapsed - _lastDrift).inMicroseconds / 1e6;
-    _lastDrift = elapsed;
+    _drift.step = run ? _driftStep : null;
   }
 
   // --- Gestures ------------------------------------------------------------
