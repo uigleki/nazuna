@@ -546,7 +546,9 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
-                      onHorizontalDragDown: _onSidewaysDown,
+                      onHorizontalDragDown: l.open < 0.5 || phone
+                          ? _onSidewaysDown
+                          : null,
                       onHorizontalDragStart: l.open >= 0.5 && phone
                           ? _onPageDragStart
                           : null,

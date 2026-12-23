@@ -5,36 +5,54 @@ import 'l10n.dart';
 import 'tokens.dart';
 
 /// Moves a row of a reorderable list up and down, and leaves sideways swipes to the pages around it.
-class DragHandle extends StatelessWidget {
+class DragHandle extends StatefulWidget {
   const DragHandle({super.key, required this.index, this.color});
 
   final int index;
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => _VerticalDragStartListener(
-    index: index,
-    child: MouseRegion(
-      cursor: SystemMouseCursors.grab,
-      child: SizedBox.square(
-        dimension: Sizes.target,
-        child: Icon(
-          Icons.drag_handle_rounded,
-          color: color,
-          semanticLabel: context.l10n.reorder,
+  State<DragHandle> createState() => _DragHandleState();
+}
+
+class _DragHandleState extends State<DragHandle> {
+  var _pointer = PointerDeviceKind.touch;
+
+  @override
+  Widget build(BuildContext context) => _DragStartListener(
+    index: widget.index,
+    pointer: () => _pointer,
+    child: Listener(
+      // Called before the one around it, which then asks for the pointer
+      onPointerDown: (event) => _pointer = event.kind,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: SizedBox.square(
+          dimension: Sizes.target,
+          child: Icon(
+            Icons.drag_handle_rounded,
+            color: widget.color,
+            semanticLabel: context.l10n.reorder,
+          ),
         ),
       ),
     ),
   );
 }
 
-class _VerticalDragStartListener extends ReorderableDragStartListener {
-  const _VerticalDragStartListener({
+class _DragStartListener extends ReorderableDragStartListener {
+  const _DragStartListener({
     required super.index,
+    required this.pointer,
     required super.child,
   });
 
+  final ValueGetter<PointerDeviceKind> pointer;
+
+  /// A mouse decides within a pixel or two, too few to tell a direction by.
   @override
   MultiDragGestureRecognizer createRecognizer() =>
-      VerticalMultiDragGestureRecognizer(debugOwner: this);
+      pointer() == PointerDeviceKind.mouse
+      ? ImmediateMultiDragGestureRecognizer(debugOwner: this)
+      : VerticalMultiDragGestureRecognizer(debugOwner: this);
 }

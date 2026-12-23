@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
@@ -8,9 +9,14 @@ import 'ui_support.dart';
 
 void main() {
   /// Drags the handle of the first row by [moves], one after another.
-  Future<void> drag(WidgetTester tester, List<Offset> moves) async {
+  Future<void> drag(
+    WidgetTester tester,
+    List<Offset> moves, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
     final finger = await tester.startGesture(
       tester.getCenter(find.byType(DragHandle).hitTestable().first),
+      kind: kind,
     );
     for (final move in moves) {
       for (var i = 0; i < 10; i++) {
@@ -50,6 +56,27 @@ void main() {
     expect(sheet.page, PlayerPage.cover);
     await stop(tester);
   });
+
+  for (final size in const [Size(412, 892), Size(1180, 760)]) {
+    testWidgets('a mouse may start sideways at $size', (tester) async {
+      await start(tester, size, copies: 4);
+      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+      sheet.expand();
+      sheet.page = PlayerPage.queue;
+      await settle(tester);
+      for (final kind in [
+        PointerDeviceKind.mouse,
+        // Where no page turns, a finger may too
+        if (size.width > 1000) PointerDeviceKind.touch,
+      ]) {
+        final before = [...app.player.queue.items];
+        await drag(tester, const [Offset(-30, 5), Offset(0, 110)], kind: kind);
+        expect(app.player.queue.items, isNot(before), reason: '$kind');
+      }
+      expect(sheet.page, PlayerPage.queue);
+      await stop(tester);
+    });
+  }
 
   testWidgets('the handle of a playlist moves it, and turns the tab', (
     tester,
