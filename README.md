@@ -2,6 +2,24 @@
 
 A music player for Linux, Windows, and Android.
 
+## Features
+
+- Search Chinese by pinyin and kana by romaji, even with letters left out
+- Lyrics from the songs or `.lrc` files, also over other apps on Android
+- Gapless playback, ReplayGain, and an equalizer
+- A waveform or moodbar as the seek bar
+- Favorites and playlists that stay with a song when its file is moved or retagged
+- Recently played, most played, and often skipped songs
+- M3U playlists, and backups to a file
+
+## Download
+
+Get the [latest release](https://github.com/uigleki/nazuna/releases/latest):
+
+- Android 11 or later: `.apk`
+- Windows 10 or later: `.zip`, unpack it and run `nazuna.exe`
+- Linux, Ubuntu 24.04 or as recent: `.AppImage`
+
 ## Build
 
 The Flutter version is in `.fvmrc`; `nix develop -c fvm install` gets it.
@@ -22,7 +40,7 @@ In the dev shell, `flutter test` runs the tests.
 
 1. Set the new version in `pubspec.yaml`, with a higher number after the `+`.
 2. Commit and push it to `main`, and wait for CI to pass.
-3. Tag it with that version and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
+3. Tag it with that version and push the tag: `git tag -m v0.1.0 v0.1.0 && git push origin v0.1.0`.
 4. CI builds the packages and drafts a release.
    Try them, then publish the draft on GitHub.
 
