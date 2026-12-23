@@ -151,6 +151,8 @@ class ShellState extends State<Shell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_onFocus);
+    _onFocus();
     _app.player.addListener(_onPlayer);
     _app.settings.addListener(_leaveHidden);
     _leaveHidden();
@@ -168,6 +170,7 @@ class ShellState extends State<Shell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_onFocus);
     _problems?.cancel();
     _app.player.removeListener(_onPlayer);
     _app.settings.removeListener(_leaveHidden);
@@ -192,9 +195,7 @@ class ShellState extends State<Shell>
   void didChangeMetrics() {
     final keyboard = View.of(context).viewInsets.bottom;
     if (keyboard == 0 && _keyboard > 0) {
-      final field = FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<EditableText>();
-      if (field != null) FocusManager.instance.primaryFocus?.unfocus();
+      if (_field != null) FocusManager.instance.primaryFocus?.unfocus();
     }
     _keyboard = keyboard;
   }
@@ -325,15 +326,27 @@ class ShellState extends State<Shell>
 
   // --- Keyboard ------------------------------------------------------------
 
+  /// The text that has the focus.
+  EditableText? get _field => FocusManager.instance.primaryFocus?.context
+      ?.findAncestorWidgetOfExactType<EditableText>();
+
+  bool? _inputMethod;
+
+  void _onFocus() {
+    final on = !(_field?.readOnly ?? true);
+    if (on == _inputMethod) return;
+    _inputMethod = on;
+    if (_app.platform case final DesktopPlatform platform) {
+      unawaited(platform.setInputMethod(on: on));
+    }
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final player = _app.player;
     final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
-    final typing =
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<EditableText>() !=
-        null;
+    final typing = _field != null;
 
     if (key == LogicalKeyboardKey.escape) {
       if (typing) {

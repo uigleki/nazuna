@@ -116,6 +116,21 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('the input method is on only while a text field has the focus', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    final platform = app.platform as FolderPlatform;
+    expect(platform.inputMethod, isFalse);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    expect(platform.inputMethod, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(platform.inputMethod, isFalse);
+    await stop(tester);
+  });
+
   testWidgets('the wheel over the volume bar changes the volume', (
     tester,
   ) async {

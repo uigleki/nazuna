@@ -1,9 +1,13 @@
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:ffi/ffi.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
@@ -42,6 +46,38 @@ Uint8List silence(Duration length) {
   int32(size);
   out.add(Uint8List(size));
   return out.takeBytes();
+}
+
+/// Whether Windows has an input method for the view of the app.
+bool hasInputMethod() {
+  final user32 = DynamicLibrary.open('user32.dll');
+  final imm32 = DynamicLibrary.open('imm32.dll');
+  final find = user32
+      .lookupFunction<
+        IntPtr Function(IntPtr, IntPtr, Pointer<Utf16>, Pointer<Utf16>),
+        int Function(int, int, Pointer<Utf16>, Pointer<Utf16>)
+      >('FindWindowExW');
+  final getContext = imm32
+      .lookupFunction<IntPtr Function(IntPtr), int Function(int)>(
+        'ImmGetContext',
+      );
+  final release = imm32
+      .lookupFunction<Int32 Function(IntPtr, IntPtr), int Function(int, int)>(
+        'ImmReleaseContext',
+      );
+  return using((arena) {
+    final window = find(
+      0,
+      0,
+      'NAZUNA_WINDOW'.toNativeUtf16(allocator: arena),
+      nullptr,
+    );
+    final view = find(window, 0, nullptr, nullptr);
+    expect(view, isNot(0));
+    final context = getContext(view);
+    if (context != 0) release(view, context);
+    return context != 0;
+  });
 }
 
 void main() {
@@ -97,6 +133,14 @@ void main() {
         ),
       ),
     );
+
+    if (Platform.isWindows) {
+      await until('shortcuts get the keys', () => !hasInputMethod());
+      await tester.tap(find.byType(TextField).first);
+      await until('the search gets the input method', hasInputMethod);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await until('shortcuts get the keys again', () => !hasInputMethod());
+    }
 
     await library.start();
     final first = find.text('First');

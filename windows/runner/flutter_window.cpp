@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <imm.h>
 
 #include <optional>
 #include <sstream>
@@ -108,6 +109,12 @@ void FlutterWindow::OnCall(
   } else if (method == "quit") {
     // The engine can't be destroyed while it waits for this call
     ::PostMessageW(GetHandle(), kQuitMessage, 0, 0);
+    result->Success();
+  } else if (method == "inputMethod") {
+    // Each window has its own, and the keys go to the one of the view
+    ::ImmAssociateContextEx(flutter_controller_->view()->GetNativeWindow(),
+                            nullptr,
+                            std::get<bool>(*call.arguments()) ? IACE_DEFAULT : 0);
     result->Success();
   } else {
     result->NotImplemented();

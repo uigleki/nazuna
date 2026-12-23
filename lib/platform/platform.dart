@@ -207,6 +207,12 @@ class DesktopPlatform extends AppPlatform {
 
   Future<void> raise() => _channel.invokeMethod('raise');
 
+  /// Lets the input method take keys, or keeps it off them.
+  /// Flutter leaves it on at all times on Windows, where one for Chinese takes the keys of shortcuts as well.
+  Future<void> setInputMethod({required bool on}) async {
+    if (Platform.isWindows) await _channel.invokeMethod('inputMethod', on);
+  }
+
   Future<void> quit() async {
     try {
       await beforeQuit();

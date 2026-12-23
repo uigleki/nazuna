@@ -32,9 +32,13 @@ class FolderPlatform extends DesktopPlatform {
   FolderPlatform(super.settings, super.defaultFolder);
 
   List<TrayItem> tray = const [];
+  bool? inputMethod;
 
   @override
   void showTray(List<TrayItem> items) => tray = items;
+
+  @override
+  Future<void> setInputMethod({required bool on}) async => inputMethod = on;
 }
 
 /// Keeps what it is told, and lets a test end the song.
