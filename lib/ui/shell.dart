@@ -86,7 +86,7 @@ class _NazunaAppState extends State<NazunaApp> {
   void _onArtwork() {
     if (identical(_app.artwork.colors, _colors)) return;
     _recolor?.cancel();
-    _recolor = Timer(const Duration(milliseconds: 800), () {
+    _recolor = Timer(const Duration(milliseconds: 300), () {
       setState(() => _colors = _app.artwork.colors);
     });
   }
@@ -113,6 +113,7 @@ class _NazunaAppState extends State<NazunaApp> {
             Brightness.dark,
             pureBlack: pureBlack,
           ),
+          themeAnimationDuration: const Duration(milliseconds: 500),
           themeMode: switch (theme) {
             ThemeChoice.system => ThemeMode.system,
             ThemeChoice.light => ThemeMode.light,
