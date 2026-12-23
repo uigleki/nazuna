@@ -34,6 +34,7 @@ class LyricsController extends ChangeNotifier {
   Song? _song;
   Lyrics? _lyrics;
   bool _read = false;
+  int _loads = 0;
 
   /// The song [lyrics] belongs to.
   Song? get song => _song;
@@ -60,6 +61,7 @@ class LyricsController extends ChangeNotifier {
   }
 
   Future<void> _load(Song song) async {
+    final load = ++_loads;
     Lyrics? lyrics;
     try {
       lyrics = await readEmbedded(song.path);
@@ -67,7 +69,7 @@ class LyricsController extends ChangeNotifier {
     } on Object {
       // A file that went away has no lyrics to show
     }
-    if (!identical(_song, song)) return;
+    if (load != _loads || !identical(_song, song)) return;
     _lyrics = lyrics;
     _read = true;
     notifyListeners();
