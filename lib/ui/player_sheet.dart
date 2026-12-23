@@ -236,7 +236,18 @@ class _PlayerSheetState extends State<PlayerSheet>
   /// Closing the player or turning the phone takes it away without an end to the drag.
   bool _turning = false;
 
-  void _onPageDragStart(DragStartDetails _) => _turning = true;
+  /// Whether a sideways drag began where the system takes swipes for going back.
+  /// It may leave some of those to the app, or take them only after a few moves.
+  bool _fromEdge = false;
+
+  void _onSidewaysDown(DragDownDetails d) {
+    final media = MediaQuery.of(context);
+    final edges = media.systemGestureInsets;
+    final x = d.globalPosition.dx;
+    _fromEdge = x < edges.left || x > media.size.width - edges.right;
+  }
+
+  void _onPageDragStart(DragStartDetails _) => _turning = !_fromEdge;
 
   void _onPageDrag(DragUpdateDetails d) {
     if (!_turning) return;
@@ -270,6 +281,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   double _pitch(SheetLayout l) => l.sheet.width;
 
   void _onSwipe(DragUpdateDetails d) {
+    if (_fromEdge) return;
     final at = _swipe.value + d.delta.dx;
     final blocked = at > 0
         ? _player.queue.preceding == null
@@ -278,6 +290,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 
   void _onSwipeEnd(DragEndDetails d) {
+    if (_fromEdge) return;
     final speed = d.velocity.pixelsPerSecond.dx;
     final pitch = _pitch(_layout());
     final glide = _swipe.value + speed * 0.15;
@@ -353,9 +366,10 @@ class _PlayerSheetState extends State<PlayerSheet>
     final seek = RepaintBoundary(child: _Seek(player: _player));
     final transport = RepaintBoundary(child: _FullTransport(player: _player));
     final compact = RepaintBoundary(
-      child: _Compact(
+      child: _PhoneMini(
         player: _player,
-        onCover: () => _sheet.page = PlayerPage.cover,
+        textStart: _layout().miniText,
+        onTap: () => _sheet.page = PlayerPage.cover,
       ),
     );
     final next = RepaintBoundary(
@@ -531,6 +545,7 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
+                      onHorizontalDragDown: _onSidewaysDown,
                       onHorizontalDragStart: l.open >= 0.5 && phone
                           ? _onPageDragStart
                           : null,
@@ -1100,13 +1115,17 @@ class FavoriteButton extends StatelessWidget {
   }
 }
 
+/// The mini player, which stays as it is under the open player's queue and lyrics.
 class _PhoneMini extends StatelessWidget {
-  const _PhoneMini({required this.player, required this.textStart});
+  const _PhoneMini({required this.player, required this.textStart, this.onTap});
 
   final PlayerController player;
 
   /// Where the text starts, after the cover the sheet draws.
   final double textStart;
+
+  /// What the song does when tapped.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -1118,9 +1137,16 @@ class _PhoneMini extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: song == null
-                  ? Text(context.l10n.nothingPlaying)
-                  : SongText(song, artistStyle: _dim(context)),
+              child: GestureDetector(
+                behavior: onTap == null ? null : HitTestBehavior.opaque,
+                onTap: onTap,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: song == null
+                      ? Text(context.l10n.nothingPlaying)
+                      : SongText(song, artistStyle: _dim(context)),
+                ),
+              ),
             ),
             _PlayerIcon(
               player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -1546,52 +1572,6 @@ class _FullTransport extends StatelessWidget {
   );
 }
 
-/// The song and its main buttons in one row, beside the cover the sheet draws.
-class _Compact extends StatelessWidget {
-  const _Compact({required this.player, required this.onCover});
-
-  final PlayerController player;
-  final VoidCallback onCover;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
-    builder: (context, _) {
-      final song = player.song;
-      return Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onCover,
-              child: Container(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.only(
-                  start: SheetLayout.compactCover + Space.m,
-                ),
-                child: song == null
-                    ? null
-                    : SongText(song, artistStyle: _dim(context)),
-              ),
-            ),
-          ),
-          _PlayerIcon(
-            Icons.skip_previous_rounded,
-            label: context.l10n.previous,
-            onPressed: song == null ? null : player.previous,
-          ),
-          _PlayButton(player: player, size: ButtonSizeVariant.medium),
-          _PlayerIcon(
-            Icons.skip_next_rounded,
-            label: context.l10n.next,
-            onPressed: player.queue.following == null ? null : player.next,
-          ),
-        ],
-      );
-    },
-  );
-}
-
 /// The song after this one, which leads to the rest of the queue.
 class _Next extends StatelessWidget {
   const _Next({required this.player, required this.onTap});
@@ -1622,7 +1602,7 @@ class _Next extends StatelessWidget {
                 children: [
                   if (song == null)
                     SizedBox.square(
-                      dimension: SheetLayout.compactCover,
+                      dimension: Sizes.target,
                       child: Icon(
                         Icons.queue_music_rounded,
                         color: context.onPlayerDim,
@@ -1632,7 +1612,7 @@ class _Next extends StatelessWidget {
                     CoverBox(
                       song,
                       covers: context.app.covers,
-                      size: SheetLayout.compactCover,
+                      size: Sizes.target,
                       radius: Corner.small,
                     ),
                   Expanded(

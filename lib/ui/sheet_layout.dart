@@ -162,25 +162,12 @@ class SheetLayout {
 
   double get _largeTop => next.top - Space.l - _controlsHeight;
 
-  /// The song and its buttons in one row, under the queue and the lyrics.
-  Rect get compact => Rect.fromLTWH(
-    _edge,
-    size.height - bottom - Space.s - Sizes.bar,
-    size.width - _edge * 2,
-    Sizes.bar,
-  );
+  /// The mini player's row, where it is while closed, under the queue and the lyrics.
+  Rect get compact => Rect.fromLTWH(margin, travel, miniWidth, miniHeight);
 
   double get _compactTop => compact.top - _seekHeight;
 
-  /// The cover's place in [compact].
-  static const compactCover = Sizes.target;
-
-  Rect get _smallCover => Rect.fromLTWH(
-    compact.left,
-    compact.center.dy - compactCover / 2,
-    compactCover,
-    compactCover,
-  );
+  Rect get _smallCover => _miniCover.shift(compact.topLeft);
 
   // --- Side by side --------------------------------------------------------
 
