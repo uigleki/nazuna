@@ -31,6 +31,7 @@ class _NazunaAppState extends State<NazunaApp> {
   late var _looks = _currentLooks;
   late var _colors = _app.artwork.colors;
   Timer? _recolor;
+  Timer? _grouping;
 
   App get _app => widget.app;
 
@@ -46,11 +47,15 @@ class _NazunaAppState extends State<NazunaApp> {
     super.initState();
     _app.settings.addListener(_onSettings);
     _app.artwork.addListener(_onArtwork);
+    _app.library.addListener(_groupSongs);
+    _groupSongs();
   }
 
   @override
   void dispose() {
     _recolor?.cancel();
+    _grouping?.cancel();
+    _app.library.removeListener(_groupSongs);
     _app.artwork.removeListener(_onArtwork);
     _app.settings.removeListener(_onSettings);
     super.dispose();
@@ -59,6 +64,20 @@ class _NazunaAppState extends State<NazunaApp> {
   /// Settings change with every step of the volume, which must not rebuild the themes.
   void _onSettings() {
     if (_currentLooks != _looks) setState(() => _looks = _currentLooks);
+  }
+
+  /// Groups the songs ahead of the first visit to a section, since spelling every name takes longer than a frame.
+  void _groupSongs() {
+    final library = _app.library;
+    final groups = [
+      () => library.artists,
+      () => library.albums,
+      () => library.folders,
+    ].iterator;
+    _grouping?.cancel();
+    _grouping = Timer.periodic(const Duration(milliseconds: 300), (timer) {
+      groups.moveNext() ? groups.current() : timer.cancel();
+    });
   }
 
   /// New colors rebuild every widget, which takes longer than a frame, so they wait until the covers have come to rest.
