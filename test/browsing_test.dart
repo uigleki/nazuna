@@ -1,0 +1,231 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/ui/settings_page.dart';
+import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/selection.dart';
+import 'package:nazuna/ui/song_actions.dart';
+import 'package:nazuna/ui/song_list.dart';
+
+import 'ui_support.dart';
+
+void main() {
+  for (final (name, size) in const [
+    ('phone', Size(412, 892)),
+    ('desktop', Size(1920, 1080)),
+  ]) {
+    testWidgets('search narrows the open section on a $name', (tester) async {
+      await start(tester, size);
+      await tester.ensureVisible(find.text('Albums'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Albums').hitTestable());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      final album = find.text('Album').hitTestable();
+      expect(album, findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'nothing like it');
+      await tester.pump(const Duration(seconds: 1));
+      expect(album, findsNothing);
+      expect(find.byType(SongRow).hitTestable(), findsNothing);
+      await tester.enterText(find.byType(TextField), 'albu');
+      await tester.pump(const Duration(seconds: 1));
+      expect(album, findsOneWidget);
+      await stop(tester);
+    });
+  }
+
+  testWidgets('a long press while picking extends to the song', (tester) async {
+    await start(tester, const Size(412, 892));
+    final rows = find.byType(SongRow);
+    for (final row in [rows.first, rows.at(1), rows.first]) {
+      await tester.longPress(row);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('2 selected'), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('a long press does not pick a song let go of again', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final rows = find.byType(SongRow);
+    await tester.longPress(rows.first);
+    await tester.pump(const Duration(seconds: 1));
+    for (final row in [rows.at(1), rows.first]) {
+      await tester.tap(row);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.longPress(rows.at(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 selected'), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('a picked song is let go of on another page', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.longPress(find.byType(SongRow).first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isTrue);
+    await tester.tap(find.text('Artists').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isFalse);
+    final search = tester.widget<IgnorePointer>(
+      find
+          .ancestor(
+            of: find.byType(SearchField),
+            matching: find.byType(IgnorePointer),
+          )
+          .first,
+    );
+    expect(search.ignoring, isFalse);
+    await stop(tester);
+  });
+
+  testWidgets('searching a page lets go of the songs picked in it', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    await tester.ensureVisible(find.text('Albums'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Albums').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Album').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.longPress(find.byType(SongRow).first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isTrue);
+    await tester.tap(find.byIcon(Icons.search_rounded).last);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField).last, 'nothing like it');
+    await tester.pump(const Duration(seconds: 1));
+    expect(SongSelection.picking.value, isFalse);
+    await stop(tester);
+  });
+
+  testWidgets('hiding the keyboard leaves the search field', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'search');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('search'));
+    await stop(tester);
+  });
+
+  testWidgets('a mouse drags the pages of a narrow window', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.tap(find.text('Artists').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(pages.page, 1);
+    await tester.dragFrom(
+      const Offset(100, 400),
+      const Offset(300, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(pages.page, 0);
+    await stop(tester);
+  });
+
+  testWidgets('the sort menu switches a section to a grid', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    await tester.pump();
+    expect(find.byType(CoverGrid), findsNothing);
+    await tester.tap(find.byTooltip('Sort and layout'));
+    await frames(tester, 80);
+    await tester.tap(find.text('Artist'));
+    await frames(tester, 40);
+    expect(app.settings.sort, SongSort.artist);
+    await tester.tap(find.text('Title'));
+    await tester.tap(find.text('Grid'));
+    await frames(tester, 40);
+    expect(app.settings.sort, SongSort.title);
+    await tester.tapAt(const Offset(200, 20));
+    await frames(tester, 80);
+    expect(find.byType(CoverGrid), findsOneWidget);
+    expect(app.settings.isGrid(Section.songs), isTrue);
+    expect(app.settings.isGrid(Section.albums), isFalse);
+    await tester.tap(find.byType(CoverTile).last);
+    await tester.pump();
+    expect(app.player.song, app.library.songs.last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CoverTile).first,
+        matching: find.byType(SongMenuButton),
+      ),
+    );
+    await frames(tester, 80);
+    expect(find.text('Song info'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20));
+    await frames(tester, 80);
+    await tester.longPress(find.byType(CoverTile).first);
+    await frames(tester, 40);
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stop(tester);
+  });
+
+  testWidgets('scrolling the settings leaves their sliders alone', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings
+      ..language = 'en'
+      ..shortest = 0;
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.settings_rounded));
+    await frames(tester, 80);
+    await tester.tap(find.text('Library'));
+    await frames(tester, 80);
+    final slider = find.byType(Slider);
+    final finger = await tester.startGesture(
+      tester.getCenter(slider) + const Offset(80, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.up();
+    await frames(tester, 20);
+    expect(app.settings.shortest, 0);
+    await tester.drag(slider, const Offset(100, 0));
+    await frames(tester, 20);
+    expect(app.settings.shortest, greaterThan(0));
+    await stop(tester);
+  });
+
+  testWidgets('a window of medium width has a rail', (tester) async {
+    await start(tester, const Size(700, 900));
+    expect(find.byType(TabBar), findsNothing);
+    final rail = find.byType(NavigationRail);
+    int? selected() => tester.widget<NavigationRail>(rail).selectedIndex;
+    expect(selected(), 0);
+    await tester.tap(
+      find.descendant(of: rail, matching: find.byTooltip('Settings')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await tester.tap(find.descendant(of: rail, matching: find.text('Albums')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(selected(), 2);
+    // Turned, the same window keeps its section
+    tester.view.physicalSize = const Size(412, 892);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 2);
+    await stop(tester);
+  });
+}

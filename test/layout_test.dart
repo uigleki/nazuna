@@ -1,0 +1,106 @@
+import 'dart:ui';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/ui/sections.dart';
+import 'package:nazuna/ui/shell.dart';
+
+import 'ui_support.dart';
+
+void main() {
+  for (final (name, size) in const [
+    ('phone', Size(412, 892)),
+    ('small phone', Size(320, 568)),
+    ('landscape phone', Size(800, 360)),
+    ('small window', Size(760, 560)),
+    ('desktop', Size(1920, 1080)),
+  ]) {
+    testWidgets('fits a $name', (tester) async {
+      await start(tester, size);
+      final shell = tester.state<ShellState>(find.byType(Shell));
+      for (final (text, section) in const [
+        ('Artists', Section.artists),
+        ('Albums', Section.albums),
+        ('Folders', Section.folders),
+        ('Playlists', Section.playlists),
+      ]) {
+        final tab = find.text(text).first;
+        await tester.ensureVisible(tab);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(tab);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        final view = find.byWidgetPredicate(
+          (w) => w is SectionView && w.section == section,
+        );
+        expect(view.hitTestable(), findsOneWidget, reason: text);
+      }
+      shell.sheet.expand();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Queue').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Queue').hitTestable());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await stop(tester);
+    });
+  }
+
+  for (final (name, size, guidelines) in [
+    (
+      'phone',
+      const Size(412, 892),
+      [androidTapTargetGuideline, labeledTapTargetGuideline],
+    ),
+    (
+      'tablet',
+      const Size(700, 900),
+      [androidTapTargetGuideline, labeledTapTargetGuideline],
+    ),
+    // Its targets are dense, for a pointer
+    ('desktop', const Size(1180, 760), [labeledTapTargetGuideline]),
+  ]) {
+    for (final theme in [ThemeChoice.light, ThemeChoice.dark]) {
+      testWidgets('is accessible on a $name, ${theme.name}', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await start(tester, size);
+        app.settings.theme = theme;
+        // The buttons fade once the theme has
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        final shell = tester.state<ShellState>(find.byType(Shell));
+        Future<void> check(String where) async {
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          for (final guideline in [...guidelines, textContrastGuideline]) {
+            await expectLater(tester, meetsGuideline(guideline), reason: where);
+          }
+        }
+
+        for (final text in ['Songs', 'Artists', 'Albums', 'Folders']) {
+          final tab = find.text(text).hitTestable().last;
+          await tester.tap(tab);
+          await check(text);
+        }
+        shell.sheet.expand();
+        await check('player');
+        await tester.tap(find.byTooltip('Queue').hitTestable());
+        await check('queue');
+        shell.sheet.collapse();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(
+          size.width > 1000
+              ? find.text('Settings')
+              : find.byTooltip('Settings'),
+        );
+        await check('settings');
+        semantics.dispose();
+        await stop(tester);
+      });
+    }
+  }
+}
