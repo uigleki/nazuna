@@ -539,29 +539,29 @@ List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
   final terms = searchTerms(query);
   if (terms.isEmpty) return items;
   final whole = terms.join(' ');
-  final ranked = <(int, int, int, T)>[];
+  final first = <T>[], line = <T>[], inside = <T>[];
+  final loosely = <(int, int, T)>[];
   for (final (i, item) in items.indexed) {
     final key = keyOf(item);
     final loose = _looseness(key, terms);
     if (loose == null) continue;
-    final lines = key.split('\n');
-    final rank = loose > 0
-        ? 3
-        : lines.first.startsWith(whole)
-        ? 0
-        : lines.any((line) => line.startsWith(whole))
-        ? 1
-        : 2;
-    ranked.add((rank, loose, i, item));
+    if (loose > 0) {
+      loosely.add((loose, i, item));
+    } else if (key.startsWith(whole)) {
+      first.add(item);
+    } else if (key.contains('\n$whole')) {
+      line.add(item);
+    } else {
+      inside.add(item);
+    }
   }
-  ranked.sort(
-    (a, b) => a.$1 != b.$1
-        ? a.$1 - b.$1
-        : a.$2 != b.$2
-        ? a.$2 - b.$2
-        : a.$3 - b.$3,
-  );
-  return [for (final (_, _, _, item) in ranked) item];
+  loosely.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+  return [
+    ...first,
+    ...line,
+    ...inside,
+    for (final (_, _, item) in loosely) item,
+  ];
 }
 
 /// The places in [items] of those matching every term of [query], in order.
@@ -579,9 +579,12 @@ int? _looseness(String key, List<String> terms) {
   for (final term in terms) {
     if (key.contains(term)) continue;
     int? best;
-    for (final line in key.split('\n')) {
-      final spread = _spread(line, term);
+    for (var from = 0; from <= key.length;) {
+      final next = key.indexOf('\n', from);
+      final to = next < 0 ? key.length : next;
+      final spread = _spread(key, from, to, term);
       if (spread != null && (best == null || spread < best)) best = spread;
+      from = to + 1;
     }
     if (best == null) return null;
     total += 1 + best;
@@ -589,14 +592,14 @@ int? _looseness(String key, List<String> terms) {
   return total;
 }
 
-/// How far apart the letters of [term] lie in [line], in order, as fzf matches them: the gaps between them, less a little for each letter that starts a word.
+/// How far apart the letters of [term] lie in the line of [key] between [from] and [to], in order, as fzf matches them: the gaps between them, less a little for each letter that starts a word.
 /// Null where they aren't all there, or so far apart that they would match nearly anything.
-int? _spread(String line, String term) {
+int? _spread(String key, int from, int to, String term) {
   if (term.length < 2) return null;
   var t = 0;
   var end = -1;
-  for (var i = 0; i < line.length; i++) {
-    if (line.codeUnitAt(i) == term.codeUnitAt(t) && ++t == term.length) {
+  for (var i = from; i < to; i++) {
+    if (key.codeUnitAt(i) == term.codeUnitAt(t) && ++t == term.length) {
       end = i;
       break;
     }
@@ -605,8 +608,8 @@ int? _spread(String line, String term) {
   // Back from the end for the tightest start
   var start = end;
   t = term.length - 1;
-  for (var i = end; i >= 0; i--) {
-    if (line.codeUnitAt(i) == term.codeUnitAt(t) && --t < 0) {
+  for (var i = end; i >= from; i--) {
+    if (key.codeUnitAt(i) == term.codeUnitAt(t) && --t < 0) {
       start = i;
       break;
     }
@@ -614,9 +617,9 @@ int? _spread(String line, String term) {
   var starts = 0;
   t = 0;
   for (var i = start; i <= end && t < term.length; i++) {
-    if (line.codeUnitAt(i) != term.codeUnitAt(t)) continue;
+    if (key.codeUnitAt(i) != term.codeUnitAt(t)) continue;
     t++;
-    if (i == 0 || line.codeUnitAt(i - 1) == 0x20) starts++;
+    if (i == from || key.codeUnitAt(i - 1) == 0x20) starts++;
   }
   // Letters that start words may be far apart, as in an abbreviation.
   final gaps = end - start + 1 - term.length;
