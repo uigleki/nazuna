@@ -4,6 +4,7 @@ import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'drag_handle.dart';
 import 'l10n.dart';
 import 'song_actions.dart';
 import 'theme.dart';
@@ -193,20 +194,7 @@ class _QueueRow extends StatelessWidget {
                     icon: const Icon(Icons.close_rounded),
                     color: context.onPlayerDim,
                   ),
-                  ReorderableDragStartListener(
-                    index: index,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.grab,
-                      child: SizedBox.square(
-                        dimension: Sizes.target,
-                        child: Icon(
-                          Icons.drag_handle_rounded,
-                          color: context.onPlayerDim,
-                          semanticLabel: context.l10n.reorder,
-                        ),
-                      ),
-                    ),
-                  ),
+                  DragHandle(index: index, color: context.onPlayerDim),
                 ],
               ),
             ],

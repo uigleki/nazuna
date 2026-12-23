@@ -10,6 +10,7 @@ import '../library/sort.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'drag_handle.dart';
 import 'jump_bar.dart';
 import 'l10n.dart';
 import 'pages.dart';
@@ -344,16 +345,7 @@ class _SectionViewState extends State<SectionView>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PlaylistMenu(id: playlist.id),
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: SizedBox.square(
-                      dimension: Sizes.target,
-                      child: Icon(
-                        Icons.drag_handle_rounded,
-                        semanticLabel: l10n.reorder,
-                      ),
-                    ),
-                  ),
+                  DragHandle(index: i),
                 ],
               ),
             ),
