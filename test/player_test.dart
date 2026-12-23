@@ -45,16 +45,14 @@ void main() {
 
   (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {
     final engine = FakeEngine();
-    final player = withClock(
-      Clock(() => now),
-      () => PlayerController(
-        engine: engine,
-        analyzer: analyzer,
-        library: library,
-        settings: settings,
-        stats: stats ?? PlayStats(database),
-        database: database,
-      ),
+    final player = PlayerController(
+      engine: engine,
+      analyzer: analyzer,
+      library: library,
+      settings: settings,
+      stats: stats ?? PlayStats(database),
+      database: database,
+      stopwatch: Clock(() => now).stopwatch,
     );
     return (player, engine);
   }

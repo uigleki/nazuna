@@ -27,7 +27,10 @@ class PlayerController extends ChangeNotifier {
     required this._database,
     PlayQueue? queue,
     Analyzer? analyzer,
+    Stopwatch Function() stopwatch = Stopwatch.new,
   }) : _engine = engine,
+       _sinceAnchor = stopwatch(),
+       _listening = stopwatch(),
        _analyzer = analyzer,
        queue = queue ?? PlayQueue() {
     _subscriptions = [
@@ -89,7 +92,7 @@ class PlayerController extends ChangeNotifier {
   int _failures = 0;
 
   Duration _anchor = Duration.zero;
-  final _sinceAnchor = clock.stopwatch();
+  final Stopwatch _sinceAnchor;
 
   Timer? _sleep;
   DateTime? _sleepAt;
@@ -499,7 +502,7 @@ class PlayerController extends ChangeNotifier {
 
   int? _heardToken;
   Listen? _listen;
-  final _listening = clock.stopwatch();
+  final Stopwatch _listening;
 
   /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
   void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
