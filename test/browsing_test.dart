@@ -36,6 +36,29 @@ void main() {
     });
   }
 
+  testWidgets('a tab further away slides in already searched', (tester) async {
+    await start(tester, const Size(412, 892));
+    Future<void> go(String tab) async {
+      await tester.ensureVisible(find.text(tab));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text(tab).hitTestable());
+      await tester.pump();
+    }
+
+    await go('Albums');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Album'), findsWidgets);
+    await go('Songs');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'nothing like it');
+    await tester.pump(const Duration(seconds: 1));
+    await go('Albums');
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.text('Album'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await stop(tester);
+  });
+
   testWidgets('a long press while picking extends to the song', (tester) async {
     await start(tester, const Size(412, 892));
     final rows = find.byType(SongRow);

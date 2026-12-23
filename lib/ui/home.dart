@@ -695,7 +695,11 @@ class _QueryInView extends StatefulWidget {
 
 class _QueryInViewState extends State<_QueryInView> {
   late final _query = ValueNotifier(widget.query.value);
-  late final _inputs = Listenable.merge([widget.query, widget.tabs.animation]);
+  late final _inputs = Listenable.merge([
+    widget.query,
+    widget.tabs,
+    widget.tabs.animation,
+  ]);
 
   @override
   void initState() {
@@ -711,7 +715,10 @@ class _QueryInViewState extends State<_QueryInView> {
   }
 
   void _sync() {
-    if ((widget.tabs.animation!.value - widget.index).abs() < 1) {
+    final tabs = widget.tabs;
+    // A tab further away slides in at once, while the animation still passes those between.
+    if (tabs.index == widget.index ||
+        (tabs.animation!.value - widget.index).abs() < 1) {
       _query.value = widget.query.value;
     }
   }
