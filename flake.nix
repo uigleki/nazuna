@@ -31,6 +31,16 @@
         }:
         let
           hookPkgConfig = pkgs.callPackage ./pkg-config.nix { };
+
+          # Flutter's build hooks compile everything again when PATH, a temporary directory or a NIX_ variable changes.
+          # Nested shells repeat PATH, and Claude Code puts a randomly named directory first in it.
+          stableFlutter = pkgs.writeShellScriptBin "flutter" ''
+            unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP NIX_GCROOT
+            PATH=$(printf %s "$PATH" | ${lib.getExe pkgs.gawk} -v RS=: -v ORS=: '!/\/\.claude\/rm-guard\// && !seen[$0]++')
+            PATH=''${PATH%:}
+            # The first is this script
+            exec "$(type -ap flutter | ${lib.getExe pkgs.gnused} -n 2p)" "$@"
+          '';
         in
         {
           devShells.default = pkgs.mkShell {
@@ -55,9 +65,7 @@
             };
 
             shellHook = ''
-              # Each shell gets a temporary directory of its own, and Flutter's build hooks compile everything again when it changes.
-              unset TMPDIR TMP TEMPDIR TEMP NIX_BUILD_TOP
-              PATH="$PWD/.fvm/flutter_sdk/bin:$HOME/Android/Sdk/platform-tools:$PATH"
+              PATH="${stableFlutter}/bin:$PWD/.fvm/flutter_sdk/bin:$HOME/Android/Sdk/platform-tools:$PATH"
             '';
 
             packages = with pkgs; [
