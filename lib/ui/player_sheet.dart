@@ -339,7 +339,7 @@ class _PlayerSheetState extends State<PlayerSheet>
         onPanel: _toggle,
       ),
     );
-    final panel = _buildPanel();
+    final panel = _buildPanel(theme);
     final top = IconButton(
       tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
@@ -473,7 +473,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _sheet.expand();
   }
 
-  Widget _buildPanel() {
+  Widget _buildPanel(ThemeData theme) {
     final lyrics = _lyrics.lyrics;
     final song = _lyrics.song;
     final child = _shown == PlayerPanel.queue
@@ -498,7 +498,8 @@ class _PlayerSheetState extends State<PlayerSheet>
     return AnimatedSwitcher(
       key: ValueKey(_openings),
       duration: const Duration(milliseconds: 260),
-      child: child,
+      // What fades out keeps its colors, as new ones would lay out all of its lyrics again.
+      child: Theme(key: child.key, data: theme, child: child),
     );
   }
 }
