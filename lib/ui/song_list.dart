@@ -503,37 +503,37 @@ class SongSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.app.player;
-    return _NowPlaying(
-      builder: (context, current, playing) {
-        SongRow item(int i, [double? side]) => SongRow(
-          song: songs[i],
-          index: i,
-          current: songs[i].path == current,
-          playing: playing,
-          extra: extra?.call(i) ?? const [],
-          side: side,
-          onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
-        );
-        return grid
-            ? CoverGrid(
-                itemCount: songs.length,
-                itemBuilder: (context, i, side) => item(i, side),
-              )
-            : SliverFixedExtentList.builder(
-                itemExtent: SongRow.height,
-                itemCount: songs.length,
-                itemBuilder: (context, i) => item(i),
-              );
-      },
+    Widget item(int i, [double? side]) => _NowPlaying(
+      song: songs[i],
+      builder: (context, current, playing) => SongRow(
+        song: songs[i],
+        index: i,
+        current: current,
+        playing: playing,
+        extra: extra?.call(i) ?? const [],
+        side: side,
+        onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
+      ),
     );
+    return grid
+        ? CoverGrid(
+            itemCount: songs.length,
+            itemBuilder: (context, i, side) => item(i, side),
+          )
+        : SliverFixedExtentList.builder(
+            itemExtent: SongRow.height,
+            itemCount: songs.length,
+            itemBuilder: (context, i) => item(i),
+          );
   }
 }
 
-/// Rebuilds only when the song or the playing state changes.
+/// Rebuilds only when [song] becomes the current one or stops being it, or is played or paused as such.
 class _NowPlaying extends StatefulWidget {
-  const _NowPlaying({required this.builder});
+  const _NowPlaying({required this.song, required this.builder});
 
-  final Widget Function(BuildContext context, String? path, bool playing)
+  final Song song;
+  final Widget Function(BuildContext context, bool current, bool playing)
   builder;
 
   @override
@@ -542,8 +542,12 @@ class _NowPlaying extends StatefulWidget {
 
 class _NowPlayingState extends State<_NowPlaying> {
   late final _player = context.app.player;
-  late String? _path = _player.song?.path;
-  late bool _playing = _player.playing;
+  late var _now = _look();
+
+  (bool current, bool playing) _look() {
+    final current = _player.song?.path == widget.song.path;
+    return (current, current && _player.playing);
+  }
 
   @override
   void initState() {
@@ -551,13 +555,15 @@ class _NowPlayingState extends State<_NowPlaying> {
     _player.addListener(_update);
   }
 
+  @override
+  void didUpdateWidget(_NowPlaying oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _now = _look();
+  }
+
   void _update() {
-    final path = _player.song?.path;
-    if (path == _path && _player.playing == _playing) return;
-    setState(() {
-      _path = path;
-      _playing = _player.playing;
-    });
+    final now = _look();
+    if (now != _now) setState(() => _now = now);
   }
 
   @override
@@ -568,5 +574,5 @@ class _NowPlayingState extends State<_NowPlaying> {
 
   @override
   Widget build(BuildContext context) =>
-      widget.builder(context, _path, _playing);
+      widget.builder(context, _now.$1, _now.$2);
 }
