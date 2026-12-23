@@ -73,7 +73,7 @@ Future<void> stop(WidgetTester tester) async {
   var saved = false;
   unawaited(_database.settled.then((_) => saved = true));
   await _pumpUntil(tester, () => saved);
-  _temp.deleteSync(recursive: true);
+  await tester.runAsync(() => delete(_temp));
 }
 
 /// Lets both real time and the test's own time pass until [done].
