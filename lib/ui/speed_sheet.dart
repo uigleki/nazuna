@@ -56,8 +56,8 @@ class _Speed extends StatelessWidget {
           ),
           const SizedBox(height: Space.l),
           Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
+            spacing: Space.xs,
+            runSpacing: Space.xs,
             children: [
               for (final speed in _choices)
                 ChoiceChip(
