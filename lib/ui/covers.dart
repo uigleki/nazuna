@@ -310,6 +310,7 @@ class ArtworkController extends ChangeNotifier {
   Artwork? _current;
 
   /// The artwork of the current song, or of the last one until it is ready.
+  /// The first one starts from the thumbnail, as there is no last one to show.
   Artwork? get current => _current;
 
   CoverColors? _colors;
@@ -353,7 +354,17 @@ class ArtworkController extends ChangeNotifier {
       try {
         final small = await _covers._load(song, Covers.thumbSize);
         final pixels = await small.toByteData();
-        small.dispose();
+        if (_current == null && song.version == _player.song?.version) {
+          _ready[song.version] = Artwork(
+            song,
+            small,
+            await _blur(small),
+            _colors ?? CoverColors(a),
+          );
+          _settle();
+        } else {
+          small.dispose();
+        }
         seed = Color(await compute(seedOf, pixels!));
         image = await _covers._load(song, _pixels);
       } on Object {
