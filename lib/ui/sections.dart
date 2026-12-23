@@ -78,6 +78,7 @@ class _SectionViewState extends State<SectionView>
           bottom: widget.bottom,
           letter: _letter(app),
           child: CustomScrollView(
+            key: _searching ? null : PageStorageKey(widget.section),
             controller: _scroll,
             slivers: [
               ..._slivers(context, app),

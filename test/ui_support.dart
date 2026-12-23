@@ -23,7 +23,12 @@ late Database _database;
 /// The app of the running test, from [start] to [stop].
 late App app;
 
-Future<SpringValue> start(WidgetTester tester, Size size) async {
+/// Starts the app with two songs, and [copies] more of one of them.
+Future<SpringValue> start(
+  WidgetTester tester,
+  Size size, {
+  int copies = 0,
+}) async {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
@@ -33,6 +38,9 @@ Future<SpringValue> start(WidgetTester tester, Size size) async {
     final music = Directory('${_temp.path}/music')..createSync();
     for (final name in ['song.flac', 'song.mp3']) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
+    }
+    for (var i = 0; i < copies; i++) {
+      File('test/fixtures/song.mp3').copySync('${music.path}/$i.mp3');
     }
     final database = _database = memoryDatabase();
     final settings = Settings();

@@ -36,6 +36,40 @@ void main() {
     });
   }
 
+  testWidgets('a section stays where it was scrolled to', (tester) async {
+    await start(tester, const Size(1180, 760), copies: 20);
+    double offset() => tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .offset;
+    Future<void> go(String section) async {
+      await tester.tap(
+        find.descendant(of: find.byType(Sidebar), matching: find.text(section)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pump(const Duration(seconds: 1));
+    final scrolled = offset();
+    expect(scrolled, greaterThan(0));
+    await go('Artists');
+    expect(offset(), 0);
+    await go('Songs');
+    expect(offset(), scrolled);
+
+    // What a search finds starts at the top, and leaves the place alone
+    await go('Artists');
+    await tester.enterText(find.byType(TextField), 'a');
+    await tester.pump(const Duration(seconds: 1));
+    await go('Songs');
+    expect(offset(), 0);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump(const Duration(seconds: 1));
+    expect(offset(), scrolled);
+    await stop(tester);
+  });
+
   testWidgets('a tab further away slides in already searched', (tester) async {
     await start(tester, const Size(412, 892));
     Future<void> go(String tab) async {
