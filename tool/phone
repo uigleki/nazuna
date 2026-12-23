@@ -5,8 +5,8 @@ set -euo pipefail
 usage() {
   cat <<'U'
 tool/phone install FILE.apk   install, and confirm it on the phone if asked
-tool/phone probe [NAME]       measure the frames of common actions, or of those
-                              with NAME in theirs
+tool/phone probe [PATTERN]    measure the frames of common actions, or of those
+                              whose name matches PATTERN
 U
   exit 2
 }

@@ -254,7 +254,7 @@ Duration? _cpu() {
 }
 
 Future<void> _measure(String name, Future<void> Function() run) async {
-  if (!name.contains(_only)) return;
+  if (!name.contains(RegExp(_only))) return;
   await _wait(1200);
   final cpu = _cpu();
   final began = Timeline.now;

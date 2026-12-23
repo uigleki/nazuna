@@ -17,8 +17,8 @@ tool/headless type TEXT
 tool/headless run COMMAND...         such as playerctl, on that desktop
 tool/headless log                    what the app printed
 tool/headless stop [--wipe]          stop, and delete the app's data if asked
-tool/headless probe [WIDTHxHEIGHT [NAME]]
-                                     measure the frames of common actions, or of those with NAME in theirs
+tool/headless probe [WIDTHxHEIGHT [PATTERN]]
+                                     measure the frames of common actions, or of those whose name matches PATTERN
 U
   exit 2
 }
