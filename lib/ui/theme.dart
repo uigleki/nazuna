@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,22 +7,27 @@ import '../library/song.dart';
 
 List<String>? _fallback;
 
+/// Paths need not be valid UTF-8.
+const _anyBytes = Utf8Codec(allowMalformed: true);
+
 /// Names the Linux desktop's font for Chinese, Japanese, and Korean.
 /// Without a name, the engine searches every installed font again for each text in them.
 Future<void> findFallbackFont() async {
   if (!Platform.isLinux) return;
   try {
     final found = await Future.wait([
-      for (final (language, letter) in const [
-        ('zh-cn', '4e2d'),
-        ('zh-tw', '4e2d'),
-        ('ja', '3042'),
-        ('ko', 'ac00'),
+      for (final query in const [
+        // The desktop's own choice, whose shapes serve text of no known language
+        'charset=4e2d',
+        'charset=4e2d:lang=zh-cn',
+        'charset=4e2d:lang=zh-tw',
+        'charset=3042:lang=ja',
+        'charset=ac00:lang=ko',
       ])
-        Process.run('fc-match', [
+        Process.run('fc-match', stdoutEncoding: _anyBytes, [
           '-f',
           r'%{family[0]}\n%{file}',
-          'sans-serif:lang=$language:charset=$letter',
+          'sans-serif:$query',
         ]),
     ]);
     if (found.any((result) => result.exitCode != 0)) return;
