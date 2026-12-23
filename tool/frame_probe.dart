@@ -307,11 +307,10 @@ Future<void> _measure(String name, Future<void> Function() run) async {
     '$late late$worst$share, ${ProcessInfo.currentRss >> 20} MB',
   );
   if (problem != null) print('PROBE   could not: $problem');
-  slow.sort((a, b) => longest(b).compareTo(longest(a)));
-  for (final f in slow.take(4)) {
+  // Logs cut long lines
+  for (var i = 0; i < slow.length; i += 6) {
     print(
-      'PROBE     at ${((at(f, FramePhase.buildStart) - began / 1000) / 1000).toStringAsFixed(2)} s: '
-      'build ${ms(f.buildDuration).toStringAsFixed(1)}, raster ${ms(f.rasterDuration).toStringAsFixed(1)} ms',
+      'PROBE     ${[for (final f in slow.skip(i).take(6)) '${((at(f, FramePhase.buildStart) - began / 1000) / 1000).toStringAsFixed(2)}s ${ms(f.buildDuration).round()}+${ms(f.rasterDuration).round()}'].join(', ')}',
     );
   }
 }
