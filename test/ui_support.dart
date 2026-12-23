@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/collections.dart';
+import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
@@ -16,6 +18,7 @@ import 'package:nazuna/ui/shell.dart';
 import 'support.dart';
 
 late Directory _temp;
+late Database _database;
 
 /// The app of the running test, from [start] to [stop].
 late App app;
@@ -31,7 +34,7 @@ Future<SpringValue> start(WidgetTester tester, Size size) async {
     for (final name in ['song.flac', 'song.mp3']) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
     }
-    final database = memoryDatabase();
+    final database = _database = memoryDatabase();
     final settings = Settings();
     final platform = FolderPlatform(settings, music.path);
     final library = Library(database, platform);
@@ -62,16 +65,25 @@ Future<void> stop(WidgetTester tester) async {
   await app.player.pause();
   await tester.pumpWidget(const SizedBox());
   // A rescan runs in an isolate, in real time
-  while (app.library.scanning) {
+  await _pumpUntil(tester, () => !app.library.scanning);
+  app.player.dispose();
+  app.library.dispose();
+  await tester.pump(const Duration(seconds: 5));
+  // Writes begun in the test's own time only go on while it is pumped, and closing the database waits for them.
+  var saved = false;
+  unawaited(_database.settled.then((_) => saved = true));
+  await _pumpUntil(tester, () => saved);
+  _temp.deleteSync(recursive: true);
+}
+
+/// Lets both real time and the test's own time pass until [done].
+Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
+  while (!done()) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump();
   }
-  app.player.dispose();
-  app.library.dispose();
-  await tester.pump(const Duration(seconds: 5));
-  _temp.deleteSync(recursive: true);
 }
 
 Future<void> frames(WidgetTester tester, int count) async {
