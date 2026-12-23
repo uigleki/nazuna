@@ -27,7 +27,7 @@ install() {
   for _ in {1..60}; do
     sleep 1
     kill -0 "$job" 2>/dev/null || break
-    adb shell dumpsys window | grep -q 'mCurrentFocus=.*packageinstaller' || continue
+    adb shell dumpsys window | grep 'mCurrentFocus=.*packageinstaller' >/dev/null || continue
     # The button itself is hidden from uiautomator, but not the bar it is in
     bar=$(adb exec-out uiautomator dump /dev/tty | grep -oE 'confirm_bottom_button_layout"[^>]*' |
       grep -oE '[0-9]+,[0-9]+' | tr ',\n' '  ') || continue

@@ -49,7 +49,6 @@ android {
         getByName("profile") {
             // Keeps measurements out of the real app and its data
             applicationIdSuffix = ".profile"
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
