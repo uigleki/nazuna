@@ -130,7 +130,7 @@ stop() {
 
 probe() {
   start "${1:-412x892}" --profile -t tool/frame_probe.dart "--dart-define=only='${2:-}'"
-  await "PROBE done" 0 400 || true
+  (await "PROBE done" 0 400) || true
   stop
   sed -n 's/^\(flutter: \)\?PROBE //p' "$log"
 }

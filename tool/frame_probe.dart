@@ -136,15 +136,19 @@ Future<void> _run() async {
     }
   });
 
-  await _measure('start a song', () async {
+  Future<void> play() async {
     await player.playSongs(songs, start: 20);
     await _wait(3000);
-  });
+  }
+
+  await _measure('start a song', play);
+  // Left out by the pattern, but what follows needs the music
+  if (!player.playing) await play();
   await _measure('music plays, nothing touched', () => _wait(5000));
   await _measure('scroll the songs while music plays', () => scroll());
 
-  // Clear of the buttons in the middle of the wide layout
-  final mini = Offset(size.width * 0.3, size.height - 40);
+  // Clear of the seek bar in the middle of the wide layout
+  final mini = Offset((size.width * 0.3).clamp(0, 290), size.height - 40);
   Future<void> swipe(Offset at, int way) async {
     final before = player.song;
     for (var i = 0; i < 5; i++) {
