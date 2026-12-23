@@ -18,6 +18,7 @@ import 'playback/player.dart';
 import 'ui/app_scope.dart';
 import 'ui/covers.dart';
 import 'ui/shell.dart';
+import 'ui/theme.dart';
 import 'ui/tray.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -27,7 +28,12 @@ Future<void> main(List<String> arguments) async {
   final settings = Settings();
   final collections = Collections(database);
   final stats = PlayStats(database);
-  await Future.wait([settings.load(), collections.load(), stats.load()]);
+  await Future.wait([
+    settings.load(),
+    collections.load(),
+    stats.load(),
+    findFallbackFont(),
+  ]);
 
   final platform = await AppPlatform.current(settings);
   switch (platform) {

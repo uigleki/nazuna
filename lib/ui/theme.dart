@@ -4,6 +4,36 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/song.dart';
 
+List<String>? _fallback;
+
+/// Names the Linux desktop's font for Chinese, Japanese, and Korean.
+/// Without a name, the engine searches every installed font again for each text in them.
+Future<void> findFallbackFont() async {
+  if (!Platform.isLinux) return;
+  try {
+    final found = await Future.wait([
+      for (final (language, letter) in const [
+        ('zh-cn', '4e2d'),
+        ('zh-tw', '4e2d'),
+        ('ja', '3042'),
+        ('ko', 'ac00'),
+      ])
+        Process.run('fc-match', [
+          '-f',
+          r'%{family[0]}\n%{file}',
+          'sans-serif:lang=$language:charset=$letter',
+        ]),
+    ]);
+    if (found.any((result) => result.exitCode != 0)) return;
+    final fonts = [for (final result in found) '${result.stdout}'.split('\n')];
+    // Only a font that covers them all draws each language's own shapes; a separate one would draw them for the others too.
+    if (fonts.map((font) => font.last).toSet().length > 1) return;
+    _fallback = [fonts.first.first];
+  } on ProcessException {
+    return;
+  }
+}
+
 ThemeData appTheme(
   ColorScheme? cover,
   Brightness brightness, {
@@ -31,6 +61,7 @@ ThemeData appTheme(
     colorScheme: scheme,
     // The desktop's own interface font, instead of a Roboto that may not be installed.
     fontFamily: Platform.isLinux ? 'sans-serif' : null,
+    fontFamilyFallback: _fallback,
     splashFactory: InkSparkle.splashFactory,
     // Material 3's current slider, with its handle and gapped track.
     // The flag is deprecated only to become the default, and is the one way in.
