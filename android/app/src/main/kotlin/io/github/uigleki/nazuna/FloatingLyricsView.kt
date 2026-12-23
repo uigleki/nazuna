@@ -362,12 +362,8 @@ class FloatingLyricsView(
             val line = lines[at].text
             first.text = line.substringBefore('\n')
             val translation = line.substringAfter('\n', "")
-            if (translation.isNotEmpty()) {
-                second.text = translation
-                second.dim = false
-            } else {
-                second.text = lines.getOrNull(at + 1)?.text?.substringBefore('\n').orEmpty()
-                second.dim = true
+            second.text = translation.ifEmpty {
+                lines.getOrNull(at + 1)?.text?.substringBefore('\n').orEmpty()
             }
             second.visibility = VISIBLE
         }
@@ -407,16 +403,9 @@ private class LineView(context: Context) : View(context) {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
-    private var color = Color.WHITE
 
     /** Cuts the text off with an ellipsis instead of scrolling it. */
     var ellipsize = false
-
-    var dim = false
-        set(value) {
-            field = value
-            applyColor()
-        }
 
     var text = ""
         set(value) {
@@ -441,14 +430,9 @@ private class LineView(context: Context) : View(context) {
         outline.strokeWidth = max(size * 0.1f, 2f)
         // Whichever contrasts more, as the preview in the settings picks it too
         outline.color = if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE
-        this.color = color
-        applyColor()
+        outline.alpha = 0xB3
+        fill.color = color
         requestLayout()
-    }
-
-    private fun applyColor() {
-        fill.color = if (dim) (color and 0x00FFFFFF) or 0x99000000.toInt() else color
-        outline.alpha = if (dim) 0x80 else 0xB3
         invalidate()
     }
 
