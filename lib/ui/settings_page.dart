@@ -761,11 +761,7 @@ class _FloatingLook extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final color = Color(settings.floatingColor);
-    final style = TextStyle(
-      fontSize: settings.floatingSize,
-      fontWeight: FontWeight.w700,
-      height: 1.3,
-    );
+    final style = TextStyle(fontSize: settings.floatingSize, height: 1.3);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.xl, Space.l),
       child: Column(

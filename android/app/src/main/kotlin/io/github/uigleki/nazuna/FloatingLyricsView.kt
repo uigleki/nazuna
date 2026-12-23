@@ -402,9 +402,8 @@ class FloatingLyricsView(
 
 /** One line of text with an outline, centered, or scrolled when too long. */
 private class LineView(context: Context) : View(context) {
-    private val fill = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isFakeBoldText = true }
+    private val fill = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val outline = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        isFakeBoldText = true
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
