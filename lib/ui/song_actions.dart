@@ -460,6 +460,8 @@ class SongMenuButton extends StatelessWidget {
     }
     return IconButton(
       tooltip: context.l10n.more,
+      // Every button animates a theme of its own, which adds up over a list
+      style: const ButtonStyle(animationDuration: Duration.zero),
       color: tint,
       icon: icon,
       onPressed: open,

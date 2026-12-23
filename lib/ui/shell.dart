@@ -29,6 +29,8 @@ class NazunaApp extends StatefulWidget {
 class _NazunaAppState extends State<NazunaApp> {
   late final _home = Shell(app: widget.app);
   late var _looks = _currentLooks;
+  late var _colors = _app.artwork.colors;
+  Timer? _recolor;
 
   App get _app => widget.app;
 
@@ -43,10 +45,13 @@ class _NazunaAppState extends State<NazunaApp> {
   void initState() {
     super.initState();
     _app.settings.addListener(_onSettings);
+    _app.artwork.addListener(_onArtwork);
   }
 
   @override
   void dispose() {
+    _recolor?.cancel();
+    _app.artwork.removeListener(_onArtwork);
     _app.settings.removeListener(_onSettings);
     super.dispose();
   }
@@ -56,14 +61,22 @@ class _NazunaAppState extends State<NazunaApp> {
     if (_currentLooks != _looks) setState(() => _looks = _currentLooks);
   }
 
+  /// New colors rebuild every widget, which takes longer than a frame, so they wait until the covers have come to rest.
+  void _onArtwork() {
+    if (identical(_app.artwork.colors, _colors)) return;
+    _recolor?.cancel();
+    _recolor = Timer(const Duration(milliseconds: 800), () {
+      setState(() => _colors = _app.artwork.colors);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => AppScope(
     app: _app,
-    child: ListenableBuilder(
-      listenable: _app.artwork,
-      builder: (context, _) {
+    child: Builder(
+      builder: (context) {
         final (language, theme, coverColors, pureBlack) = _looks;
-        final colors = coverColors ? _app.artwork.colors : null;
+        final colors = coverColors ? _colors : null;
         return MaterialApp(
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,
@@ -84,6 +97,7 @@ class _NazunaAppState extends State<NazunaApp> {
             ThemeChoice.light => ThemeMode.light,
             ThemeChoice.dark => ThemeMode.dark,
           },
+          themeAnimationStyle: AnimationStyle.noAnimation,
           home: _home,
         );
       },
