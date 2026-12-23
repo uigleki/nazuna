@@ -398,11 +398,16 @@ class _PhoneHomeState extends State<_PhoneHome>
                   controller: _tabs,
                   children: [
                     for (final section in widget.sections)
-                      SectionView(
-                        section: section,
+                      _QueryInView(
+                        tabs: _tabs,
+                        index: widget.sections.indexOf(section),
                         query: home.query,
-                        // Clears the floating button, as Material asks
-                        bottom: fab + Sizes.fab + Space.l,
+                        builder: (query) => SectionView(
+                          section: section,
+                          query: query,
+                          // Clears the floating button, as Material asks
+                          bottom: fab + Sizes.fab + Space.l,
+                        ),
                       ),
                   ],
                 ),
@@ -667,4 +672,50 @@ class Sidebar extends StatelessWidget {
 
   /// Where the drawer's labels start.
   static const _dividerInset = Space.xxl - Space.xs;
+}
+
+/// Passes a search on to a tab once the tab is at least partly in view.
+/// Tabs once visited live on, and would otherwise all search with every letter typed.
+class _QueryInView extends StatefulWidget {
+  const _QueryInView({
+    required this.tabs,
+    required this.index,
+    required this.query,
+    required this.builder,
+  });
+
+  final TabController tabs;
+  final int index;
+  final ValueNotifier<String> query;
+  final Widget Function(ValueNotifier<String> query) builder;
+
+  @override
+  State<_QueryInView> createState() => _QueryInViewState();
+}
+
+class _QueryInViewState extends State<_QueryInView> {
+  late final _query = ValueNotifier(widget.query.value);
+  late final _inputs = Listenable.merge([widget.query, widget.tabs.animation]);
+
+  @override
+  void initState() {
+    super.initState();
+    _inputs.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    _inputs.removeListener(_sync);
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    if ((widget.tabs.animation!.value - widget.index).abs() < 1) {
+      _query.value = widget.query.value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_query);
 }
