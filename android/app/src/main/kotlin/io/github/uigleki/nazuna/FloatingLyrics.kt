@@ -80,6 +80,8 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
 
     var playing = false
         private set
+    var speed = 1.0
+        private set
     private var anchor = 0L
     private var anchorAt = 0L
 
@@ -112,7 +114,8 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     }
 
     /** Milliseconds into the song, on the window's own clock. */
-    fun position() = if (playing) anchor + SystemClock.elapsedRealtime() - anchorAt else anchor
+    fun position() =
+        if (playing) anchor + ((SystemClock.elapsedRealtime() - anchorAt) * speed).toLong() else anchor
 
     /** Resources in the language the app shows. */
     fun strings(): Resources {
@@ -162,6 +165,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
                 anchor = call.argument<Number>("position")!!.toLong()
                 anchorAt = SystemClock.elapsedRealtime()
                 playing = call.argument<Boolean>("playing")!!
+                speed = call.argument<Double>("speed")!!
                 view?.retime()
                 result.success(null)
             }

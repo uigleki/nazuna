@@ -291,6 +291,31 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a speed other than normal shows on the player', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).hitTestable());
+    await settle(tester);
+    await tester.tap(find.text('Playback speed'));
+    await settle(tester);
+    await tester.tap(find.text('1.25×'));
+    await settle(tester);
+    expect(app.player.speed, 1.25);
+    await tester.tapAt(const Offset(200, 100));
+    await settle(tester);
+    await tester.tap(find.text('1.25×').hitTestable());
+    await settle(tester);
+    await tester.tap(find.text('1×'));
+    await settle(tester);
+    await tester.tapAt(const Offset(200, 100));
+    await settle(tester);
+    expect(app.player.speed, 1);
+    expect(find.text('1×'), findsNothing);
+    await stop(tester);
+  });
+
   testWidgets('a running sleep timer shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';

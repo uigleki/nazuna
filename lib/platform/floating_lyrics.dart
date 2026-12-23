@@ -21,7 +21,7 @@ class FloatingLyrics {
   Object? _configured;
 
   /// The playback the window was last told of, to tell when it has drifted.
-  var _sent = (position: Duration.zero, playing: false);
+  var _sent = (position: Duration.zero, playing: false, speed: 1.0);
   final _sinceSent = Stopwatch();
 
   /// The player corrects its clock from the engine without notifying.
@@ -101,10 +101,14 @@ class FloatingLyrics {
   /// Corrects the window when its clock no longer matches the player's, as after a pause, a new song, or a song starting over.
   void _onPlayer() {
     final expected = _sent.playing
-        ? _sent.position + _sinceSent.elapsed
+        ? _sent.position + _sinceSent.elapsed * _sent.speed
         : _sent.position;
     final off = (expected - _player.position).inMilliseconds.abs();
-    if (_player.playing != _sent.playing || off > 250) _sendPlayback();
+    if (_player.playing != _sent.playing ||
+        _player.speed != _sent.speed ||
+        off > 250) {
+      _sendPlayback();
+    }
     if (_player.playing) {
       _drift ??= Timer.periodic(const Duration(seconds: 2), (_) => _onPlayer());
     } else {
@@ -114,13 +118,18 @@ class FloatingLyrics {
   }
 
   void _sendPlayback() {
-    _sent = (position: _player.position, playing: _player.playing);
+    _sent = (
+      position: _player.position,
+      playing: _player.playing,
+      speed: _player.speed,
+    );
     _sinceSent
       ..reset()
       ..start();
     _channel.invokeMethod('playback', {
       'position': _sent.position.inMilliseconds,
       'playing': _sent.playing,
+      'speed': _sent.speed,
     });
   }
 }

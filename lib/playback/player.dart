@@ -115,7 +115,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Read every frame, so it runs on between the engine's reports.
   Duration get position {
-    final at = _anchor + _sinceAnchor.elapsed;
+    final at = _anchor + _sinceAnchor.elapsed * _speed;
     final end = duration;
     return end > Duration.zero && at > end ? end : at;
   }
@@ -347,6 +347,25 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const slowest = 0.5;
+  static const fastest = 2.0;
+
+  /// How fast the music plays, which starts at normal every time the app does.
+  double get speed => _speed;
+  double _speed = 1;
+
+  set speed(double value) {
+    // Steps of a twentieth, without what adding them up leaves
+    value = (value.clamp(slowest, fastest) * 20).round() / 20;
+    if (value == _speed) return;
+    _setAnchor(position, running: playing);
+    _heard = _heardTime;
+    _listening.reset();
+    _speed = value;
+    _engine.setSpeed(value);
+    notifyListeners();
+  }
+
   double _unmuted = 1;
 
   void toggleMute() {
@@ -504,6 +523,12 @@ class PlayerController extends ChangeNotifier {
   Listen? _listen;
   final Stopwatch _listening;
 
+  /// What was heard before [_listening] last started over.
+  Duration _heard = Duration.zero;
+
+  /// How much of the song was heard, however fast, as half of it counts as a play.
+  Duration get _heardTime => _heard + _listening.elapsed * _speed;
+
   /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
   void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
     if (token == _heardToken) return;
@@ -511,11 +536,12 @@ class PlayerController extends ChangeNotifier {
     _saveListen();
     _heardToken = token;
     _listen = song == null ? null : Listen(song);
+    _heard = Duration.zero;
     _listening.reset();
   }
 
   void _saveListen() {
-    final listen = _listen?..time = _listening.elapsed;
+    final listen = _listen?..time = _heardTime;
     if (listen == null) return;
     // Passing through songs on the way to another is not listening.
     if (listen.time < const Duration(seconds: 1) && !listen.played) return;

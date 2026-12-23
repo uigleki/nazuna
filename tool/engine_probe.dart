@@ -1,5 +1,5 @@
 // Plays two files back to back through the real engine, for recording.
-// Run with NAZUNA_PROBE=a.flac:b.flac, and NAZUNA_GAIN=1:0.5 to set gains.
+// Run with NAZUNA_PROBE=a.flac:b.flac, NAZUNA_GAIN=1:0.5 to set gains, and NAZUNA_SPEED=1.5 for another speed.
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -21,6 +21,9 @@ Future<void> main() async {
     await Future<void>.delayed(const Duration(seconds: 1));
     exit(0);
   });
+  await engine.setSpeed(
+    double.parse(Platform.environment['NAZUNA_SPEED'] ?? '1'),
+  );
   await engine.load(EngineItem(token: 1, path: a, gain: ga), play: true);
   await engine.setNext(EngineItem(token: 2, path: b, gain: gb));
 }

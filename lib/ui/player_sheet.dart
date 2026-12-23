@@ -20,6 +20,7 @@ import 'queue_view.dart';
 import 'sheet_layout.dart';
 import 'sleep_sheet.dart';
 import 'song_actions.dart';
+import 'speed_sheet.dart';
 import 'theme.dart';
 import 'tokens.dart';
 import 'seek_bar.dart';
@@ -1426,6 +1427,11 @@ List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
       l10n.sleepTimer,
       () => showSleepTimer(context, player),
     ),
+    MenuAction(
+      Icons.speed_rounded,
+      l10n.playbackSpeed,
+      () => showSpeed(context, player),
+    ),
     if (app.platform case final AndroidPlatform platform)
       MenuAction(
         app.settings.floatingLyrics
@@ -1454,9 +1460,35 @@ class _Seek extends StatelessWidget {
         // Higher than the line of the times it is centered on, for touches
         bottom: -Space.xs,
         height: SheetLayout.timeLine + Space.s,
-        child: Center(child: _SleepStatus(player: player)),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _SpeedStatus(player: player),
+            Flexible(child: _SleepStatus(player: player)),
+          ],
+        ),
       ),
     ],
+  );
+}
+
+/// How fast the music plays, unless that is normal.
+class _SpeedStatus extends StatelessWidget {
+  const _SpeedStatus({required this.player});
+
+  final PlayerController player;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: player,
+    builder: (context, _) => player.speed == 1
+        ? const SizedBox.shrink()
+        : _Status(
+            Icons.speed_rounded,
+            speedLabel(player.speed),
+            label: context.l10n.playbackSpeed,
+            onTap: () => showSpeed(context, player),
+          ),
   );
 }
 
@@ -1499,16 +1531,40 @@ class _SleepStatusState extends State<_SleepStatus> {
     final player = widget.player;
     final at = player.sleepAt;
     if (at == null && !player.stopsAfterCurrent) return const SizedBox.shrink();
+    return _Status(
+      Icons.bedtime_rounded,
+      at == null
+          ? context.l10n.endOfThisSong
+          : context.l10n.minutes(
+              (at.difference(clock.now()).inSeconds / 60).ceil(),
+            ),
+      label: context.l10n.sleepTimer,
+      onTap: () => showSleepTimer(context, player),
+    );
+  }
+}
+
+/// Something out of the ordinary, which leads to where it is set.
+class _Status extends StatelessWidget {
+  const _Status(
+    this.icon,
+    this.text, {
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String text;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
-    final text = at == null
-        ? context.l10n.endOfThisSong
-        : context.l10n.minutes(
-            (at.difference(clock.now()).inSeconds / 60).ceil(),
-          );
     return Tooltip(
-      message: context.l10n.sleepTimer,
+      message: label,
       child: InkWell(
-        onTap: () => showSleepTimer(context, player),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(Corner.small),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s),
@@ -1516,7 +1572,7 @@ class _SleepStatusState extends State<_SleepStatus> {
             mainAxisSize: MainAxisSize.min,
             spacing: Space.xs,
             children: [
-              Icon(Icons.bedtime_rounded, size: 14, color: color),
+              Icon(icon, size: 14, color: color),
               Flexible(
                 child: Text(
                   text,

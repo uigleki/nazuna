@@ -233,6 +233,34 @@ void main() {
     });
   });
 
+  test('keeps time at other speeds, and counts how much was heard', () async {
+    final stats = PlayStats(database);
+    final (player, engine) = open(stats: stats);
+    final long = File(p.join(temp.path, 'music', 'long.wav'))
+      ..writeAsBytesSync(_wav(seconds: 60));
+    await library.scanNow();
+    final song = library.byPath(long.path)!;
+    await player.playSongs([song, ...library.songs.where((s) => s != song)]);
+    now = now.add(const Duration(seconds: 10));
+    player.speed = 2;
+    expect(engine.speed, 2);
+    expect(player.position, const Duration(seconds: 10));
+    now = now.add(const Duration(seconds: 11));
+    expect(player.position, const Duration(seconds: 32));
+    player.speed = 0.5;
+    now = now.add(const Duration(seconds: 2));
+    expect(player.position, const Duration(seconds: 33));
+    await player.pause();
+    now = now.add(const Duration(seconds: 5));
+    expect(player.position, const Duration(seconds: 33));
+    await player.play();
+    await player.next();
+    expect(stats.of(song).plays, 1);
+    expect(player.speed, 0.5);
+    player.speed = 9;
+    expect(player.speed, PlayerController.fastest);
+  });
+
   test('counts songs heard to the middle, and those left early', () async {
     final stats = PlayStats(database);
     final (player, _) = open(stats: stats);

@@ -184,6 +184,7 @@
     }
   },
   "sleepTimer": "Sleep timer",
+  "playbackSpeed": "Playback speed",
   "removedSong": "Removed \"{title}\"",
   "@removedSong": {
     "placeholders": {

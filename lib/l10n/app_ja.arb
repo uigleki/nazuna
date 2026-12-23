@@ -114,6 +114,7 @@
   "unmute": "ミュート解除",
   "volumePercent": "音量 {percent}%",
   "sleepTimer": "スリープタイマー",
+  "playbackSpeed": "再生速度",
   "removedSong": "「{title}」を削除しました",
   "lastSong": "最後の曲",
   "songsLeft": "{count, plural, other{残り {count} 曲}}",

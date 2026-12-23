@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -375,7 +376,7 @@ class FloatingLyricsView(
         if (first.overflows()) {
             postOnAnimation(tick)
         } else if (at + 1 < lines.size) {
-            postDelayed(tick, max(0L, lines[at + 1].time - position))
+            postDelayed(tick, max(0L, ceil((lines[at + 1].time - position) / state.speed).toLong()))
         }
     }
 

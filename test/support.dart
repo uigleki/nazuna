@@ -122,6 +122,9 @@ class FakeEngine implements AudioEngine {
   Future<void> seek(Duration position) async => seeks.add(position);
   @override
   Future<void> setVolume(double volume) async => this.volume = volume;
+  double speed = 1;
+  @override
+  Future<void> setSpeed(double speed) async => this.speed = speed;
   @override
   final outputs = ValueNotifier<List<AudioOutput>>(const []);
   @override

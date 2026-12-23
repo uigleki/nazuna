@@ -70,7 +70,9 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   /// Moves with the song by one pixel of the screen at a time.
   void _follow() {
     final total = _player.duration.inMicroseconds;
-    final pixel = _pixels == 0 || total == 0 ? _longestStep : total / _pixels;
+    final pixel = _pixels == 0 || total == 0
+        ? _longestStep
+        : total / _pixels / _player.speed;
     _ticker.step = _player.playing && _seen
         ? Duration(microseconds: pixel.clamp(8000, _longestStep).round())
         : null;

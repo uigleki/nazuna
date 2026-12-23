@@ -523,7 +523,10 @@ class _TimedLyricsState extends State<_TimedLyrics>
     final next = _active + 1;
     if (next >= _lines.length) return;
     final wait = widget.lyrics.lines[next].time! - _lead - _player.position;
-    _wake = Timer(wait.isNegative ? Duration.zero : wait, _start);
+    _wake = Timer(
+      wait.isNegative ? Duration.zero : wait * (1 / _player.speed),
+      _start,
+    );
   }
 
   static (double, double) _step(

@@ -81,6 +81,9 @@ abstract interface class AudioEngine {
   /// [volume] runs from 0 to 1.
   Future<void> setVolume(double volume);
 
+  /// How fast to play, where 1 is normal; the pitch stays.
+  Future<void> setSpeed(double speed);
+
   /// The outputs to choose from, besides the system's default.
   ValueListenable<List<AudioOutput>> get outputs;
 
@@ -337,6 +340,9 @@ class MpvEngine implements AudioEngine {
     _volume = volume;
     return player.setVolume(volume * 100);
   }
+
+  @override
+  Future<void> setSpeed(double speed) => player.setRate(speed);
 
   @override
   ValueListenable<List<AudioOutput>> get outputs => _outputs;

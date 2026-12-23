@@ -114,6 +114,7 @@
   "unmute": "取消靜音",
   "volumePercent": "音量 {percent}%",
   "sleepTimer": "睡眠計時器",
+  "playbackSpeed": "播放速度",
   "removedSong": "已移除「{title}」",
   "lastSong": "最後一首",
   "songsLeft": "{count, plural, other{還剩 {count} 首}}",
