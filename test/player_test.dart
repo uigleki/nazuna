@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
@@ -22,6 +23,9 @@ void main() {
   late Library library;
   late Settings settings;
 
+  /// The time of the players from [open], which only a test moves on.
+  var now = DateTime(2026);
+
   setUp(() async {
     temp = Directory.systemTemp.createTempSync('nazuna');
     final music = Directory(p.join(temp.path, 'music'))..createSync();
@@ -41,13 +45,16 @@ void main() {
 
   (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {
     final engine = FakeEngine();
-    final player = PlayerController(
-      engine: engine,
-      analyzer: analyzer,
-      library: library,
-      settings: settings,
-      stats: stats ?? PlayStats(database),
-      database: database,
+    final player = withClock(
+      Clock(() => now),
+      () => PlayerController(
+        engine: engine,
+        analyzer: analyzer,
+        library: library,
+        settings: settings,
+        stats: stats ?? PlayStats(database),
+        database: database,
+      ),
     );
     return (player, engine);
   }
@@ -237,12 +244,12 @@ void main() {
     final b = library.byPath(long.path)!;
     final [a, c, ...] = library.songs.where((s) => s != b).toList();
     await player.playSongs([a, b, c]);
-    await Future<void>.delayed(a.duration ~/ 2);
+    now = now.add(a.duration ~/ 2);
     await player.next();
     expect(stats.of(a).plays, 1);
     expect(stats.of(a).skips, 0);
 
-    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    now = now.add(const Duration(seconds: 1));
     await player.next();
     expect(stats.of(b).plays, 0);
     expect(stats.of(b).skips, 1);
@@ -262,11 +269,11 @@ void main() {
     final (player, engine) = open();
     final [a, b, c] = library.songs;
     await player.playSongs([a, b, c]);
-    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    now = now.add(const Duration(seconds: 1));
     engine.finish();
-    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    now = now.add(const Duration(seconds: 1));
     await player.next();
-    await Future<void>.delayed(const Duration(milliseconds: 1010));
+    now = now.add(const Duration(seconds: 1));
     await player.pause();
     await player.flush();
     final plays = await database.select(database.plays).get();

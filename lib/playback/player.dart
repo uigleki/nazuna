@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/foundation.dart';
 
@@ -88,7 +89,7 @@ class PlayerController extends ChangeNotifier {
   int _failures = 0;
 
   Duration _anchor = Duration.zero;
-  final _sinceAnchor = Stopwatch();
+  final _sinceAnchor = clock.stopwatch();
 
   Timer? _sleep;
   DateTime? _sleepAt;
@@ -498,7 +499,7 @@ class PlayerController extends ChangeNotifier {
 
   int? _heardToken;
   Listen? _listen;
-  final _listening = Stopwatch();
+  final _listening = clock.stopwatch();
 
   /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
   void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
@@ -580,7 +581,7 @@ class PlayerController extends ChangeNotifier {
   /// Stops after [delay], as [sleepFinishesSong] says.
   void sleepIn(Duration delay) {
     _clearSleep();
-    _sleepAt = DateTime.now().add(delay);
+    _sleepAt = clock.now().add(delay);
     _sleep = Timer(delay, _fallAsleep);
     notifyListeners();
   }

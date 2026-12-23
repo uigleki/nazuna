@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,7 +56,7 @@ class _SleepTimerState extends State<_SleepTimer> {
     if (widget.player.stopsAfterCurrent) return l10n.stopsAfterThisSong;
     final at = widget.player.sleepAt;
     if (at == null) return l10n.sleepIdle;
-    final minutes = at.difference(DateTime.now()).inMinutes;
+    final minutes = at.difference(clock.now()).inMinutes;
     return minutes < 1 ? l10n.lessThanAMinuteLeft : l10n.minutesLeft(minutes);
   }
 

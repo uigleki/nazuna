@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -152,8 +153,8 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '25');
     await tester.tap(find.text('Start'));
     await frames(tester, 80);
-    final left = app.player.sleepAt!.difference(DateTime.now());
-    expect(left.inSeconds, closeTo(25 * 60, 5));
+    final left = app.player.sleepAt!.difference(clock.now());
+    expect(left.inSeconds, closeTo(25 * 60, 1));
     expect(find.text('Custom'), findsNothing);
     app.player.sleepAfterCurrent();
     unawaited(showSleepTimer(tester.element(find.byType(TabBar)), app.player));
