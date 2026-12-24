@@ -21,12 +21,12 @@ enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
 /// The player's pages, from left to right.
 enum PlayerPage { queue, cover, lyrics }
 
-/// The colors the floating lyrics offer for the current line.
+/// The colors the floating lyrics offer for what is being sung.
 const floatingLyricsColors = [
+  0xFF81D4FA,
   0xFFFFFFFF,
   0xFFFFE082,
   0xFFA5D6A7,
-  0xFF81D4FA,
   0xFFF48FB1,
   0xFFFFAB91,
 ];

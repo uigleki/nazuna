@@ -143,6 +143,7 @@
   "floatingColor": "顏色",
   "customColor": "自訂顏色",
   "floatingPreview": "歌詞會顯示成這樣",
+  "floatingPreviewNext": "這是下一句",
   "generalSummary": "語言、主題、配色和備份",
   "home": "首頁",
   "homeSummary": "顯示哪些分類，以及它們的順序",

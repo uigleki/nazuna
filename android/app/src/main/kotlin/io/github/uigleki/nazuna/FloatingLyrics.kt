@@ -31,7 +31,12 @@ import io.flutter.plugin.common.MethodChannel
  * One timed line.
  * [text] holds its translation after a newline.
  */
-class LyricLine(val time: Long, val text: String)
+class LyricLine(val time: Long, val text: String, val words: List<LyricMark>) {
+    val end get() = words.lastOrNull()?.time ?: time
+}
+
+/** Everything in a line before [at] has been sung by [time]. */
+class LyricMark(val time: Long, val at: Int)
 
 /**
  * Decides when the floating lyrics window shows, and keeps the state it is drawn from, so the window can come and go without Dart's help.
@@ -155,7 +160,10 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
                 title = call.argument<String>("title")
                 duration = call.argument<Number>("duration")?.toLong() ?: 0L
                 lines = call.argument<List<List<Any>>>("lines").orEmpty().map {
-                    LyricLine((it[0] as Number).toLong(), it[1] as String)
+                    val words = it.drop(2).chunked(2) { (time, at) ->
+                        LyricMark((time as Number).toLong(), (at as Number).toInt())
+                    }
+                    LyricLine((it[0] as Number).toLong(), it[1] as String, words)
                 }
                 view?.retime()
                 sync()

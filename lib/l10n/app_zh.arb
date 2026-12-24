@@ -143,6 +143,7 @@
   "floatingColor": "颜色",
   "customColor": "自定义颜色",
   "floatingPreview": "歌词会显示成这样",
+  "floatingPreviewNext": "这是下一句",
   "generalSummary": "语言、主题、配色和备份",
   "home": "首页",
   "homeSummary": "显示哪些分类，以及它们的顺序",

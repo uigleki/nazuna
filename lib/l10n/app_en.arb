@@ -248,6 +248,7 @@
   "floatingColor": "Color",
   "customColor": "Custom color",
   "floatingPreview": "This is how the lyrics look",
+  "floatingPreviewNext": "And this is the next line",
   "generalSummary": "Language, theme, colors, and backup",
   "home": "Home",
   "homeSummary": "Which sections show, and in what order",

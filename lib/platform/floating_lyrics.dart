@@ -147,7 +147,14 @@ Map<String, Object?>? floatingLyricsMessage(Song? song, Lyrics? lyrics) {
         ? const <Object>[]
         : [
             for (final line in lyrics.lines)
-              [line.time!.inMilliseconds, line.text],
+              [
+                line.time!.inMilliseconds,
+                line.text,
+                for (final (:time, :at) in line.marks) ...[
+                  time.inMilliseconds,
+                  at,
+                ],
+              ],
           ],
   };
 }

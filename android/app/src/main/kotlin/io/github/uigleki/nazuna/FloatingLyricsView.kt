@@ -3,6 +3,8 @@ package io.github.uigleki.nazuna
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -10,6 +12,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.input.InputManager
 import android.os.Build
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
@@ -23,6 +26,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -44,6 +48,10 @@ class FloatingLyricsView(
         /** Moves slightly ahead, so a line arrives as it is sung, as in the app. */
         private const val LEAD = 180L
         private const val CONTROLS_SHOWN = 3000L
+
+        // Each frame costs the same however little changes, and at the 120 Hz of many screens they take a whole core.
+        private const val COLOR_FRAME = 33L
+        private const val SCROLL_FRAME = 16L
     }
 
     private val params = WindowManager.LayoutParams(
@@ -96,6 +104,9 @@ class FloatingLyricsView(
         gravity = Gravity.CENTER_HORIZONTAL
         val pad = dp(8f).roundToInt()
         setPadding(pad, pad, pad, pad)
+        // The soft edge of a line reaches beyond it
+        clipChildren = false
+        clipToPadding = false
         addView(first, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(second, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
@@ -141,6 +152,8 @@ class FloatingLyricsView(
                 place()
                 if (controlsShown) syncBar(true)
             }
+            // How far a line is sung and scrolled depends on the width
+            if (right - left != oldRight - oldLeft) update()
         }
     }
 
@@ -167,7 +180,7 @@ class FloatingLyricsView(
             TypedValue.COMPLEX_UNIT_SP, state.size, resources.displayMetrics,
         )
         first.style(size, state.color)
-        second.style(size * 0.8f, state.color)
+        second.style(size * 0.8f, Color.WHITE)
         shownLine = -2
         update()
     }
@@ -351,13 +364,19 @@ class FloatingLyricsView(
             if (shownLine != -1) {
                 shownLine = -1
                 first.text = state.title.orEmpty()
+                first.sung = Float.MAX_VALUE
                 first.scroll = 0f
                 second.visibility = GONE
             }
             return
         }
-        val position = state.position() + LEAD
-        val at = max(0, lineAt(lines, position))
+        val position = state.position()
+        val ahead = position + LEAD
+        var due = lineAt(lines, ahead)
+        // The last word is sung to its end before the line goes
+        val before = lineAt(lines, position)
+        if (before in 0 until due && lines[before].end > position) due = before
+        val at = max(0, due)
         if (at != shownLine) {
             shownLine = at
             val line = lines[at].text
@@ -368,15 +387,25 @@ class FloatingLyricsView(
             }
             second.visibility = VISIBLE
         }
-        val start = lines[at].time
-        val end = lines.getOrNull(at + 1)?.time
-            ?: max(start + 1, if (state.duration > start) state.duration else start + 5000)
-        first.scroll = ((position - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+        val line = lines[at]
+        val moving = if (line.words.isEmpty()) {
+            first.sung = if (due < 0) 0f else Float.MAX_VALUE
+            val end = lines.getOrNull(at + 1)?.time
+                ?: max(line.time + 1, if (state.duration > line.time) state.duration else line.time + 5000)
+            val through = (ahead - line.time).toFloat() / (end - line.time)
+            // Holds still at each end for a moment, so both ends can be read
+            first.scroll = first.overflow * ((through - 0.15f) / 0.7f).coerceIn(0f, 1f)
+            first.overflow > 0
+        } else {
+            first.sing(line.words, position)
+            due >= 0 && position < line.end
+        }
         if (!state.playing) return
-        if (first.overflows()) {
-            postOnAnimation(tick)
-        } else if (at + 1 < lines.size) {
-            postDelayed(tick, max(0L, ceil((lines[at + 1].time - position) / state.speed).toLong()))
+        if (moving) {
+            postDelayed(tick, if (first.overflow > 0) SCROLL_FRAME else COLOR_FRAME)
+        } else {
+            val next = lines.getOrNull(due + 1) ?: return
+            postDelayed(tick, max(0L, ceil((next.time - ahead) / state.speed).toLong()))
         }
     }
 
@@ -397,13 +426,17 @@ class FloatingLyricsView(
     }
 }
 
-/** One line of text with an outline, centered, or scrolled when too long. */
+/** One line of text in a soft black edge, centered, or scrolled when too long. */
 private class LineView(context: Context) : View(context) {
     private val fill = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-    }
+    private val edgePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var color = Color.WHITE
+
+    /** What surrounds the text, kept as a picture since blurring it takes long. */
+    private var edge: Bitmap? = null
+    private var shown = ""
+    private var shownWidth = 0f
+    private var rightToLeft = false
 
     /** Cuts the text off with an ellipsis instead of scrolling it. */
     var ellipsize = false
@@ -412,57 +445,135 @@ private class LineView(context: Context) : View(context) {
         set(value) {
             if (value == field) return
             field = value
+            fit()
+        }
+
+    /** How much of the text has the color of what is sung, in pixels from where it starts. */
+    var sung = 0f
+        set(value) {
+            val to = if (value < shownWidth) floor(value) else shownWidth
+            if (to == field) return
+            field = to
             invalidate()
         }
 
-    /** How far through a line too long to fit, from 0 to 1. */
+    /** How far a text too long to fit has moved, up to [overflow]. */
     var scroll = 0f
         set(value) {
-            if (abs(value - field) < 0.0005f) return
+            if (value == field || (value > 0 && value < overflow && abs(value - field) < 0.25f)) return
             field = value
-            if (overflows()) invalidate()
+            invalidate()
         }
 
-    private val margin get() = outline.strokeWidth
+    val overflow get() = max(0f, shownWidth - (width - 2 * reach))
+
+    /** How far the edge spreads around the text. */
+    private val reach get() = fill.textSize * 0.35f
 
     fun style(size: Float, color: Int) {
         fill.textSize = size
-        outline.textSize = size
-        outline.strokeWidth = max(size * 0.1f, 2f)
-        // Whichever contrasts more, as the preview in the settings picks it too
-        outline.color = if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE
-        outline.alpha = 0xB3
-        fill.color = color
+        this.color = color
         requestLayout()
+        fit()
+    }
+
+    /** Colors the words sung by [position], and keeps the one being sung in view. */
+    fun sing(words: List<LyricMark>, position: Long) {
+        val next = words.indexOfFirst { it.time > position }
+        sung = when (next) {
+            -1 -> shownWidth
+            0 -> 0f
+            else -> {
+                val from = words[next - 1]
+                val to = words[next]
+                val start = widthTo(from.at)
+                start + (widthTo(to.at) - start) * (position - from.time) / (to.time - from.time)
+            }
+        }
+        scroll = (sung - (width - 2 * reach) / 2).coerceIn(0f, overflow)
+    }
+
+    private fun widthTo(at: Int) = fill.measureText(text, 0, min(at, text.length))
+
+    private fun fit() {
+        shown = text
+        shownWidth = fill.measureText(text)
+        if (ellipsize && overflow > 0) {
+            shown = TextUtils.ellipsize(text, fill, max(0f, width - 2 * reach), TextUtils.TruncateAt.END)
+                .toString()
+            shownWidth = fill.measureText(shown)
+        }
+        rightToLeft = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(shown, 0, shown.length)
+        sung = 0f
+        scroll = 0f
+        edge = null
         invalidate()
     }
 
-    fun overflows() = fill.measureText(text) > width - 2 * margin
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        if (width != oldWidth) fit()
+    }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val metrics = fill.fontMetrics
-        val height = (metrics.descent - metrics.ascent + 2 * margin).roundToInt()
+        val height = (metrics.descent - metrics.ascent + 0.2f * fill.textSize).roundToInt()
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), height)
     }
 
-    override fun onDraw(canvas: Canvas) {
-        val room = width - 2 * margin
-        val full = fill.measureText(text)
-        var shown = text
-        val x = when {
-            full <= room -> (width - full) / 2
-            ellipsize -> {
-                shown = TextUtils.ellipsize(text, fill, room, TextUtils.TruncateAt.END).toString()
-                (width - fill.measureText(shown)) / 2
-            }
-            // Holds still at each end for a moment, so both ends can be read.
-            else -> margin - (full - room) * ((scroll - 0.15f) / 0.7f).coerceIn(0f, 1f)
+    private fun drawEdge(maxWidth: Int): Bitmap {
+        val metrics = fill.fontMetrics
+        val size = fill.textSize
+        val bitmap = Bitmap.createBitmap(
+            ceil(shownWidth + 2 * reach).toInt().coerceIn(1, maxWidth),
+            ceil(metrics.descent - metrics.ascent + 2 * reach).toInt(),
+            Bitmap.Config.ALPHA_8,
+        )
+        val canvas = Canvas(bitmap)
+        val stroke = TextPaint(fill).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = size * 0.26f
+            maskFilter = BlurMaskFilter(size * 0.15f, BlurMaskFilter.Blur.NORMAL)
+            color = Color.BLACK
+            alpha = 0xCC
         }
-        val baseline = margin - fill.fontMetrics.ascent
+        canvas.drawText(shown, reach, reach - metrics.ascent, stroke)
+        stroke.apply {
+            strokeWidth = max(size * 0.09f, 2f)
+            maskFilter = null
+            alpha = 0xBF
+        }
+        canvas.drawText(shown, reach, reach - metrics.ascent, stroke)
+        return bitmap
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (shown.isEmpty()) return
+        val overflow = overflow
+        val x = when {
+            overflow == 0f -> ((width - shownWidth) / 2).roundToInt().toFloat()
+            rightToLeft -> reach - overflow + scroll
+            else -> reach - scroll
+        }
+        val ascent = fill.fontMetrics.ascent
+        val baseline = (0.1f * fill.textSize - ascent).roundToInt().toFloat()
+        val edge = edge ?: drawEdge(canvas.maximumBitmapWidth).also { edge = it }
         canvas.save()
-        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawText(shown, x, baseline, outline)
-        canvas.drawText(shown, x, baseline, fill)
+        canvas.clipRect(0f, -reach, width.toFloat(), height + reach)
+        canvas.drawBitmap(edge, x - reach, baseline + ascent - reach, edgePaint)
+        if (sung < shownWidth) {
+            fill.color = Color.WHITE
+            canvas.drawText(shown, x, baseline, fill)
+        }
+        if (sung > 0) {
+            if (sung < shownWidth) {
+                val from = if (rightToLeft) x + shownWidth - sung else x - reach
+                val to = if (rightToLeft) x + shownWidth + reach else x + sung
+                canvas.clipRect(from, -reach, to, height + reach)
+            }
+            fill.color = color
+            canvas.drawText(shown, x, baseline, fill)
+        }
         canvas.restore()
     }
 }

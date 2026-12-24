@@ -30,6 +30,10 @@ void main() {
       [1000, 'a\nA'],
       [2500, 'b'],
     ]);
+    final words = Lyrics.parse('[00:01.00]a<00:01.50>b<00:02.00>');
+    expect(floatingLyricsMessage(song('x'), words)!['lines'], [
+      [1000, 'ab', 1000, 0, 1500, 1, 2000, 2],
+    ]);
     final untimed = floatingLyricsMessage(song('x'), Lyrics.parse('a\nb'))!;
     expect(untimed['lines'], isEmpty);
     expect(untimed['title'], 'x');

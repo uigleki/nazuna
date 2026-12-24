@@ -143,6 +143,7 @@
   "floatingColor": "色",
   "customColor": "カスタムカラー",
   "floatingPreview": "歌詞はこのように表示されます",
+  "floatingPreviewNext": "次の行はこのように表示されます",
   "generalSummary": "言語、テーマ、配色、バックアップ",
   "home": "ホーム",
   "homeSummary": "表示するセクションと並び順",

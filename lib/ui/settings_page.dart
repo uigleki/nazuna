@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -727,15 +729,11 @@ class _CategoryPage extends StatelessWidget {
   ];
 }
 
-/// The floating lyrics' size and color, with a line drawn the way the window draws it, which is hidden while the app is open.
+/// The floating lyrics' size and color, with lines drawn the way the window draws them, as it is hidden while the app is open.
 class _FloatingLook extends StatelessWidget {
   const _FloatingLook({required this.settings});
 
   final Settings settings;
-
-  /// Black or white, whichever contrasts more, as the window picks it too.
-  static Color _outlineOf(Color color) =>
-      color.computeLuminance() > 0.179 ? Colors.black : Colors.white;
 
   Future<void> _pickColor(BuildContext context) async {
     final picked = await showColorPickerDialog(
@@ -761,7 +759,6 @@ class _FloatingLook extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final color = Color(settings.floatingColor);
-    final style = TextStyle(fontSize: settings.floatingSize, height: 1.3);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.xl, Space.l),
       child: Column(
@@ -819,33 +816,64 @@ class _FloatingLook extends StatelessWidget {
               color: colors.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(Corner.medium),
             ),
-            child: Stack(
-              alignment: Alignment.center,
+            child: Column(
               children: [
-                Text(
+                _FloatingLine(
                   l10n.floatingPreview,
-                  textAlign: TextAlign.center,
-                  style: style.copyWith(
-                    foreground: Paint()
-                      ..style = PaintingStyle.stroke
-                      ..strokeJoin = StrokeJoin.round
-                      ..strokeWidth = (settings.floatingSize * 0.1).clamp(
-                        2,
-                        double.infinity,
-                      )
-                      ..color = _outlineOf(color).withAlpha(0xB3),
-                  ),
+                  size: settings.floatingSize,
+                  color: color,
                 ),
-                Text(
-                  l10n.floatingPreview,
-                  textAlign: TextAlign.center,
-                  style: style.copyWith(color: color),
+                _FloatingLine(
+                  l10n.floatingPreviewNext,
+                  size: settings.floatingSize * 0.8,
+                  color: Colors.white,
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FloatingLine extends StatelessWidget {
+  const _FloatingLine(this.text, {required this.size, required this.color});
+
+  final String text;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    Text line({Color? color, Paint? foreground}) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: size,
+        height: 1.3,
+        color: color,
+        foreground: foreground,
+      ),
+    );
+    Paint outline(double width, double opacity) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width
+      ..color = Colors.black.withValues(alpha: opacity);
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: line(
+            foreground: outline(size * 0.26, 0.8)
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, size * 0.09),
+          ),
+        ),
+        ExcludeSemantics(
+          child: line(foreground: outline(math.max(size * 0.09, 1), 0.75)),
+        ),
+        line(color: color),
+      ],
     );
   }
 }
