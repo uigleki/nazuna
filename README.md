@@ -37,16 +37,6 @@ The release APK needs a [signing key](https://docs.flutter.dev/deployment/androi
 
 In the dev shell, `flutter test` runs the tests.
 
-## Release
-
-1. Set the new version in `pubspec.yaml`, with a higher number after the `+`.
-2. Commit and push it to `main`, and wait for CI to pass.
-3. Tag it with that version and push the tag: `git tag -m v0.1.0 v0.1.0 && git push origin v0.1.0`.
-4. CI builds the packages and drafts a release.
-   Try them, then publish the draft on GitHub.
-
-To get the packages without a release, start the CI workflow by hand: `gh workflow run ci.yml`.
-
 ## Name
 
 Named after 及川なずな from 打ち上げ花火、下から見るか？横から見るか？
