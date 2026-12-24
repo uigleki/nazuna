@@ -25,7 +25,12 @@ class ScanResult {
 }
 
 class ScanRequest {
-  const ScanRequest({this.roots = const [], this.files, this.known = const {}});
+  const ScanRequest({
+    this.roots = const [],
+    this.files,
+    this.known = const {},
+    this.pause = const Duration(milliseconds: 400),
+  });
 
   final List<String> roots;
 
@@ -35,6 +40,9 @@ class ScanRequest {
   /// Songs from the last scan by path.
   /// Unchanged files are not read again.
   final Map<String, Song> known;
+
+  /// The least time between partial results.
+  final Duration pause;
 }
 
 /// Scans in another isolate, sending partial results for slow first scans.
@@ -76,8 +84,8 @@ void _entry((SendPort, ScanRequest) message) {
       request,
       onProgress: (songs) {
         // Taking in a partial result costs more the longer it is
-        final pause = 400 + songs.length ~/ 5;
-        if (request.known.isNotEmpty || clock.elapsedMilliseconds < pause) {
+        final pause = request.pause * (1 + songs.length / 2000);
+        if (request.known.isNotEmpty || clock.elapsed < pause) {
           return;
         }
         clock.reset();

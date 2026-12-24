@@ -107,7 +107,7 @@ void main() {
   });
 
   test('shows songs while they are found once access is given', () async {
-    const count = 1500;
+    const count = 20;
     for (var i = 0; i < count; i++) {
       copy('song.mp3', 'music/$i.mp3');
     }
@@ -658,6 +658,8 @@ class _LockedSource extends FolderSource {
   @override
   Future<ScanRequest> request(Map<String, Song> known) {
     if (locked) throw const NoPermission();
-    return super.request(known);
+    return Future.value(
+      ScanRequest(roots: [root], known: known, pause: Duration.zero),
+    );
   }
 }
