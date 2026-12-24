@@ -76,6 +76,7 @@ class _NazunaAppState extends State<NazunaApp> {
     final groups = [
       () => library.artists,
       () => library.albums,
+      () => library.genres,
       () => library.folders,
     ].iterator;
     _grouping?.cancel();
