@@ -145,7 +145,9 @@ class ShellState extends State<Shell>
   late final sheet = SheetController(this, _app.settings);
   final _home = HomeController();
   final _navigator = GlobalKey<NavigatorState>();
-  late final _pages = _PageWatcher(_onPages);
+
+  /// The page the sidebar opened last.
+  Route<void>? _beside;
   StreamSubscription<String>? _problems;
   StreamSubscription<void>? _opened;
   bool _peeking = false;
@@ -259,15 +261,6 @@ class ShellState extends State<Shell>
         Navigator.canPop(context),
   );
 
-  void _onPages() {
-    if (_pages.depth <= 1 && _home.page.value != null) {
-      // Pages may change while the tree builds
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_pages.depth <= 1) _home.page.value = null;
-      });
-    }
-  }
-
   void _back() {
     if (sheet.isOpen) {
       sheet.collapse();
@@ -314,19 +307,29 @@ class ShellState extends State<Shell>
 
   // --- Pages ---------------------------------------------------------------
 
-  void _open(Widget page) {
+  Route<void> _open(Widget page) {
     sheet.collapse();
-    _navigator.currentState!.push(
-      MaterialPageRoute<void>(
-        // A back swipe over the player closes the player, not the page too.
-        builder: (_) => ListenableBuilder(
-          listenable: sheet,
-          builder: (context, child) =>
-              PopScope(canPop: !sheet.isOpen, child: child!),
-          child: page,
-        ),
+    final route = MaterialPageRoute<void>(
+      // A back swipe over the player closes the player, not the page too.
+      builder: (_) => ListenableBuilder(
+        listenable: sheet,
+        builder: (context, child) =>
+            PopScope(canPop: !sheet.isOpen, child: child!),
+        child: page,
       ),
     );
+    _navigator.currentState!.push(route);
+    return route;
+  }
+
+  /// Opens the page the sidebar calls [id], in place of any others.
+  void _openBeside(Object id, Widget page) {
+    _navigator.currentState!.popUntil((route) => route.isFirst);
+    final route = _beside = _open(page);
+    _home.page.value = id;
+    route.popped.then((_) {
+      if (identical(route, _beside)) _home.page.value = null;
+    });
   }
 
   void _goHome() {
@@ -474,7 +477,6 @@ class ShellState extends State<Shell>
       onPopWithResult: (_) => _back(),
       child: Navigator(
         key: _navigator,
-        observers: [_pages],
         onGenerateRoute: (_) =>
             MaterialPageRoute<void>(builder: (_) => HomePage(home: _home)),
       ),
@@ -512,24 +514,14 @@ class ShellState extends State<Shell>
                             Sidebar(
                               home: _home,
                               onSection: _goTo,
-                              onOpen: (id, page) {
-                                _navigator.currentState!.popUntil(
-                                  (route) => route.isFirst,
-                                );
-                                _open(page);
-                                _home.page.value = id;
-                              },
+                              onOpen: _openBeside,
                             )
                           else if (hasRail(context))
                             SectionRail(
                               home: _home,
                               onSection: _goTo,
-                              onSettings: () {
-                                _navigator.currentState!.popUntil(
-                                  (route) => route.isFirst,
-                                );
-                                _open(const SettingsPage());
-                              },
+                              onSettings: () =>
+                                  _openBeside('settings', const SettingsPage()),
                             ),
                           Expanded(child: navigator),
                         ],
@@ -610,32 +602,5 @@ class _Behind extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-class _PageWatcher extends NavigatorObserver {
-  _PageWatcher(this.onChange);
-
-  final VoidCallback onChange;
-  int depth = 0;
-
-  void _add(int by) {
-    depth += by;
-    onChange();
-  }
-
-  @override
-  void didPush(Route<Object?> route, Route<Object?>? previousRoute) {
-    if (route is PageRoute) _add(1);
-  }
-
-  @override
-  void didPop(Route<Object?> route, Route<Object?>? previousRoute) {
-    if (route is PageRoute) _add(-1);
-  }
-
-  @override
-  void didRemove(Route<Object?> route, Route<Object?>? previousRoute) {
-    if (route is PageRoute) _add(-1);
   }
 }
