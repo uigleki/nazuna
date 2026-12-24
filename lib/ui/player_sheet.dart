@@ -961,7 +961,7 @@ class _PlayerIcon extends StatelessWidget {
     final color = switch (on) {
       null => context.onPlayer,
       true => Theme.of(context).colorScheme.primary,
-      false => context.onPlayer.withValues(alpha: 0.38),
+      false => context.onPlayer.withValues(alpha: 0.5),
     };
     return IconButton(
       tooltip: label,
