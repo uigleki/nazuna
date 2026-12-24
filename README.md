@@ -5,12 +5,13 @@ A music player for Linux, Windows, and Android.
 ## Features
 
 - Search Chinese by pinyin and kana by romaji, even with letters left out
-- Lyrics from the songs or `.lrc` files, also over other apps on Android
-- Gapless playback, ReplayGain, and an equalizer
+- Lyrics from the songs or `.lrc` files, word by word when they have the times, also over other apps on Android
+- Gapless playback, ReplayGain, an equalizer, and faster or slower play at the same pitch
 - A waveform or moodbar as the seek bar
 - Favorites and playlists that stay with a song when its file is moved or retagged
 - Recently played, most played, and often skipped songs
 - M3U playlists, and backups to a file
+- A home screen widget on Android
 
 ## Download
 
