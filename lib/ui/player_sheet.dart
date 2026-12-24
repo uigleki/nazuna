@@ -873,6 +873,7 @@ class _PageDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
+    final rest = context.onPlayer.withValues(alpha: 0.24);
     return AnimatedBuilder(
       animation: page,
       builder: (context, _) => Row(
@@ -880,13 +881,16 @@ class _PageDots extends StatelessWidget {
         children: [
           for (final each in PlayerPage.values)
             TabPageSelectorIndicator(
-              backgroundColor: color.withValues(
-                alpha: math.max(
+              backgroundColor: Color.lerp(
+                rest,
+                color,
+                math.max(
                   0,
                   1 - (page.value - _PlayerSheetState._placeOf(each)).abs(),
                 ),
-              ),
+              )!,
               borderColor: color,
+              borderStyle: BorderStyle.none,
               size: Space.s,
             ),
         ],
@@ -1297,9 +1301,13 @@ class _VolumeControlState extends State<VolumeControl> {
   Widget _slider(BuildContext context) => SizedBox(
     width: _volumeWidth,
     child: SliderTheme(
-      data: SliderTheme.of(
-        context,
-      ).copyWith(inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24)),
+      data: SliderTheme.of(context).copyWith(
+        inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
+        trackHeight: 8,
+        thumbSize: WidgetStateProperty.resolveWith(
+          (states) => Size(states.contains(WidgetState.pressed) ? 2 : 4, 24),
+        ),
+      ),
       child: Slider(
         value: _player.volume,
         onChanged: _player.setVolume,
