@@ -1,5 +1,7 @@
 # nazuna
 
+![The icon: a glass ball with a play button](assets/icon.svg)
+
 A music player for Linux, Windows, and Android.
 
 ## Features
