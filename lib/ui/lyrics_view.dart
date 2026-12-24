@@ -179,15 +179,112 @@ enum _Look {
       distance < 5 ? values[math.max(distance, 1)] : soft4;
 }
 
+/// A stretch of a line sung in one go: from [x] to [toX], within one row of the wrapped text.
+typedef _Stretch = ({
+  double start,
+  double end,
+  double x,
+  double toX,
+  double left,
+  double right,
+  double top,
+  double bottom,
+});
+
+/// Where the words of a line are, to color them as they are sung.
+class _Sweep {
+  _Sweep(this._stretches, this.bottom);
+
+  /// Null for a line whose words have no times.
+  static _Sweep? of(LyricLine line, TextPainter text) {
+    if (line.marks.isEmpty) return null;
+    final rows = text.computeLineMetrics();
+    final bottoms = <double>[];
+    for (final row in rows) {
+      bottoms.add((bottoms.lastOrNull ?? 0) + row.height);
+    }
+    int rowOf(TextBox box) {
+      final row = bottoms.indexWhere((b) => (box.top + box.bottom) / 2 < b);
+      return row < 0 ? rows.length - 1 : row;
+    }
+
+    final found = <(double, double, int, TextBox)>[];
+    for (final (i, to) in line.marks.indexed.skip(1)) {
+      final from = line.marks[i - 1];
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: from.at, extentOffset: to.at),
+      );
+      final width = boxes.fold(0.0, (sum, box) => sum + box.right - box.left);
+      if (width == 0) continue;
+      var at = _msOf(from.time);
+      final rate = (_msOf(to.time) - at) / width;
+      for (final box in boxes) {
+        final end = at + (box.right - box.left) * rate;
+        found.add((at, end, rowOf(box), box));
+        at = end;
+      }
+    }
+    if (found.isEmpty) return null;
+    return _Sweep([
+      for (final (start, end, row, box) in found)
+        (
+          start: start,
+          end: end,
+          x: box.start,
+          toX: box.end,
+          left: found.firstWhere((f) => f.$3 == row).$4.start,
+          right: found.lastWhere((f) => f.$3 == row).$4.end,
+          top: row == 0 ? double.negativeInfinity : bottoms[row - 1],
+          bottom: bottoms[row],
+        ),
+    ], bottoms[found.last.$3]);
+  }
+
+  final List<_Stretch> _stretches;
+
+  /// Where the translation starts, if there is one.
+  final double bottom;
+
+  static double _msOf(Duration time) =>
+      time.inMicroseconds / Duration.microsecondsPerMillisecond;
+
+  bool endsAfter(Duration position) => _stretches.last.end > _msOf(position);
+
+  /// The row being sung at [position], sung up to `from` and not from `to` on, with [soft] between them.
+  ({double top, double bottom, double from, double to}) at(
+    Duration position,
+    double soft,
+  ) {
+    final now = _msOf(position);
+    var i = _stretches.length - 1;
+    while (i > 0 && _stretches[i].start > now) {
+      i--;
+    }
+    final s = _stretches[i];
+    final length = s.end - s.start;
+    final done = length > 0
+        ? ((now - s.start) / length).clamp(0.0, 1.0)
+        : (now < s.start ? 0.0 : 1.0);
+    final edge = s.x + (s.toX - s.x) * done;
+    // Starts before the row and ends after it, so its ends are not left half colored
+    final width = s.right - s.left;
+    final through = width == 0 ? 1.0 : (edge - s.left) / width;
+    final reach = width < 0 ? -soft : soft;
+    final to = edge + reach * through;
+    return (top: s.top, bottom: s.bottom, from: to - reach, to: to);
+  }
+}
+
 /// One line's motion and pictures.
 /// Each has its own spring, so the lines follow one another instead of moving as a block.
 class _Line {
-  _Line(this.text);
+  _Line(this.text, this.sweep);
 
   /// Room for the blur to spread.
   static const _bleed = 8.0;
 
   final TextPainter text;
+  final _Sweep? sweep;
   final _pictures = <_Look, ui.Image>{};
 
   double y = 0;
@@ -285,6 +382,11 @@ class _TimedLyricsState extends State<_TimedLyrics>
   List<_Line> _lines = const [];
   ui.FragmentShader? _shader;
   double _pixelRatio = 1;
+  double _textWidth = 0;
+
+  /// How far the color of the words being sung fades out.
+  double _softEdge = 0;
+  Duration _position = Duration.zero;
   Color _ink = const Color(0x00000000);
   final _repaint = ValueNotifier(0);
   int _active = -1;
@@ -306,7 +408,8 @@ class _TimedLyricsState extends State<_TimedLyrics>
   @override
   void initState() {
     super.initState();
-    _active = widget.lyrics.lineAt(_player.position + _lead);
+    _position = _player.position;
+    _active = widget.lyrics.lineAt(_position + _lead);
     _player.addListener(_start);
     _jumps = _player.jumps.listen((_) => _start());
     ui.FragmentProgram.fromAsset('shaders/lyric.frag').then((program) {
@@ -340,6 +443,22 @@ class _TimedLyricsState extends State<_TimedLyrics>
     return y;
   }
 
+  _Line _lineOf(LyricLine line, TextStyle style, TextScaler scaler) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: line.text,
+        locale: widget.locale,
+        style: line.text.isEmpty
+            ? style.copyWith(fontSize: style.fontSize! / 2)
+            : style,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      locale: widget.locale,
+    )..layout(maxWidth: math.max(0, _textWidth));
+    return _Line(text, _Sweep.of(line, text));
+  }
+
   /// Lays the lines out for [viewport] and places them all at once, unless nothing changed.
   void _layOut(Size viewport) {
     // Bold, as lyrics sung along to are in other players
@@ -355,32 +474,14 @@ class _TimedLyricsState extends State<_TimedLyrics>
     if (key != _laidOut) {
       _laidOut = key;
       _pixelRatio = pixelRatio;
+      _softEdge = scaler.scale(style.fontSize!) * 0.4;
+      _textWidth =
+          viewport.width - 2 * _LinePadding.horizontal - _LinePadding.time;
       for (final line in _lines) {
         line.dispose();
       }
       _lines = [
-        for (final LyricLine(:text) in widget.lyrics.lines)
-          _Line(
-            TextPainter(
-              text: TextSpan(
-                text: text,
-                locale: widget.locale,
-                style: text.isEmpty
-                    ? style.copyWith(fontSize: style.fontSize! / 2)
-                    : style,
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: scaler,
-              locale: widget.locale,
-            )..layout(
-              maxWidth: math.max(
-                0,
-                viewport.width -
-                    2 * _LinePadding.horizontal -
-                    _LinePadding.time,
-              ),
-            ),
-          ),
+        for (final line in widget.lyrics.lines) _lineOf(line, style, scaler),
       ];
     } else if (viewport == _viewport) {
       return;
@@ -412,9 +513,14 @@ class _TimedLyricsState extends State<_TimedLyrics>
     return _Look.at((i - _active).abs());
   }
 
+  static const _restLight = 0.62;
+
+  /// The light of words not sung yet, which is that of the next line.
+  double get _unsungLight => ui.lerpDouble(0.465, _restLight, _times)!;
+
   double _lightFor(int i) {
     if (i == _active) return 1;
-    if (!_following.value) return 0.62;
+    if (!_following.value) return _restLight;
     return (0.5 - (i - _active).abs() * 0.035).clamp(0.2, 0.5);
   }
 
@@ -422,8 +528,12 @@ class _TimedLyricsState extends State<_TimedLyrics>
     final dt = math.min((elapsed - _last).inMicroseconds / 1e6, 0.032);
     _last = elapsed;
     if (_lines.isEmpty) return;
-    _active = widget.lyrics.lineAt(_player.position + _lead);
-    var moving = false;
+    _position = _player.position;
+    _active = widget.lyrics.lineAt(_position + _lead);
+    var moving =
+        _player.playing &&
+        _active >= 0 &&
+        (_lines[_active].sweep?.endsAfter(_position) ?? false);
     // Spread out, as a new line changes the look of every other one.
     var drawings = 2;
 
@@ -814,11 +924,36 @@ class _LyricsPainter extends CustomPainter {
         ..setFloat(5, toSize.height)
         ..setFloat(6, line.mix)
         ..setFloat(7, light)
-        ..setFloat(8, size.height)
+        ..setFloat(8, size.height);
+      _setSweep(shader, line, origin, light);
+      shader
         ..setImageSampler(0, from, filterQuality: FilterQuality.low)
         ..setImageSampler(1, to, filterQuality: FilterQuality.low);
       _fillRect(canvas, origin & toSize, shader);
     }
+  }
+
+  void _setSweep(
+    ui.FragmentShader shader,
+    _Line line,
+    Offset origin,
+    double light,
+  ) {
+    final sweep = line.sweep;
+    if (sweep == null) {
+      shader.setFloat(9, light);
+      return;
+    }
+    final row = sweep.at(state._position, state._softEdge);
+    double x(double at) => origin.dx + (at + _Line._bleed) * line.scale;
+    double y(double at) => origin.dy + (at + _Line._bleed) * line.scale;
+    shader
+      ..setFloat(9, math.min(light, state._unsungLight))
+      ..setFloat(10, x(row.from))
+      ..setFloat(11, x(row.to))
+      ..setFloat(12, row.top.isFinite ? y(row.top) : -1e6)
+      ..setFloat(13, y(row.bottom))
+      ..setFloat(14, y(sweep.bottom));
   }
 
   @override
