@@ -22,15 +22,12 @@ class _SleepTimer extends StatefulWidget {
 }
 
 class _SleepTimerState extends State<_SleepTimer> {
-  late final Timer _clock = Timer.periodic(
-    const Duration(seconds: 1),
-    (_) => setState(() {}),
-  );
+  late final Timer _clock;
 
   @override
   void initState() {
     super.initState();
-    _clock.isActive;
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
