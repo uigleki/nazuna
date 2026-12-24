@@ -277,7 +277,9 @@ void _readFrame(String id, Uint8List data, Tags tags, bool withPicture) {
     final name = _id3Names[id];
     if (name == null) return;
     for (final value in _id3Text(data, 1, encoding)) {
-      tags.add(name, name == 'GENRE' ? _genre(value) : value);
+      for (final v in name == 'GENRE' ? _genresIn(value) : {value}) {
+        tags.add(name, v);
+      }
     }
   } else if (id == 'USLT' || id == 'ULT') {
     if (data.length < 5) return;
@@ -376,13 +378,42 @@ const _genres = [
   'Cult', 'Gangsta', 'Top 40', 'Christian Rap', 'Pop/Funk', 'Jungle',
   'Native American', 'Cabaret', 'New Wave', 'Psychedelic', 'Rave',
   'Showtunes', 'Trailer', 'Lo-Fi', 'Tribal', 'Acid Punk', 'Acid Jazz',
-  'Polka', 'Retro', 'Musical', 'Rock & Roll', 'Hard Rock',
+  'Polka', 'Retro', 'Musical', 'Rock & Roll', 'Hard Rock', 'Folk',
+  'Folk-Rock', 'National Folk', 'Swing', 'Fast-Fusion', 'Bebop', 'Latin',
+  'Revival', 'Celtic', 'Bluegrass', 'Avantgarde', 'Gothic Rock',
+  'Progressive Rock', 'Psychedelic Rock', 'Symphonic Rock', 'Slow Rock',
+  'Big Band', 'Chorus', 'Easy Listening', 'Acoustic', 'Humor', 'Speech',
+  'Chanson', 'Opera', 'Chamber Music', 'Sonata', 'Symphony', 'Booty Bass',
+  'Primus', 'Porn Groove', 'Satire', 'Slow Jam', 'Club', 'Tango', 'Samba',
+  'Folklore', 'Ballad', 'Power Ballad', 'Rhythmic Soul', 'Freestyle', 'Duet',
+  'Punk Rock', 'Drum Solo', 'A Cappella', 'Euro-House', 'Dance Hall', 'Goa',
+  'Drum & Bass', 'Club-House', 'Hardcore', 'Terror', 'Indie', 'BritPop',
+  'Afro-Punk', 'Polsk Punk', 'Beat', 'Christian Gangsta Rap', 'Heavy Metal',
+  'Black Metal', 'Crossover', 'Contemporary Christian', 'Christian Rock',
+  'Merengue', 'Salsa', 'Thrash Metal', 'Anime', 'J-pop', 'Synth-pop',
+  'Abstract', 'Art Rock', 'Baroque', 'Bhangra', 'Big Beat', 'Breakbeat',
+  'Chillout', 'Downtempo', 'Dub', 'EBM', 'Eclectic', 'Electro',
+  'Electroclash', 'Emo', 'Experimental', 'Garage', 'Global', 'IDM',
+  'Illbient', 'Industro-Goth', 'Jam Band', 'Krautrock', 'Leftfield', 'Lounge',
+  'Math Rock', 'New Romantic', 'Nu-Breakz', 'Post-Punk', 'Post-Rock',
+  'Psytrance', 'Shoegaze', 'Space Rock', 'Trop Rock', 'World Music',
+  'Neoclassical', 'Audiobook', 'Audio Theater', 'Neue Deutsche Welle',
+  'Podcast', 'Indie Rock', 'G-Funk', 'Dubstep', 'Garage Rock', 'Psybient',
 ];
 
-String _genre(String value) {
-  final match = RegExp(r'^\(?(\d+)\)?$').firstMatch(value);
-  final index = match == null ? -1 : int.parse(match[1]!);
-  return index >= 0 && index < _genres.length ? _genres[index] : value;
+final _genreCodes = RegExp(r'^(?:\(\d+\))+|^\d+$');
+
+/// The names in [value], which ID3 may write as numbers with a name behind them, as in `(17)Rock`.
+Set<String> _genresIn(String value) {
+  final codes = _genreCodes.stringMatch(value);
+  if (codes == null) return {value};
+  final name = value.substring(codes.length).trim();
+  final genres = {
+    for (final code in RegExp(r'\d+').allMatches(codes))
+      ?_genres.elementAtOrNull(int.parse(code[0]!)),
+    if (name.isNotEmpty) name,
+  };
+  return genres.isEmpty ? {value} : genres;
 }
 
 // --- FLAC and Vorbis comments --------------------------------------------
@@ -649,7 +680,10 @@ void _readIlst(_Reader r, int start, int end, Tags tags, bool withPicture) {
         }
       } else if (type == 'gnre') {
         final b = r.at(start + 8, 2);
-        if (b.length == 2) tags.add('GENRE', _genre('${_be(b, 0, 2) - 1}'));
+        final number = b.length == 2 ? _be(b, 0, 2) : 0;
+        if (number > 0 && number <= _genres.length) {
+          tags.add('GENRE', _genres[number - 1]);
+        }
       } else if (name != null) {
         tags.add(
           name,

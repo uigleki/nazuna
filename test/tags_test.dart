@@ -189,6 +189,29 @@ void main() {
     expect(tags.audioId, plain.audioId);
   });
 
+  test('names the genres ID3 writes as numbers', () {
+    List<String> genres(String text) {
+      final path = altered(
+        'song.mp3',
+        (_) => [
+          ...'ID3'.codeUnits, 3, 0, 0, 0, 0, 0, text.length + 11, //
+          ...'TCON'.codeUnits, 0, 0, 0, text.length + 1, 0, 0, 0, //
+          ...text.codeUnits,
+        ],
+      );
+      return readTags(path).list('GENRE');
+    }
+
+    expect(genres('17'), ['Rock']);
+    expect(genres('(17)Rock'), ['Rock']);
+    expect(genres('(4)Eurodisco'), ['Disco', 'Eurodisco']);
+    expect(genres('(51)(39)'), ['Techno-Industrial', 'Noise']);
+    expect(genres('(80)'), ['Folk']);
+    expect(genres('(191)'), ['Psybient']);
+    expect(genres('(999)'), ['(999)']);
+    expect(genres('(Neo) Soul'), ['(Neo) Soul']);
+  });
+
   test('tags behind MP3 audio do not change its identity', () {
     final plain = readTags('test/fixtures/song.mp3').audioId;
     const value = 'REPLAYGAIN_TRACK_GAIN';
