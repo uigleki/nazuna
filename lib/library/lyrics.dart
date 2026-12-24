@@ -1,9 +1,18 @@
+/// Everything in a line before [at] has been sung by [time].
+typedef LyricMark = ({Duration time, int at});
+
 class LyricLine {
-  const LyricLine(this.time, this.text);
+  const LyricLine(this.time, this.text, [this.marks = const []]);
 
   /// Null in untimed lyrics.
   final Duration? time;
+
+  /// Holds its translation after a newline.
   final String text;
+
+  /// When each word is sung, in order from the start of the line to the end of its last word.
+  /// Empty when only the line has a time.
+  final List<LyricMark> marks;
 }
 
 class Lyrics {
@@ -28,7 +37,9 @@ class Lyrics {
   }
 
   static final _stamp = RegExp(r'\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]');
-  static final _wordStamp = RegExp(r'<\d+:\d{1,2}(?:[.:]\d{1,3})?>');
+  static final _wordStamp = RegExp(
+    r'[<\[](\d+):(\d{1,2})(?:[.:](\d{1,3}))?[>\]]',
+  );
   static final _offset = RegExp(
     r'^\[offset:\s*([+-]?\d+)\s*\]',
     multiLine: true,
@@ -42,7 +53,15 @@ class Lyrics {
     final rows = text.replaceAll('﻿', '').split(RegExp(r'\r\n|\r|\n'));
     // A positive offset makes the lyrics appear sooner
     final offset = int.tryParse(_offset.firstMatch(text)?[1] ?? '') ?? 0;
-    final timed = <(int, int, String)>[];
+    int msOf(Match match) {
+      final ms =
+          int.parse(match[1]!) * 60000 +
+          int.parse(match[2]!) * 1000 +
+          int.parse((match[3] ?? '').padRight(3, '0'));
+      return ms < offset ? 0 : ms - offset;
+    }
+
+    final timed = <(int, int, String, List<(int, int)>)>[];
     for (final row in rows) {
       final trimmed = row.trim();
       var at = 0;
@@ -52,37 +71,44 @@ class Lyrics {
         match != null;
         match = _stamp.matchAsPrefix(trimmed, at)
       ) {
-        final fraction = (match[3] ?? '').padRight(3, '0');
-        final ms =
-            int.parse(match[1]!) * 60000 +
-            int.parse(match[2]!) * 1000 +
-            int.parse(fraction);
-        times.add(ms - offset < 0 ? 0 : ms - offset);
+        times.add(msOf(match));
         at = match.end;
       }
-      final line = trimmed.substring(at).replaceAll(_wordStamp, '').trim();
+      if (times.isEmpty) continue;
+      final (line, marks) = _words(trimmed.substring(at), msOf);
       for (final time in times) {
-        timed.add((time, timed.length, line));
+        timed.add((
+          time,
+          timed.length,
+          line,
+          // The words are timed for the first of the times the line is sung at
+          [for (final (ms, at) in marks) (ms + time - times.first, at)],
+        ));
       }
     }
     if (timed.isNotEmpty) {
       timed.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
       // Lines sharing a timestamp are the original and its translation
-      final lines = <LyricLine>[];
-      for (final (ms, _, line) in timed) {
-        final time = Duration(milliseconds: ms);
-        if (lines.isNotEmpty && lines.last.time == time) {
-          final before = lines.removeLast().text;
-          lines.add(
-            LyricLine(
-              time,
-              [before, line].where((t) => t.isNotEmpty).join('\n'),
-            ),
-          );
+      final merged = <(int, String, List<(int, int)>)>[];
+      for (final (ms, _, line, marks) in timed) {
+        if (merged.isNotEmpty && merged.last.$1 == ms) {
+          final (_, before, marksBefore) = merged.last;
+          if (line.isEmpty) continue;
+          merged.last = before.isEmpty
+              ? (ms, line, marks)
+              : (ms, '$before\n$line', marksBefore);
         } else {
-          lines.add(LyricLine(time, line));
+          merged.add((ms, line, marks));
         }
       }
+      final lines = [
+        for (final (i, (ms, line, marks)) in merged.indexed)
+          LyricLine(
+            Duration(milliseconds: ms),
+            line,
+            _marks(line, ms, marks, merged.elementAtOrNull(i + 1)?.$1),
+          ),
+      ];
       if (lines.any((line) => line.text.isNotEmpty)) {
         return Lyrics(lines, timed: true);
       }
@@ -99,5 +125,58 @@ class Lyrics {
       plain.removeLast();
     }
     return plain.isEmpty ? null : Lyrics(plain, timed: false);
+  }
+
+  /// Takes the times of the words out of [row], and says where in the line each was.
+  static (String, List<(int, int)>) _words(
+    String row,
+    int Function(Match) msOf,
+  ) {
+    final text = StringBuffer();
+    final marks = <(int, int)>[];
+    var from = 0;
+    for (final match in _wordStamp.allMatches(row)) {
+      text.write(row.substring(from, match.start));
+      marks.add((msOf(match), text.length));
+      from = match.end;
+    }
+    text.write(row.substring(from));
+    final whole = text.toString();
+    final line = whole.trim();
+    final indent = whole.length - whole.trimLeft().length;
+    return (
+      line,
+      [for (final (ms, at) in marks) (ms, (at - indent).clamp(0, line.length))],
+    );
+  }
+
+  /// Makes the times of a line's words run from its start to its end without going back.
+  static List<LyricMark> _marks(
+    String text,
+    int start,
+    List<(int, int)> words,
+    int? next,
+  ) {
+    if (words.every((word) => word.$2 == 0)) return const [];
+    final length = text.split('\n').first.length;
+    final marks = <LyricMark>[];
+    var last = start;
+    void add(int ms, int at) {
+      if (ms > last) last = ms;
+      marks.add((time: Duration(milliseconds: last), at: at));
+    }
+
+    if (words.first.$2 > 0) add(start, 0);
+    for (final (ms, at) in words) {
+      add(ms, at);
+    }
+    if (marks.last.at < length) {
+      // Nothing says how long the last word lasts.
+      // Players move to the next line a little early, so it ends before that.
+      final latest = last + 1000;
+      final end = next == null || next - 200 > latest ? latest : next - 200;
+      add(end, length);
+    }
+    return marks;
   }
 }

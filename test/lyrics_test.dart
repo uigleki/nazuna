@@ -13,10 +13,70 @@ void main() {
     );
   });
 
-  test('applies the offset and drops word timestamps', () {
+  test('applies the offset and takes word timestamps out', () {
     expect(read('[offset:+500]\n[00:01.00]<00:01.00>a <00:01.50>b'), [
       (500, 'a b'),
     ]);
+  });
+
+  group('times the words', () {
+    List<(int, int)> marks(String text, [int line = 0]) => [
+      for (final m in Lyrics.parse(text)!.lines[line].marks)
+        (m.time.inMilliseconds, m.at),
+    ];
+
+    test('of enhanced LRC, up to the end it gives', () {
+      expect(marks('[00:01.00]<00:01.00>夜<00:01.40>空 <00:02.00>に<00:02.50>'), [
+        (1000, 0),
+        (1400, 1),
+        (2000, 3),
+        (2500, 4),
+      ]);
+    });
+
+    test('written like the times of lines', () {
+      final lyrics = Lyrics.parse('[00:01.00]a[00:01.50]b[00:02.00]')!;
+      expect(lyrics.lines.single.text, 'ab');
+      expect(marks('[00:01.00]a[00:01.50]b[00:02.00]'), [
+        (1000, 0),
+        (1500, 1),
+        (2000, 2),
+      ]);
+    });
+
+    test('and ends the last word before the next line, or soon', () {
+      const line = '[00:01.00]<00:01.00>a<00:01.50>b\n';
+      expect(marks('$line[00:02.00]c').last, (1800, 2));
+      expect(marks('$line[00:30.00]c').last, (2500, 2));
+      expect(marks(line).last, (2500, 2));
+      expect(marks('$line[00:01.60]c').last, (1500, 2));
+    });
+
+    test('again where the line repeats, and with the offset', () {
+      const text =
+          '[offset:+500]\n[00:01.00][00:11.00]<00:01.00>a<00:01.50>b<00:02.00>';
+      expect(marks(text), [(500, 0), (1000, 1), (1500, 2)]);
+      expect(marks(text, 1), [(10500, 0), (11000, 1), (11500, 2)]);
+    });
+
+    test('not of the translation, nor of a line without any', () {
+      expect(marks('[00:01.00]a<00:01.50>b<00:02.00>\n[00:01.00]night'), [
+        (1000, 0),
+        (1500, 1),
+        (2000, 2),
+      ]);
+      expect(marks('[00:01.00]ab'), isEmpty);
+      expect(marks('[00:01.00]<00:01.00>ab'), isEmpty);
+    });
+
+    test('that go back in time', () {
+      expect(marks('[00:01.00]a<00:02.00>b<00:01.50>c<00:03.00>'), [
+        (1000, 0),
+        (2000, 1),
+        (2000, 2),
+        (3000, 3),
+      ]);
+    });
   });
 
   test('joins a line with its translation', () {
