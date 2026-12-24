@@ -157,13 +157,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Pause').hitTestable().first);
     await until('it pauses', () => !player.playing);
+    // The engine may still report the last moments before the pause
+    await tester.pump(const Duration(seconds: 1));
     final paused = engine.position;
     await tester.pump(const Duration(milliseconds: 500));
-    // The engine may still report the last moments before the pause
-    expect(
-      engine.position - paused,
-      lessThan(const Duration(milliseconds: 250)),
-    );
+    expect(engine.position, paused);
 
     await player.seek(const Duration(seconds: 58));
     await until(
