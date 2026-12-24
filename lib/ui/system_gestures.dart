@@ -57,7 +57,11 @@ class _Taken extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.translucent,
     excludeFromSemantics: true,
-    supportedDevices: const {PointerDeviceKind.touch},
+    supportedDevices: const {
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+    },
     onHorizontalDragUpdate: SystemGestures._ignore,
     onVerticalDragUpdate: vertical ? SystemGestures._ignore : null,
   );

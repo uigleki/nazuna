@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
@@ -18,8 +19,13 @@ void main() {
   }
 
   /// A drag the system takes over halfway, as it does for gestures of its own.
-  Future<void> taken(WidgetTester tester, Offset from, Offset by) async {
-    final finger = await tester.startGesture(from);
+  Future<void> taken(
+    WidgetTester tester,
+    Offset from,
+    Offset by, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    final finger = await tester.startGesture(from, kind: kind);
     for (var i = 0; i < 10; i++) {
       await finger.moveBy(by / 10);
       await tester.pump(const Duration(milliseconds: 16));
@@ -45,8 +51,10 @@ void main() {
       (Offset(100, 870), Offset(250, 0)),
       (Offset(300, 870), Offset(-250, 0)),
     ]) {
-      await taken(tester, from, by);
-      expect(shell.sheet.page, PlayerPage.cover, reason: '$from');
+      for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
+        await taken(tester, from, by, kind: kind);
+        expect(shell.sheet.page, PlayerPage.cover, reason: '$from $kind');
+      }
     }
     expect(shell.sheet.isOpen, isTrue);
     await taken(tester, const Offset(340, 300), const Offset(-250, 0));
