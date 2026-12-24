@@ -408,9 +408,7 @@ class _GroupPageState extends State<GroupPage> {
                 _PlaylistSliver(id: id, songs: songs, refs: refs)
               else
                 SongSliver(songs: songs),
-              SliverPadding(
-                padding: EdgeInsets.only(bottom: bottomInset(context)),
-              ),
+              const SongsEnd(),
             ],
           ),
         ),

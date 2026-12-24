@@ -121,6 +121,22 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('the last song can be scrolled clear of the selection bar', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), copies: 20);
+    await tester.longPress(find.byType(SongRow).first);
+    await settle(tester);
+    await tester.fling(find.byType(SongRow).at(3), const Offset(0, -600), 5000);
+    await settle(tester);
+    await settle(tester);
+    expect(
+      tester.getRect(find.byType(SongRow).last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('1 selected')).top),
+    );
+    await stop(tester);
+  });
+
   testWidgets('a picked song is let go of on another page', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.longPress(find.byType(SongRow).first);

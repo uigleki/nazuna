@@ -22,18 +22,10 @@ import 'tokens.dart';
 
 /// The body of one section, scrolled independently of the others.
 class SectionView extends StatefulWidget {
-  const SectionView({
-    super.key,
-    required this.section,
-    required this.query,
-    required this.bottom,
-  });
+  const SectionView({super.key, required this.section, required this.query});
 
   final Section section;
   final ValueNotifier<String> query;
-
-  /// Space to leave for what floats above the list.
-  final double bottom;
 
   @override
   State<SectionView> createState() => _SectionViewState();
@@ -76,15 +68,12 @@ class _SectionViewState extends State<SectionView>
         }
         final list = JumpBar(
           controller: _scroll,
-          bottom: widget.bottom,
+          bottom: bottomInset(context),
           letter: _letter(app),
           child: CustomScrollView(
             key: _searching ? null : PageStorageKey(widget.section),
             controller: _scroll,
-            slivers: [
-              ..._slivers(context, app),
-              SliverPadding(padding: EdgeInsets.only(bottom: widget.bottom)),
-            ],
+            slivers: [..._slivers(context, app), const SongsEnd()],
           ),
         );
         if (widget.section != Section.songs) return list;

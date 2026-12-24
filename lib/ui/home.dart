@@ -355,11 +355,8 @@ class _PhoneHomeState extends State<_PhoneHome>
                     tabs: _tabs,
                     index: widget.sections.indexOf(section),
                     query: home.query,
-                    builder: (query) => SectionView(
-                      section: section,
-                      query: query,
-                      bottom: bottomInset(context),
-                    ),
+                    builder: (query) =>
+                        SectionView(section: section, query: query),
                   ),
               ],
             ),
@@ -430,7 +427,6 @@ class _WideHome extends StatelessWidget {
                 key: ValueKey(section),
                 section: section,
                 query: home.query,
-                bottom: bottomInset(context),
               ),
             ),
           ],

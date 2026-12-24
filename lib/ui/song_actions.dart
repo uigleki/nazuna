@@ -11,6 +11,7 @@ import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
 import 'pages.dart';
+import 'selection.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
 import 'tokens.dart';
@@ -45,7 +46,9 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
                 WindowClass.compact.margin,
                 0,
                 WindowClass.compact.margin,
-                SheetLayout.inset(MediaQuery.sizeOf(context), 0) + Space.s,
+                SheetLayout.inset(MediaQuery.sizeOf(context), 0) +
+                    (SongSelection.picking.value ? selectionInset : 0) +
+                    Space.s,
               ),
         duration: const Duration(seconds: 4),
         persist: false,

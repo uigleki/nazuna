@@ -103,6 +103,24 @@ class SongSelection extends ChangeNotifier {
   }
 }
 
+/// What the bar over a list being picked from covers of its end.
+const selectionInset = Space.l + Sizes.bar;
+
+/// Ends a list of songs clear of whatever covers the bottom of the screen.
+class SongsEnd extends StatelessWidget {
+  const SongsEnd({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final picking = SelectableSongs.of(context)?.active ?? false;
+    return SliverPadding(
+      padding: EdgeInsets.only(
+        bottom: bottomInset(context) + (picking ? selectionInset : 0),
+      ),
+    );
+  }
+}
+
 class _Scope extends InheritedNotifier<SongSelection> {
   const _Scope({required SongSelection selection, required super.child})
     : super(notifier: selection);
