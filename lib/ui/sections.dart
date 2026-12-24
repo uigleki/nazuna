@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/collections.dart';
 import '../data/settings.dart';
 import '../library/library.dart';
 import '../library/m3u.dart';
@@ -67,6 +71,9 @@ class _SectionViewState extends State<SectionView>
           }
           if (library.songs.isEmpty) return EmptyLibrary(app: app);
         }
+        final songs = widget.section == Section.songs
+            ? _songs(app)
+            : const <Song>[];
         final list = JumpBar(
           controller: _scroll,
           bottom: bottomInset(context),
@@ -74,11 +81,11 @@ class _SectionViewState extends State<SectionView>
           child: CustomScrollView(
             key: _searching ? null : PageStorageKey(widget.section),
             controller: _scroll,
-            slivers: [..._slivers(context, app), const SongsEnd()],
+            slivers: [..._slivers(context, app, songs), const SongsEnd()],
           ),
         );
         if (widget.section != Section.songs) return list;
-        return SelectableSongs(songs: _songs(app), child: list);
+        return SelectableSongs(songs: songs, child: list);
       },
     );
   }
@@ -107,11 +114,6 @@ class _SectionViewState extends State<SectionView>
 
   bool get _searching => widget.query.value.trim().isNotEmpty;
 
-  List<SongGroup> _groups(
-    List<SongGroup> groups, {
-    String Function(SongGroup)? also,
-  }) => searchGroups(groups, widget.query.value, also: also);
-
   List<Song> _songs(App app) {
     final query = widget.query.value;
     return query.trim().isEmpty
@@ -119,61 +121,59 @@ class _SectionViewState extends State<SectionView>
         : searchSongs(app.library.songs, query);
   }
 
-  List<Widget> _slivers(BuildContext context, App app) {
+  List<Widget> _slivers(BuildContext context, App app, List<Song> songs) {
     final library = app.library;
     final open = PageOpener.of(context);
     final l10n = context.l10n;
     final grid = app.settings.isGrid(widget.section);
+    List<Widget> sliver(
+      List<SongGroup> groups, {
+      required Widget Function(SongGroup) page,
+      String Function(SongGroup)? subtitle,
+      String Function(SongGroup)? also,
+      bool round = false,
+    }) {
+      final found = searchGroups(groups, widget.query.value, also: also);
+      if (found.isEmpty) return _noMatches(context);
+      return [
+        _GroupSliver(
+          groups: found,
+          subtitle: subtitle ?? (g) => l10n.songCount(g.songs.length),
+          round: round,
+          grid: grid,
+          onTap: (g) => open(page(g)),
+        ),
+      ];
+    }
+
     switch (widget.section) {
       case Section.songs:
-        final songs = _songs(app);
         if (songs.isEmpty) return _noMatches(context);
         return [SongSliver(songs: songs, isLibrary: !_searching, grid: grid)];
       case Section.artists:
-        final groups = _groups(library.artists);
-        if (groups.isEmpty) return _noMatches(context);
-        return [
-          _GroupSliver(
-            groups: groups,
-            subtitle: (g) => l10n.songCount(g.songs.length),
-            round: true,
-            grid: grid,
-            onTap: (g) => open(GroupPage.artist(g.name)),
-          ),
-        ];
+        return sliver(
+          library.artists,
+          round: true,
+          page: (g) => GroupPage.artist(g.name),
+        );
       case Section.albums:
-        final groups = _groups(
+        String artist(SongGroup g) => g.songs.first.albumKey.$2;
+        return sliver(
           sortAlbums(library.albums, app.settings.albumSort).albums,
-          also: (g) => g.songs.first.albumKey.$2,
+          subtitle: artist,
+          also: artist,
+          page: (g) => GroupPage.album(g.songs.first.albumKey),
         );
-        if (groups.isEmpty) return _noMatches(context);
-        return [
-          _GroupSliver(
-            groups: groups,
-            subtitle: (g) => g.songs.first.albumKey.$2,
-            grid: grid,
-            onTap: (g) => open(GroupPage.album(g.songs.first.albumKey)),
-          ),
-        ];
       case Section.folders:
-        final groups = _groups(
+        String parent(SongGroup g) => p.dirname(g.songs.first.folder);
+        return sliver(
           library.folders,
-          also: (g) => p.dirname(g.songs.first.folder),
+          subtitle: (g) =>
+              '${l10n.songCount(g.songs.length)} · '
+              '${shortPath(parent(g), l10n)}',
+          also: parent,
+          page: (g) => GroupPage.folder(g.songs.first.folder),
         );
-        if (groups.isEmpty) return _noMatches(context);
-        return [
-          _GroupSliver(
-            groups: groups,
-            subtitle: (g) =>
-                '${l10n.songCount(g.songs.length)} · '
-                '${shortPath(p.dirname(g.songs.first.folder), l10n)}',
-            onTap: (g) => open(GroupPage.folder(g.songs.first.folder)),
-          ),
-        ];
-      case Section.playlists:
-        return _searching
-            ? _foundPlaylists(context, app)
-            : _playlists(context, app);
       case Section.genres:
         if (library.genres.isEmpty && !_searching) {
           return [
@@ -187,15 +187,11 @@ class _SectionViewState extends State<SectionView>
             ),
           ];
         }
-        final groups = _groups(library.genres);
-        if (groups.isEmpty) return _noMatches(context);
-        return [
-          _GroupSliver(
-            groups: groups,
-            subtitle: (g) => l10n.songCount(g.songs.length),
-            onTap: (g) => open(GroupPage.genre(g.name)),
-          ),
-        ];
+        return sliver(library.genres, page: (g) => GroupPage.genre(g.name));
+      case Section.playlists:
+        return _searching
+            ? _foundPlaylists(context, app)
+            : _playlists(context, app);
     }
   }
 
@@ -247,7 +243,6 @@ class _SectionViewState extends State<SectionView>
   ];
 
   List<Widget> _foundPlaylists(BuildContext context, App app) {
-    final open = PageOpener.of(context);
     final found = search(
       app.collections.playlists,
       widget.query.value,
@@ -257,38 +252,40 @@ class _SectionViewState extends State<SectionView>
     return [
       SliverList.list(
         children: [
-          for (final playlist in found)
-            if (resolveAll(app.library, playlist.songs) case final songs)
-              _GroupRow(
-                leading: CoverBox(
-                  songs.firstOrNull?.$2,
-                  covers: app.covers,
-                  size: Sizes.listImage,
-                  radius: Corner.small,
-                ),
-                title: playlist.name,
-                subtitle: context.l10n.songCount(songs.length),
-                onTap: () => open(GroupPage.playlist(playlist.id)),
-                trailing: PlaylistMenu(id: playlist.id),
-              ),
+          for (final playlist in found) _playlistRow(context, playlist),
         ],
       ),
     ];
   }
 
+  Widget _playlistRow(
+    BuildContext context,
+    Playlist playlist, {
+    Widget? handle,
+  }) {
+    final songs = resolveAll(context.app.library, playlist.songs);
+    return _GroupRow(
+      leading: CoverBox(songs.firstOrNull?.$2, size: Sizes.listImage),
+      title: playlist.name,
+      subtitle: context.l10n.songCount(songs.length),
+      onTap: () => PageOpener.of(context)(GroupPage.playlist(playlist.id)),
+      trailing: [
+        PlaylistMenu(id: playlist.id),
+        ?handle,
+      ],
+    );
+  }
+
   List<Widget> _playlists(BuildContext context, App app) {
     final collections = app.collections;
-    final colors = Theme.of(context).colorScheme;
     final open = PageOpener.of(context);
     final l10n = context.l10n;
     final favorites = [
       for (final id in collections.favorites) ?app.library.byId(id),
     ];
-    Widget icon(IconData icon) => _IconTile(
-      icon,
-      color: colors.primaryContainer,
-      ink: colors.onPrimaryContainer,
-    );
+    final (:played, :skipped) = app.stats.count(app.library.songs);
+    final listed = math.min(played, GroupPage.statsLength);
+    Widget icon(IconData icon) => CoverIcon(icon, size: Sizes.listImage);
     return [
       SliverList.list(
         children: [
@@ -301,21 +298,20 @@ class _SectionViewState extends State<SectionView>
           _GroupRow(
             leading: icon(Icons.history_rounded),
             title: l10n.recentlyPlayed,
-            subtitle: l10n.songCount(GroupPage.recent(app).length),
+            subtitle: l10n.songCount(listed),
             onTap: () => open(const GroupPage.stats(StatsList.recent)),
           ),
           _GroupRow(
             leading: icon(Icons.trending_up_rounded),
             title: l10n.mostPlayed,
-            subtitle: l10n.songCount(GroupPage.most(app).length),
+            subtitle: l10n.songCount(listed),
             onTap: () => open(const GroupPage.stats(StatsList.most)),
           ),
-          if (app.stats.skippedOften(app.library.songs) case final skipped
-              when skipped.isNotEmpty)
+          if (skipped > 0)
             _GroupRow(
               leading: icon(Icons.redo_rounded),
               title: l10n.oftenSkipped,
-              subtitle: l10n.songCount(skipped.length),
+              subtitle: l10n.songCount(skipped),
               onTap: () => open(const GroupPage.stats(StatsList.skipped)),
             ),
           _GroupRow(
@@ -339,27 +335,13 @@ class _SectionViewState extends State<SectionView>
         onReorderItem: collections.movePlaylist,
         itemBuilder: (context, i) {
           final playlist = collections.playlists[i];
-          final songs = resolveAll(app.library, playlist.songs);
           return Material(
             key: ValueKey(playlist.id),
             type: MaterialType.transparency,
-            child: _GroupRow(
-              leading: CoverBox(
-                songs.firstOrNull?.$2,
-                covers: app.covers,
-                size: Sizes.listImage,
-                radius: Corner.small,
-              ),
-              title: playlist.name,
-              subtitle: l10n.songCount(songs.length),
-              onTap: () => open(GroupPage.playlist(playlist.id)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  PlaylistMenu(id: playlist.id),
-                  DragHandle(index: i),
-                ],
-              ),
+            child: _playlistRow(
+              context,
+              playlist,
+              handle: DragHandle(index: i),
             ),
           );
         },
@@ -439,12 +421,10 @@ SortedSongs sortSongs(List<Song> songs, SongSort sort) =>
     };
 
 /// Keeps title order among equals.
-List<T> _stable<T extends Object>(List<T> items, int Function(T, T) compare) {
-  final at = {for (final (i, s) in items.indexed) s: i};
-  return List.of(items)..sort((a, b) {
-    final order = compare(a, b);
-    return order != 0 ? order : at[a]! - at[b]!;
-  });
+List<T> _stable<T>(List<T> items, int Function(T, T) compare) {
+  final out = List.of(items);
+  mergeSort(out, compare: compare);
+  return out;
 }
 
 class _GroupSliver extends StatelessWidget {
@@ -472,7 +452,6 @@ class _GroupSliver extends StatelessWidget {
           return CoverTile(
             cover: CoverBox(
               group.face,
-              covers: context.app.covers,
               size: side,
               radius: round ? side / 2 : Corner.medium,
             ),
@@ -493,7 +472,6 @@ class _GroupSliver extends StatelessWidget {
         return _GroupRow(
           leading: CoverBox(
             group.face,
-            covers: context.app.covers,
             size: Sizes.listImage,
             radius: round ? Sizes.listImage / 2 : Corner.small,
           ),
@@ -514,7 +492,7 @@ class _GroupRow extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.locale,
-    this.trailing,
+    this.trailing = const [],
   });
 
   final Widget leading;
@@ -522,13 +500,13 @@ class _GroupRow extends StatelessWidget {
   final String? subtitle;
   final Locale? locale;
   final VoidCallback onTap;
-  final Widget? trailing;
+  final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context) => ListRow(
     leading: leading,
     onTap: onTap,
-    trailing: [?trailing],
+    trailing: trailing,
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,26 +529,6 @@ class _GroupRow extends StatelessWidget {
           ),
       ],
     ),
-  );
-}
-
-/// An icon in the place of a list item's image.
-class _IconTile extends StatelessWidget {
-  const _IconTile(this.icon, {required this.color, required this.ink});
-
-  final IconData icon;
-  final Color color;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: Sizes.listImage,
-    height: Sizes.listImage,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(Corner.small),
-    ),
-    child: Icon(icon, color: ink),
   );
 }
 
@@ -601,10 +559,8 @@ class EmptyLibrary extends StatelessWidget {
         text: l10n.noMusicInFolders(platform.folders.join(', ')),
         action: FilledButton(
           onPressed: () async {
-            final folder = await platform.pickFolder(context.l10n.addFolder);
-            if (folder == null) return;
-            app.settings.setFolders([...platform.folders, folder]);
-            app.library.rescanSoon();
+            final added = await platform.addFolder(l10n.addFolder);
+            if (added) app.library.rescanSoon();
           },
           child: Text(l10n.addFolder),
         ),

@@ -19,8 +19,6 @@ class SongRow extends StatefulWidget {
     super.key,
     required this.song,
     this.index,
-    required this.current,
-    required this.playing,
     required this.onTap,
     this.extra = const [],
     this.trailing,
@@ -39,8 +37,6 @@ class SongRow extends StatefulWidget {
 
   /// Its place in a list whose songs can be picked together.
   final int? index;
-  final bool current;
-  final bool playing;
   final VoidCallback onTap;
   final List<MenuAction> extra;
   final Widget? trailing;
@@ -55,16 +51,47 @@ class SongRow extends StatefulWidget {
 class _SongRowState extends State<SongRow> {
   bool _hover = false;
   bool _focus = false;
+  late final _player = context.app.player;
+  late var _now = _look();
+
+  /// Whether the song is the current one, and playing as such.
+  (bool current, bool playing) _look() {
+    final current = _player.song?.path == widget.song.path;
+    return (current, current && _player.playing);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _player.addListener(_update);
+  }
+
+  @override
+  void didUpdateWidget(SongRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _now = _look();
+  }
+
+  void _update() {
+    final now = _look();
+    if (now != _now) setState(() => _now = now);
+  }
+
+  @override
+  void dispose() {
+    _player.removeListener(_update);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final song = widget.song;
+    final (current, playing) = _now;
     final colors = Theme.of(context).colorScheme;
     final desktop = isDesktop(context);
     final side = widget.side;
     final cover = CoverBox(
       song,
-      covers: context.app.covers,
       size: side ?? Sizes.listImage,
       radius: side == null ? Corner.small : Corner.medium,
     );
@@ -79,13 +106,13 @@ class _SongRowState extends State<SongRow> {
         color: colors.primary,
         child: Icon(Icons.check_rounded, color: colors.onPrimary),
       );
-    } else if (!selecting && (widget.current || (_hover && desktop))) {
+    } else if (!selecting && (current || (_hover && desktop))) {
       // Over a cover, whatever the theme, so dark under light ink.
       leading = _Marked(
         cover: cover,
         color: colors.scrim.withValues(alpha: 0.5),
-        child: widget.current
-            ? Equalizer(playing: widget.playing)
+        child: current
+            ? Equalizer(playing: playing)
             : const Icon(Icons.play_arrow_rounded, color: Colors.white),
       );
     } else {
@@ -93,12 +120,12 @@ class _SongRowState extends State<SongRow> {
     }
     final ink = picked
         ? colors.onPrimaryContainer
-        : widget.current
+        : current
         ? colors.onSecondaryContainer
         : colors.onSurface;
     final color = picked
         ? colors.primaryContainer
-        : widget.current
+        : current
         ? colors.secondaryContainer
         : null;
     void onTap() {
@@ -497,28 +524,20 @@ class SongSliver extends StatelessWidget {
     required this.songs,
     this.isLibrary = false,
     this.grid = false,
-    this.extra,
   });
 
   final List<Song> songs;
   final bool isLibrary;
   final bool grid;
-  final List<MenuAction> Function(int index)? extra;
 
   @override
   Widget build(BuildContext context) {
     final player = context.app.player;
-    Widget item(int i, [double? side]) => _NowPlaying(
+    Widget item(int i, [double? side]) => SongRow(
       song: songs[i],
-      builder: (context, current, playing) => SongRow(
-        song: songs[i],
-        index: i,
-        current: current,
-        playing: playing,
-        extra: extra?.call(i) ?? const [],
-        side: side,
-        onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
-      ),
+      index: i,
+      side: side,
+      onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
     );
     return grid
         ? CoverGrid(
@@ -531,53 +550,4 @@ class SongSliver extends StatelessWidget {
             itemBuilder: (context, i) => item(i),
           );
   }
-}
-
-/// Rebuilds only when [song] becomes the current one or stops being it, or is played or paused as such.
-class _NowPlaying extends StatefulWidget {
-  const _NowPlaying({required this.song, required this.builder});
-
-  final Song song;
-  final Widget Function(BuildContext context, bool current, bool playing)
-  builder;
-
-  @override
-  State<_NowPlaying> createState() => _NowPlayingState();
-}
-
-class _NowPlayingState extends State<_NowPlaying> {
-  late final _player = context.app.player;
-  late var _now = _look();
-
-  (bool current, bool playing) _look() {
-    final current = _player.song?.path == widget.song.path;
-    return (current, current && _player.playing);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _player.addListener(_update);
-  }
-
-  @override
-  void didUpdateWidget(_NowPlaying oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _now = _look();
-  }
-
-  void _update() {
-    final now = _look();
-    if (now != _now) setState(() => _now = now);
-  }
-
-  @override
-  void dispose() {
-    _player.removeListener(_update);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, _now.$1, _now.$2);
 }

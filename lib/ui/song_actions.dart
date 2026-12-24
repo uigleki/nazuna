@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -50,7 +51,6 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
                     (SongSelection.picking.value ? selectionInset : 0) +
                     Space.s,
               ),
-        duration: const Duration(seconds: 4),
         persist: false,
         action: action,
       ),
@@ -89,7 +89,6 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
-    showDragHandle: true,
     builder: (context) => Padding(
       padding: EdgeInsets.only(
         bottom:
@@ -145,34 +144,82 @@ Future<String?> askName(
   BuildContext context, {
   required String title,
   String initial = '',
-}) {
-  final controller = TextEditingController(text: initial)
-    ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      void done() {
-        final name = controller.text.trim();
-        if (name.isNotEmpty) Navigator.pop(context, name);
-      }
+}) => showDialog(
+  context: context,
+  builder: (context) => FieldDialog<String>(
+    title: title,
+    label: context.l10n.name,
+    action: context.l10n.save,
+    initial: initial,
+    parse: (text) => text.trim().isEmpty ? null : text.trim(),
+  ),
+);
 
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(labelText: context.l10n.name),
-          onSubmitted: (_) => done(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(onPressed: done, child: Text(context.l10n.save)),
-        ],
-      );
-    },
+/// A dialog that asks for one thing, and closes with it.
+class FieldDialog<T extends Object> extends StatefulWidget {
+  const FieldDialog({
+    super.key,
+    required this.title,
+    required this.label,
+    required this.action,
+    required this.parse,
+    this.initial = '',
+    this.keyboardType,
+    this.formatters,
+  });
+
+  final String title;
+  final String label;
+
+  /// What the button that takes the answer says.
+  final String action;
+
+  /// What the text stands for, or null while it is no answer.
+  final T? Function(String text) parse;
+  final String initial;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? formatters;
+
+  @override
+  State<FieldDialog<T>> createState() => _FieldDialogState<T>();
+}
+
+class _FieldDialogState<T extends Object> extends State<FieldDialog<T>> {
+  late final _text = TextEditingController(text: widget.initial)
+    ..selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: widget.initial.length,
+    );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final answer = widget.parse(_text.text);
+    if (answer != null) Navigator.pop(context, answer);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _text,
+      autofocus: true,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.formatters,
+      decoration: InputDecoration(labelText: widget.label),
+      onSubmitted: (_) => _done(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.cancel),
+      ),
+      FilledButton(onPressed: _done, child: Text(widget.action)),
+    ],
   );
 }
 
@@ -349,12 +396,7 @@ Future<void> showSongMenu(
           child: Row(
             spacing: Space.l,
             children: [
-              CoverBox(
-                song,
-                covers: context.app.covers,
-                size: Sizes.listImage,
-                radius: Corner.small,
-              ),
+              CoverBox(song, size: Sizes.listImage, radius: Corner.small),
               Expanded(child: SongText(song)),
             ],
           ),
@@ -555,7 +597,7 @@ Future<void> showSongInfo(BuildContext context, Song song) {
             Table(
               columnWidths: const {0: IntrinsicColumnWidth()},
               children: [
-                if (song.artist.isNotEmpty) row(l10n.infoArtist, song.artist),
+                if (song.artist.isNotEmpty) row(l10n.artist, song.artist),
                 if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
                 if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
                 row(l10n.infoLength, formatDuration(song.duration)),

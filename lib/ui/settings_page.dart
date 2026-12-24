@@ -10,6 +10,7 @@ import '../library/loudness.dart';
 import '../playback/equalizer.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
+import 'drag_handle.dart';
 import 'tokens.dart';
 import 'folder_tree.dart';
 import 'l10n.dart';
@@ -21,14 +22,14 @@ List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
   ('← →', l10n.shortcutSeek),
   ('Ctrl ← →', l10n.shortcutPreviousNext),
   ('Ctrl ↑ ↓', l10n.shortcutVolume),
-  ('M', l10n.shortcutMute),
-  ('S', l10n.shortcutShuffle),
+  ('M', l10n.mute),
+  ('S', l10n.shuffle),
   ('R', l10n.shortcutRepeat),
   ('F', l10n.shortcutFavorite),
   ('P', l10n.shortcutPlayer),
-  ('L', l10n.shortcutLyrics),
-  ('Q', l10n.shortcutQueue),
-  ('Ctrl F', l10n.shortcutSearch),
+  ('L', l10n.lyrics),
+  ('Q', l10n.queue),
+  ('Ctrl F', l10n.search),
   ('Ctrl 1 – 6', l10n.shortcutSection),
   ('Esc', l10n.shortcutBack),
   ('Ctrl Q', l10n.quit),
@@ -381,13 +382,7 @@ class _CategoryPage extends StatelessWidget {
                 value: !settings.hidden.contains(section),
                 onChanged: (v) => settings.setHidden(section, !v!),
               ),
-              trailing: ReorderableDragStartListener(
-                index: i,
-                child: Icon(
-                  Icons.drag_handle_rounded,
-                  semanticLabel: l10n.reorder,
-                ),
-              ),
+              trailing: DragHandle(index: i),
             ),
         ],
       ),
@@ -428,10 +423,8 @@ class _CategoryPage extends StatelessWidget {
           leading: const Icon(Icons.add_rounded),
           title: Text(l10n.addFolder),
           onTap: () async {
-            final folder = await platform.pickFolder(l10n.addFolder);
-            if (folder == null || platform.folders.contains(folder)) return;
-            settings.setFolders([...platform.folders, folder]);
-            app.library.rescanSoon();
+            final added = await platform.addFolder(l10n.addFolder);
+            if (added) app.library.rescanSoon();
           },
         ),
       ],
@@ -1084,7 +1077,7 @@ class _Choice<T> extends StatelessWidget {
 
 String _presetName(AppLocalizations l10n, EqualizerPreset? preset) =>
     switch (preset) {
-      null => l10n.presetCustom,
+      null => l10n.custom,
       EqualizerPreset.flat => l10n.presetFlat,
       EqualizerPreset.bass => l10n.presetBass,
       EqualizerPreset.treble => l10n.presetTreble,
@@ -1151,7 +1144,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                 ),
               if (shown.preset == null)
                 ChoiceChip(
-                  label: Text(l10n.presetCustom),
+                  label: Text(l10n.custom),
                   selected: true,
                   onSelected: (_) {},
                 ),
@@ -1170,7 +1163,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                     child: Column(
                       children: [
                         Text(
-                          _decibels(gains[i]),
+                          _gain(gains[i]),
                           style: context.text.bodySmall!.copyWith(
                             color: colors.onSurfaceVariant,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1192,7 +1185,7 @@ class _EqualizerViewState extends State<_EqualizerView> {
                                 max: equalizerRange,
                                 divisions: (equalizerRange * 4).round(),
                                 semanticFormatterCallback: (v) =>
-                                    '$band Hz ${l10n.decibels(_decibels(v))}',
+                                    '$band Hz ${l10n.decibels(_gain(v))}',
                                 onChanged: (v) {
                                   final next = [...gains]..[i] = v;
                                   setState(() => _dragging = next);
@@ -1241,7 +1234,4 @@ class _EqualizerViewState extends State<_EqualizerView> {
       ],
     );
   }
-
-  static String _decibels(double db) =>
-      '${db > 0 ? '+' : ''}${db.toStringAsFixed(db == db.roundToDouble() ? 0 : 1)}';
 }

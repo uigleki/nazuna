@@ -229,13 +229,17 @@ class DesktopPlatform extends AppPlatform {
     }
   }
 
-  Future<String?> pickFolder(String title) async {
+  /// Asks for a folder to take music from, and returns whether it is a new one.
+  Future<bool> addFolder(String title) async {
     final folder = await FilePicker.pickDirectory(
       dialogTitle: title,
       windowsOptions: const WindowsOptions(lockParentWindow: true),
     );
     // A directory URI ends with a slash, unlike the folders in the settings.
-    return folder == null ? null : p.normalize(folder.toFilePath());
+    final path = folder == null ? null : p.normalize(folder.toFilePath());
+    if (path == null || folders.contains(path)) return false;
+    _settings.setFolders([...folders, path]);
+    return true;
   }
 
   List<String> get folders => _settings.folders ?? [defaultFolder];

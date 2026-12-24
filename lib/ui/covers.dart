@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:isolate';
 import 'dart:ui' as ui;
 
@@ -14,6 +15,7 @@ import '../data/settings.dart';
 import '../library/song.dart';
 import '../library/tags.dart';
 import '../playback/player.dart';
+import 'app_scope.dart';
 import 'tokens.dart';
 
 /// Reads covers out of music files, keeping small ones on disk.
@@ -49,10 +51,9 @@ class Covers {
     });
   }
 
-  ImageProvider thumb(Song song) => _CoverImage(song, thumbSize, this);
-
-  /// The cover at up to [size] physical pixels.
-  ImageProvider sized(Song song, int size) => _CoverImage(song, size, this);
+  /// The cover at [size] physical pixels, and no smaller than those kept on disk.
+  ImageProvider sized(Song song, int size) =>
+      _CoverImage(song, math.max(size, thumbSize), this);
 
   static Future<ui.Image> decode(Uint8List bytes, int size) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
@@ -177,13 +178,11 @@ class CoverBox extends StatelessWidget {
   const CoverBox(
     this.song, {
     super.key,
-    required this.covers,
     required this.size,
     this.radius = Corner.small,
   });
 
   final Song? song;
-  final Covers covers;
   final double size;
   final double radius;
 
@@ -228,9 +227,7 @@ class CoverBox extends StatelessWidget {
           child: song == null || !song.hasCover
               ? placeholder
               : Image(
-                  image: pixels <= Covers.thumbSize
-                      ? covers.thumb(song)
-                      : covers.sized(song, pixels),
+                  image: context.app.covers.sized(song, pixels),
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
                   gaplessPlayback: true,
@@ -245,6 +242,38 @@ class CoverBox extends StatelessWidget {
                         ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// An icon in the place of a cover.
+class CoverIcon extends StatelessWidget {
+  const CoverIcon(
+    this.icon, {
+    super.key,
+    required this.size,
+    this.radius = Corner.small,
+  });
+
+  final IconData icon;
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(
+        icon,
+        size: size > Sizes.listImage ? Space.xxxl : null,
+        color: colors.onPrimaryContainer,
       ),
     );
   }
@@ -277,9 +306,8 @@ Future<int> seedOf(ByteData pixels) async {
 
 /// Everything the player draws from one cover.
 class Artwork {
-  const Artwork(this.song, this.image, this.blurred, this.colors);
+  const Artwork(this.image, this.blurred, this.colors);
 
-  final Song song;
   final ui.Image image;
 
   /// Tiny and soft, to be stretched over the whole background.
@@ -359,7 +387,7 @@ class ArtworkController extends ChangeNotifier {
             last != null &&
             song.version == _player.song?.version) {
           image = small;
-          _ready[song.version] = Artwork(song, small, await _blur(small), last);
+          _ready[song.version] = Artwork(small, await _blur(small), last);
           _settle();
         } else {
           small.dispose();
@@ -371,7 +399,7 @@ class ArtworkController extends ChangeNotifier {
       }
     }
     image ??= await _placeholder(a, b);
-    final artwork = Artwork(song, image, await _blur(image), CoverColors(seed));
+    final artwork = Artwork(image, await _blur(image), CoverColors(seed));
     _loading.remove(song.version);
     _ready[song.version] = artwork;
     _update();

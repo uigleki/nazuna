@@ -14,7 +14,6 @@ import '../library/tags.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
 import 'l10n.dart';
-import 'motion.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -422,7 +421,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _calm = reducedMotion(context);
+    _calm = MediaQuery.disableAnimationsOf(context);
     // Coming back into view, time has passed without any ticks
     if (TickerMode.valuesOf(context).enabled) _start();
   }

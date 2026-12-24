@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../playback/player.dart';
 import '../playback/queue.dart';
-import 'app_scope.dart';
 import 'covers.dart';
 import 'drag_handle.dart';
 import 'l10n.dart';
@@ -170,12 +169,7 @@ class _QueueRow extends StatelessWidget {
             spacing: Space.l,
             children: [
               if (cover)
-                CoverBox(
-                  song,
-                  covers: context.app.covers,
-                  size: Sizes.listImage,
-                  radius: Corner.small,
-                ),
+                CoverBox(song, size: Sizes.listImage, radius: Corner.small),
               Expanded(
                 child: SongText(
                   song,
@@ -183,7 +177,6 @@ class _QueueRow extends StatelessWidget {
                     color: played ? context.onPlayerDim : context.onPlayer,
                     fontWeight: on ? FontWeight.w500 : null,
                   ),
-                  artistStyle: TextStyle(color: context.onPlayerDim),
                 ),
               ),
               Row(

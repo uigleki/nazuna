@@ -98,9 +98,6 @@ double rubber(double x) {
   return x;
 }
 
-bool reducedMotion(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context);
-
 /// Ticks at a pace of its own while the app is in view, for what moves too little to be worth every frame, each of which draws the whole window again.
 class SlowTicker {
   SlowTicker(this._onTick) {

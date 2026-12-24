@@ -267,9 +267,6 @@ class _PlayerSheetState extends State<PlayerSheet>
     _sheet.page = PlayerPage.values[to.round() + 1];
   }
 
-  /// The distance between neighboring covers while the mini player is swiped.
-  double _pitch(SheetLayout l) => l.sheet.width;
-
   void _onSwipe(DragUpdateDetails d) {
     final at = _swipe.value + d.delta.dx;
     final blocked = at > 0
@@ -280,7 +277,7 @@ class _PlayerSheetState extends State<PlayerSheet>
 
   void _onSwipeEnd(DragEndDetails d) {
     final speed = d.velocity.pixelsPerSecond.dx;
-    final pitch = _pitch(_layout());
+    final pitch = _layout().sheet.width;
     final glide = _swipe.value + speed * 0.15;
     final enough = math.min(110, pitch * 0.4);
     if (glide.abs() > enough && glide.sign == _swipe.value.sign) {
@@ -818,7 +815,7 @@ class _SheetPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final pitch = state._pitch(l);
+    final pitch = l.sheet.width;
     final slot = l.cover;
     final round = l.coverRadius();
     if (swipe > 0.5) {
@@ -1151,7 +1148,7 @@ class _PhoneMini extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: song == null
                       ? Text(context.l10n.nothingPlaying)
-                      : SongText(song, artistStyle: _dim(context)),
+                      : SongText(song),
                 ),
               ),
             ),
@@ -1171,8 +1168,6 @@ class _PhoneMini extends StatelessWidget {
     },
   );
 }
-
-TextStyle _dim(BuildContext context) => TextStyle(color: context.onPlayerDim);
 
 class _DesktopMini extends StatelessWidget {
   const _DesktopMini({
@@ -1212,7 +1207,7 @@ class _DesktopMini extends StatelessWidget {
                   Flexible(
                     child: song == null
                         ? Text(context.l10n.nothingPlaying)
-                        : SongText(song, artistStyle: _dim(context)),
+                        : SongText(song),
                   ),
                   if (song != null) FavoriteButton(song: song),
                 ],
@@ -1671,12 +1666,7 @@ class _Next extends StatelessWidget {
                       ),
                     )
                   else
-                    CoverBox(
-                      song,
-                      covers: context.app.covers,
-                      size: Sizes.target,
-                      radius: Corner.small,
-                    ),
+                    CoverBox(song, size: Sizes.target, radius: Corner.small),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

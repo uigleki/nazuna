@@ -205,7 +205,11 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 class _TimeText extends StatefulWidget {
   const _TimeText({required this.frame, required this.text});
 
-  static TextStyle style(BuildContext context) => _TimeTextState.style(context);
+  static TextStyle style(BuildContext context) =>
+      context.text.bodySmall!.copyWith(
+        color: context.onPlayerDim,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   final Listenable frame;
   final String Function() text;
@@ -234,15 +238,9 @@ class _TimeTextState extends State<_TimeText> {
     super.dispose();
   }
 
-  static TextStyle style(BuildContext context) =>
-      context.text.bodySmall!.copyWith(
-        color: context.onPlayerDim,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
-
   @override
   Widget build(BuildContext context) =>
-      ExcludeSemantics(child: Text(_text, style: style(context)));
+      ExcludeSemantics(child: Text(_text, style: _TimeText.style(context)));
 }
 
 class _BarPainter extends CustomPainter {

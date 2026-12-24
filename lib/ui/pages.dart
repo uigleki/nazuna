@@ -7,6 +7,7 @@ import '../library/song.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'drag_handle.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'selection.dart';
@@ -68,27 +69,24 @@ class _Content {
 
 enum StatsList { recent, most, skipped }
 
+enum _Kind { artist, album, folder, genre, playlist, favorites, stats }
+
 /// A page of songs with one subject.
 class GroupPage extends StatefulWidget {
   const GroupPage._(this._kind, this._key);
 
-  const GroupPage.artist(String name) : this._('Artist', name);
-  const GroupPage.album((String, String) key) : this._('Album', key);
-  const GroupPage.folder(String path) : this._('Folder', path);
-  const GroupPage.genre(String name) : this._('Genre', name);
-  const GroupPage.playlist(int id) : this._('Playlist', id);
-  const GroupPage.favorites() : this._('Playlist', null);
-  const GroupPage.stats(StatsList list) : this._('Stats', list);
+  const GroupPage.artist(String name) : this._(_Kind.artist, name);
+  const GroupPage.album((String, String) key) : this._(_Kind.album, key);
+  const GroupPage.folder(String path) : this._(_Kind.folder, path);
+  const GroupPage.genre(String name) : this._(_Kind.genre, name);
+  const GroupPage.playlist(int id) : this._(_Kind.playlist, id);
+  const GroupPage.favorites() : this._(_Kind.favorites, null);
+  const GroupPage.stats(StatsList list) : this._(_Kind.stats, list);
 
-  static const _statsLength = 100;
+  /// How many songs the recent and the most played ones go down to.
+  static const statsLength = 100;
 
-  static List<Song> recent(App app) =>
-      app.stats.recent(app.library.songs).take(_statsLength).toList();
-
-  static List<Song> most(App app) =>
-      app.stats.most(app.library.songs).take(_statsLength).toList();
-
-  final String _kind;
+  final _Kind _kind;
   final Object? _key;
 
   @override
@@ -96,7 +94,7 @@ class GroupPage extends StatefulWidget {
 }
 
 class _GroupPageState extends State<GroupPage> {
-  String get _kind => widget._kind;
+  _Kind get _kind => widget._kind;
   Object? get _key => widget._key;
 
   /// What the songs are narrowed to, while searching.
@@ -119,17 +117,18 @@ class _GroupPageState extends State<GroupPage> {
     _Content? group(SongGroup? g, {bool round = false}) => g == null
         ? null
         : _Content(title: g.name, songs: g.songs, round: round);
-    switch ((_kind, _key)) {
-      case ('Artist', final String name):
-        return group(library.artist(name), round: true);
-      case ('Album', final (String, String) key):
-        return group(library.album(key));
-      case ('Folder', final String path):
-        return group(library.folder(path));
-      case ('Genre', final String name):
+    switch (_kind) {
+      case _Kind.artist:
+        return group(library.artist(_key! as String), round: true);
+      case _Kind.album:
+        return group(library.album(_key! as (String, String)));
+      case _Kind.folder:
+        return group(library.folder(_key! as String));
+      case _Kind.genre:
+        final name = _key! as String;
         return _Content(title: name, songs: library.genre(name));
-      case ('Playlist', final int id):
-        final playlist = app.collections.playlist(id);
+      case _Kind.playlist:
+        final playlist = app.collections.playlist(_key! as int);
         if (playlist == null) return null;
         final found = resolveAll(library, playlist.songs);
         return _Content(
@@ -137,7 +136,7 @@ class _GroupPageState extends State<GroupPage> {
           songs: [for (final (_, song) in found) song],
           refs: [for (final (ref, _) in found) ref],
         );
-      case ('Playlist', null):
+      case _Kind.favorites:
         return _Content(
           title: l10n.favorites,
           songs: [
@@ -145,26 +144,26 @@ class _GroupPageState extends State<GroupPage> {
           ],
           icon: Icons.favorite_rounded,
         );
-      case ('Stats', StatsList.recent):
-        return _Content(
-          title: l10n.recentlyPlayed,
-          songs: GroupPage.recent(app),
-          icon: Icons.history_rounded,
-        );
-      case ('Stats', StatsList.most):
-        return _Content(
-          title: l10n.mostPlayed,
-          songs: GroupPage.most(app),
-          icon: Icons.trending_up_rounded,
-        );
-      case ('Stats', StatsList.skipped):
-        return _Content(
-          title: l10n.oftenSkipped,
-          songs: app.stats.skippedOften(library.songs),
-          icon: Icons.redo_rounded,
-        );
-      default:
-        return null;
+      case _Kind.stats:
+        final stats = app.stats;
+        final songs = library.songs;
+        return switch (_key! as StatsList) {
+          StatsList.recent => _Content(
+            title: l10n.recentlyPlayed,
+            songs: stats.recent(songs).take(GroupPage.statsLength).toList(),
+            icon: Icons.history_rounded,
+          ),
+          StatsList.most => _Content(
+            title: l10n.mostPlayed,
+            songs: stats.most(songs).take(GroupPage.statsLength).toList(),
+            icon: Icons.trending_up_rounded,
+          ),
+          StatsList.skipped => _Content(
+            title: l10n.oftenSkipped,
+            songs: stats.skippedOften(songs),
+            icon: Icons.redo_rounded,
+          ),
+        };
     }
   }
 
@@ -177,7 +176,7 @@ class _GroupPageState extends State<GroupPage> {
         listenable: Listenable.merge([
           app.library,
           app.collections,
-          if (_kind == 'Stats') app.stats,
+          if (_kind == _Kind.stats) app.stats,
         ]),
         builder: (context, _) {
           final content = _content(app, context.l10n);
@@ -229,23 +228,10 @@ class _GroupPageState extends State<GroupPage> {
         spacing: margin,
         children: [
           if (content.icon != null)
-            Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(radius),
-              ),
-              child: Icon(
-                content.icon,
-                size: Space.xxxl,
-                color: colors.onPrimaryContainer,
-              ),
-            )
+            CoverIcon(content.icon!, size: size, radius: radius)
           else
             CoverBox(
               face,
-              covers: app.covers,
               size: size,
               radius: content.round ? size / 2 : radius,
             ),
@@ -265,7 +251,7 @@ class _GroupPageState extends State<GroupPage> {
                 const SizedBox(height: Space.xs),
                 Text(
                   [
-                    if (_kind == 'Album') all.first.albumKey.$2,
+                    if (_kind == _Kind.album) all.first.albumKey.$2,
                     l10n.songCount(all.length),
                     if (all.isNotEmpty) formatDuration(total),
                   ].join(' · '),
@@ -431,53 +417,36 @@ class _PlaylistSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    return ListenableBuilder(
-      listenable: app.player,
-      builder: (context, _) => SliverReorderableList(
-        itemCount: songs.length,
-        itemExtent: SongRow.heightOf(context),
-        onReorderItem: (from, to) {
-          final rest = List.of(refs)..removeAt(from);
-          app.collections.moveInPlaylist(
-            id,
-            refs[from],
-            to < rest.length ? rest[to] : null,
-          );
-        },
-        itemBuilder: (context, i) => Material(
-          key: ObjectKey(refs[i]),
-          type: MaterialType.transparency,
-          child: SongRow(
-            song: songs[i],
-            index: i,
-            current: app.player.song?.path == songs[i].path,
-            playing: app.player.playing,
-            onTap: () => app.player.playSongs(songs, start: i),
-            extra: [
-              MenuAction(
-                Icons.remove_circle_outline_rounded,
-                context.l10n.removeFromPlaylist,
-                () => showUndo(
-                  context,
-                  context.l10n.removedFromPlaylist,
-                  app.collections.removeFromPlaylist(id, {refs[i]}),
-                ),
-              ),
-            ],
-            trailing: ReorderableDragStartListener(
-              index: i,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: SizedBox.square(
-                  dimension: Sizes.target,
-                  child: Icon(
-                    Icons.drag_handle_rounded,
-                    semanticLabel: context.l10n.reorder,
-                  ),
-                ),
+    return SliverReorderableList(
+      itemCount: songs.length,
+      itemExtent: SongRow.heightOf(context),
+      onReorderItem: (from, to) {
+        final rest = List.of(refs)..removeAt(from);
+        app.collections.moveInPlaylist(
+          id,
+          refs[from],
+          to < rest.length ? rest[to] : null,
+        );
+      },
+      itemBuilder: (context, i) => Material(
+        key: ObjectKey(refs[i]),
+        type: MaterialType.transparency,
+        child: SongRow(
+          song: songs[i],
+          index: i,
+          onTap: () => app.player.playSongs(songs, start: i),
+          extra: [
+            MenuAction(
+              Icons.remove_circle_outline_rounded,
+              context.l10n.removeFromPlaylist,
+              () => showUndo(
+                context,
+                context.l10n.removedFromPlaylist,
+                app.collections.removeFromPlaylist(id, {refs[i]}),
               ),
             ),
-          ),
+          ],
+          trailing: DragHandle(index: i),
         ),
       ),
     );

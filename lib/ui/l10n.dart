@@ -93,7 +93,7 @@ extension SectionLabel on Section {
 extension AlbumSortLabel on AlbumSort {
   String label(AppLocalizations l10n) => switch (this) {
     AlbumSort.title => l10n.sortTitle,
-    AlbumSort.artist => l10n.sortArtist,
+    AlbumSort.artist => l10n.artist,
     AlbumSort.year => l10n.sortYear,
     AlbumSort.added => l10n.sortAdded,
   };
@@ -102,7 +102,7 @@ extension AlbumSortLabel on AlbumSort {
 extension SongSortLabel on SongSort {
   String label(AppLocalizations l10n) => switch (this) {
     SongSort.title => l10n.sortTitle,
-    SongSort.artist => l10n.sortArtist,
+    SongSort.artist => l10n.artist,
     SongSort.added => l10n.sortAdded,
   };
 }

@@ -44,7 +44,20 @@ class _SleepTimerState extends State<_SleepTimer> {
   Future<void> _setCustom() async {
     final minutes = await showDialog<int>(
       context: context,
-      builder: (_) => const _MinutesDialog(),
+      builder: (context) => FieldDialog(
+        title: context.l10n.sleepTimer,
+        label: context.l10n.minutesUntilSleep,
+        action: context.l10n.start,
+        keyboardType: TextInputType.number,
+        formatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(3),
+        ],
+        parse: (text) => switch (int.tryParse(text)) {
+          final minutes? when minutes > 0 => minutes,
+          _ => null,
+        },
+      ),
     );
     if (minutes != null && mounted) _set(minutes);
   }
@@ -86,7 +99,7 @@ class _SleepTimerState extends State<_SleepTimer> {
                   label: Text(l10n.minutes(minutes)),
                   onPressed: () => _set(minutes),
                 ),
-              ActionChip(label: Text(l10n.customTime), onPressed: _setCustom),
+              ActionChip(label: Text(l10n.custom), onPressed: _setCustom),
               ActionChip(
                 label: Text(l10n.endOfThisSong),
                 onPressed: () {
@@ -116,54 +129,6 @@ class _SleepTimerState extends State<_SleepTimer> {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _MinutesDialog extends StatefulWidget {
-  const _MinutesDialog();
-
-  @override
-  State<_MinutesDialog> createState() => _MinutesDialogState();
-}
-
-class _MinutesDialogState extends State<_MinutesDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    final minutes = int.tryParse(_controller.text) ?? 0;
-    if (minutes > 0) Navigator.pop(context, minutes);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.sleepTimer),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(3),
-        ],
-        decoration: InputDecoration(labelText: l10n.minutesUntilSleep),
-        onSubmitted: (_) => _done(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _done, child: Text(l10n.start)),
-      ],
     );
   }
 }

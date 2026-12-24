@@ -80,23 +80,19 @@ class SheetLayout {
 
   static const margin = Space.s;
 
-  double get _mini =>
+  static double _miniOf(SheetMode mode) =>
       mode == SheetMode.desktop ? _desktopMiniHeight : miniHeight;
 
   /// Space to leave free for the mini player under other content.
   static double inset(Size size, double bottom) =>
-      (sheetModeFor(size) == SheetMode.desktop
-          ? _desktopMiniHeight
-          : miniHeight) +
-      margin * 2 +
-      bottom;
+      _miniOf(sheetModeFor(size)) + margin * 2 + bottom;
 
   double get _t => open.clamp(0.0, 1.0);
 
   double _mix(double a, double b) => a + (b - a) * open;
 
   /// The distance a finger covers between closed and open.
-  double get travel => size.height - _mini - margin - bottom;
+  double get travel => size.height - mini - margin - bottom;
 
   Rect get sheet {
     final width = _mix(size.width - margin * 2, size.width);
@@ -104,12 +100,12 @@ class SheetLayout {
       (size.width - width) / 2,
       _mix(travel, 0),
       width,
-      math.max(_mini, _mix(_mini, size.height)),
+      math.max(mini, _mix(mini, size.height)),
     );
   }
 
   /// The mini player's height.
-  double get mini => _mini;
+  double get mini => _miniOf(mode);
 
   /// The mini player's width.
   double get miniWidth => size.width - margin * 2;
@@ -133,8 +129,8 @@ class SheetLayout {
   double get _edge => WindowClass.of(size.width).margin;
 
   Rect get _miniCover {
-    final side = _mini == miniHeight ? _mini - Space.s * 2 : Sizes.listImage;
-    final inset = (_mini - side) / 2;
+    final side = mini == miniHeight ? mini - Space.s * 2 : Sizes.listImage;
+    final inset = (mini - side) / 2;
     return Rect.fromLTWH(inset, inset, side, side);
   }
 
