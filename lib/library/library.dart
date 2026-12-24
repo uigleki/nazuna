@@ -51,7 +51,6 @@ class Library extends ChangeNotifier {
   Map<String, Song> _scanned = const {};
   Duration _shortest = Duration.zero;
   List<Song> _songs = const [];
-  Map<String, Song> _byPath = const {};
   Map<int, Song> _byId = const {};
 
   /// Every song by its audio, with those whose files are gone.
@@ -80,8 +79,6 @@ class Library extends ChangeNotifier {
   bool get ready => _ready;
   bool get scanning => _scanning;
   Object? get error => _error;
-
-  Song? byPath(String path) => _byPath[path];
 
   /// Songs shorter than this are left out.
   /// Those of unknown length stay.
@@ -283,9 +280,6 @@ class Library extends ChangeNotifier {
     } on Exception catch (e) {
       _error = e;
       _ready = true;
-    } on StateError catch (e) {
-      _error = e;
-      _ready = true;
     } finally {
       _scanning = false;
       _scans.add(null);
@@ -398,7 +392,6 @@ class Library extends ChangeNotifier {
       for (final s in all)
         if (s.duration == Duration.zero || s.duration >= _shortest) s,
     ];
-    _byPath = {for (final s in _songs) s.path: s};
     _artists = _albums = _folders = _genres = null;
   }
 

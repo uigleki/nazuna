@@ -447,7 +447,7 @@ abstract final class _Bar {
 
 /// The moodbar's color at [fraction] of the song.
 Color _moodAt(Analysis analysis, double fraction) {
-  final i = (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
+  final i = analysis.sliceAt(fraction);
   final mood = analysis.mood;
   return Color.from(
     alpha: 1,
@@ -474,10 +474,7 @@ class _Moodbar {
     final positions = <Offset>[];
     final colors = <Color>[];
     final mood = analysis.mood;
-    int sliceAt(double x) {
-      final fraction = x / width;
-      return (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
-    }
+    int sliceAt(double x) => analysis.sliceAt(x / width);
 
     for (var x = from.floorToDouble(); x < to; x++) {
       final a = sliceAt(x), b = math.max(a, sliceAt(x + 1) - 1);
@@ -537,10 +534,7 @@ class _Waveform {
     final levels = analysis.levels;
     final span = right - left;
     // The slice under a point of the bar
-    int sliceAt(double x) {
-      final fraction = (x - left) / span;
-      return (fraction * analysis.slices).floor().clamp(0, analysis.slices - 1);
-    }
+    int sliceAt(double x) => analysis.sliceAt((x - left) / span);
 
     final rects = <(double, double)>[];
     final colors = <Color>[];

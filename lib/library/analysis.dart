@@ -24,8 +24,9 @@ class Analysis {
 
   int get slices => bands.length ~/ 3;
 
-  /// The middle of slice [i], as a fraction of the song.
-  double at(int i) => (i + 0.5) / slices;
+  /// The slice at [fraction] of the song.
+  int sliceAt(double fraction) =>
+      (fraction * slices).floor().clamp(0, slices - 1);
 
   /// Each slice's loudness in dB below the loudest one, from 0 down.
   late final Float32List loudness = () {

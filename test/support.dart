@@ -226,9 +226,13 @@ Future<void> delete(Directory directory) async {
   }
 }
 
+extension FindByPath on Library {
+  Song? byPath(String path) => songs.where((s) => s.path == path).firstOrNull;
+}
+
 /// Waits for [done] to hold, which work in other isolates may take a while to make true.
 Future<void> until(bool Function() done) async {
-  for (var i = 0; i < 500 && !done(); i++) {
+  for (var i = 0; i < 1000 && !done(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   expect(done(), isTrue);

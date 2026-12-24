@@ -50,7 +50,7 @@ Stream<ScanResult> scan(ScanRequest request) {
           out.add(message);
           if (!message.done) return;
         } else {
-          out.addError(StateError('Scan failed: $message'));
+          out.addError(Exception('Scan failed: $message'));
         }
         port.close();
         out.close();
@@ -75,7 +75,11 @@ void _entry((SendPort, ScanRequest) message) {
     scanSync(
       request,
       onProgress: (songs) {
-        if (clock.elapsedMilliseconds < 400) return;
+        // Taking in a partial result costs more the longer it is
+        final pause = 400 + songs.length ~/ 5;
+        if (request.known.isNotEmpty || clock.elapsedMilliseconds < pause) {
+          return;
+        }
         clock.reset();
         port.send(ScanResult(List.of(songs), const [], done: false));
       },

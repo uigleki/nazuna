@@ -36,14 +36,6 @@ void main() {
 
   Library library() => Library(database, FolderSource(at('music')));
 
-  Future<void> until(bool Function() done) async {
-    final clock = Stopwatch()..start();
-    while (!done() && clock.elapsed < const Duration(seconds: 10)) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    expect(done(), isTrue);
-  }
-
   test('follows symlinks without looping or listing a file twice', () {
     copy('song.flac', 'store/library/one.flac');
     copy('song.mp3', 'store/library/deep/two.mp3');
