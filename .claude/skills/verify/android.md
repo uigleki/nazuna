@@ -1,7 +1,13 @@
 # Android: the phone over adb
 
-`adb devices` lists the phone, a 120 Hz test device on its own hotspot.
-After it reboots, plug in USB and run `adb tcpip 5555`, then `adb connect` to the hotspot address `adb shell ip -4 addr` shows.
+The phone is a 120 Hz test device, reached over Wi-Fi: this computer is on its hotspot, so its address is the default gateway.
+An empty `adb devices` usually means that adb's server restarted and forgot it; connect again:
+
+```bash
+adb connect "$(ip -4 route show default | awk '{print $3; exit}'):5555"
+```
+
+Only when that is refused has the phone rebooted: ask the user to plug in USB, run `adb tcpip 5555`, and connect again.
 
 - Wake: `adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard`.
 - Build: `flutter build apk --release --target-platform android-arm64`.
