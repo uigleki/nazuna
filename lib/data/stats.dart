@@ -65,11 +65,6 @@ class PlayStats extends ChangeNotifier {
 
   SongStats of(Song song) => _stats[song.id] ?? const SongStats();
 
-  Future<void> load() async {
-    _stats = await _read();
-    notifyListeners();
-  }
-
   Future<Map<int, SongStats>> _read() async {
     final rows = await _database
         .customSelect(
@@ -157,16 +152,11 @@ GROUP BY song_id''',
         ),
       );
       await load();
-      if (_latest case final listen?) {
-        listen
-          .._played = listen.played
-          .._skipped = !listen.played && listen.ending == PlayEnding.skipped;
-      }
     };
   }
 
   /// Replaces every saved play with [plays], for a backup.
-  /// Runs inside a [Database.write], and needs a [reload] after it.
+  /// Runs inside a [Database.write], and needs a [load] after it.
   Future<void> replace(List<PlayRow> plays) async {
     await _database.batch(
       (batch) => batch
@@ -180,8 +170,8 @@ GROUP BY song_id''',
     if (_latest case final listen?) listen._id = (await _rowOf(listen))?.id;
   }
 
-  /// Loads again while a song may be playing.
-  Future<void> reload() async {
+  /// Loads what is saved, also while a song plays.
+  Future<void> load() async {
     final listen = _latest;
     final (stats, row) = await _database.transaction(
       () async => (await _read(), listen == null ? null : await _rowOf(listen)),
@@ -206,6 +196,17 @@ GROUP BY song_id''',
             )
             ..limit(1))
           .getSingleOrNull();
+
+  /// How many songs [recent] or [most], and [skippedOften], would give.
+  ({int played, int skipped}) count(List<Song> songs) {
+    var played = 0, skipped = 0;
+    for (final song in songs) {
+      final s = of(song);
+      if (s.plays > 0) played++;
+      if (s.skips > s.plays) skipped++;
+    }
+    return (played: played, skipped: skipped);
+  }
 
   /// Played songs, the latest first.
   List<Song> recent(List<Song> songs) => _sorted(

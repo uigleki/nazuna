@@ -118,6 +118,6 @@ class Backup {
     }
     await _database.settled;
     await _collections.load();
-    await _stats.reload();
+    await _stats.load();
   }
 }
