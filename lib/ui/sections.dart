@@ -477,7 +477,7 @@ class _GroupSliver extends StatelessWidget {
       );
     }
     return SliverFixedExtentList.builder(
-      itemExtent: SongRow.height,
+      itemExtent: SongRow.heightOf(context),
       itemCount: groups.length,
       itemBuilder: (context, i) {
         final group = groups[i];

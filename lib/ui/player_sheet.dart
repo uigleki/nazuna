@@ -309,6 +309,9 @@ class _PlayerSheetState extends State<PlayerSheet>
       // With reduced motion the open player fades over the mini one instead.
       open: _sheet.calm ? (open > 0.5 ? 1 : 0) : open,
       page: _page.value,
+      textScaler: media.textScaler.clamp(
+        maxScaleFactor: SheetLayout.largestText,
+      ),
     );
   }
 
@@ -340,7 +343,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _empty = theme.colorScheme.surfaceContainerHighest;
     _shadow = theme.colorScheme.shadow;
     final phone = mode == SheetMode.phone;
-    final mini = RepaintBoundary(
+    final mini = _Bar(
       child: mode == SheetMode.desktop
           ? _DesktopMini(
               player: _player,
@@ -350,17 +353,17 @@ class _PlayerSheetState extends State<PlayerSheet>
             )
           : _PhoneMini(player: _player, textStart: _layout().miniText),
     );
-    final title = RepaintBoundary(child: _FullTitle(player: _player));
-    final seek = RepaintBoundary(child: _Seek(player: _player));
+    final title = _Bar(child: _FullTitle(player: _player));
+    final seek = _Bar(child: _Seek(player: _player));
     final transport = RepaintBoundary(child: _FullTransport(player: _player));
-    final compact = RepaintBoundary(
+    final compact = _Bar(
       child: _PhoneMini(
         player: _player,
         textStart: _layout().miniText,
         onTap: () => _sheet.page = PlayerPage.cover,
       ),
     );
-    final next = RepaintBoundary(
+    final next = _Bar(
       child: _Next(
         player: _player,
         onTap: () => _sheet.page = PlayerPage.queue,
@@ -375,10 +378,12 @@ class _PlayerSheetState extends State<PlayerSheet>
         child: _beside == PlayerPage.queue ? queue : lyrics,
       ),
     );
-    final header = _Header(
-      page: _beside,
-      onPage: (page) => _sheet.page = page,
-      player: _player,
+    final header = _Bar(
+      child: _Header(
+        page: _beside,
+        onPage: (page) => _sheet.page = page,
+        player: _player,
+      ),
     );
     final top = IconButton(
       tooltip: context.l10n.closePlayer,
@@ -1102,6 +1107,21 @@ class FavoriteButton extends StatelessWidget {
   }
 }
 
+/// A part with a height of its own, whose text grows only as far as that does.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: SheetLayout.largestText,
+      child: child,
+    ),
+  );
+}
+
 /// The mini player, which stays as it is under the open player's queue and lyrics.
 class _PhoneMini extends StatelessWidget {
   const _PhoneMini({required this.player, required this.textStart, this.onTap});
@@ -1445,7 +1465,7 @@ class _Seek extends StatelessWidget {
         right: Sizes.target,
         // Higher than the line of the times it is centered on, for touches
         bottom: -Space.xs,
-        height: SheetLayout.timeLine + Space.s,
+        height: context.lineHeight(context.text.bodySmall!) + Space.s,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

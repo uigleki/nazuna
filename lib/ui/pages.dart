@@ -441,7 +441,7 @@ class _PlaylistSliver extends StatelessWidget {
       listenable: app.player,
       builder: (context, _) => SliverReorderableList(
         itemCount: songs.length,
-        itemExtent: SongRow.height,
+        itemExtent: SongRow.heightOf(context),
         onReorderItem: (from, to) {
           final rest = List.of(refs)..removeAt(from);
           app.collections.moveInPlaylist(

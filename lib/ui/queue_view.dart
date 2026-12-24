@@ -7,6 +7,7 @@ import 'covers.dart';
 import 'drag_handle.dart';
 import 'l10n.dart';
 import 'song_actions.dart';
+import 'song_list.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -23,12 +24,11 @@ class QueueView extends StatefulWidget {
 }
 
 class _QueueViewState extends State<QueueView> {
-  static const _extent = Sizes.listItem;
-
   late final _scroll = ScrollController(
     // One played song stays in sight above the current one
     initialScrollOffset:
-        (widget.player.queue.index - 1).clamp(0, 1 << 30) * _extent,
+        (widget.player.queue.index - 1).clamp(0, 1 << 30) *
+        SongRow.heightOf(context),
   );
 
   PlayerController get _player => widget.player;
@@ -92,7 +92,7 @@ class _QueueViewState extends State<QueueView> {
                   slivers: [
                     SliverReorderableList(
                       itemCount: queue.items.length,
-                      itemExtent: _extent,
+                      itemExtent: SongRow.heightOf(context),
                       onReorderItem: _player.moveInQueue,
                       proxyDecorator: (child, _, animation) => ScaleTransition(
                         scale: Tween(begin: 1.0, end: 1.03).animate(animation),

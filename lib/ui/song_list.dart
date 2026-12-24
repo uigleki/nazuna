@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -25,7 +27,13 @@ class SongRow extends StatefulWidget {
     this.side,
   });
 
-  static const height = Sizes.listItem;
+  /// A list item's height, or what its two lines need where the text is larger.
+  static double heightOf(BuildContext context) => math.max(
+    Sizes.listItem,
+    context.lineHeight(context.text.bodyLarge!) +
+        context.lineHeight(context.text.bodyMedium!) +
+        Space.s,
+  );
 
   final Song song;
 
@@ -226,7 +234,7 @@ class ListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: Sizes.listItem,
+    height: SongRow.heightOf(context),
     // The leading image starts at the window margin
     child: Padding(
       padding: EdgeInsets.symmetric(
@@ -278,13 +286,10 @@ class CoverGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle style) =>
-        scaler.scale(style.fontSize!) * (style.height ?? 1);
     final text =
         Space.s +
-        line(context.text.titleSmall!) +
-        line(context.text.bodyMedium!) +
+        context.lineHeight(context.text.titleSmall!) +
+        context.lineHeight(context.text.bodyMedium!) +
         Space.s;
     return SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -521,7 +526,7 @@ class SongSliver extends StatelessWidget {
             itemBuilder: (context, i, side) => item(i, side),
           )
         : SliverFixedExtentList.builder(
-            itemExtent: SongRow.height,
+            itemExtent: SongRow.heightOf(context),
             itemCount: songs.length,
             itemBuilder: (context, i) => item(i),
           );

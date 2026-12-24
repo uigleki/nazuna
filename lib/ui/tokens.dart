@@ -61,4 +61,10 @@ abstract final class Sizes {
 
 extension TextRoles on BuildContext {
   TextTheme get text => Theme.of(this).textTheme;
+
+  /// The height of a line of [style] at the system's text size.
+  double lineHeight(TextStyle style) =>
+      (MediaQuery.textScalerOf(this).scale(style.fontSize!) *
+              (style.height ?? 1))
+          .ceilToDouble();
 }

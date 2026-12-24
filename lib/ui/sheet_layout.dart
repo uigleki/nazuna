@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show TextScaler;
+
 import 'tokens.dart';
 
 enum SheetMode { phone, landscape, desktop }
@@ -40,6 +42,7 @@ class SheetLayout {
     required this.bottom,
     required this.open,
     required this.page,
+    this.textScaler = TextScaler.noScaling,
   }) : mode = sheetModeFor(size);
 
   final Size size;
@@ -55,6 +58,15 @@ class SheetLayout {
   /// The page a phone shows: the queue at -1, the cover at 0, and the lyrics at 1.
   final double page;
   final SheetMode mode;
+
+  /// How large the text is, up to [largestText].
+  final TextScaler textScaler;
+
+  /// How far the text grows with the system's, as in Material's own bars: beyond this the controls have no room beside it.
+  static const largestText = 1.3;
+
+  double _line(double size, double height) =>
+      (textScaler.scale(size) * height / size).ceilToDouble();
 
   /// The phone's mini player: a small top app bar's height.
   static const miniHeight = Sizes.bar;
@@ -128,17 +140,17 @@ class SheetLayout {
   /// The mini player's text starts after its cover.
   double get miniText => _miniCover.right + Space.l;
 
-  /// The seek bar with its times in the type of [timeLine].
-  static const _seekHeight = Sizes.target + timeLine;
+  /// The seek bar with its times in the type of [_timeLine].
+  double get _seekHeight => Sizes.target + _timeLine;
 
   /// The seek bar and the row of large buttons.
-  static const _controlsHeight = _seekHeight + Space.s + PlayerButtons.play;
+  double get _controlsHeight => _seekHeight + Space.s + PlayerButtons.play;
 
   /// A line of Material 3's small body type, which the times are in.
-  static const timeLine = 16.0;
+  double get _timeLine => _line(12, 16);
 
   /// The song's title and artist, in the type of [FullTitle].
-  static const _titleHeight = 28.0 + 24.0 + Space.s;
+  double get _titleHeight => _line(22, 28) + _line(16, 24) + Space.s;
 
   /// The close button along the top.
   static const _bar = Sizes.target + Space.s;

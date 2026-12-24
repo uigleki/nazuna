@@ -17,15 +17,22 @@ Finder queueControl() => find
     .first;
 
 void main() {
-  for (final (name, size) in const [
-    ('phone', Size(412, 892)),
-    ('small phone', Size(320, 568)),
-    ('landscape phone', Size(800, 360)),
-    ('split screen', Size(412, 350)),
-    ('small window', Size(760, 560)),
-    ('desktop', Size(1920, 1080)),
+  for (final (name, size, text) in const [
+    ('phone', Size(412, 892), 1.0),
+    ('small phone', Size(320, 568), 1.0),
+    ('landscape phone', Size(800, 360), 1.0),
+    ('split screen', Size(412, 350), 1.0),
+    ('small window', Size(760, 560), 1.0),
+    ('desktop', Size(1920, 1080), 1.0),
+    ('phone with large text', Size(412, 892), 1.3),
+    ('phone with the largest text', Size(412, 892), 2.0),
+    ('small phone with large text', Size(360, 640), 1.5),
+    ('landscape phone with large text', Size(800, 360), 1.5),
+    ('desktop with large text', Size(1180, 760), 1.5),
   ]) {
     testWidgets('fits a $name', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size);
       final shell = tester.state<ShellState>(find.byType(Shell));
       for (final (text, section) in const [
