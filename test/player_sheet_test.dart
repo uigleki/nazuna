@@ -19,14 +19,8 @@ import 'package:nazuna/ui/seek_bar.dart';
 import 'ui_support.dart';
 
 /// The lyrics are read in an isolate, in real time.
-Future<void> lyricsRead(WidgetTester tester) async {
-  while (app.lyrics.lyrics == null && !app.lyrics.missing) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump();
-  }
-}
+Future<void> lyricsRead(WidgetTester tester) =>
+    pumpUntil(tester, () => app.lyrics.lyrics != null || app.lyrics.missing);
 
 void main() {
   testWidgets('a grab halfway through opening carries on from there', (

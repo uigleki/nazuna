@@ -76,19 +76,19 @@ Future<void> stop(WidgetTester tester) async {
   await app.player.pause();
   await tester.pumpWidget(const SizedBox());
   // A rescan runs in an isolate, in real time
-  await _pumpUntil(tester, () => !app.library.scanning);
+  await pumpUntil(tester, () => !app.library.scanning);
   app.player.dispose();
   app.library.dispose();
   await tester.pump(const Duration(seconds: 5));
   // Writes begun in the test's own time only go on while it is pumped, and closing the database waits for them.
   var saved = false;
   unawaited(_database.settled.then((_) => saved = true));
-  await _pumpUntil(tester, () => saved);
+  await pumpUntil(tester, () => saved);
   await tester.runAsync(() => delete(_temp));
 }
 
 /// Lets both real time and the test's own time pass until [done].
-Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
+Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
   while (!done()) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
