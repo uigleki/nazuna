@@ -178,36 +178,6 @@ void main() {
     await stop(tester);
   });
 
-  testWidgets('a swipe from the edge is left to the system', (tester) async {
-    await start(tester, const Size(412, 892));
-    tester.view.systemGestureInsets = const FakeViewPadding(
-      left: 30,
-      right: 30,
-    );
-    final shell = tester.state<ShellState>(find.byType(Shell));
-    final song = app.player.song;
-    Future<void> swipe(Offset from, double by) async {
-      await tester.timedDragFrom(
-        from,
-        Offset(by, 0),
-        const Duration(milliseconds: 150),
-      );
-      await settle(tester);
-    }
-
-    await swipe(const Offset(390, 850), -250);
-    expect(app.player.song, song, reason: 'the mini player');
-    shell.sheet.expand();
-    await settle(tester);
-    await swipe(const Offset(27, 300), 250);
-    expect(shell.sheet.page, PlayerPage.cover);
-    await swipe(const Offset(385, 300), -250);
-    expect(shell.sheet.page, PlayerPage.cover);
-    await swipe(const Offset(340, 300), -250);
-    expect(shell.sheet.page, PlayerPage.lyrics);
-    await stop(tester);
-  });
-
   testWidgets('the cover leads to the lyrics, and the next song to the queue', (
     tester,
   ) async {

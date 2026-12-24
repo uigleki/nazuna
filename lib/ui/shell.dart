@@ -15,6 +15,7 @@ import 'selection.dart';
 import 'settings_page.dart';
 import 'sheet_layout.dart';
 import 'song_actions.dart';
+import 'system_gestures.dart';
 import 'theme.dart';
 
 class NazunaApp extends StatefulWidget {
@@ -119,6 +120,7 @@ class _NazunaAppState extends State<NazunaApp> {
             ThemeChoice.light => ThemeMode.light,
             ThemeChoice.dark => ThemeMode.dark,
           },
+          builder: (_, child) => SystemGestures(child: child!),
           home: _home,
         );
       },

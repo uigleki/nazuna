@@ -237,18 +237,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   /// Closing the player or turning the phone takes it away without an end to the drag.
   bool _turning = false;
 
-  /// Whether a sideways drag began where the system takes swipes for going back.
-  /// It may leave some of those to the app, or take them only after a few moves.
-  bool _fromEdge = false;
-
-  void _onSidewaysDown(DragDownDetails d) {
-    final media = MediaQuery.of(context);
-    final edges = media.systemGestureInsets;
-    final x = d.globalPosition.dx;
-    _fromEdge = x < edges.left || x > media.size.width - edges.right;
-  }
-
-  void _onPageDragStart(DragStartDetails _) => _turning = !_fromEdge;
+  void _onPageDragStart(DragStartDetails _) => _turning = true;
 
   void _onPageDrag(DragUpdateDetails d) {
     if (!_turning) return;
@@ -282,7 +271,6 @@ class _PlayerSheetState extends State<PlayerSheet>
   double _pitch(SheetLayout l) => l.sheet.width;
 
   void _onSwipe(DragUpdateDetails d) {
-    if (_fromEdge) return;
     final at = _swipe.value + d.delta.dx;
     final blocked = at > 0
         ? _player.queue.preceding == null
@@ -291,7 +279,6 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 
   void _onSwipeEnd(DragEndDetails d) {
-    if (_fromEdge) return;
     final speed = d.velocity.pixelsPerSecond.dx;
     final pitch = _pitch(_layout());
     final glide = _swipe.value + speed * 0.15;
@@ -546,9 +533,6 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
-                      onHorizontalDragDown: l.open < 0.5 || phone
-                          ? _onSidewaysDown
-                          : null,
                       onHorizontalDragStart: l.open >= 0.5 && phone
                           ? _onPageDragStart
                           : null,
