@@ -48,10 +48,14 @@ const lyricsScales = (min: 0.8, max: 1.5);
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
 class Settings extends ChangeNotifier {
+  Settings() {
+    _saved = _values;
+  }
+
   final _preferences = SharedPreferencesAsync();
 
   /// What was last saved.
-  Map<String, Object?> _saved = const {};
+  late Map<String, Object?> _saved;
   Future<void> _last = Future.value();
 
   /// Completes once every change so far is saved.
@@ -298,17 +302,25 @@ class Settings extends ChangeNotifier {
   }
 
   void _changed() {
-    notifyListeners();
+    if (_store()) notifyListeners();
+  }
+
+  /// Saves what differs, and returns whether anything did.
+  /// Enough alone for what the player, its sheet, or the artwork tells its own listeners of, so that not the whole app follows a volume drag.
+  bool _store() {
     final before = _saved;
     _saved = _values;
+    var changed = false;
     for (final MapEntry(:key, :value) in _saved.entries) {
       final old = before[key];
       if (value is List ? listEquals(value, old as List?) : value == old) {
         continue;
       }
+      changed = true;
       final saved = _last.then((_) => _save(key, value));
       _last = saved.catchError((_) {});
     }
+    return changed;
   }
 
   Future<void> _save(String key, Object? value) => switch (value) {
@@ -442,7 +454,7 @@ class Settings extends ChangeNotifier {
 
   set volume(double value) {
     _volume = value;
-    _changed();
+    _store();
   }
 
   set lyricsTree(String? value) {
@@ -451,7 +463,6 @@ class Settings extends ChangeNotifier {
   }
 
   set language(String? value) {
-    if (value == _language) return;
     _language = value;
     _changed();
   }
@@ -462,9 +473,8 @@ class Settings extends ChangeNotifier {
   }
 
   set playerPage(PlayerPage value) {
-    if (value == _playerPage) return;
     _playerPage = value;
-    _changed();
+    _store();
   }
 
   set checkForUpdates(bool value) {
@@ -478,103 +488,86 @@ class Settings extends ChangeNotifier {
   }
 
   set floatingLyrics(bool value) {
-    if (value == _floatingLyrics) return;
     _floatingLyrics = value;
     _changed();
   }
 
   set floatingLocked(bool value) {
-    if (value == _floatingLocked) return;
     _floatingLocked = value;
     _changed();
   }
 
   set floatingPosition((double, double) value) {
-    if (value == _floatingPosition) return;
     _floatingPosition = value;
     _changed();
   }
 
   set floatingSize(double value) {
-    if (value == _floatingSize) return;
     _floatingSize = value;
     _changed();
   }
 
   set floatingColor(int value) {
-    if (value == _floatingColor) return;
     _floatingColor = value;
     _changed();
   }
 
   set fades(bool value) {
-    if (value == _fades) return;
     _fades = value;
     _changed();
   }
 
   set skipSilence(bool value) {
-    if (value == _skipSilence) return;
     _skipSilence = value;
     _changed();
   }
 
   set seekBarStyle(SeekBarStyle value) {
-    if (value == _seekBarStyle) return;
     _seekBarStyle = value;
     _changed();
   }
 
   set keepScreenOn(bool value) {
-    if (value == _keepScreenOn) return;
     _keepScreenOn = value;
     _changed();
   }
 
   set lyricsScale(double value) {
-    if (value == _lyricsScale) return;
     _lyricsScale = value;
     _changed();
   }
 
   set pureBlack(bool value) {
-    if (value == _pureBlack) return;
     _pureBlack = value;
     _changed();
   }
 
   set coverColors(bool value) {
-    if (value == _coverColors) return;
     _coverColors = value;
     _changed();
   }
 
   set coverSeed(int? value) {
-    if (value == _coverSeed) return;
     _coverSeed = value;
-    _changed();
+    _store();
   }
 
   set shortest(int value) {
-    if (value == _shortest) return;
     _shortest = value;
     _changed();
   }
 
   set output(String? value) {
-    if (value == _output) return;
     _output = value;
     _changed();
   }
 
   set equalizer(Equalizer value) {
-    if (value == _equalizer) return;
     _equalizer = value;
     _changed();
   }
 
   set replayGain(ReplayGain value) {
-    if (value == _replayGain) return;
     _replayGain = value;
     _changed();
   }
