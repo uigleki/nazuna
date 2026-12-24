@@ -20,6 +20,7 @@ void main() {
     for (final (platform, path, short) in [
       (TargetPlatform.android, '/storage/emulated/0/a/music', 'a/music'),
       (TargetPlatform.android, '/storage/emulated/0', l10n.internalStorage),
+      (TargetPlatform.android, '/storage/emulated', '/storage/emulated'),
       (
         TargetPlatform.android,
         '/storage/1A2B-3C4D/Music',

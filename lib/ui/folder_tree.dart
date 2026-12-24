@@ -9,7 +9,7 @@ import 'l10n.dart';
 import 'tokens.dart';
 
 /// Where Android mounts its storage volumes.
-final _volume = RegExp(r'^/storage/(emulated/\d+|[^/]+)');
+final _volume = RegExp(r'^/storage/(emulated/\d+|(?!emulated\b)[^/]+)');
 
 String _volumeName(String volume, AppLocalizations l10n) =>
     volume.startsWith('emulated/') ? l10n.internalStorage : l10n.sdCard(volume);

@@ -156,16 +156,17 @@ class _SectionViewState extends State<SectionView>
           ),
         ];
       case Section.folders:
-        String place(SongGroup g) =>
-            shortPath(p.dirname(g.songs.first.folder), l10n);
-        final groups = _groups(library.folders, also: place);
+        final groups = _groups(
+          library.folders,
+          also: (g) => p.dirname(g.songs.first.folder),
+        );
         if (groups.isEmpty) return _noMatches(context);
         return [
           _GroupSliver(
             groups: groups,
             subtitle: (g) =>
                 '${l10n.songCount(g.songs.length)} · '
-                '${place(g)}',
+                '${shortPath(p.dirname(g.songs.first.folder), l10n)}',
             onTap: (g) => open(GroupPage.folder(g.songs.first.folder)),
           ),
         ];
