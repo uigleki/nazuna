@@ -28,7 +28,7 @@ List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
   ('L', l10n.shortcutLyrics),
   ('Q', l10n.shortcutQueue),
   ('Ctrl F', l10n.shortcutSearch),
-  ('Ctrl 1 – 5', l10n.shortcutSection),
+  ('Ctrl 1 – 6', l10n.shortcutSection),
   ('Esc', l10n.shortcutBack),
   ('Ctrl Q', l10n.quit),
 ];

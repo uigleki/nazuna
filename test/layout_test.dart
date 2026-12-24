@@ -40,6 +40,7 @@ void main() {
         ('Albums', Section.albums),
         ('Folders', Section.folders),
         ('Playlists', Section.playlists),
+        ('Genres', Section.genres),
       ]) {
         final tab = find.text(text).first;
         await tester.ensureVisible(tab);

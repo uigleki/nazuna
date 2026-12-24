@@ -101,6 +101,7 @@ class _SectionViewState extends State<SectionView>
       Section.artists => [for (final g in library.artists) g.sortKey],
       Section.albums => sortAlbums(library.albums, app.settings.albumSort).keys,
       Section.folders => [for (final g in library.folders) g.sortKey],
+      Section.genres => [for (final g in library.genres) g.sortKey],
       _ => null,
     };
     if (keys == null || keys.isEmpty) return null;
@@ -184,6 +185,29 @@ class _SectionViewState extends State<SectionView>
         return _searching
             ? _foundPlaylists(context, app)
             : _playlists(context, app);
+      case Section.genres:
+        if (library.genres.isEmpty && !_searching) {
+          return [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.sell_rounded,
+                title: l10n.nothingHereYet,
+                text: l10n.genresEmpty,
+              ),
+            ),
+          ];
+        }
+        final groups = _groups(library.genres);
+        if (groups.isEmpty) return _noMatches(context);
+        return [
+          _GroupSliver(
+            groups: groups,
+            subtitle: (g) => l10n.songCount(g.songs.length),
+            icon: Icons.sell_rounded,
+            onTap: (g) => open(GroupPage.genre(g.name)),
+          ),
+        ];
     }
   }
 

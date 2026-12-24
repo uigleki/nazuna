@@ -40,6 +40,7 @@ const _sectionIcons = {
   Section.albums: Icons.album_rounded,
   Section.folders: Icons.folder_rounded,
   Section.playlists: Icons.queue_music_rounded,
+  Section.genres: Icons.sell_rounded,
 };
 
 /// Whether the sections are in a [SectionRail], as Material 3 has it for a window of medium width.
@@ -165,7 +166,7 @@ class ViewButton extends StatelessWidget {
   /// Whether [section] can be shown in more than one way.
   static bool applies(Section section) => switch (section) {
     Section.songs || Section.artists || Section.albums => true,
-    Section.folders || Section.playlists => false,
+    Section.folders || Section.playlists || Section.genres => false,
   };
 
   @override

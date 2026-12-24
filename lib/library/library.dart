@@ -68,6 +68,7 @@ class Library extends ChangeNotifier {
   List<SongGroup>? _artists;
   List<SongGroup>? _albums;
   List<SongGroup>? _folders;
+  List<SongGroup>? _genres;
   final _watches = <String, StreamSubscription<void>>{};
   StreamSubscription<void>? _changes;
   late final _rescan = Debouncer(const Duration(milliseconds: 700), scanNow);
@@ -398,7 +399,7 @@ class Library extends ChangeNotifier {
         if (s.duration == Duration.zero || s.duration >= _shortest) s,
     ];
     _byPath = {for (final s in _songs) s.path: s};
-    _artists = _albums = _folders = null;
+    _artists = _albums = _folders = _genres = null;
   }
 
   static int _byTitle(Song a, Song b) {
@@ -470,6 +471,9 @@ class Library extends ChangeNotifier {
 
   List<SongGroup> get folders =>
       _folders ??= _group((s) => [(s.folder, p.basename(s.folder))]);
+
+  List<SongGroup> get genres =>
+      _genres ??= _group((s) => [for (final g in s.genres) (g, g)]);
 
   SongGroup? artist(String name) =>
       artists.where((g) => g.name == name).firstOrNull;

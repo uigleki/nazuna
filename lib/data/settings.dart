@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../library/loudness.dart';
 import '../playback/equalizer.dart';
 
-enum Section { songs, artists, albums, folders, playlists }
+enum Section { songs, artists, albums, folders, playlists, genres }
 
 enum SongSort { title, artist, added }
 

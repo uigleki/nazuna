@@ -77,6 +77,7 @@ extension SectionLabel on Section {
     Section.albums => l10n.albums,
     Section.folders => l10n.folders,
     Section.playlists => l10n.playlists,
+    Section.genres => l10n.genres,
   };
 
   String searchHint(AppLocalizations l10n) => switch (this) {
@@ -85,6 +86,7 @@ extension SectionLabel on Section {
     Section.albums => l10n.searchAlbums,
     Section.folders => l10n.searchFolders,
     Section.playlists => l10n.searchPlaylists,
+    Section.genres => l10n.searchGenres,
   };
 }
 

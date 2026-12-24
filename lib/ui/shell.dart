@@ -384,6 +384,7 @@ class ShellState extends State<Shell>
         LogicalKeyboardKey.digit3,
         LogicalKeyboardKey.digit4,
         LogicalKeyboardKey.digit5,
+        LogicalKeyboardKey.digit6,
       ].indexOf(key);
       if (digit >= 0 && digit < sections.length) {
         action = () => _goTo(sections[digit]);

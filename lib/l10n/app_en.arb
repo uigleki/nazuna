@@ -5,6 +5,7 @@
   "albums": "Albums",
   "folders": "Folders",
   "playlists": "Playlists",
+  "genres": "Genres",
   "sections": "Sections",
   "sortTitle": "Title",
   "sortArtist": "Artist",
@@ -364,6 +365,8 @@
   "searchAlbums": "Search albums",
   "searchFolders": "Search folders",
   "searchPlaylists": "Search playlists",
+  "searchGenres": "Search genres",
+  "genresEmpty": "Genres come from the tags of your songs.",
   "searchIn": "Search in {name}",
   "@searchIn": {
     "placeholders": {
