@@ -86,6 +86,12 @@ ThemeData appTheme(
       variant: StyleVariant.material3Expressive,
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    appBarTheme: AppBarThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    // The one drawer stays beside the page, so it is square, unlike one that slides over.
+    drawerTheme: const DrawerThemeData(shape: RoundedRectangleBorder()),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
   );
 }

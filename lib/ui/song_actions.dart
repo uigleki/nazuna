@@ -11,6 +11,7 @@ import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
+import 'menu.dart';
 import 'pages.dart';
 import 'selection.dart';
 import 'sheet_layout.dart';
@@ -267,15 +268,6 @@ class SongText extends StatelessWidget {
   }
 }
 
-/// One entry of a song menu.
-class MenuAction {
-  const MenuAction(this.icon, this.label, this.run);
-
-  final IconData icon;
-  final String label;
-  final VoidCallback run;
-}
-
 List<MenuAction> songActions(
   BuildContext context,
   Song song, {
@@ -381,41 +373,26 @@ Future<void> showSongMenu(
     chosen?.run();
     return;
   }
-  final chosen = await showPanel<MenuAction>(
+  await showActions(
     context,
-    (context) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            panelInset(context),
-            0,
-            panelInset(context),
-            Space.s,
-          ),
-          child: Row(
-            spacing: Space.l,
-            children: [
-              CoverBox(song, size: Sizes.listImage, radius: Corner.small),
-              Expanded(child: SongText(song)),
-            ],
-          ),
-        ),
-        for (final action in actions)
-          ListTile(
-            leading: Icon(action.icon),
-            title: Text(
-              action.label,
-              locale: songLocale(song),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => Navigator.pop(context, action),
-          ),
-      ],
+    actions,
+    locale: songLocale(song),
+    header: Padding(
+      padding: EdgeInsets.fromLTRB(
+        panelInset(context),
+        0,
+        panelInset(context),
+        Space.s,
+      ),
+      child: Row(
+        spacing: Space.l,
+        children: [
+          CoverBox(song, size: Sizes.listImage),
+          Expanded(child: SongText(song)),
+        ],
+      ),
     ),
   );
-  chosen?.run();
 }
 
 /// Opens the song menu on a right click or a long press.

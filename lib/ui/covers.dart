@@ -237,7 +237,7 @@ class CoverBox extends StatelessWidget {
                       ? child
                       : AnimatedOpacity(
                           opacity: frame == null ? 0 : 1,
-                          duration: const Duration(milliseconds: 180),
+                          duration: Durations.short4,
                           child: child,
                         ),
                 ),

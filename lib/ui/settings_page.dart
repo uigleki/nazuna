@@ -184,15 +184,8 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        title: Text(title),
-        automaticallyImplyLeading: !beside,
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: !beside),
       body: ListenableBuilder(
         listenable: Listenable.merge([app.settings, app.library, app.updates]),
         builder: (context, _) => Align(

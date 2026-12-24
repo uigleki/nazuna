@@ -64,7 +64,6 @@ class HomePage extends StatelessWidget {
         final sections = app.settings.visibleSections;
         return Scaffold(
           resizeToAvoidBottomInset: false,
-          backgroundColor: Theme.of(context).colorScheme.surface,
           body: isDesktop(context) || hasRail(context)
               ? _WideHome(home: home)
               : _PhoneHome(
@@ -138,14 +137,14 @@ class ViewButton extends StatelessWidget {
     }
     final settings = context.app.settings;
     final l10n = context.l10n;
-    List<MenuEntry> choices<T>(
+    List<MenuAction> choices<T>(
       String group,
       T current,
       Map<T, String> labels,
       void Function(T) choose,
     ) => [
       for (final MapEntry(key: choice, value: label) in labels.entries)
-        MenuEntry.choice(
+        MenuAction.choice(
           label,
           () => choose(choice),
           group: group,
@@ -558,30 +557,19 @@ class Sidebar extends StatelessWidget {
                   ),
                 ),
               );
-          // A drawer that stays is square, unlike one that slides over.
-          return Theme(
-            data: Theme.of(context).copyWith(
-              drawerTheme: const DrawerThemeData(
-                shape: RoundedRectangleBorder(),
-              ),
-            ),
-            child: NavigationDrawer(
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerLow,
-              selectedIndex: selected < 0 ? null : selected,
-              onDestinationSelected: (i) => destinations[i].$4(),
-              header: const SizedBox(height: Space.l),
-              children: [
-                for (var i = 0; i < sections.length; i++) destination(i),
-                const Divider(indent: _dividerInset, endIndent: _dividerInset),
-                for (var i = sections.length; i < destinations.length - 1; i++)
-                  destination(i),
-                const Divider(indent: _dividerInset, endIndent: _dividerInset),
-                destination(destinations.length - 1),
-                SizedBox(height: bottomInset(context)),
-              ],
-            ),
+          return NavigationDrawer(
+            selectedIndex: selected < 0 ? null : selected,
+            onDestinationSelected: (i) => destinations[i].$4(),
+            header: const SizedBox(height: Space.l),
+            children: [
+              for (var i = 0; i < sections.length; i++) destination(i),
+              const Divider(indent: _dividerInset, endIndent: _dividerInset),
+              for (var i = sections.length; i < destinations.length - 1; i++)
+                destination(i),
+              const Divider(indent: _dividerInset, endIndent: _dividerInset),
+              destination(destinations.length - 1),
+              SizedBox(height: bottomInset(context)),
+            ],
           );
         },
       ),

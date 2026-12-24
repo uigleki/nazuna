@@ -814,11 +814,11 @@ class _TimedLyricsState extends State<_TimedLyrics>
                     ignoring: following,
                     child: AnimatedScale(
                       scale: following ? 0.8 : 1,
-                      duration: const Duration(milliseconds: 220),
+                      duration: Durations.short4,
                       curve: Curves.easeOutBack,
                       child: AnimatedOpacity(
                         opacity: following ? 0 : 1,
-                        duration: const Duration(milliseconds: 160),
+                        duration: Durations.short3,
                         child: child,
                       ),
                     ),

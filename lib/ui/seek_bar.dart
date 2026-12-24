@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../data/settings.dart';
 import '../library/analysis.dart';
@@ -30,7 +30,11 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   late final _ticker = SlowTicker(() => _frame.value++);
   bool _seen = true;
   double _pixels = 0;
-  late final _grip = SpringValue(this, spring: Springs.bouncy, tolerance: 0.01);
+  late final _grip = SpringValue(
+    this,
+    spring: Springs.expressiveFastSpatial,
+    tolerance: 0.01,
+  );
   final _frame = ValueNotifier(0);
   double? _scrub;
   Color _ink = const Color(0x00000000);

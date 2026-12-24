@@ -229,7 +229,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
     final shown = _selection.active;
     final playlist = widget.playlist;
     final refs = widget.refs;
-    const motion = Duration(milliseconds: 200);
+    const motion = Durations.short4;
     return IgnorePointer(
       ignoring: !shown,
       child: AnimatedSlide(
@@ -313,22 +313,22 @@ class _SelectableSongsState extends State<SelectableSongs> {
                               icon: Icons.more_vert_rounded,
                               items: [
                                 if (!roomy)
-                                  MenuEntry(
+                                  MenuAction(
+                                    Icons.select_all_rounded,
                                     l10n.selectAll,
                                     pickAll,
-                                    icon: Icons.select_all_rounded,
                                   ),
-                                MenuEntry(
+                                MenuAction(
+                                  Icons.play_arrow_rounded,
                                   l10n.play,
-                                  icon: Icons.play_arrow_rounded,
                                   () {
                                     app.player.playSongs(_picked);
                                     _selection.clear();
                                   },
                                 ),
-                                MenuEntry(
+                                MenuAction(
+                                  Icons.favorite_border_rounded,
                                   l10n.addToFavorites,
-                                  icon: Icons.favorite_border_rounded,
                                   () {
                                     final songs = _picked;
                                     _done(
@@ -338,9 +338,9 @@ class _SelectableSongsState extends State<SelectableSongs> {
                                   },
                                 ),
                                 if (playlist != null && refs != null)
-                                  MenuEntry(
+                                  MenuAction(
+                                    Icons.remove_circle_outline_rounded,
                                     l10n.removeFromPlaylist,
-                                    icon: Icons.remove_circle_outline_rounded,
                                     () => _done(
                                       l10n.removedFromPlaylist,
                                       app.collections.removeFromPlaylist(

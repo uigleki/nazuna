@@ -175,7 +175,7 @@ class _FolderTreeState extends State<FolderTree> {
                 ? null
                 : AnimatedRotation(
                     turns: open ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 150),
+                    duration: Durations.short3,
                     child: const Icon(Icons.chevron_right_rounded),
                   ),
           ),

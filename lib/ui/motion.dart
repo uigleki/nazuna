@@ -5,26 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
-
-/// Springs by feel.
-/// Ratios below 1 overshoot a little.
-abstract final class Springs {
-  static final sheet = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 260,
-    ratio: 0.88,
-  );
-  static final swipe = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 300,
-    ratio: 0.86,
-  );
-  static final bouncy = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 320,
-    ratio: 0.58,
-  );
-}
+import 'package:material_ui/material_ui.dart' show Durations;
 
 /// A value that a finger can hold and a spring carries on from, always keeping its position and velocity.
 class SpringValue extends ChangeNotifier implements ValueListenable<double> {
@@ -76,7 +57,7 @@ class SpringValue extends ChangeNotifier implements ValueListenable<double> {
   /// Moves without spring physics, for reduced motion.
   void fadeTo(double target) {
     _target = target;
-    _controller.animateTo(target, duration: const Duration(milliseconds: 160));
+    _controller.animateTo(target, duration: Durations.short3);
   }
 
   void jump(double target) {

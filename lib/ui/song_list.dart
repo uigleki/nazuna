@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library/song.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'menu.dart';
 import 'motion.dart';
 import 'selection.dart';
 import 'song_actions.dart';

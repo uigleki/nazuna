@@ -171,7 +171,6 @@ class _GroupPageState extends State<GroupPage> {
   Widget build(BuildContext context) {
     final app = context.app;
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
       body: ListenableBuilder(
         listenable: Listenable.merge([
           app.library,
@@ -328,8 +327,6 @@ class _GroupPageState extends State<GroupPage> {
             slivers: [
               SliverAppBar(
                 pinned: true,
-                backgroundColor: colors.surface,
-                surfaceTintColor: Colors.transparent,
                 title: searching
                     ? TextField(
                         controller: _text,
@@ -467,7 +464,7 @@ class PlaylistMenu extends StatelessWidget {
       tooltip: l10n.playlistOptions,
       icon: Icons.more_vert_rounded,
       items: [
-        MenuEntry(l10n.rename, icon: Icons.edit_rounded, () async {
+        MenuAction(Icons.edit_rounded, l10n.rename, () async {
           final name = collections.playlist(id)!.name;
           final next = await askName(
             context,
@@ -480,7 +477,7 @@ class PlaylistMenu extends StatelessWidget {
             showUndo(context, l10n.renamedTo(next), undo);
           }
         }),
-        MenuEntry(l10n.exportPlaylist, icon: Icons.save_alt_rounded, () async {
+        MenuAction(Icons.save_alt_rounded, l10n.exportPlaylist, () async {
           final app = context.app;
           final playlist = collections.playlist(id)!;
           final songs = [
@@ -504,7 +501,7 @@ class PlaylistMenu extends StatelessWidget {
             showMessage(context, l10n.exportedPlaylist(playlist.name));
           }
         }),
-        MenuEntry(l10n.delete, icon: Icons.delete_outline_rounded, () {
+        MenuAction(Icons.delete_outline_rounded, l10n.delete, () {
           final name = collections.playlist(id)!.name;
           final undo = collections.deletePlaylist(id);
           showUndo(context, l10n.deletedPlaylist(name), undo);

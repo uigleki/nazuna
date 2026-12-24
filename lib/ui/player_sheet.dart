@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart' hide RepeatMode, Springs;
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../data/settings.dart';
 import '../library/song.dart';
@@ -15,6 +15,7 @@ import 'covers.dart';
 import 'frozen.dart';
 import 'l10n.dart';
 import 'lyrics_view.dart';
+import 'menu.dart';
 import 'motion.dart';
 import 'queue_view.dart';
 import 'sheet_layout.dart';
@@ -28,7 +29,7 @@ import 'seek_bar.dart';
 /// Opens, closes, and turns the player, from wherever it is asked.
 class SheetController extends ChangeNotifier {
   SheetController(TickerProvider vsync, this._settings)
-    : open = SpringValue(vsync, spring: Springs.sheet);
+    : open = SpringValue(vsync, spring: Springs.standardSlowSpatial);
 
   final SpringValue open;
   final Settings _settings;
@@ -82,10 +83,18 @@ class _PlayerSheetState extends State<PlayerSheet>
   late final _page = SpringValue(
     this,
     value: _placeOf(_sheet.page),
-    spring: Springs.sheet,
+    spring: Springs.standardSlowSpatial,
   );
-  late final _swipe = SpringValue(this, spring: Springs.swipe, tolerance: 0.3);
-  late final _pulse = SpringValue(this, value: 1, spring: Springs.bouncy);
+  late final _swipe = SpringValue(
+    this,
+    spring: Springs.standardSlowSpatial,
+    tolerance: 0.3,
+  );
+  late final _pulse = SpringValue(
+    this,
+    value: 1,
+    spring: Springs.expressiveFastSpatial,
+  );
   late final _mix = AnimationController(
     vsync: this,
     value: 1,
@@ -369,7 +378,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     final queue = RepaintBoundary(child: _buildPage(theme, PlayerPage.queue));
     final lyrics = RepaintBoundary(child: _buildPage(theme, PlayerPage.lyrics));
     final beside = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
+      duration: Durations.medium1,
       child: KeyedSubtree(
         key: ValueKey(_beside),
         child: _beside == PlayerPage.queue ? queue : lyrics,
@@ -489,9 +498,7 @@ class _PlayerSheetState extends State<PlayerSheet>
                       height: Sizes.target,
                       child: _Faded(
                         opacity: fade,
-                        child: CustomPaint(
-                          painter: _PagePainter(_page, context.onPlayer),
-                        ),
+                        child: _PageDots(page: _page),
                       ),
                     ),
                   Positioned(
@@ -622,7 +629,7 @@ class _PlayerSheetState extends State<PlayerSheet>
             ),
           );
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
+      duration: Durations.medium1,
       // What fades out keeps its colors, as new ones would lay out all of its lyrics again.
       child: Theme(key: child.key, data: theme, child: child),
     );
@@ -857,41 +864,35 @@ class _AboveSeek extends CustomClipper<Rect> {
   bool shouldReclip(_AboveSeek oldClipper) => true;
 }
 
-/// Marks the page with a longer dash among the others, which grow and shrink with the finger.
-class _PagePainter extends CustomPainter {
-  _PagePainter(this.page, this.color) : super(repaint: page);
+/// Marks the page among the others, and follows the finger from one to the next.
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.page});
 
   final SpringValue page;
-  final Color color;
-
-  static const _thick = Space.xs;
-  static const _short = Space.m;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final at = page.value.clamp(-1.0, 1.0);
-    const gap = Space.s;
-    final count = PlayerPage.values.length;
-    var x = (size.width - _short * (count + 1) - gap * (count - 1)) / 2;
-    for (final each in PlayerPage.values) {
-      final near = (1 - (at - _PlayerSheetState._placeOf(each)).abs()).clamp(
-        0.0,
-        1.0,
-      );
-      final width = _short * (1 + near);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, (size.height - _thick) / 2, width, _thick),
-          const Radius.circular(_thick / 2),
-        ),
-        Paint()..color = color.withValues(alpha: 0.28 + 0.44 * near),
-      );
-      x += width + gap;
-    }
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return AnimatedBuilder(
+      animation: page,
+      builder: (context, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final each in PlayerPage.values)
+            TabPageSelectorIndicator(
+              backgroundColor: color.withValues(
+                alpha: math.max(
+                  0,
+                  1 - (page.value - _PlayerSheetState._placeOf(each)).abs(),
+                ),
+              ),
+              borderColor: color,
+              size: Space.s,
+            ),
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_PagePainter oldDelegate) => color != oldDelegate.color;
 }
 
 // --- Controls --------------------------------------------------------------
@@ -917,7 +918,7 @@ class _PlayButton extends StatelessWidget {
         backgroundColor: colors.primary,
       ),
       icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
+        duration: Durations.short4,
         transitionBuilder: (child, animation) => ScaleTransition(
           scale: Tween(begin: 0.6, end: 1.0).animate(animation),
           child: FadeTransition(opacity: animation, child: child),
@@ -1088,7 +1089,7 @@ class FavoriteButton extends StatelessWidget {
               ? null
               : () => collections.toggleFavorite(song),
           icon: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
+            duration: Durations.medium1,
             switchInCurve: Curves.easeOutBack,
             transitionBuilder: (child, animation) =>
                 ScaleTransition(scale: animation, child: child),
@@ -1296,13 +1297,9 @@ class _VolumeControlState extends State<VolumeControl> {
   Widget _slider(BuildContext context) => SizedBox(
     width: _volumeWidth,
     child: SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        trackHeight: 4,
-        inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
-        trackShape: const RoundedRectSliderTrackShape(),
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-      ),
+      data: SliderTheme.of(
+        context,
+      ).copyWith(inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24)),
       child: Slider(
         value: _player.volume,
         onChanged: _player.setVolume,
@@ -1357,7 +1354,7 @@ class _VolumeControlState extends State<VolumeControl> {
                               widget.room && (_hovered || _focused || _held)
                               ? 1
                               : 0,
-                          duration: const Duration(milliseconds: 200),
+                          duration: Durations.short4,
                           curve: Curves.easeOutCubic,
                           child: slider,
                         ),
@@ -1388,7 +1385,7 @@ class _FullTitle extends StatelessWidget {
         children: [
           Expanded(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
+              duration: Durations.medium1,
               layoutBuilder: (current, previous) => Stack(
                 alignment: Alignment.centerLeft,
                 children: [...previous, ?current],

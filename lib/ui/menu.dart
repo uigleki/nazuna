@@ -15,7 +15,7 @@ class MenuButton extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final List<MenuEntry> items;
+  final List<MenuAction> items;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +23,7 @@ class MenuButton extends StatelessWidget {
       return IconButton(
         tooltip: tooltip,
         icon: Icon(icon),
-        onPressed: () => _showSheet(context),
+        onPressed: () => showActions(context, items),
       );
     }
     return _menu();
@@ -35,30 +35,12 @@ class MenuButton extends StatelessWidget {
     return i > 0 && items[i - 1].group == group ? null : group;
   }
 
-  Future<void> _showSheet(BuildContext context) async {
-    final chosen = await showPanel<MenuEntry>(
-      context,
-      (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in items)
-            ListTile(
-              leading: item.icon == null ? null : Icon(item.icon),
-              title: Text(item.label),
-              onTap: () => Navigator.pop(context, item),
-            ),
-        ],
-      ),
-    );
-    if (context.mounted) chosen?.onPressed();
-  }
-
   // As tall as the song menu's items, which the desktop doesn't make denser
   static final _itemStyle = MenuItemButton.styleFrom(
     visualDensity: VisualDensity.standard,
   );
 
-  static Widget _label(MenuEntry item) => ConstrainedBox(
+  static Widget _label(MenuAction item) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 280),
     child: Text(item.label),
   );
@@ -87,8 +69,8 @@ class MenuButton extends StatelessWidget {
         if (item.group == null)
           MenuItemButton(
             style: _itemStyle,
-            leadingIcon: item.icon == null ? null : Icon(item.icon),
-            onPressed: item.onPressed,
+            leadingIcon: Icon(item.icon),
+            onPressed: item.run,
             child: _label(item),
           )
         else
@@ -96,7 +78,7 @@ class MenuButton extends StatelessWidget {
             style: _itemStyle,
             value: true,
             groupValue: item.checked,
-            onChanged: (_) => item.onPressed(),
+            onChanged: (_) => item.run(),
             child: _label(item),
           ),
       ],
@@ -110,24 +92,55 @@ class MenuButton extends StatelessWidget {
   );
 }
 
-class MenuEntry {
-  const MenuEntry(this.label, this.onPressed, {this.icon})
+/// One entry of a menu.
+class MenuAction {
+  const MenuAction(IconData this.icon, this.label, this.run)
     : group = null,
       checked = false;
 
   /// One of the choices of a [group], marked when it is the one in use.
-  const MenuEntry.choice(
+  const MenuAction.choice(
     this.label,
-    this.onPressed, {
+    this.run, {
     required String this.group,
     required this.checked,
   }) : icon = null;
 
-  final String label;
-  final VoidCallback onPressed;
   final IconData? icon;
+  final String label;
+  final VoidCallback run;
 
   /// The title above the choices it belongs to.
   final String? group;
   final bool checked;
+}
+
+/// Shows [actions] as a sheet or a dialog, under [header].
+Future<void> showActions(
+  BuildContext context,
+  List<MenuAction> actions, {
+  Widget? header,
+  Locale? locale,
+}) async {
+  final chosen = await showPanel<MenuAction>(
+    context,
+    (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?header,
+        for (final action in actions)
+          ListTile(
+            leading: Icon(action.icon),
+            title: Text(
+              action.label,
+              locale: locale,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => Navigator.pop(context, action),
+          ),
+      ],
+    ),
+  );
+  if (context.mounted) chosen?.run();
 }
