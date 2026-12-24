@@ -1,9 +1,40 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/settings.dart';
 import 'l10n.dart';
 import 'tokens.dart';
+
+/// Where Android mounts its storage volumes.
+final _volume = RegExp(r'^/storage/(emulated/\d+|[^/]+)');
+
+String _volumeName(String volume, AppLocalizations l10n) =>
+    volume.startsWith('emulated/') ? l10n.internalStorage : l10n.sdCard(volume);
+
+/// [path] without the start that nearly every folder on the device shares.
+String shortPath(String path, AppLocalizations l10n) {
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+      final volume = _volume.firstMatch(path);
+      if (volume == null) return path;
+      final inside = p.relative(path, from: volume[0]);
+      final name = _volumeName(volume[1]!, l10n);
+      if (inside == '.') return name;
+      return volume[1]!.startsWith('emulated/') ? inside : p.join(name, inside);
+    case TargetPlatform.linux:
+      final home = Platform.environment['HOME'];
+      if (home == null) return path;
+      if (path == home) return '~';
+      return p.isWithin(home, path)
+          ? p.join('~', p.relative(path, from: home))
+          : path;
+    default:
+      return path;
+  }
+}
 
 class _Folder {
   _Folder(this.path, this.name, {this.volume});
@@ -61,8 +92,6 @@ class FolderTree extends StatefulWidget {
 }
 
 class _FolderTreeState extends State<FolderTree> {
-  static final _volume = RegExp(r'^/storage/(emulated/\d+|[^/]+)');
-
   final _open = <String>{};
   late List<_Folder> _roots = _build();
 
@@ -116,8 +145,7 @@ class _FolderTreeState extends State<FolderTree> {
     final l10n = context.l10n;
     final name = switch (folder.volume) {
       null => folder.name,
-      final id when id.startsWith('emulated/') => l10n.internalStorage,
-      final id => l10n.sdCard(id),
+      final volume => _volumeName(volume, l10n),
     };
     final included = folder.included(widget.settings);
     final open = _open.contains(folder.path);

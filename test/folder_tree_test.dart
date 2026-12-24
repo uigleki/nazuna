@@ -2,13 +2,38 @@
 @TestOn('!windows')
 library;
 
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/folder_tree.dart';
 import 'package:nazuna/ui/l10n.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
+  test('paths leave out the start the whole device shares', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final home = Platform.environment['HOME']!;
+    for (final (platform, path, short) in [
+      (TargetPlatform.android, '/storage/emulated/0/a/music', 'a/music'),
+      (TargetPlatform.android, '/storage/emulated/0', l10n.internalStorage),
+      (
+        TargetPlatform.android,
+        '/storage/1A2B-3C4D/Music',
+        '${l10n.sdCard('1A2B-3C4D')}/Music',
+      ),
+      (TargetPlatform.linux, p.join(home, 'Music'), '~/Music'),
+      (TargetPlatform.linux, home, '~'),
+      (TargetPlatform.linux, '/mnt/music', '/mnt/music'),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(shortPath(path, l10n), short);
+    }
+  });
+
   testWidgets('the folder tree checks whole branches', (tester) async {
     final settings = Settings();
     const root = '/storage/emulated/0';

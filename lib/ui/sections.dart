@@ -12,6 +12,7 @@ import 'app_scope.dart';
 import 'covers.dart';
 import 'drag_handle.dart';
 import 'jump_bar.dart';
+import 'folder_tree.dart';
 import 'l10n.dart';
 import 'pages.dart';
 import 'selection.dart';
@@ -155,18 +156,16 @@ class _SectionViewState extends State<SectionView>
           ),
         ];
       case Section.folders:
-        final groups = _groups(
-          library.folders,
-          also: (g) => p.dirname(g.songs.first.folder),
-        );
+        String place(SongGroup g) =>
+            shortPath(p.dirname(g.songs.first.folder), l10n);
+        final groups = _groups(library.folders, also: place);
         if (groups.isEmpty) return _noMatches(context);
         return [
           _GroupSliver(
             groups: groups,
             subtitle: (g) =>
                 '${l10n.songCount(g.songs.length)} · '
-                '${p.dirname(g.songs.first.folder)}',
-            icon: Icons.folder_rounded,
+                '${place(g)}',
             onTap: (g) => open(GroupPage.folder(g.songs.first.folder)),
           ),
         ];
@@ -454,7 +453,6 @@ class _GroupSliver extends StatelessWidget {
     required this.onTap,
     this.round = false,
     this.grid = false,
-    this.icon,
   });
 
   final List<SongGroup> groups;
@@ -462,11 +460,9 @@ class _GroupSliver extends StatelessWidget {
   final void Function(SongGroup) onTap;
   final bool round;
   final bool grid;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     if (grid) {
       return CoverGrid(
         itemCount: groups.length,
@@ -494,18 +490,12 @@ class _GroupSliver extends StatelessWidget {
       itemBuilder: (context, i) {
         final group = groups[i];
         return _GroupRow(
-          leading: icon == null
-              ? CoverBox(
-                  group.face,
-                  covers: context.app.covers,
-                  size: Sizes.listImage,
-                  radius: round ? Sizes.listImage / 2 : Corner.small,
-                )
-              : _IconTile(
-                  icon!,
-                  color: colors.secondaryContainer,
-                  ink: colors.onSecondaryContainer,
-                ),
+          leading: CoverBox(
+            group.face,
+            covers: context.app.covers,
+            size: Sizes.listImage,
+            radius: round ? Sizes.listImage / 2 : Corner.small,
+          ),
           title: group.name,
           subtitle: subtitle(group),
           locale: songLocale(group.face),
