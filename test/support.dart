@@ -117,7 +117,14 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> play() async => _playing.value = true;
   @override
-  Future<void> pause({Duration? fade}) async => _playing.value = false;
+  Future<void> pause({Duration? fade}) async {
+    if (fade != null) await faded?.future;
+    _playing.value = false;
+  }
+
+  /// Ends a long fade, which is otherwise over at once.
+  Completer<void>? faded;
+
   @override
   Future<void> seek(Duration position) async => seeks.add(position);
   @override

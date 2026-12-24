@@ -327,8 +327,11 @@ class MpvEngine implements AudioEngine {
     final from = _level;
     final steps = time.inMilliseconds ~/ step.inMilliseconds;
     for (var i = 1; i <= steps; i++) {
-      // A long fade holds nothing up
-      if (time > _fade && _waiting > 0) return _ramp(to);
+      // A long fade holds nothing up, and the system's controls pause around the queue of edits
+      if (time > _fade) {
+        if (!_playing.value) return;
+        if (_waiting > 0) return _ramp(to);
+      }
       _level = from + (to - from) * i / steps;
       await _applyVolume();
       await Future<void>.delayed(step);

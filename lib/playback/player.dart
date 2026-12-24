@@ -114,6 +114,12 @@ class PlayerController extends ChangeNotifier {
   Song? get song => queue.current?.song;
   bool get playing => _engine.playing.value;
 
+  /// Whether the sleep timer is fading the music out.
+  bool _fading = false;
+
+  /// Whether a song skipped to plays, which must not undo the sleep timer.
+  bool get _keepsPlaying => playing && !_fading;
+
   Duration get duration => song?.duration ?? Duration.zero;
   double get volume => settings.volume;
 
@@ -273,6 +279,7 @@ class PlayerController extends ChangeNotifier {
     }
     if (_loaded.isEmpty) return _load(play: true);
     _playOn = true;
+    _fading = false;
     await _engine.play();
   }
 
@@ -283,7 +290,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (!queue.skipToNext()) return;
-    await _load(play: playing, left: PlayEnding.skipped);
+    await _load(play: _keepsPlaying, left: PlayEnding.skipped);
   }
 
   /// Starts the song over, or goes back when it has only just started.
@@ -293,13 +300,13 @@ class PlayerController extends ChangeNotifier {
         !queue.skipToPrevious()) {
       return seek(Duration.zero);
     }
-    await _load(play: playing, left: PlayEnding.skipped);
+    await _load(play: _keepsPlaying, left: PlayEnding.skipped);
   }
 
   /// Goes back whatever the position, for a gesture that shows the previous cover.
   Future<void> back() async {
     if (!queue.skipToPrevious()) return;
-    await _load(play: playing, left: PlayEnding.skipped);
+    await _load(play: _keepsPlaying, left: PlayEnding.skipped);
   }
 
   Future<void> jumpTo(int index) async {
@@ -650,7 +657,10 @@ class PlayerController extends ChangeNotifier {
       return _syncNext();
     }
     notifyListeners();
+    _playOn = false;
+    _fading = true;
     await _engine.pause(fade: const Duration(seconds: 3));
+    _fading = false;
   }
 
   // --- Session -----------------------------------------------------------

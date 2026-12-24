@@ -407,6 +407,23 @@ void main() {
     player.dispose();
   });
 
+  test('a skip while the sleep timer fades out does not undo it', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs);
+    engine.faded = Completer();
+    player.sleepIn(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(player.playing, isTrue);
+    await player.next();
+    expect(player.playing, isFalse);
+    engine.faded!.complete();
+    await pumpEventQueue();
+    await player.play();
+    await player.next();
+    expect(player.playing, isTrue);
+    player.dispose();
+  });
+
   test('the sleep timer can let the song finish', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);
