@@ -2,7 +2,9 @@ package io.github.uigleki.nazuna
 
 import android.Manifest
 import android.app.LocaleManager
+import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -86,6 +88,10 @@ class PlatformChannel(context: Context, messenger: BinaryMessenger) {
                 val path = call.argument<String>("path")!!
                 background(result) { lyricsFile(tree, path) }
             }
+            "share" -> {
+                val path = call.argument<String>("path")!!
+                background(result) { share(path) }
+            }
             "keepScreenOn" -> {
                 keepScreenOn = call.argument<Boolean>("on")!!
                 activity?.applyKeepScreenOn()
@@ -116,6 +122,25 @@ class PlatformChannel(context: Context, messenger: BinaryMessenger) {
             while (it.moveToNext()) it.getString(0)?.let(paths::add)
         }
         return paths
+    }
+
+    /** Lets the user send the song at [path] to another app, and returns whether it is still there. */
+    private fun share(path: String): Boolean {
+        val music = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val uri = app.contentResolver.query(
+            music,
+            arrayOf(MediaStore.Audio.Media._ID),
+            "${MediaStore.Audio.Media.DATA} = ?",
+            arrayOf(path),
+            null,
+        )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(music, it.getLong(0)) else null }
+        if (uri == null || !File(path).exists()) return false
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(app.contentResolver.getType(uri) ?: "audio/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        main.post { activity?.startActivity(Intent.createChooser(send, null)) }
+        return true
     }
 
     private fun describe(uri: Uri): Map<String, Any?> {

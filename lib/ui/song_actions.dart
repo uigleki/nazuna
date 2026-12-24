@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/collections.dart';
 import '../library/library.dart';
 import '../library/song.dart';
+import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
@@ -267,6 +268,13 @@ List<MenuAction> songActions(
         song.album,
         () => open(GroupPage.album(song.albumKey)),
       ),
+    if (app.platform case final AndroidPlatform platform)
+      MenuAction(Icons.share_rounded, l10n.share, () async {
+        final shared = await platform.share(song);
+        if (!shared && context.mounted) {
+          showMessage(context, l10n.noLongerHere);
+        }
+      }),
     MenuAction(
       Icons.info_outline_rounded,
       l10n.songInfo,

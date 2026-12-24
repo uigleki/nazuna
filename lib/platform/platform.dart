@@ -358,6 +358,10 @@ class AndroidPlatform extends AppPlatform {
   Future<String?> pickLyricsFolder() =>
       _channel.invokeMethod<String>('pickLyricsFolder');
 
+  /// Lets the user send [song] to another app, and returns whether its file is still there.
+  Future<bool> share(Song song) async =>
+      (await _channel.invokeMethod<bool>('share', {'path': song.path}))!;
+
   Future<void> keepScreenOn(bool on) =>
       _channel.invokeMethod('keepScreenOn', {'on': on});
 
