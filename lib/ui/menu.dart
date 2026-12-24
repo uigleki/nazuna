@@ -23,7 +23,10 @@ class MenuButton extends StatelessWidget {
       return IconButton(
         tooltip: tooltip,
         icon: Icon(icon),
-        onPressed: () => showActions(context, items),
+        onPressed: () async {
+          final chosen = await chooseAction(context, items);
+          if (context.mounted) chosen?.run();
+        },
       );
     }
     return _menu();
@@ -115,32 +118,29 @@ class MenuAction {
   final bool checked;
 }
 
-/// Shows [actions] as a sheet or a dialog, under [header].
-Future<void> showActions(
+/// Offers [actions] in a sheet or a dialog, under [header], and returns the one chosen.
+Future<MenuAction?> chooseAction(
   BuildContext context,
   List<MenuAction> actions, {
   Widget? header,
   Locale? locale,
-}) async {
-  final chosen = await showPanel<MenuAction>(
-    context,
-    (context) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ?header,
-        for (final action in actions)
-          ListTile(
-            leading: Icon(action.icon),
-            title: Text(
-              action.label,
-              locale: locale,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => Navigator.pop(context, action),
+}) => showPanel(
+  context,
+  (context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ?header,
+      for (final action in actions)
+        ListTile(
+          leading: Icon(action.icon),
+          title: Text(
+            action.label,
+            locale: locale,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-      ],
-    ),
-  );
-  if (context.mounted) chosen?.run();
-}
+          onTap: () => Navigator.pop(context, action),
+        ),
+    ],
+  ),
+);

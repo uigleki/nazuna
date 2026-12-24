@@ -373,7 +373,7 @@ Future<void> showSongMenu(
     chosen?.run();
     return;
   }
-  await showActions(
+  final chosen = await chooseAction(
     context,
     actions,
     locale: songLocale(song),
@@ -393,6 +393,7 @@ Future<void> showSongMenu(
       ),
     ),
   );
+  chosen?.run();
 }
 
 /// Opens the song menu on a right click or a long press.
