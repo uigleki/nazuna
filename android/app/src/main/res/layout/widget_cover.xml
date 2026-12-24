@@ -15,13 +15,8 @@
         android:src="@drawable/widget_no_cover"/>
 
     <ImageButton
+        style="@style/WidgetToggle"
         android:id="@+id/toggle"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
         android:layout_gravity="bottom|end"
-        android:layout_margin="12dp"
-        android:background="@drawable/widget_button"
-        android:contentDescription="@string/widget_shuffle"
-        android:src="@drawable/ic_widget_shuffle"
-        android:tint="@color/widget_on_accent"/>
+        android:layout_margin="12dp"/>
 </FrameLayout>

@@ -3,16 +3,12 @@
     <string name="floating_lyrics">桌面歌词</string>
     <string name="floating_lyrics_locked">桌面歌词已锁定</string>
     <string name="floating_lyrics_unlock">点按即可解锁</string>
-    <string name="floating_lyrics_previous">上一首</string>
-    <string name="floating_lyrics_play">播放</string>
-    <string name="floating_lyrics_pause">暂停</string>
-    <string name="floating_lyrics_next">下一首</string>
+    <string name="previous">上一首</string>
+    <string name="play">播放</string>
+    <string name="pause">暂停</string>
+    <string name="next">下一首</string>
     <string name="floating_lyrics_lock">锁定</string>
     <string name="floating_lyrics_close">关闭</string>
     <string name="widget_shuffle">随机播放全部</string>
-    <string name="widget_play">播放</string>
-    <string name="widget_pause">暂停</string>
-    <string name="widget_previous">上一首</string>
-    <string name="widget_next">下一首</string>
     <string name="widget_starting">正在开始播放</string>
 </resources>

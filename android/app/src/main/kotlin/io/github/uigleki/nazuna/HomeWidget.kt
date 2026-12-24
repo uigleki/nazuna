@@ -46,6 +46,8 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
     private val app = context.applicationContext
     private val channel = MethodChannel(messenger, "nazuna/home_widget")
     private val main = Handler(Looper.getMainLooper())
+
+    /** Reads and draws the cover, which takes longer than a frame of the interface has. */
     private val worker = Executors.newSingleThreadExecutor()
 
     /** Commands from before Dart had its queue back. */
@@ -85,7 +87,7 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
                     putBoolean("playing", call.argument<Boolean>("playing") == true)
                 }
                 // The last cover stays for the moment until the new one is here
-                update(app, anyCover = needsCover)
+                worker.execute { runCatching { update(app, anyCover = needsCover) } }
                 result.success(needsCover)
             }
             "cover" -> {
@@ -98,10 +100,11 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
                     runCatching {
                         save(cover, bytes, missing, colors.map { it.toInt() }.toIntArray())
                     }
-                    main.post {
-                        if (prefs(app).getString("cover", null) == cover) update(app)
+                    if (prefs(app).getString("cover", null) == cover) {
+                        update(app)
+                    } else {
                         // Back to a song whose cover this one just replaced
-                        else send("refresh")
+                        main.post { send("refresh") }
                     }
                 }
                 result.success(null)
@@ -313,8 +316,8 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
                 context.getString(
                     when {
                         title == null -> R.string.widget_shuffle
-                        playing -> R.string.widget_pause
-                        else -> R.string.widget_play
+                        playing -> R.string.pause
+                        else -> R.string.play
                     },
                 ),
             )

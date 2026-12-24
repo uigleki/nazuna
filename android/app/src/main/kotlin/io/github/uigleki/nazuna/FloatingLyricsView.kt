@@ -131,13 +131,13 @@ class FloatingLyricsView(
                 setControls(true)
             }
         }
-        button(R.drawable.ic_floating_previous, R.string.floating_lyrics_previous) {
+        button(R.drawable.ic_floating_previous, R.string.previous) {
             state.command("previous")
         }
-        playButton = button(R.drawable.ic_floating_play, R.string.floating_lyrics_play) {
+        playButton = button(R.drawable.ic_floating_play, R.string.play) {
             state.command("toggle")
         }
-        button(R.drawable.ic_floating_next, R.string.floating_lyrics_next) {
+        button(R.drawable.ic_floating_next, R.string.next) {
             state.command("next")
         }
         button(R.drawable.ic_floating_lock, R.string.floating_lyrics_lock) {
@@ -210,7 +210,7 @@ class FloatingLyricsView(
                 if (state.playing) R.drawable.ic_floating_pause else R.drawable.ic_floating_play,
             )
             playButton.contentDescription = state.strings().getString(
-                if (state.playing) R.string.floating_lyrics_pause else R.string.floating_lyrics_play,
+                if (state.playing) R.string.pause else R.string.play,
             )
         }
         shownLine = -2

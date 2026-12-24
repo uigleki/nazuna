@@ -31,24 +31,18 @@
         android:orientation="vertical">
 
         <TextView
+            style="@style/WidgetTitle"
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_shuffle"
-            android:textColor="@color/widget_text"
-            android:textSize="16sp"/>
+            android:text="@string/widget_shuffle"/>
 
         <TextView
+            style="@style/WidgetArtist"
             android:id="@+id/artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Nazuna"
-            android:textColor="@color/widget_text_dim"
-            android:textSize="14sp"/>
+            android:text="Nazuna"/>
     </LinearLayout>
 
     <FrameLayout
@@ -59,21 +53,14 @@
         android:visibility="gone"/>
 
     <ImageButton
-        android:id="@+id/toggle"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="@drawable/widget_button"
-        android:contentDescription="@string/widget_shuffle"
-        android:src="@drawable/ic_widget_shuffle"
-        android:tint="@color/widget_on_accent"/>
+        style="@style/WidgetToggle"
+        android:id="@+id/toggle"/>
 
     <ImageButton
+        style="@style/WidgetSkip"
         android:id="@+id/next"
         android:layout_width="48dp"
-        android:layout_height="48dp"
         android:visibility="gone"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/widget_next"
-        android:src="@drawable/ic_floating_next"
-        android:tint="@color/widget_text"/>
+        android:contentDescription="@string/next"
+        android:src="@drawable/ic_floating_next"/>
 </LinearLayout>

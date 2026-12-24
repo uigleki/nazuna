@@ -3,16 +3,12 @@
     <string name="floating_lyrics">Floating lyrics</string>
     <string name="floating_lyrics_locked">Floating lyrics locked</string>
     <string name="floating_lyrics_unlock">Tap to unlock</string>
-    <string name="floating_lyrics_previous">Previous</string>
-    <string name="floating_lyrics_play">Play</string>
-    <string name="floating_lyrics_pause">Pause</string>
-    <string name="floating_lyrics_next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
     <string name="floating_lyrics_lock">Lock</string>
     <string name="floating_lyrics_close">Close</string>
     <string name="widget_shuffle">Shuffle all</string>
-    <string name="widget_play">Play</string>
-    <string name="widget_pause">Pause</string>
-    <string name="widget_previous">Previous</string>
-    <string name="widget_next">Next</string>
     <string name="widget_starting">Starting playback</string>
 </resources>

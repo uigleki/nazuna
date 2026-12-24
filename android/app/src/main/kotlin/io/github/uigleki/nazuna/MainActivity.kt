@@ -162,18 +162,14 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(code: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(code, resultCode, data)
         val result = picking ?: return
+        if (code != PICK_LYRICS) return
         val uri = data?.data
-        when (code) {
-            PICK_LYRICS -> {
-                if (uri != null) {
-                    contentResolver.takePersistableUriPermission(
-                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }
-                result.success(uri?.toString())
-            }
-            else -> return
+        if (uri != null) {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
         }
+        result.success(uri?.toString())
         picking = null
     }
 }

@@ -15,4 +15,31 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+
+    <!-- What the layouts of the home screen widget share -->
+    <style name="WidgetTitle">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="WidgetArtist">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text_dim</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="WidgetToggle">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/widget_button</item>
+        <item name="android:contentDescription">@string/widget_shuffle</item>
+        <item name="android:src">@drawable/ic_widget_shuffle</item>
+        <item name="android:tint">@color/widget_on_accent</item>
+    </style>
+    <style name="WidgetSkip">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/widget_text</item>
+    </style>
 </resources>
