@@ -59,6 +59,12 @@ void main() {
       expect(marks(text, 1), [(10500, 0), (11000, 1), (11500, 2)]);
     });
 
+    test('for whichever of the repeats they belong to', () {
+      const text = '[00:11.00][00:01.00]<00:01.00>a<00:01.50>b<00:02.00>';
+      expect(marks(text), [(1000, 0), (1500, 1), (2000, 2)]);
+      expect(marks(text, 1), [(11000, 0), (11500, 1), (12000, 2)]);
+    });
+
     test('not of the translation, nor of a line without any', () {
       expect(marks('[00:01.00]a<00:01.50>b<00:02.00>\n[00:01.00]night'), [
         (1000, 0),

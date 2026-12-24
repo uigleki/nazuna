@@ -76,13 +76,20 @@ class Lyrics {
       }
       if (times.isEmpty) continue;
       final (line, marks) = _words(trimmed.substring(at), msOf);
+      // The words are timed for one of the times the line is sung at
+      final sung = marks.isEmpty
+          ? 0
+          : times.reduce(
+              (a, b) => (b - marks.first.$1).abs() < (a - marks.first.$1).abs()
+                  ? b
+                  : a,
+            );
       for (final time in times) {
         timed.add((
           time,
           timed.length,
           line,
-          // The words are timed for the first of the times the line is sung at
-          [for (final (ms, at) in marks) (ms + time - times.first, at)],
+          [for (final (ms, at) in marks) (ms + time - sung, at)],
         ));
       }
     }
