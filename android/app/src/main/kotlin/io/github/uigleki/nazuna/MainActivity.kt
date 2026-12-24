@@ -1,70 +1,41 @@
 package io.github.uigleki.nazuna
 
-import android.Manifest
-import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.database.ContentObserver
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
-import android.os.LocaleList
 import android.os.Looper
-import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.dart.DartExecutor
-import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
-import java.io.FileNotFoundException
-import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     companion object {
-        // Playback runs in this engine, so it must outlive the activity.
-        private var engine: FlutterEngine? = null
-
-        // Outlives the activity like the engine that asked for it, so a new window keeps the screen on as well.
-        private var keepScreenOn = false
         private const val ASK_PERMISSION = 1
         private const val PICK_LYRICS = 2
-        private val permission =
-            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-            else Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
-    private val main = Handler(Looper.getMainLooper())
-    private var channel: MethodChannel? = null
+    private lateinit var platform: PlatformChannel
     private var picking: MethodChannel.Result? = null
     private var asked = false
-    private var opened: Uri? = null
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) = musicChanged()
+    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = platform.musicChanged()
     }
 
-    override fun provideFlutterEngine(context: Context): FlutterEngine =
-        engine ?: FlutterEngine(context.applicationContext).also {
-            // Dart calls the floating lyrics as soon as it starts
-            FloatingLyrics(context, it.dartExecutor.binaryMessenger)
-            it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
-            engine = it
-        }
+    override fun provideFlutterEngine(context: Context): FlutterEngine = AppEngine.start(context)
 
     override fun shouldDestroyEngineWithHost() = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nazuna/platform")
-            .apply { setMethodCallHandler(::onCall) }
+        platform = AppEngine.platform!!
+        platform.activity = this
         contentResolver.registerContentObserver(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer,
         )
@@ -96,10 +67,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun open(intent: Intent) {
-        if (intent.action != Intent.ACTION_VIEW) return
-        opened = intent.data
-        // Unheard while Dart starts, which then asks by itself
-        channel?.invokeMethod("opened", null)
+        when (intent.action) {
+            Intent.ACTION_VIEW -> platform.open(intent.data)
+        }
     }
 
     override fun onStart() {
@@ -122,6 +92,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         FloatingLyrics.instance?.let { if (it.activity === this) it.activity = null }
+        if (platform.activity === this) platform.activity = null
         contentResolver.unregisterContentObserver(observer)
         picking?.success(null)
         picking = null
@@ -131,148 +102,43 @@ class MainActivity : FlutterActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Android's own settings may have changed the app's language
-        channel?.invokeMethod("languageChanged", null)
+        platform.languageChanged()
     }
 
     override fun onResume() {
         super.onResume()
         FloatingLyrics.instance?.setResumed(true)
         // The permission may have changed in the system settings
-        musicChanged()
+        platform.musicChanged()
     }
 
-    private fun musicChanged() {
-        channel?.invokeMethod("musicChanged", null)
-    }
-
-    private fun allowed() = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-
-    private fun onCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "music" ->
-                if (!allowed()) result.success(null)
-                else background(result) { music() }
-            "takeOpened" -> {
-                val uri = opened
-                opened = null
-                if (uri == null) result.success(null) else background(result) { describe(uri) }
-            }
-            "askPermission" -> {
-                // Android reports no rationale both before the first request and after a final refusal.
-                if (asked && !shouldShowRequestPermissionRationale(permission)) {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", packageName, null),
-                        ),
-                    )
-                } else {
-                    requestPermissions(arrayOf(permission), ASK_PERMISSION)
-                }
-                result.success(null)
-            }
-            "appLanguage" -> result.success(
-                if (Build.VERSION.SDK_INT < 33) null
-                else getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags(),
-            )
-            "setAppLanguage" -> {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    getSystemService(LocaleManager::class.java).applicationLocales =
-                        LocaleList.forLanguageTags(call.argument<String>("tag") ?: "")
-                }
-                result.success(null)
-            }
-            "pickLyricsFolder" -> {
-                picking?.success(null)
-                picking = result
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_LYRICS)
-            }
-            "lyricsFile" -> {
-                val tree = Uri.parse(call.argument<String>("tree")!!)
-                val path = call.argument<String>("path")!!
-                background(result) { lyricsFile(tree, path) }
-            }
-            "keepScreenOn" -> {
-                keepScreenOn = call.argument<Boolean>("on")!!
-                applyKeepScreenOn()
-                result.success(null)
-            }
-            else -> result.notImplemented()
-        }
-    }
-
-    private fun applyKeepScreenOn() {
-        if (keepScreenOn) {
+    fun applyKeepScreenOn() {
+        if (platform.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
-    private fun background(result: MethodChannel.Result, work: () -> Any?) {
-        thread {
-            val value = runCatching(work)
-            main.post {
-                value.fold(result::success) { result.error("failed", it.message, null) }
-            }
-        }
-    }
-
-    private fun music(): List<String> {
-        val paths = mutableListOf<String>()
-        contentResolver.query(
-            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
-            arrayOf(MediaStore.Audio.Media.DATA),
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0",
-            null,
-            null,
-        )?.use {
-            while (it.moveToNext()) it.getString(0)?.let(paths::add)
-        }
-        return paths
-    }
-
-    private fun describe(uri: Uri): Map<String, Any?> {
-        if (uri.scheme == "file") {
-            return File(uri.path!!).let { mapOf("name" to it.name, "size" to it.length()) }
-        }
-        val described = runCatching { query(uri) }.getOrNull()
-        return described ?: mapOf(
-            "name" to (uri.lastPathSegment ?: uri.toString()).substringAfterLast('/'),
-        )
-    }
-
-    private fun query(uri: Uri): Map<String, Any?>? =
-        contentResolver.query(
-            uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null,
-        )?.use {
-            if (!it.moveToFirst() || it.isNull(0)) return@use null
-            mapOf(
-                "name" to it.getString(0),
-                "size" to if (it.isNull(1)) null else it.getLong(1),
+    fun askPermission() {
+        val permission = PlatformChannel.permission
+        // Android reports no rationale both before the first request and after a final refusal.
+        if (asked && !shouldShowRequestPermissionRationale(permission)) {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ),
             )
+        } else {
+            requestPermissions(arrayOf(permission), ASK_PERMISSION)
         }
+    }
 
-    /** Finds [path] inside a folder the user shared, as `.lrc` files are not media. */
-    private fun lyricsFile(tree: Uri, path: String): ByteArray? {
-        val primary = Environment.getExternalStorageDirectory().path
-        val id = when {
-            path.startsWith("$primary/") -> "primary:" + path.removePrefix("$primary/")
-            path.startsWith("/storage/") ->
-                path.removePrefix("/storage/").replaceFirst('/', ':')
-            else -> return null
-        }
-        val root = DocumentsContract.getTreeDocumentId(tree)
-        if (!id.startsWith(if (root.endsWith(":")) root else "$root/")) return null
-        return try {
-            contentResolver.openInputStream(
-                DocumentsContract.buildDocumentUriUsingTree(tree, id),
-            )?.use { it.readBytes() }
-        } catch (_: FileNotFoundException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    fun pickLyricsFolder(result: MethodChannel.Result) {
+        picking?.success(null)
+        picking = result
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_LYRICS)
     }
 
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
@@ -282,7 +148,7 @@ class MainActivity : FlutterActivity() {
         }
         if (code != ASK_PERMISSION) return
         asked = true
-        musicChanged()
+        platform.musicChanged()
     }
 
     @Deprecated("FlutterActivity is not a ComponentActivity, so there is no newer API to use")
