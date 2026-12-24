@@ -89,10 +89,7 @@ ThemeData appTheme(
     textButtonTheme: const TextButtonThemeData(
       variant: StyleVariant.material3Expressive,
     ),
-    snackBarTheme: const SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      dismissDirection: DismissDirection.horizontal,
-    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
   );
 }

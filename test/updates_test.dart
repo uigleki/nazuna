@@ -77,7 +77,7 @@ void main() {
     expect(find.text('Version 0.1.1 is available'), findsOneWidget);
     await tester.drag(
       find.text('Version 0.1.1 is available'),
-      const Offset(400, 0),
+      const Offset(0, 200),
     );
     await settle(tester);
     expect(find.text('Version 0.1.1 is available'), findsNothing);
