@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="328dp"
+    android:height="88dp"
+    android:viewportWidth="328"
+    android:viewportHeight="88">
+    <path
+        android:fillColor="@color/widget_background"
+        android:pathData="M26,0h276a26,26 0,0 1,26 26v36a26,26 0,0 1,-26 26h-276a26,26 0,0 1,-26 -26v-36a26,26 0,0 1,26 -26z"/>
+    <path
+        android:fillColor="@color/widget_accent"
+        android:pathData="M26,12h36a14,14 0,0 1,14 14v36a14,14 0,0 1,-14 14h-36a14,14 0,0 1,-14 -14v-36a14,14 0,0 1,14 -14z"/>
+    <group
+        android:translateX="32"
+        android:translateY="32">
+        <path
+            android:fillColor="@color/widget_on_accent"
+            android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+    </group>
+    <path
+        android:fillColor="@color/widget_text"
+        android:pathData="M93,28h86a5,5 0,0 1,5 5v0a5,5 0,0 1,-5 5h-86a5,5 0,0 1,-5 -5v-0a5,5 0,0 1,5 -5z"/>
+    <path
+        android:fillColor="@color/widget_text_dim"
+        android:pathData="M92,50h56a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-56a4,4 0,0 1,-4 -4v-0a4,4 0,0 1,4 -4z"/>
+    <path
+        android:fillColor="@color/widget_accent"
+        android:pathData="M244,20h0a24,24 0,0 1,24 24v0a24,24 0,0 1,-24 24h-0a24,24 0,0 1,-24 -24v-0a24,24 0,0 1,24 -24z"/>
+    <group
+        android:translateX="232"
+        android:translateY="32">
+        <path
+            android:fillColor="@color/widget_on_accent"
+            android:pathData="M8,5v14l11,-7z"/>
+    </group>
+    <group
+        android:translateX="280"
+        android:translateY="32">
+        <path
+            android:fillColor="@color/widget_text"
+            android:pathData="M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z"/>
+    </group>
+</vector>

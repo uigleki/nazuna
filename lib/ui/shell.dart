@@ -145,6 +145,7 @@ class ShellState extends State<Shell>
   final _navigator = GlobalKey<NavigatorState>();
   late final _pages = _PageWatcher(_onPages);
   StreamSubscription<String>? _problems;
+  StreamSubscription<void>? _opened;
   bool _peeking = false;
 
   App get _app => widget.app;
@@ -161,6 +162,11 @@ class ShellState extends State<Shell>
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
+    if (_app.platform case final AndroidPlatform platform) {
+      _opened = platform.homeWidget.opened.listen((_) {
+        if (_app.player.song != null) sheet.expand();
+      });
+    }
   }
 
   @override
@@ -174,6 +180,7 @@ class ShellState extends State<Shell>
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_onFocus);
     _problems?.cancel();
+    _opened?.cancel();
     _app.player.removeListener(_onPlayer);
     _app.settings.removeListener(_leaveHidden);
     sheet.dispose();

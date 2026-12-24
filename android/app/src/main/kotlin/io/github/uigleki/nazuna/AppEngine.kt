@@ -11,6 +11,8 @@ object AppEngine {
     var platform: PlatformChannel? = null
         private set
 
+    var widget: HomeWidget? = null
+        private set
 
     fun start(context: Context): FlutterEngine =
         engine ?: FlutterEngine(context.applicationContext).also {
@@ -18,6 +20,7 @@ object AppEngine {
             // Dart calls these as soon as it starts
             platform = PlatformChannel(context, messenger)
             FloatingLyrics(context, messenger)
+            widget = HomeWidget(context, messenger)
             it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             engine = it
         }

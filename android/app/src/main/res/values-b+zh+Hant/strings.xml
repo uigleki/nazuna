@@ -9,4 +9,10 @@
     <string name="floating_lyrics_next">下一首</string>
     <string name="floating_lyrics_lock">鎖定</string>
     <string name="floating_lyrics_close">關閉</string>
+    <string name="widget_shuffle">隨機播放全部</string>
+    <string name="widget_play">播放</string>
+    <string name="widget_pause">暫停</string>
+    <string name="widget_previous">上一首</string>
+    <string name="widget_next">下一首</string>
+    <string name="widget_starting">正在開始播放</string>
 </resources>

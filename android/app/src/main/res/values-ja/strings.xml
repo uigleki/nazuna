@@ -9,4 +9,10 @@
     <string name="floating_lyrics_next">次へ</string>
     <string name="floating_lyrics_lock">ロック</string>
     <string name="floating_lyrics_close">閉じる</string>
+    <string name="widget_shuffle">すべてシャッフル再生</string>
+    <string name="widget_play">再生</string>
+    <string name="widget_pause">一時停止</string>
+    <string name="widget_previous">前へ</string>
+    <string name="widget_next">次へ</string>
+    <string name="widget_starting">再生を開始しています</string>
 </resources>

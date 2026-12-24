@@ -16,6 +16,7 @@ import '../library/scanner.dart';
 import '../library/song.dart';
 import '../library/utf16.dart';
 import 'floating_lyrics.dart';
+import 'home_widget.dart';
 import 'tray_icon.dart';
 
 const _channel = MethodChannel('nazuna/platform');
@@ -273,6 +274,7 @@ class AndroidPlatform extends AppPlatform {
   Map<String, int> foundFolders = const {};
 
   late final FloatingLyrics floatingLyrics;
+  late final HomeWidget homeWidget;
 
   /// The per-app language Android last had, on Android 13 and later.
   String? _appLanguage;

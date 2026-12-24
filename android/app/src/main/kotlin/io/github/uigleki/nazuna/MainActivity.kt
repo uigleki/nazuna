@@ -69,6 +69,7 @@ class MainActivity : FlutterActivity() {
     private fun open(intent: Intent) {
         when (intent.action) {
             Intent.ACTION_VIEW -> platform.open(intent.data)
+            HomeWidget.OPEN -> AppEngine.widget?.send(HomeWidget.OPEN)
         }
     }
 
@@ -148,6 +149,7 @@ class MainActivity : FlutterActivity() {
         }
         if (code != ASK_PERMISSION) return
         asked = true
+        HomeWidget.update(this)
         platform.musicChanged()
     }
 

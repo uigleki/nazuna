@@ -10,6 +10,7 @@ import 'data/settings.dart';
 import 'data/stats.dart';
 import 'library/library.dart';
 import 'platform/floating_lyrics.dart';
+import 'platform/home_widget.dart';
 import 'platform/media_session.dart';
 import 'platform/platform.dart';
 import 'playback/analyzer.dart';
@@ -84,6 +85,7 @@ Future<void> main(List<String> arguments) async {
   if (platform is AndroidPlatform) {
     platform.floatingLyrics = FloatingLyrics(settings, player, app.lyrics)
       ..start();
+    platform.homeWidget = HomeWidget(player);
   }
 
   unawaited(() async {
@@ -98,6 +100,7 @@ Future<void> main(List<String> arguments) async {
     await cached.future;
     library.removeListener(onReady);
     await player.restore();
+    if (platform is AndroidPlatform) unawaited(platform.homeWidget.start());
     platform.opened.listen(player.open);
   }());
 
