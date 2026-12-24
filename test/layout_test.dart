@@ -62,6 +62,21 @@ void main() {
     });
   }
 
+  testWidgets('large text leaves the controls on a short screen', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, const Size(640, 320));
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    final play = find.byIcon(Icons.pause_rounded).hitTestable();
+    final button = find.ancestor(of: play, matching: find.byType(InkWell));
+    expect(tester.getRect(button.first).bottom, lessThanOrEqualTo(320 - 24));
+    await stop(tester);
+  });
+
   for (final (name, size, guidelines) in [
     (
       'phone',

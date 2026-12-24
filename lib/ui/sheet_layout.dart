@@ -63,7 +63,8 @@ class SheetLayout {
   final TextScaler textScaler;
 
   /// How far the text grows with the system's, as in Material's own bars: beyond this the controls have no room beside it.
-  static const largestText = 1.3;
+  /// A window as short as a phone on its side has none to spare.
+  static double largestText(Size size) => size.height < 520 ? 1 : 1.3;
 
   double _line(double size, double height) =>
       (textScaler.scale(size) * height / size).ceilToDouble();

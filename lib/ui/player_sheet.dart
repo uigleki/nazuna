@@ -310,7 +310,7 @@ class _PlayerSheetState extends State<PlayerSheet>
       open: _sheet.calm ? (open > 0.5 ? 1 : 0) : open,
       page: _page.value,
       textScaler: media.textScaler.clamp(
-        maxScaleFactor: SheetLayout.largestText,
+        maxScaleFactor: SheetLayout.largestText(media.size),
       ),
     );
   }
@@ -1116,7 +1116,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: MediaQuery.withClampedTextScaling(
-      maxScaleFactor: SheetLayout.largestText,
+      maxScaleFactor: SheetLayout.largestText(MediaQuery.sizeOf(context)),
       child: child,
     ),
   );
