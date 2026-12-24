@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/settings.dart';
+import '../data/updates.dart';
 import '../library/loudness.dart';
 import '../playback/equalizer.dart';
 import '../platform/platform.dart';
@@ -192,7 +193,7 @@ class _Page extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([app.settings, app.library]),
+        listenable: Listenable.merge([app.settings, app.library, app.updates]),
         builder: (context, _) => Align(
           alignment: AlignmentDirectional.topStart,
           // Material 3's widest pane of the medium window class, past which lines of settings grow too long to read.
@@ -670,19 +671,51 @@ class _CategoryPage extends StatelessWidget {
 
   List<Widget> _about(BuildContext context) {
     final l10n = context.l10n;
-    final version = l10n.version(_version);
+    final colors = Theme.of(context).colorScheme;
+    final App(:settings, :updates) = context.app;
+    final version = l10n.version(updates.running);
     return [
       ListTile(
         leading: const Icon(Icons.music_note_rounded),
         title: const Text('Nazuna'),
         subtitle: Text(version),
       ),
+      if (updates.state == UpdateState.available)
+        ListTile(
+          leading: const Icon(Icons.system_update_alt_rounded),
+          title: Text(l10n.updateAvailable(updates.latest)),
+          subtitle: Text(l10n.openDownloadPage),
+          trailing: const Icon(Icons.open_in_new_rounded),
+          selected: true,
+          selectedColor: colors.onSecondaryContainer,
+          selectedTileColor: colors.secondaryContainer,
+          onTap: openLatestRelease,
+        )
+      else
+        ListTile(
+          leading: const Icon(Icons.system_update_alt_rounded),
+          title: Text(l10n.checkForUpdates),
+          subtitle: switch (updates.state) {
+            UpdateState.checking => Text(l10n.checking),
+            UpdateState.current => Text(l10n.upToDate),
+            UpdateState.failed => Text(l10n.couldNotCheck),
+            _ => null,
+          },
+          onTap: updates.check,
+        ),
+      SwitchListTile(
+        secondary: const Icon(Icons.update_rounded),
+        title: Text(l10n.checkAutomatically),
+        subtitle: Text(l10n.checkAutomaticallyHint),
+        value: settings.checkForUpdates,
+        onChanged: (v) => settings.checkForUpdates = v,
+      ),
       ListTile(
         leading: const Icon(Icons.code_rounded),
         title: Text(l10n.sourceCode),
-        subtitle: const Text(_source),
+        subtitle: const Text(sourcePage),
         trailing: const Icon(Icons.open_in_new_rounded),
-        onTap: () => launchUrl(Uri.parse('https://$_source')),
+        onTap: () => launchUrl(Uri.parse('https://$sourcePage')),
       ),
       ListTile(
         leading: const Icon(Icons.description_outlined),
@@ -697,9 +730,6 @@ class _CategoryPage extends StatelessWidget {
       ),
     ];
   }
-
-  static const _version = String.fromEnvironment('FLUTTER_BUILD_NAME');
-  static const _source = 'github.com/uigleki/nazuna';
 
   List<Widget> _keyboard(BuildContext context) => [
     Padding(

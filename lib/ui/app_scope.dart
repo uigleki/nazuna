@@ -5,6 +5,7 @@ import '../data/collections.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
 import '../data/stats.dart';
+import '../data/updates.dart';
 import '../library/library.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
@@ -20,6 +21,7 @@ class App {
     required this.player,
     required this.covers,
     required this.platform,
+    required this.updates,
     required Database database,
   }) : artwork = ArtworkController(covers, player, settings),
        lyrics = LyricsController(player, platform, settings),
@@ -37,6 +39,7 @@ class App {
   final PlayerController player;
   final Covers covers;
   final AppPlatform platform;
+  final Updates updates;
   final ArtworkController artwork;
   final LyricsController lyrics;
   final Backup backup;

@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/collections.dart';
+import '../data/updates.dart';
 import '../library/library.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
@@ -54,6 +56,9 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
       ),
     );
 }
+
+Future<void> openLatestRelease() =>
+    launchUrl(Uri.parse('https://$sourcePage/releases/latest'));
 
 void showUndo(BuildContext context, String text, VoidCallback undo) =>
     showMessage(

@@ -8,6 +8,7 @@ import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/data/updates.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
@@ -28,6 +29,7 @@ Future<SpringValue> start(
   WidgetTester tester,
   Size size, {
   int copies = 0,
+  String latest = '0.1.0',
 }) async {
   tester.view
     ..physicalSize = size
@@ -60,6 +62,7 @@ Future<SpringValue> start(
       ),
       covers: Covers(_temp.path),
       platform: platform,
+      updates: Updates(running: '0.1.0', fetch: () async => latest),
       database: database,
     );
   });

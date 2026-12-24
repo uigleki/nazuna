@@ -8,6 +8,7 @@ import 'data/collections.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
 import 'data/stats.dart';
+import 'data/updates.dart';
 import 'library/library.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/home_widget.dart';
@@ -69,6 +70,7 @@ Future<void> main(List<String> arguments) async {
     player: player,
     covers: covers,
     platform: platform,
+    updates: Updates(),
     database: database,
   );
 

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
+import '../data/updates.dart';
 import '../platform/platform.dart';
 import 'app_scope.dart';
 import 'frozen.dart';
@@ -162,11 +163,29 @@ class ShellState extends State<Shell>
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
+    if (_app.settings.checkForUpdates) unawaited(_lookForUpdate());
     if (_app.platform case final AndroidPlatform platform) {
       _opened = platform.homeWidget.opened.listen((_) {
         if (_app.player.song != null) sheet.expand();
       });
     }
+  }
+
+  Future<void> _lookForUpdate() async {
+    final updates = _app.updates;
+    await updates.check();
+    if (!mounted ||
+        updates.state != UpdateState.available ||
+        _app.settings.announcedUpdate == updates.latest) {
+      return;
+    }
+    _app.settings.announcedUpdate = updates.latest;
+    final l10n = context.l10n;
+    showMessage(
+      context,
+      l10n.updateAvailable(updates.latest),
+      action: SnackBarAction(label: l10n.view, onPressed: openLatestRelease),
+    );
   }
 
   @override

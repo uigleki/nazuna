@@ -84,6 +84,8 @@ class Settings extends ChangeNotifier {
   bool _skipSilence = false;
   SeekBarStyle _seekBarStyle = SeekBarStyle.plain;
   PlayerPage _playerPage = PlayerPage.cover;
+  bool _checkForUpdates = true;
+  String? _announcedUpdate;
 
   List<Section> get order => _order;
   Set<Section> get hidden => _hidden;
@@ -134,6 +136,12 @@ class Settings extends ChangeNotifier {
 
   /// The page the player was left on.
   PlayerPage get playerPage => _playerPage;
+
+  /// Whether starting the app looks for a newer version.
+  bool get checkForUpdates => _checkForUpdates;
+
+  /// The last newer version the user was told of.
+  String? get announcedUpdate => _announcedUpdate;
 
   bool get floatingLyrics => _floatingLyrics;
   bool get floatingLocked => _floatingLocked;
@@ -189,6 +197,7 @@ class Settings extends ChangeNotifier {
     'output',
     'coverSeed',
     'playerPage',
+    'announcedUpdate',
   };
 
   /// The settings to take to another device.
@@ -270,6 +279,8 @@ class Settings extends ChangeNotifier {
         SeekBarStyle.plain;
     _playerPage =
         PlayerPage.values.asNameMap()[json['playerPage']] ?? PlayerPage.cover;
+    _checkForUpdates = json['checkForUpdates'] != false;
+    _announcedUpdate = json['announcedUpdate'] as String?;
     _lyricsScale = ((json['lyricsScale'] as num?)?.toDouble() ?? 1).clamp(
       lyricsScales.min,
       lyricsScales.max,
@@ -352,6 +363,8 @@ class Settings extends ChangeNotifier {
       'skipSilence': _skipSilence,
       'seekBarStyle': _seekBarStyle.name,
       'playerPage': _playerPage.name,
+      'checkForUpdates': _checkForUpdates,
+      'announcedUpdate': _announcedUpdate,
     };
   }
 
@@ -447,6 +460,16 @@ class Settings extends ChangeNotifier {
   set playerPage(PlayerPage value) {
     if (value == _playerPage) return;
     _playerPage = value;
+    _changed();
+  }
+
+  set checkForUpdates(bool value) {
+    _checkForUpdates = value;
+    _changed();
+  }
+
+  set announcedUpdate(String? value) {
+    _announcedUpdate = value;
     _changed();
   }
 

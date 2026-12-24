@@ -304,7 +304,7 @@
   "coverColors": "Colors from the cover",
   "coverColorsHint": "Tint the app with the playing song's cover",
   "about": "About",
-  "aboutSummary": "Version, source code, and licenses",
+  "aboutSummary": "Version, updates, and source code",
   "version": "Version {version}",
   "@version": {
     "placeholders": {
@@ -313,6 +313,22 @@
       }
     }
   },
+  "updateAvailable": "Version {version} is available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "openDownloadPage": "Open the download page",
+  "view": "View",
+  "checkForUpdates": "Check for updates",
+  "checking": "Checking…",
+  "upToDate": "Up to date",
+  "couldNotCheck": "Could not check",
+  "checkAutomatically": "Check automatically",
+  "checkAutomaticallyHint": "When the app starts",
   "sourceCode": "Source code",
   "licenses": "Open source licenses",
   "licensesHint": "Nazuna is free software under the AGPL-3.0",

@@ -12,6 +12,7 @@ import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/data/updates.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/engine.dart';
@@ -129,6 +130,7 @@ void main() {
           player: player,
           covers: Covers(temp.path),
           platform: platform,
+          updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
           database: database,
         ),
       ),
