@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 const sourcePage = 'github.com/uigleki/nazuna';
@@ -19,14 +20,26 @@ class Updates extends ChangeNotifier {
 
   UpdateState _state = UpdateState.unchecked;
   String _latest = '';
+  DateTime? _checked;
 
   UpdateState get state => _state;
 
   /// The version of the newest release, once one is [UpdateState.available].
   String get latest => _latest;
 
+  /// Checks unless it did within a day, since Android can keep the app running for many.
+  Future<void> checkDaily() async {
+    final checked = _checked;
+    if (checked != null &&
+        clock.now().difference(checked) < const Duration(days: 1)) {
+      return;
+    }
+    await check();
+  }
+
   Future<void> check() async {
     if (_state == UpdateState.checking) return;
+    _checked = clock.now();
     _set(UpdateState.checking);
     try {
       _latest = await _fetch();

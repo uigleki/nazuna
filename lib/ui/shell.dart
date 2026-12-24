@@ -164,7 +164,7 @@ class ShellState extends State<Shell>
     _problems = _app.player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
-    if (_app.settings.checkForUpdates) unawaited(_lookForUpdate());
+    unawaited(_lookForUpdate());
     if (_app.platform case final AndroidPlatform platform) {
       _opened = platform.homeWidget.opened.listen((_) {
         if (_app.player.song != null) sheet.expand();
@@ -173,9 +173,13 @@ class ShellState extends State<Shell>
   }
 
   Future<void> _lookForUpdate() async {
+    if (!_app.settings.checkForUpdates) return;
     final updates = _app.updates;
-    await updates.check();
+    await updates.checkDaily();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final inFront = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     if (!mounted ||
+        !inFront ||
         updates.state != UpdateState.available ||
         _app.settings.announcedUpdate == updates.latest) {
       return;
@@ -212,6 +216,7 @@ class ShellState extends State<Shell>
     if (state == AppLifecycleState.resumed) {
       _app.library.rescanSoon();
       _resendBack();
+      unawaited(_lookForUpdate());
     } else {
       _app.player.flush();
     }
