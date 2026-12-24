@@ -37,7 +37,7 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
-        // Material 3's narrowest snack bar on the desktop; on phones, above the floating action button.
+        // Material 3's narrowest snack bar on the desktop.
         width: isDesktop(context) ? 344 : null,
         margin: isDesktop(context)
             ? null
@@ -45,10 +45,7 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
                 WindowClass.compact.margin,
                 0,
                 WindowClass.compact.margin,
-                SheetLayout.inset(MediaQuery.sizeOf(context), 0) +
-                    Space.s +
-                    Sizes.fab +
-                    Space.s,
+                SheetLayout.inset(MediaQuery.sizeOf(context), 0) + Space.s,
               ),
         duration: const Duration(seconds: 4),
         persist: false,

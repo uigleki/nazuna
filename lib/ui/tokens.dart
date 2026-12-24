@@ -52,9 +52,6 @@ abstract final class Sizes {
   static const listImage = 56.0;
   static const listItem = 72.0;
 
-  /// A floating action button.
-  static const fab = 56.0;
-
   /// The height of a small top app bar, and of a toolbar along an edge.
   static const bar = 64.0;
 }

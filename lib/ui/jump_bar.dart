@@ -33,7 +33,7 @@ class JumpBar extends RawScrollbar {
 }
 
 class _JumpBarState extends RawScrollbarState<JumpBar> {
-  static const _bubble = Sizes.fab;
+  static const _bubble = 56.0;
 
   /// Where the finger is, or null while the thumb is not held.
   final _finger = ValueNotifier<double?>(null);

@@ -77,9 +77,6 @@ ThemeData appTheme(
     iconButtonTheme: const IconButtonThemeData(
       variant: StyleVariant.material3Expressive,
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      variant: StyleVariant.material3Expressive,
-    ),
     filledButtonTheme: const FilledButtonThemeData(
       variant: StyleVariant.material3Expressive,
     ),

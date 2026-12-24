@@ -114,49 +114,6 @@ class SearchField extends StatelessWidget {
   );
 }
 
-/// Shuffles the whole library, as the screen's main action.
-class ShuffleButton extends StatelessWidget {
-  const ShuffleButton({super.key, this.lowered = false, this.extended = true});
-
-  /// Whether it sits on a surface of its own, as in the navigation drawer.
-  final bool lowered;
-
-  /// Whether it is wide enough for its label.
-  final bool extended;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.app;
-    return ListenableBuilder(
-      listenable: app.library,
-      builder: (context, _) {
-        final empty = app.library.songs.isEmpty;
-        final shuffle = empty
-            ? null
-            : () => app.player.shuffleSongs(app.library.songs, isLibrary: true);
-        const icon = Icon(Icons.shuffle_rounded);
-        final label = context.l10n.shuffle;
-        final elevation = lowered ? 0.0 : null;
-        return extended
-            ? FloatingActionButton.extended(
-                heroTag: null,
-                elevation: elevation,
-                onPressed: shuffle,
-                icon: icon,
-                label: Text(label),
-              )
-            : FloatingActionButton(
-                heroTag: null,
-                elevation: elevation,
-                tooltip: label,
-                onPressed: shuffle,
-                child: icon,
-              );
-      },
-    );
-  }
-}
-
 /// How a section is sorted and laid out.
 class ViewButton extends StatelessWidget {
   const ViewButton({super.key, required this.section});
@@ -348,88 +305,64 @@ class _PhoneHomeState extends State<_PhoneHome>
     final home = widget.home;
     final media = MediaQuery.of(context);
     final margin = WindowClass.of(media.size.width).margin;
-    final bar = bottomInset(context);
-    final fab = bar + Space.s;
-    return Stack(
+    return Column(
       children: [
-        Column(
-          children: [
-            SizedBox(height: media.viewPadding.top + Space.s),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: margin),
-              child: SearchField(
-                home: home,
-                actions: [
-                  ValueListenableBuilder(
-                    valueListenable: home.section,
-                    builder: (_, section, _) => ViewButton.applies(section)
-                        ? ViewButton(section: section)
-                        : const SizedBox.shrink(),
-                  ),
-                  IconButton(
-                    tooltip: context.l10n.settings,
-                    onPressed: () =>
-                        PageOpener.of(context)(const SettingsPage()),
-                    icon: const Icon(Icons.settings_rounded),
-                  ),
-                ],
+        SizedBox(height: media.viewPadding.top + Space.s),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: margin),
+          child: SearchField(
+            home: home,
+            actions: [
+              ValueListenableBuilder(
+                valueListenable: home.section,
+                builder: (_, section, _) => ViewButton.applies(section)
+                    ? ViewButton(section: section)
+                    : const SizedBox.shrink(),
               ),
-            ),
-            const SizedBox(height: Space.s),
-            TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: EdgeInsets.symmetric(horizontal: margin - Space.l),
-              tabs: [
-                for (final section in widget.sections)
-                  Tab(text: section.label(context.l10n)),
-              ],
-            ),
-            Expanded(
-              // A narrow window has no other way to reach the pages whose tabs have slid out of view.
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    ...ScrollConfiguration.of(context).dragDevices,
-                    PointerDeviceKind.mouse,
-                  },
-                ),
-                child: TabBarView(
-                  controller: _tabs,
-                  children: [
-                    for (final section in widget.sections)
-                      _QueryInView(
-                        tabs: _tabs,
-                        index: widget.sections.indexOf(section),
-                        query: home.query,
-                        builder: (query) => SectionView(
-                          section: section,
-                          query: query,
-                          // Clears the floating button, as Material asks
-                          bottom: fab + Sizes.fab + Space.l,
-                        ),
-                      ),
-                  ],
-                ),
+              IconButton(
+                tooltip: context.l10n.settings,
+                onPressed: () => PageOpener.of(context)(const SettingsPage()),
+                icon: const Icon(Icons.settings_rounded),
               ),
-            ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.s),
+        TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: EdgeInsets.symmetric(horizontal: margin - Space.l),
+          tabs: [
+            for (final section in widget.sections)
+              Tab(text: section.label(context.l10n)),
           ],
         ),
-        Positioned(
-          right: margin,
-          bottom: fab,
-          child: ValueListenableBuilder(
-            valueListenable: SongSelection.picking,
-            builder: (context, picking, child) => IgnorePointer(
-              ignoring: picking,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
-                opacity: picking ? 0 : 1,
-                child: child,
-              ),
+        Expanded(
+          // A narrow window has no other way to reach the pages whose tabs have slid out of view.
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                ...ScrollConfiguration.of(context).dragDevices,
+                PointerDeviceKind.mouse,
+              },
             ),
-            child: const ShuffleButton(),
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                for (final section in widget.sections)
+                  _QueryInView(
+                    tabs: _tabs,
+                    index: widget.sections.indexOf(section),
+                    query: home.query,
+                    builder: (query) => SectionView(
+                      section: section,
+                      query: query,
+                      bottom: bottomInset(context),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -531,7 +464,6 @@ class SectionRail extends StatelessWidget {
         return NavigationRail(
           labelType: NavigationRailLabelType.all,
           scrollable: true,
-          leading: const ShuffleButton(lowered: true, extended: false),
           destinations: [
             for (final section in sections)
               NavigationRailDestination(
@@ -643,18 +575,7 @@ class Sidebar extends StatelessWidget {
                   .surfaceContainerLow,
               selectedIndex: selected < 0 ? null : selected,
               onDestinationSelected: (i) => destinations[i].$4(),
-              header: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.m,
-                  Space.l,
-                  Space.m,
-                  Space.s,
-                ),
-                child: const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ShuffleButton(lowered: true),
-                ),
-              ),
+              header: const SizedBox(height: Space.l),
               children: [
                 for (var i = 0; i < sections.length; i++) destination(i),
                 const Divider(indent: _dividerInset, endIndent: _dividerInset),
