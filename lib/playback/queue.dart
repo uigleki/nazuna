@@ -110,9 +110,10 @@ class PlayQueue {
   }
 
   /// What follows when the current song ends by itself.
-  QueueEntry? get upcoming => repeat == RepeatMode.one ? current : _following;
+  QueueEntry? get upcoming => repeat == RepeatMode.one ? current : following;
 
-  QueueEntry? get _following {
+  /// What [skipToNext] would go to.
+  QueueEntry? get following {
     if (items.isEmpty) return null;
     if (index + 1 < items.length) return items[index + 1];
     return repeat == RepeatMode.off ? null : _round().first;
@@ -124,15 +125,12 @@ class PlayQueue {
     return repeat != RepeatMode.off && items.length > 1 ? items.last : null;
   }
 
-  /// What [skipToNext] would go to.
-  QueueEntry? get following => _following;
-
   /// Moves on as if the current song ended.
   /// Returns false at the end.
   bool advance() => repeat == RepeatMode.one ? current != null : skipToNext();
 
   bool skipToNext() {
-    if (_following == null) return false;
+    if (following == null) return false;
     if (index + 1 < items.length) {
       index++;
     } else {
@@ -207,13 +205,6 @@ class PlayQueue {
     items.insert(to, items.removeAt(from));
     if (!_shuffle) _natural = List.of(items);
     if (entry != null) index = items.indexOf(entry);
-    _nextRound = null;
-  }
-
-  void clear() {
-    items = [];
-    _natural = [];
-    index = -1;
     _nextRound = null;
   }
 

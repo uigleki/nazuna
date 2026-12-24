@@ -68,7 +68,9 @@ abstract interface class AudioEngine {
   Future<void> setGain(String path, double gain);
 
   Future<void> play();
-  Future<void> pause();
+
+  /// Fades out over [fade] if given, else as [fades] says.
+  Future<void> pause({Duration? fade});
 
   /// [gains] in dB for [equalizerBands], or null for none.
   Future<void> setEqualizer(List<double>? gains);
@@ -136,8 +138,16 @@ class MpvEngine implements AudioEngine {
   Future<void> _last = Future.value();
 
   /// mpv's playlist has no transactions, so edits must not interleave.
-  Future<void> _serial(Future<void> Function() action) =>
-      _last = _last.catchError((_) {}).then((_) => action());
+  Future<void> _serial(Future<void> Function() action) {
+    _waiting++;
+    return _last = _last.catchError((_) {}).then((_) {
+      _waiting--;
+      return action();
+    });
+  }
+
+  /// How many edits wait for the one under way.
+  int _waiting = 0;
 
   final _gains = <String, double>{};
   Future<void> _lastGain = Future.value();
@@ -298,6 +308,12 @@ class MpvEngine implements AudioEngine {
   });
 
   double _volume = 1;
+
+  /// How far a fade has turned [_volume] down.
+  double _level = 1;
+
+  Future<void> _applyVolume() => player.setVolume(_volume * _level * 100);
+
   @override
   bool fades = true;
 
@@ -306,39 +322,46 @@ class MpvEngine implements AudioEngine {
   /// How long sound takes to come out after mpv makes it, so that a fade out is heard to the end before pausing.
   static const _latency = Duration(milliseconds: 120);
 
-  Future<void> _ramp(double from, double to) async {
-    const steps = 10;
+  Future<void> _ramp(double to, [Duration time = _fade]) async {
+    const step = Duration(milliseconds: 15);
+    final from = _level;
+    final steps = time.inMilliseconds ~/ step.inMilliseconds;
     for (var i = 1; i <= steps; i++) {
-      final level = from + (to - from) * i / steps;
-      await player.setVolume(_volume * level * 100);
-      await Future<void>.delayed(_fade ~/ steps);
+      // A long fade holds nothing up
+      if (time > _fade && _waiting > 0) return _ramp(to);
+      _level = from + (to - from) * i / steps;
+      await _applyVolume();
+      await Future<void>.delayed(step);
     }
   }
 
   @override
   Future<void> play() => _serial(() async {
     if (!fades || _playing.value) return player.play();
-    await player.setVolume(0);
+    _level = 0;
+    await _applyVolume();
     await player.play();
-    await _ramp(0, 1);
+    await _ramp(1);
   });
 
   @override
-  Future<void> pause() => _serial(() async {
-    if (fades && _playing.value) {
-      await _ramp(1, 0);
+  Future<void> pause({Duration? fade}) => _serial(() async {
+    if ((fades || fade != null) && _playing.value) {
+      await _ramp(0, fade ?? _fade);
       await Future<void>.delayed(_latency);
     }
     await player.pause();
-    await player.setVolume(_volume * 100);
+    _level = 1;
+    await _applyVolume();
   });
+
   @override
   Future<void> seek(Duration position) =>
       _serial(() => player.seek(position, exact: true));
   @override
   Future<void> setVolume(double volume) {
     _volume = volume;
-    return player.setVolume(volume * 100);
+    return _applyVolume();
   }
 
   @override

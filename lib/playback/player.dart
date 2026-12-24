@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
@@ -68,6 +69,9 @@ class PlayerController extends ChangeNotifier {
 
   /// The songs and original positions last saved.
   (List<int>, List<int>) _saved = (const [], const []);
+
+  /// Whether the queue may differ from [_saved].
+  bool _moved = true;
   Timer? _positionSaver;
 
   int _token = 0;
@@ -137,7 +141,7 @@ class PlayerController extends ChangeNotifier {
   /// Plays all of [songs] in random order, from a random one.
   Future<void> shuffleSongs(List<Song> songs, {bool isLibrary = false}) {
     if (songs.isEmpty) return Future.value();
-    final start = DateTime.now().microsecondsSinceEpoch % songs.length;
+    final start = math.Random().nextInt(songs.length);
     return playSongs(songs, start: start, shuffle: true, isLibrary: isLibrary);
   }
 
@@ -203,6 +207,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _queueChanged() {
+    _moved = true;
     notifyListeners();
     _syncAnalysis();
     if (!_restoring) _saveQueue();
@@ -562,6 +567,7 @@ class PlayerController extends ChangeNotifier {
         if (!_known.contains(s.id)) s,
     ]);
     _known = {for (final s in library.songs) s.id};
+    _moved = true;
     if (queue.items.length != before) _queueChanged();
     if (_loaded.isNotEmpty) _syncNext();
   }
@@ -644,13 +650,7 @@ class PlayerController extends ChangeNotifier {
       return _syncNext();
     }
     notifyListeners();
-    const steps = 40;
-    for (var i = steps; i > 0 && playing; i--) {
-      await _engine.setVolume(settings.volume * i / steps);
-      await Future<void>.delayed(const Duration(milliseconds: 75));
-    }
-    await _engine.pause();
-    await _engine.setVolume(settings.volume);
+    await _engine.pause(fade: const Duration(seconds: 3));
   }
 
   // --- Session -----------------------------------------------------------
@@ -698,11 +698,16 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _save() {
-    final songs = [for (final e in queue.items) e.song.id];
-    final originals = queue.originalPositions;
-    final moved =
-        !listEquals(songs, _saved.$1) || !listEquals(originals, _saved.$2);
-    _saved = (songs, originals);
+    var (songs, originals) = _saved;
+    var moved = false;
+    if (_moved) {
+      _moved = false;
+      songs = [for (final e in queue.items) e.song.id];
+      originals = queue.originalPositions;
+      moved =
+          !listEquals(songs, _saved.$1) || !listEquals(originals, _saved.$2);
+      _saved = (songs, originals);
+    }
     final state = PlaybackStateRow(
       id: 0,
       playPosition: queue.index,
