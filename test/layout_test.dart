@@ -38,9 +38,9 @@ void main() {
       for (final (text, section) in const [
         ('Artists', Section.artists),
         ('Albums', Section.albums),
-        ('Folders', Section.folders),
-        ('Playlists', Section.playlists),
         ('Genres', Section.genres),
+        ('Playlists', Section.playlists),
+        ('Folders', Section.folders),
       ]) {
         final tab = find.text(text).first;
         await tester.ensureVisible(tab);
@@ -110,8 +110,12 @@ void main() {
           }
         }
 
-        for (final text in ['Songs', 'Artists', 'Albums', 'Folders']) {
-          final tab = find.text(text).hitTestable().last;
+        for (final text in [
+          'Songs', 'Artists', 'Albums', 'Genres', 'Folders', //
+        ]) {
+          final tab = find.text(text).first;
+          await tester.ensureVisible(tab);
+          await tester.pump(const Duration(milliseconds: 500));
           await tester.tap(tab);
           await check(text);
         }

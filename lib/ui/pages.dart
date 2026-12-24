@@ -127,11 +127,7 @@ class _GroupPageState extends State<GroupPage> {
       case ('Folder', final String path):
         return group(library.folder(path));
       case ('Genre', final String name):
-        return _Content(
-          title: name,
-          songs: library.genre(name),
-          icon: Icons.sell_rounded,
-        );
+        return _Content(title: name, songs: library.genre(name));
       case ('Playlist', final int id):
         final playlist = app.collections.playlist(id);
         if (playlist == null) return null;

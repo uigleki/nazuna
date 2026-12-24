@@ -204,7 +204,6 @@ class _SectionViewState extends State<SectionView>
           _GroupSliver(
             groups: groups,
             subtitle: (g) => l10n.songCount(g.songs.length),
-            icon: Icons.sell_rounded,
             onTap: (g) => open(GroupPage.genre(g.name)),
           ),
         ];
