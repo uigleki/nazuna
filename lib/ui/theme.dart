@@ -47,7 +47,7 @@ ThemeData appTheme(
 }) {
   var scheme =
       cover ??
-      ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness);
+      ColorScheme.fromSeed(seedColor: Colors.purple, brightness: brightness);
   if (pureBlack && brightness == Brightness.dark) {
     // Each container moves a step down, so they still stand apart.
     scheme = scheme.copyWith(
