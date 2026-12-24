@@ -364,10 +364,10 @@ class FloatingLyricsView(
             if (shownLine != -1) {
                 shownLine = -1
                 first.text = state.title.orEmpty()
-                first.sung = Float.MAX_VALUE
-                first.scroll = 0f
                 second.visibility = GONE
             }
+            first.sung = Float.MAX_VALUE
+            first.scroll = 0f
             return
         }
         val position = state.position()
