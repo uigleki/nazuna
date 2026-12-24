@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,13 +23,16 @@ enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
 enum PlayerPage { queue, cover, lyrics }
 
 /// The colors the floating lyrics offer for what is being sung.
-const floatingLyricsColors = [
-  0xFF81D4FA,
-  0xFFFFFFFF,
-  0xFFFFE082,
-  0xFFA5D6A7,
-  0xFFF48FB1,
-  0xFFFFAB91,
+final floatingLyricsColors = [
+  for (final color in [
+    Colors.lightBlue.shade200,
+    Colors.white,
+    Colors.amber.shade200,
+    Colors.green.shade200,
+    Colors.pink.shade200,
+    Colors.deepOrange.shade200,
+  ])
+    color.toARGB32(),
 ];
 
 /// The highest length below which songs can be hidden, in seconds.

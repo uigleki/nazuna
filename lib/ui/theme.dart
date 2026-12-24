@@ -47,11 +47,7 @@ ThemeData appTheme(
 }) {
   var scheme =
       cover ??
-      ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6FA84B),
-        brightness: brightness,
-        dynamicSchemeVariant: DynamicSchemeVariant.neutral,
-      );
+      ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness);
   if (pureBlack && brightness == Brightness.dark) {
     // Each container moves a step down, so they still stand apart.
     scheme = scheme.copyWith(
