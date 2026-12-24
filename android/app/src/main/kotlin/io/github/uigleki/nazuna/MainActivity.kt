@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var platform: PlatformChannel
     private var picking: MethodChannel.Result? = null
     private var asked = false
+    private var allowed = false
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = platform.musicChanged()
     }
@@ -44,6 +45,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyKeepScreenOn()
+        allowed = PlatformChannel.allowed(this)
         // Android hands a window it brings back the file it was once opened with
         if (savedInstanceState == null &&
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
@@ -111,6 +113,10 @@ class MainActivity : FlutterActivity() {
         FloatingLyrics.instance?.setResumed(true)
         // The permission may have changed in the system settings
         platform.musicChanged()
+        if (allowed != PlatformChannel.allowed(this)) {
+            allowed = !allowed
+            HomeWidget.update(this)
+        }
     }
 
     fun applyKeepScreenOn() {
@@ -149,7 +155,6 @@ class MainActivity : FlutterActivity() {
         }
         if (code != ASK_PERMISSION) return
         asked = true
-        HomeWidget.update(this)
         platform.musicChanged()
     }
 

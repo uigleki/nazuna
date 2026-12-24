@@ -76,32 +76,32 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
             }
             "show" -> {
                 val cover = call.argument<String>("cover")
+                val needsCover = cover != null && ids(app).isNotEmpty() &&
+                    !(coverFile(app).exists() && prefs(app).getString("saved", null) == cover)
                 prefs(app).edit {
                     putString("title", call.argument("title"))
                     putString("artist", call.argument("artist"))
+                    putString("cover", cover)
                     putBoolean("playing", call.argument<Boolean>("playing") == true)
                 }
-                update(app)
-                result.success(
-                    cover != null && ids(app).isNotEmpty() &&
-                        !(coverFile(app).exists() && prefs(app).getString("cover", null) == cover),
-                )
+                // The last cover stays for the moment until the new one is here
+                update(app, anyCover = needsCover)
+                result.success(needsCover)
             }
             "cover" -> {
                 val cover = call.argument<String>("cover")!!
                 val bytes = call.argument<ByteArray>("bytes")
+                val missing = call.argument<Boolean>("missing")!!
                 val colors = call.argument<List<Number>>("colors")!!
                 worker.execute {
-                    val side = coverSide(app)
-                    val bitmap = bytes?.let { runCatching { decode(it, side) }.getOrNull() }
-                        ?: placeholder(app, side, colors.map { it.toInt() }.toIntArray())
-                    val file = coverFile(app)
-                    val part = File(file.path + ".part")
-                    part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                    part.renameTo(file)
+                    // A full disk must not take the music down with it
+                    runCatching {
+                        save(cover, bytes, missing, colors.map { it.toInt() }.toIntArray())
+                    }
                     main.post {
-                        prefs(app).edit { putString("cover", cover) }
-                        update(app)
+                        if (prefs(app).getString("cover", null) == cover) update(app)
+                        // Back to a song whose cover this one just replaced
+                        else send("refresh")
                     }
                 }
                 result.success(null)
@@ -110,7 +110,25 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
         }
     }
 
+    private fun save(cover: String, bytes: ByteArray?, missing: Boolean, colors: IntArray) {
+        if (prefs(app).getString("cover", null) != cover) return
+        val side = coverSide(app)
+        val decoded = bytes?.let { runCatching { decode(it, side) }.getOrNull() }
+        val bitmap = decoded ?: placeholder(app, side, colors)
+        val file = coverFile(app)
+        val part = File(file.path + ".part")
+        val written = part.outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)
+        }
+        if (!written || !part.renameTo(file)) return
+        // Another song may have the same cover in a file that can be read
+        val failed = decoded == null && !missing
+        prefs(app).edit { putString("saved", if (failed) UNREADABLE + cover else cover) }
+    }
+
     companion object {
+        private const val UNREADABLE = "unreadable:"
+
         const val TOGGLE = "toggle"
         const val PREVIOUS = "previous"
         const val NEXT = "next"
@@ -165,10 +183,10 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
             return bitmap
         }
 
-        fun update(context: Context, only: IntArray? = null) {
+        fun update(context: Context, only: IntArray? = null, anyCover: Boolean = false) {
             val ids = only ?: ids(context)
             if (ids.isEmpty()) return
-            val draw = Drawing(context)
+            val draw = Drawing(context, anyCover)
             for (id in ids) {
                 val views = if (Build.VERSION.SDK_INT >= 31) {
                     RemoteViews(Shape.entries.associate { SizeF(it.width, it.height) to draw.views(it) })
@@ -216,12 +234,17 @@ class HomeWidget(context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private class Drawing(private val context: Context) {
+    private class Drawing(private val context: Context, anyCover: Boolean) {
         private val prefs = prefs(context)
         private val title = prefs.getString("title", null)
         private val playing = title != null && prefs.getBoolean("playing", false)
-        private val large =
-            if (title == null) null else BitmapFactory.decodeFile(coverFile(context).path)
+        private val large = run {
+            val cover = prefs.getString("cover", null)
+            val saved = prefs.getString("saved", null)
+            if (title == null) null
+            else if (!anyCover && saved != cover && saved != UNREADABLE + cover) null
+            else BitmapFactory.decodeFile(coverFile(context).path)
+        }
         private val small = large?.let {
             val side = (72 * context.resources.displayMetrics.density).toInt()
             Bitmap.createScaledBitmap(it, side, side, true)

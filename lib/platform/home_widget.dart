@@ -24,8 +24,12 @@ class HomeWidget {
   /// Starts once the queue is restored, as a tap may have started the app only to play it on.
   Future<void> start() async {
     _channel.setMethodCallHandler((call) => _onCall(call.method));
-    final waiting = await _channel.invokeListMethod<String>('listen');
-    waiting?.forEach(_onCall);
+    final waiting = await _channel.invokeListMethod<String>('listen') ?? [];
+    // Playing comes last, as a song skipped to would load paused before the engine says that it plays
+    for (final command in waiting.where((c) => c != 'toggle')) {
+      await _onCall(command);
+    }
+    if (waiting.contains('toggle')) await _onCall('toggle');
     _player.addListener(_update);
     _update();
   }
@@ -73,6 +77,7 @@ class HomeWidget {
     await _channel.invokeMethod('cover', {
       'cover': cover,
       'bytes': bytes,
+      'missing': !song.hasCover,
       'colors': [a.toARGB32(), b.toARGB32()],
     });
   }

@@ -62,6 +62,18 @@ void main() {
     expect(shown(), containsPair('playing', true));
   });
 
+  test(
+    'play and next tapped while the app starts play the next song',
+    () async {
+      await player.playSongs([song('a'), song('b')]);
+      await player.pause();
+      waiting = ['toggle', 'next'];
+      await HomeWidget(player).start();
+      expect(player.song!.title, 'b');
+      expect(player.playing, isTrue);
+    },
+  );
+
   test('follows the song and obeys its buttons', () async {
     final widget = HomeWidget(player);
     await widget.start();
