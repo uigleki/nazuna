@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data/settings.dart';
@@ -18,7 +19,7 @@ class FloatingLyrics {
   final Settings _settings;
   final PlayerController _player;
   final LyricsController _lyrics;
-  Object? _configured;
+  Map<String, Object?>? _configured;
 
   /// The playback the window was last told of, to tell when it has drifted.
   var _sent = (position: Duration.zero, playing: false, speed: 1.0);
@@ -85,9 +86,8 @@ class FloatingLyrics {
       'color': _settings.floatingColor,
       'language': _settings.language,
     };
-    final key = Object.hashAll(config.values);
-    if (key == _configured) return;
-    _configured = key;
+    if (mapEquals(config, _configured)) return;
+    _configured = config;
     _channel.invokeMethod('configure', config);
   }
 

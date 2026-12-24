@@ -68,20 +68,13 @@ abstract class AppPlatform implements MusicSource {
   }
 
   /// Asks where to save a playlist file, and returns whether it was saved.
-  Future<bool> savePlaylist(String title, String name, String text) async {
-    final saved = await FilePicker.saveFile(
-      dialogTitle: title,
-      fileName: '${name.replaceAll(_notInNames, '_')}.m3u8',
-      bytes: utf8.encode(text),
-      mimeType: 'audio/x-mpegurl',
-      windowsOptions: const WindowsOptions(
-        saveExtensions: _saveExtensions,
-        lockParentWindow: true,
-      ),
-      linuxOptions: const LinuxOptions(saveExtensions: _saveExtensions),
-    );
-    return saved != null;
-  }
+  Future<bool> savePlaylist(String title, String name, String text) => _save(
+    title,
+    '${name.replaceAll(_notInNames, '_')}.m3u8',
+    text,
+    mimeType: 'audio/x-mpegurl',
+    extensions: _saveExtensions,
+  );
 
   /// Asks for a backup file, and returns its text.
   Future<String?> openBackup(String title) async {
@@ -95,18 +88,31 @@ abstract class AppPlatform implements MusicSource {
   }
 
   /// Asks where to save a backup file, and returns whether it was saved.
-  Future<bool> saveBackup(String title, String text) async {
-    final day = DateTime.now().toIso8601String().substring(0, 10);
+  Future<bool> saveBackup(String title, String text) => _save(
+    title,
+    'nazuna-${DateTime.now().toIso8601String().substring(0, 10)}.json',
+    text,
+    mimeType: 'application/json',
+    extensions: _backupExtensions,
+  );
+
+  Future<bool> _save(
+    String title,
+    String fileName,
+    String text, {
+    required String mimeType,
+    required List<String> extensions,
+  }) async {
     final saved = await FilePicker.saveFile(
       dialogTitle: title,
-      fileName: 'nazuna-$day.json',
+      fileName: fileName,
       bytes: utf8.encode(text),
-      mimeType: 'application/json',
-      windowsOptions: const WindowsOptions(
-        saveExtensions: _backupExtensions,
+      mimeType: mimeType,
+      windowsOptions: WindowsOptions(
+        saveExtensions: extensions,
         lockParentWindow: true,
       ),
-      linuxOptions: const LinuxOptions(saveExtensions: _backupExtensions),
+      linuxOptions: LinuxOptions(saveExtensions: extensions),
     );
     return saved != null;
   }
