@@ -43,6 +43,7 @@ void main() {
       );
       expect(s.duration.inMilliseconds, closeTo(500, 80));
       final tags = readTags('test/fixtures/$name', withPicture: true);
+      expect(readPicture('test/fixtures/$name'), tags.picture);
       expect(tags.first('LYRICS'), '[00:01.00]line');
       expect(tags.picture, cover);
     });

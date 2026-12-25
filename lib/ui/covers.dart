@@ -44,7 +44,7 @@ class Covers {
     final path = song.path;
     return Isolate.run(() {
       try {
-        return readTags(path, withPicture: true).picture;
+        return readPicture(path);
       } on FileSystemException {
         return null;
       } on RangeError {

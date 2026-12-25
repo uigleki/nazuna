@@ -94,14 +94,24 @@ class Tags {
 
 /// Reads the tags of [path].
 /// Never opens the file for writing.
-Tags readTags(String path, {bool withPicture = false}) {
+Tags readTags(String path, {bool withPicture = false}) => _open(path, (reader) {
+  final tags = Tags();
+  _readAny(reader, tags, withPicture);
+  tags.audioId ??= _audioId(reader, tags);
+  return tags;
+});
+
+/// Reads only the picture of [path], without the audio that [Tags.audioId] takes.
+Uint8List? readPicture(String path) => _open(path, (reader) {
+  final tags = Tags();
+  _readAny(reader, tags, true);
+  return tags.picture;
+});
+
+T _open<T>(String path, T Function(_Reader) read) {
   final file = File(path).openSync();
   try {
-    final reader = _Reader(file);
-    final tags = Tags();
-    _readAny(reader, tags, withPicture);
-    tags.audioId ??= _audioId(reader, tags);
-    return tags;
+    return read(_Reader(file));
   } finally {
     file.closeSync();
   }
