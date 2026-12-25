@@ -590,12 +590,12 @@ class ArtworkController extends ChangeNotifier {
   }
 
   /// Reads the nearest large cover that is missing, one at a time, as each takes a while.
-  /// Only that of the current song waits for no other.
+  /// That of the current song may join one other, but no more, or quick skips would pile up.
   Future<void> _enlarge() async {
     for (final (i, song) in _wanted.values.take(_enlarged).indexed) {
       final artwork = _ready[song.version];
       if (!song.hasCover || artwork == null || artwork.large != null) continue;
-      if (i > 0 && _enlarging.isNotEmpty) return;
+      if (_enlarging.length > (i == 0 ? 1 : 0)) return;
       if (!_enlarging.add(song.version)) continue;
       ui.Image? large;
       try {
@@ -605,7 +605,9 @@ class ArtworkController extends ChangeNotifier {
       }
       _enlarging.remove(song.version);
       if (_ready[song.version] case final artwork?) {
-        _ready[song.version] = artwork.withLarge(large ?? artwork.small);
+        _ready[song.version] = artwork.withLarge(
+          large ?? artwork.large ?? artwork.small,
+        );
       }
       _update();
       return notifyListeners();
