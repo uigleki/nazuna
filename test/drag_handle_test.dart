@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/drag_handle.dart';
-import 'package:nazuna/ui/shell.dart';
 
 import 'ui_support.dart';
 
@@ -33,7 +32,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892), copies: 4);
-    final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+    final sheet = shellOf(tester).sheet;
     sheet.expand();
     sheet.page = PlayerPage.queue;
     await settle(tester);
@@ -60,7 +59,7 @@ void main() {
   for (final size in const [Size(412, 892), Size(1180, 760)]) {
     testWidgets('a mouse may start sideways at $size', (tester) async {
       await start(tester, size, copies: 4);
-      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+      final sheet = shellOf(tester).sheet;
       sheet.expand();
       sheet.page = PlayerPage.queue;
       await settle(tester);

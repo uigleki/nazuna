@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/sections.dart';
-import 'package:nazuna/ui/shell.dart';
 
 import 'ui_support.dart';
 
@@ -34,7 +33,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = text;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size);
-      final shell = tester.state<ShellState>(find.byType(Shell));
+      final shell = shellOf(tester);
       for (final (text, section) in const [
         ('Artists', Section.artists),
         ('Albums', Section.albums),
@@ -70,7 +69,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await start(tester, const Size(640, 320));
     tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     final play = find.byIcon(Icons.pause_rounded).hitTestable();
     final button = find.ancestor(of: play, matching: find.byType(InkWell));
@@ -101,7 +100,7 @@ void main() {
         for (var i = 0; i < 4; i++) {
           await tester.pump(const Duration(seconds: 1));
         }
-        final shell = tester.state<ShellState>(find.byType(Shell));
+        final shell = shellOf(tester);
         Future<void> check(String where) async {
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(seconds: 1));

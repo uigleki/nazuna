@@ -15,7 +15,7 @@ void main() {
       bottom: 32,
     );
     await settle(tester);
-    return tester.state<ShellState>(find.byType(Shell));
+    return shellOf(tester);
   }
 
   /// A drag the system takes over halfway, as it does for gestures of its own.

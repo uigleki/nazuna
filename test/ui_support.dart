@@ -70,8 +70,11 @@ Future<SpringValue> start(
   await tester.pumpWidget(NazunaApp(app: app));
   await app.player.playSongs(app.library.songs);
   await tester.pump(const Duration(seconds: 1));
-  return tester.state<ShellState>(find.byType(Shell)).sheet.open;
+  return shellOf(tester).sheet.open;
 }
+
+ShellState shellOf(WidgetTester tester) =>
+    tester.state<ShellState>(find.byType(Shell));
 
 Future<void> stop(WidgetTester tester) async {
   await app.player.pause();

@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/ui/pages.dart';
 import 'package:nazuna/ui/settings_page.dart';
-import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/song_list.dart';
 
@@ -27,7 +26,7 @@ void main() {
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     await pressedMidSwipe(tester);
     expect(open.value, 0);
@@ -90,7 +89,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(handled, isTrue);
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     await back();
     expect(open.value, 0);
@@ -156,7 +155,7 @@ void main() {
   ) async {
     final open = await start(tester, const Size(412, 892));
     final back = backGesture(tester);
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     expect(open.value, 1);
 
