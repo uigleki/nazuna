@@ -12,7 +12,7 @@ void main() {
       ..floatingLocked = true
       ..floatingPosition = (1, 0.25)
       ..floatingSize = 26
-      ..floatingColor = floatingLyricsColors[2];
+      ..floatingColor = 0xFFFFE082;
     await settings.settled;
     final again = Settings();
     await again.load();
@@ -20,7 +20,12 @@ void main() {
     expect(again.floatingLocked, isTrue);
     expect(again.floatingPosition, (1.0, 0.25));
     expect(again.floatingSize, 26);
-    expect(again.floatingColor, floatingLyricsColors[2]);
+    expect(again.floatingColor, 0xFFFFE082);
+    again.floatingColor = null;
+    await again.settled;
+    final following = Settings();
+    await following.load();
+    expect(following.floatingColor, isNull);
   });
 
   test('the window gets timed lines, or else the song', () {

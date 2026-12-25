@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' show Colors;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,19 +20,6 @@ enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
 
 /// The player's pages, from left to right.
 enum PlayerPage { queue, cover, lyrics }
-
-/// The colors the floating lyrics offer for what is being sung.
-final floatingLyricsColors = [
-  for (final color in [
-    Colors.lightBlue.shade200,
-    Colors.white,
-    Colors.amber.shade200,
-    Colors.green.shade200,
-    Colors.pink.shade200,
-    Colors.deepOrange.shade200,
-  ])
-    color.toARGB32(),
-];
 
 /// The highest length below which songs can be hidden, in seconds.
 const longestShortest = 60;
@@ -78,7 +64,7 @@ class Settings extends ChangeNotifier {
   bool _floatingLocked = false;
   (double, double) _floatingPosition = (0.5, 0.2);
   double _floatingSize = 20;
-  int _floatingColor = floatingLyricsColors.first;
+  int? _floatingColor;
   ReplayGain _replayGain = const ReplayGain();
   Equalizer _equalizer = const Equalizer();
   String? _output;
@@ -156,8 +142,8 @@ class Settings extends ChangeNotifier {
   /// In sp.
   double get floatingSize => _floatingSize;
 
-  /// The current line's color, as ARGB.
-  int get floatingColor => _floatingColor;
+  /// The current line's color, as ARGB, or null to take the cover's.
+  int? get floatingColor => _floatingColor;
 
   ReplayGain get replayGain => _replayGain;
   Equalizer get equalizer => _equalizer;
@@ -270,7 +256,7 @@ class Settings extends ChangeNotifier {
       floatingLyricsSizes.min,
       floatingLyricsSizes.max,
     );
-    _floatingColor = floating['color'] as int? ?? _floatingColor;
+    _floatingColor = floating['color'] as int?;
     _output = json['output'] as String?;
     _coverSeed = json['coverSeed'] as int?;
     _pureBlack = json['pureBlack'] == true;
@@ -501,7 +487,7 @@ class Settings extends ChangeNotifier {
     _changed();
   }
 
-  set floatingColor(int value) {
+  set floatingColor(int? value) {
     _floatingColor = value;
     _changed();
   }

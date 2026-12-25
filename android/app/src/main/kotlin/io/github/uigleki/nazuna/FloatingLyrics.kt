@@ -68,6 +68,10 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         private set
     var y = 0.2
         private set
+
+    /** While a finger moves the window, the app only knows where it was before. */
+    private var moving = false
+
     var size = 20f
         private set
     var color = Color.WHITE
@@ -145,8 +149,10 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         when (call.method) {
             "configure" -> {
                 on = call.argument<Boolean>("on")!!
-                x = call.argument<Double>("x")!!
-                y = call.argument<Double>("y")!!
+                if (!moving) {
+                    x = call.argument<Double>("x")!!
+                    y = call.argument<Double>("y")!!
+                }
                 size = call.argument<Double>("size")!!.toFloat()
                 color = call.argument<Number>("color")!!.toInt()
                 language = call.argument<String>("language")
@@ -204,6 +210,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         } else if (!show && shown != null) {
             shown.hide()
             view = null
+            moving = false
         }
         showNotification()
     }
@@ -213,6 +220,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     fun moved(x: Double, y: Double, save: Boolean) {
         this.x = x
         this.y = y
+        moving = !save
         if (save) channel.invokeMethod("moved", mapOf("x" to x, "y" to y))
     }
 

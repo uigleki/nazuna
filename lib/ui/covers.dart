@@ -309,6 +309,9 @@ class CoverColors {
 
   ColorScheme scheme(Brightness brightness) =>
       brightness == Brightness.light ? light : dark;
+
+  /// For the floating lyrics, which are over anything, and so always light with a dark edge.
+  Color get floating => dark.primary;
 }
 
 /// The color [ColorScheme.fromImageProvider] would seed its scheme with, from an RGBA image.

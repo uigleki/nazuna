@@ -638,7 +638,13 @@ class _CategoryPage extends StatelessWidget {
           value: settings.floatingLocked,
           onChanged: (v) => settings.floatingLocked = v,
         ),
-        _FloatingLook(settings: settings),
+        ListenableBuilder(
+          listenable: context.app.artwork,
+          builder: (context, _) => _FloatingLook(
+            settings: settings,
+            cover: context.app.artwork.colors.floating,
+          ),
+        ),
       ],
     ];
   }
@@ -755,16 +761,24 @@ class _CategoryPage extends StatelessWidget {
 
 /// The floating lyrics' size and color, with lines drawn the way the window draws them, as it is hidden while the app is open.
 class _FloatingLook extends StatelessWidget {
-  const _FloatingLook({required this.settings});
+  const _FloatingLook({required this.settings, required this.cover});
 
   final Settings settings;
+
+  /// What the color is while it follows the cover.
+  final Color cover;
+
+  Color get _color => switch (settings.floatingColor) {
+    final color? => Color(color),
+    null => cover,
+  };
 
   Future<void> _pickColor(BuildContext context) async {
     final picked = await showColorPickerDialog(
       context,
-      Color(settings.floatingColor),
+      _color,
       title: Text(
-        context.l10n.customColor,
+        context.l10n.pickColor,
         style: Theme.of(context).textTheme.titleLarge,
       ),
       pickersEnabled: const {
@@ -782,7 +796,7 @@ class _FloatingLook extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final color = Color(settings.floatingColor);
+    final color = _color;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.xl, Space.l),
       child: Column(
@@ -809,30 +823,40 @@ class _FloatingLook extends StatelessWidget {
               Text(l10n.floatingColor),
               const SizedBox(width: Space.l),
               Expanded(
-                child: Wrap(
-                  children: [
-                    for (final value in floatingLyricsColors)
-                      _Swatch(
-                        color: Color(value),
-                        selected: value == settings.floatingColor,
-                        onTap: () => settings.floatingColor = value,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.colorFromCover),
                       ),
-                    if (!floatingLyricsColors.contains(settings.floatingColor))
-                      _Swatch(
-                        color: color,
-                        selected: true,
-                        onTap: () => _pickColor(context),
-                      ),
-                    IconButton(
-                      tooltip: l10n.customColor,
-                      icon: const Icon(Icons.colorize_rounded),
-                      onPressed: () => _pickColor(context),
-                    ),
-                  ],
+                      ButtonSegment(value: true, label: Text(l10n.colorCustom)),
+                    ],
+                    selected: {settings.floatingColor != null},
+                    onSelectionChanged: (picked) => settings.floatingColor =
+                        picked.single ? cover.toARGB32() : null,
+                  ),
                 ),
               ),
             ],
           ),
+          if (settings.floatingColor != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.pickColor),
+              trailing: Container(
+                width: Sizes.target - Space.s,
+                height: Sizes.target - Space.s,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.outlineVariant),
+                ),
+              ),
+              onTap: () => _pickColor(context),
+            ),
           const SizedBox(height: Space.l),
           Container(
             padding: const EdgeInsets.all(Space.l),
@@ -898,57 +922,6 @@ class _FloatingLine extends StatelessWidget {
         ),
         line(color: color),
       ],
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkResponse(
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: Sizes.target,
-          child: Center(
-            child: Container(
-              width: Sizes.target - Space.s,
-              height: Sizes.target - Space.s,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? colors.primary : colors.outlineVariant,
-                  width: selected ? 2 : 1,
-                ),
-              ),
-              child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color:
-                          ThemeData.estimateBrightnessForColor(color) ==
-                              Brightness.dark
-                          ? Colors.white
-                          : Colors.black,
-                    )
-                  : null,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

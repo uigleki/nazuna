@@ -85,8 +85,12 @@ Future<void> main(List<String> arguments) async {
   }
   SystemMediaSession(engine.player, player, collections).start();
   if (platform is AndroidPlatform) {
-    platform.floatingLyrics = FloatingLyrics(settings, player, app.lyrics)
-      ..start();
+    platform.floatingLyrics = FloatingLyrics(
+      settings,
+      player,
+      app.lyrics,
+      app.artwork,
+    )..start();
     platform.homeWidget = HomeWidget(player);
   }
 

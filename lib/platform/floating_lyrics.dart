@@ -7,18 +7,20 @@ import '../data/settings.dart';
 import '../library/lyrics.dart';
 import '../library/song.dart';
 import '../playback/player.dart';
+import '../ui/covers.dart';
 import '../ui/lyrics_view.dart';
 
 /// The lyrics window Android shows over other apps.
 /// The window itself is native and keeps time on its own, so it is told only what changes.
 class FloatingLyrics {
-  FloatingLyrics(this._settings, this._player, this._lyrics);
+  FloatingLyrics(this._settings, this._player, this._lyrics, this._artwork);
 
   static const _channel = MethodChannel('nazuna/floating_lyrics');
 
   final Settings _settings;
   final PlayerController _player;
   final LyricsController _lyrics;
+  final ArtworkController _artwork;
   Map<String, Object?>? _configured;
 
   /// The playback the window was last told of, to tell when it has drifted.
@@ -31,6 +33,7 @@ class FloatingLyrics {
   void start() {
     _channel.setMethodCallHandler(_onCall);
     _settings.addListener(_configure);
+    _artwork.addListener(_configure);
     _lyrics.addListener(_sendLyrics);
     _player.addListener(_onPlayer);
     _player.jumps.listen((_) => _sendPlayback());
@@ -83,7 +86,7 @@ class FloatingLyrics {
       'x': x,
       'y': y,
       'size': _settings.floatingSize,
-      'color': _settings.floatingColor,
+      'color': _settings.floatingColor ?? _artwork.colors.floating.toARGB32(),
       'language': _settings.language,
     };
     if (mapEquals(config, _configured)) return;
