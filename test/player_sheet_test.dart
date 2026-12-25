@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
@@ -142,6 +143,188 @@ void main() {
       await stop(tester);
     });
   }
+
+  testWidgets('the buttons fade to new colors with the background', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+    await pumpUntil(tester, () => app.artwork.current != null);
+    sheet.expand();
+    await settle(tester);
+    // The play button, and the favorite button
+    List<Color> colors() => [
+      tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.byIcon(Icons.pause_rounded).hitTestable(),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color!,
+      IconTheme.of(
+        tester.element(
+          find.byIcon(Icons.favorite_border_rounded).hitTestable(),
+        ),
+      ).color!,
+    ];
+
+    final old = app.artwork.colors!;
+    expect(colors(), everyElement(old.light.primary));
+    await app.player.next();
+    await pumpUntil(tester, () => !identical(app.artwork.colors, old));
+    final now = app.artwork.colors!;
+    expect(now.light.primary, isNot(old.light.primary));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(colors().toSet(), hasLength(1), reason: 'in step');
+    expect(colors().first, isNot(old.light.primary));
+    expect(colors().first, isNot(now.light.primary));
+    await tester.pump(const Duration(milliseconds: 360));
+    expect(colors(), everyElement(now.light.primary));
+
+    await settle(tester);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    for (var i = 0; i < 100 && colors().first == now.light.primary; i++) {
+      await frames(tester, 1);
+    }
+    expect(colors(), everyElement(now.dark.primary), reason: 'at once');
+    await stop(tester);
+  });
+
+  /// The background of the mini player, between its title and its buttons.
+  Future<List<int>> background(WidgetTester tester) async {
+    final pixels = await picture(tester);
+    final at = (832 * 412 + 270) * 4;
+    return pixels.sublist(at, at + 3);
+  }
+
+  int apart(List<int> a, List<int> b) =>
+      [for (var i = 0; i < 3; i++) (a[i] - b[i]).abs()].reduce(math.max);
+
+  testWidgets('a song changed during the fade carries on from its colors', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(tester, () => app.artwork.current != null);
+    await app.player.pause();
+    await settle(tester);
+    final first = await background(tester);
+    await app.player.next();
+    await app.player.pause();
+    await pumpUntil(tester, () => app.artwork.of(app.player.song) != null);
+    await tester.pump(const Duration(milliseconds: 350));
+    final halfway = await background(tester);
+    expect(apart(halfway, first), greaterThan(8));
+    await app.player.back();
+    await app.player.pause();
+    await tester.pump();
+    expect(apart(await background(tester), halfway), lessThan(5));
+    await settle(tester);
+    expect(apart(await background(tester), first), lessThan(3));
+    await stop(tester);
+  });
+
+  testWidgets('the background follows a swipe between songs', (tester) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(
+      tester,
+      () => app.artwork.of(app.player.queue.following?.song) != null,
+    );
+    await app.player.pause();
+    await settle(tester);
+    final first = await background(tester);
+    final song = app.player.song;
+
+    Future<TestGesture> drag(double by) async {
+      final finger = await tester.startGesture(const Offset(200, 850));
+      await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+      await finger.moveBy(Offset(-by, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      return finger;
+    }
+
+    var finger = await drag(60);
+    expect(apart(await background(tester), first), greaterThan(3));
+    await finger.moveBy(Offset.zero);
+    await finger.up();
+    await settle(tester);
+    expect(app.player.song, song);
+    expect(apart(await background(tester), first), lessThan(3));
+
+    finger = await drag(200);
+    final held = await background(tester);
+    await finger.up();
+    await app.player.pause();
+    await tester.pump();
+    expect(app.player.song, isNot(song));
+    expect(apart(await background(tester), held), lessThan(5));
+    await settle(tester);
+    expect(apart(await background(tester), first), greaterThan(8));
+    await stop(tester);
+  });
+
+  testWidgets(
+    'a swipe during a fade begun halfway leaves the background whole',
+    (tester) async {
+      await start(tester, const Size(412, 892), fixtures: twoColors);
+      await pumpUntil(
+        tester,
+        () =>
+            app.artwork.current != null &&
+            app.artwork.of(app.player.queue.following?.song) != null,
+      );
+      await app.player.pause();
+      await settle(tester);
+      final first = await background(tester);
+      await app.player.next();
+      await app.player.pause();
+      await pumpUntil(tester, () => app.artwork.of(app.player.song) != null);
+      await tester.pump(const Duration(milliseconds: 200));
+      await app.player.back();
+      await app.player.pause();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final finger = await tester.startGesture(const Offset(200, 850));
+      await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+      for (var i = 0; i < 4; i++) {
+        await finger.moveBy(const Offset(-10, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.moveBy(const Offset(40, 0));
+      await finger.up();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(apart(await background(tester), first), lessThan(3));
+      await stop(tester);
+    },
+  );
+
+  testWidgets('with reduced motion a swipe leaves the background alone', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(
+      tester,
+      () => app.artwork.of(app.player.queue.following?.song) != null,
+    );
+    await app.player.pause();
+    await settle(tester);
+    final first = await background(tester);
+    final finger = await tester.startGesture(const Offset(200, 850));
+    await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+    await finger.moveBy(const Offset(-60, 0));
+    await tester.pump();
+    expect(apart(await background(tester), first), lessThan(3));
+    await finger.cancel();
+    await stop(tester);
+  });
 
   testWidgets('a grab halfway through opening carries on from there', (
     tester,

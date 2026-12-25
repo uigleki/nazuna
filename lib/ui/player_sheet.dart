@@ -22,6 +22,7 @@ import 'sleep_sheet.dart';
 import 'song_actions.dart';
 import 'speed_sheet.dart';
 import 'theme.dart';
+import 'tint.dart';
 import 'tokens.dart';
 import 'seek_bar.dart';
 
@@ -97,7 +98,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   late final _mix = AnimationController(
     vsync: this,
     value: 1,
-    duration: const Duration(milliseconds: 700),
+    duration: Tint.duration,
   );
   static const _driftStep = Duration(milliseconds: 33);
   late final _drift = SlowTicker(
@@ -109,8 +110,17 @@ class _PlayerSheetState extends State<PlayerSheet>
   bool _light = false;
   Color _empty = const Color(0x00000000);
   Color _shadow = const Color(0x00000000);
-  Artwork? _from;
-  Artwork? _to;
+  ui.Image? _from;
+  ui.Image? _to;
+
+  final _fading = _Blend();
+  final _swiping = _Blend();
+
+  /// The background a swipe has just left, until its cover is out of view.
+  /// The queue can't tell, as it may have been shuffled anew since.
+  ui.Image? _left;
+  double _leftTo = 0;
+  final _leaving = _Blend();
   SheetController get _sheet => widget.controller;
   PlayerController get _player => _app.player;
 
@@ -121,7 +131,7 @@ class _PlayerSheetState extends State<PlayerSheet>
       if (!mounted) return backdrop.dispose();
       setState(() => _backdrop = backdrop);
     });
-    _to = _app.artwork.current;
+    _to = _app.artwork.current?.blurred;
     _app.artwork.addListener(_onArtwork);
     _player.addListener(_onPlayer);
     _lyrics.addListener(_syncPage);
@@ -188,13 +198,48 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 
   void _onArtwork() {
-    final next = _app.artwork.current;
+    final next = _app.artwork.current?.blurred;
     if (identical(next, _to)) return setState(() {});
     setState(() {
-      _from = _to;
+      _from = _shown(_fading);
       _to = next;
     });
     _mix.forward(from: 0);
+  }
+
+  /// The background without a swipe, even halfway through a fade.
+  ui.Image? _shown(_Blend blend) {
+    final from = _from;
+    final to = _to;
+    return from == null || to == null || _mix.value == 1
+        ? to
+        : blend.draw(from, to, Tint.curve.transform(_mix.value));
+  }
+
+  /// What the background is between, and how far.
+  /// A swipe takes it to the neighbor's as far as it takes the cover.
+  (ui.Image from, ui.Image to, double mix)? get _background {
+    final to = _to;
+    if (to == null) return null;
+    final swipe = _sheet.calm ? 0.0 : _swipe.value;
+    if (swipe.sign != _leftTo) {
+      _left = null;
+      _leftTo = 0;
+    }
+    final queue = _player.queue;
+    final neighbor = swipe == 0
+        ? null
+        : _left ??
+              _app.artwork
+                  .of((swipe > 0 ? queue.preceding : queue.following)?.song)
+                  ?.blurred;
+    return neighbor == null
+        ? (_from ?? to, to, Tint.curve.transform(_mix.value))
+        : (
+            _shown(_swiping)!,
+            neighbor,
+            (swipe.abs() / _layout().sheet.width).clamp(0.0, 1.0),
+          );
   }
 
   /// The background drifts only while music plays in view.
@@ -294,6 +339,14 @@ class _PlayerSheetState extends State<PlayerSheet>
           ? _player.queue.following
           : _player.queue.preceding;
       if (target != null) {
+        final blurred = _app.artwork.of(target.song)?.blurred;
+        if (blurred != null && !_sheet.calm) {
+          // The swipe itself brings the new background, so nothing is left to fade
+          _left = _shown(_leaving);
+          _leftTo = forward ? 1 : -1;
+          _to = blurred;
+          _mix.value = 1;
+        }
         forward ? _player.next() : _player.back();
         // The neighbor becomes the current cover without moving
         _swipe.value += forward ? pitch : -pitch;
@@ -336,6 +389,9 @@ class _PlayerSheetState extends State<PlayerSheet>
     _drift.dispose();
     _time.dispose();
     _backdrop?.dispose();
+    _fading.dispose();
+    _swiping.dispose();
+    _leaving.dispose();
     super.dispose();
   }
 
@@ -662,6 +718,33 @@ class _Faded extends StatelessWidget {
   }
 }
 
+/// Two backgrounds in one, as the shader fades between no more than two.
+class _Blend {
+  ui.Image? _image;
+
+  /// Replaces what was drawn before, which may itself be [from].
+  ui.Image draw(ui.Image from, ui.Image to, double mix) {
+    const area = Rect.fromLTWH(0, 0, 64, 64);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, area);
+    void paint(ui.Image image, double opacity) => canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width * 1.0, image.height * 1.0),
+      area,
+      Paint()..color = Colors.black.withValues(alpha: opacity),
+    );
+    paint(from, 1);
+    paint(to, mix);
+    final picture = recorder.endRecording();
+    final blended = picture.toImageSync(64, 64);
+    picture.dispose();
+    _image?.dispose();
+    return _image = blended;
+  }
+
+  void dispose() => _image?.dispose();
+}
+
 /// The drifting colors behind the player.
 /// They are so soft that a tiny picture holds all of them, and filling the window from it takes a fraction of the time.
 class _Backdrop {
@@ -755,19 +838,20 @@ class _SheetPainter extends CustomPainter {
   }
 
   void _paintBackdrop(Canvas canvas, RRect shape) {
-    final to = state._to;
+    final background = state._background;
     final backdrop = state._backdrop;
     final paint = Paint();
-    if (to == null || backdrop == null) {
+    if (background == null || backdrop == null) {
       paint.color = state._empty;
     } else {
+      final (from, to, mix) = background;
       paint.shader = backdrop.draw(
         size: shape.outerRect.size,
         // Starts away from zero, where the picture would be undistorted
         time: state._time.value + 20,
-        from: (state._from ?? to).blurred,
-        to: to.blurred,
-        mix: Curves.easeInOut.transform(state._mix.value),
+        from: from,
+        to: to,
+        mix: mix,
         light: state._light,
       );
     }
@@ -868,28 +952,32 @@ class _PageDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
     final rest = context.onPlayer.withValues(alpha: 0.24);
-    return AnimatedBuilder(
-      animation: page,
-      builder: (context, _) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final each in PlayerPage.values)
-            TabPageSelectorIndicator(
-              backgroundColor: Color.lerp(
-                rest,
-                color,
-                math.max(
-                  0,
-                  1 - (page.value - _PlayerSheetState._placeOf(each)).abs(),
-                ),
-              )!,
-              borderColor: color,
-              borderStyle: BorderStyle.none,
-              size: Space.s,
-            ),
-        ],
+    final colors = Theme.of(context).colorScheme;
+    return Tint(
+      scheme: colors,
+      color: colors.primary,
+      builder: (context, color) => AnimatedBuilder(
+        animation: page,
+        builder: (context, _) => Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final each in PlayerPage.values)
+              TabPageSelectorIndicator(
+                backgroundColor: Color.lerp(
+                  rest,
+                  color,
+                  math.max(
+                    0,
+                    1 - (page.value - _PlayerSheetState._placeOf(each)).abs(),
+                  ),
+                )!,
+                borderColor: color,
+                borderStyle: BorderStyle.none,
+                size: Space.s,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -907,25 +995,29 @@ class _PlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final playing = player.playing;
-    return IconButton.filled(
-      tooltip: playing ? context.l10n.pause : context.l10n.play,
-      onPressed: player.toggle,
-      isSelected: playing,
-      style: IconButton.styleFrom(
-        sizeVariant: size,
-        visualDensity: VisualDensity.standard,
-        foregroundColor: colors.onPrimary,
-        backgroundColor: colors.primary,
-      ),
-      icon: AnimatedSwitcher(
-        duration: Durations.short4,
-        transitionBuilder: (child, animation) => ScaleTransition(
-          scale: Tween(begin: 0.6, end: 1.0).animate(animation),
-          child: FadeTransition(opacity: animation, child: child),
+    return Tint(
+      scheme: colors,
+      color: colors.primary,
+      builder: (context, color) => IconButton.filled(
+        tooltip: playing ? context.l10n.pause : context.l10n.play,
+        onPressed: player.toggle,
+        isSelected: playing,
+        style: IconButton.styleFrom(
+          sizeVariant: size,
+          visualDensity: VisualDensity.standard,
+          foregroundColor: colors.onPrimary,
+          backgroundColor: color,
         ),
-        child: Icon(
-          playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          key: ValueKey(playing),
+        icon: AnimatedSwitcher(
+          duration: Durations.short4,
+          transitionBuilder: (child, animation) => ScaleTransition(
+            scale: Tween(begin: 0.6, end: 1.0).animate(animation),
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: Icon(
+            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            key: ValueKey(playing),
+          ),
         ),
       ),
     );
@@ -954,11 +1046,10 @@ class _PlayerIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (on) {
-      null => context.onPlayer,
-      true => Theme.of(context).colorScheme.primary,
-      false => context.onPlayer.withValues(alpha: 0.5),
-    };
+    // Told apart by how dark they are, which needs no eye for color
+    final color = on == false
+        ? context.onPlayer.withValues(alpha: 0.5)
+        : context.onPlayer;
     return IconButton(
       tooltip: label,
       onPressed: onPressed,
@@ -970,7 +1061,13 @@ class _PlayerIcon extends StatelessWidget {
         foregroundColor: color,
         disabledForegroundColor: context.onPlayer.withValues(alpha: 0.38),
       ),
-      icon: Icon(icon),
+      icon: Tint.icons(
+        scheme: Theme.of(context).colorScheme,
+        color: onPressed == null
+            ? context.onPlayer.withValues(alpha: 0.38)
+            : color,
+        child: Icon(icon),
+      ),
     );
   }
 }
@@ -1088,15 +1185,21 @@ class FavoriteButton extends StatelessWidget {
           onPressed: song == null
               ? null
               : () => collections.toggleFavorite(song),
-          icon: AnimatedSwitcher(
-            duration: Durations.medium1,
-            switchInCurve: Curves.easeOutBack,
-            transitionBuilder: (child, animation) =>
-                ScaleTransition(scale: animation, child: child),
-            child: Icon(
-              on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              key: ValueKey(on),
-              color: on ? Theme.of(context).colorScheme.primary : null,
+          icon: Tint.icons(
+            scheme: Theme.of(context).colorScheme,
+            color: Theme.of(context).colorScheme.primary,
+            child: AnimatedSwitcher(
+              duration: Durations.medium1,
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child: Icon(
+                on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                key: ValueKey(on),
+                color: on
+                    ? null
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         );
@@ -1296,21 +1399,27 @@ class _VolumeControlState extends State<VolumeControl> {
 
   Widget _slider(BuildContext context) => SizedBox(
     width: _volumeWidth,
-    child: SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
-        trackHeight: 8,
-        thumbSize: WidgetStateProperty.resolveWith(
-          (states) => Size(states.contains(WidgetState.pressed) ? 2 : 4, 24),
+    child: Tint(
+      scheme: Theme.of(context).colorScheme,
+      color: Theme.of(context).colorScheme.primary,
+      builder: (context, color) => SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          activeTrackColor: color,
+          thumbColor: color,
+          inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
+          trackHeight: 8,
+          thumbSize: WidgetStateProperty.resolveWith(
+            (states) => Size(states.contains(WidgetState.pressed) ? 2 : 4, 24),
+          ),
         ),
-      ),
-      child: Slider(
-        value: _player.volume,
-        onChanged: _player.setVolume,
-        onChangeStart: (_) => setState(() => _held = true),
-        onChangeEnd: (_) => setState(() => _held = false),
-        semanticFormatterCallback: (v) =>
-            context.l10n.volumePercent((v * 100).round()),
+        child: Slider(
+          value: _player.volume,
+          onChanged: _player.setVolume,
+          onChangeStart: (_) => setState(() => _held = true),
+          onChangeEnd: (_) => setState(() => _held = false),
+          semanticFormatterCallback: (v) =>
+              context.l10n.volumePercent((v * 100).round()),
+        ),
       ),
     ),
   );
@@ -1562,7 +1671,6 @@ class _Status extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: label,
       child: InkWell(
@@ -1574,13 +1682,19 @@ class _Status extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: Space.xs,
             children: [
-              Icon(icon, size: 14, color: color),
+              Tint.icons(
+                scheme: Theme.of(context).colorScheme,
+                color: Theme.of(context).colorScheme.primary,
+                child: Icon(icon, size: 14),
+              ),
               Flexible(
                 child: Text(
                   text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.text.labelMedium!.copyWith(color: color),
+                  style: context.text.labelMedium!.copyWith(
+                    color: context.onPlayer,
+                  ),
                 ),
               ),
             ],

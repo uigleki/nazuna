@@ -11,6 +11,7 @@ import 'l10n.dart';
 import 'motion.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
+import 'tint.dart';
 import 'tokens.dart';
 
 /// The progress bar, which also seeks.
@@ -154,12 +155,16 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
               onHorizontalDragUpdate: (d) =>
                   _scrubTo(d.localPosition.dx, box.maxWidth),
               onHorizontalDragEnd: (_) => _release(),
-              child: CustomPaint(
-                size: Size(
-                  box.maxWidth,
-                  widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
+              child: Tint(
+                scheme: Theme.of(context).colorScheme,
+                color: Theme.of(context).colorScheme.primary,
+                builder: (context, accent) => CustomPaint(
+                  size: Size(
+                    box.maxWidth,
+                    widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
+                  ),
+                  painter: _BarPainter(this, accent),
                 ),
-                painter: _BarPainter(this),
               ),
             ),
           );
@@ -248,10 +253,13 @@ class _TimeTextState extends State<_TimeText> {
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter(this.state)
+  _BarPainter(this.state, this.accent)
     : super(repaint: Listenable.merge([state._frame, state._grip]));
 
   final _SeekBarState state;
+
+  /// Shows what is played where the bar has no colors of its own.
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -333,8 +341,8 @@ class _BarPainter extends CustomPainter {
           x: x,
           tallest: handle - _Bar.gap * 2,
           colored: colored,
-          played: state._ink,
-          rest: _faded(state._ink),
+          played: accent,
+          rest: _faded(colored ? state._ink : accent),
         );
         canvas.restore();
         if (colored) _paintHandle(canvas, x, y, handle, grip);
@@ -379,13 +387,13 @@ class _BarPainter extends CustomPainter {
       canvas.drawLine(
         Offset(rest, y),
         Offset(to, y),
-        paint..color = _faded(state._ink),
+        paint..color = _faded(accent),
       );
     }
     canvas.drawLine(
       Offset(from, y),
       Offset(x.clamp(from, to), y),
-      paint..color = state._ink,
+      paint..color = accent,
     );
   }
 
