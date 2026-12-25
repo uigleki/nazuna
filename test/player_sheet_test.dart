@@ -14,6 +14,7 @@ import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/ui/accent.dart';
 import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/player_sheet.dart';
@@ -224,6 +225,41 @@ void main() {
     expect(colors(), everyElement(now.dark.primary), reason: 'at once');
     await stop(tester);
   });
+
+  testWidgets(
+    'a song that is gone leaves the others of its album their cover',
+    (tester) async {
+      await start(tester, const Size(412, 892), copies: 3);
+      final album = [
+        for (final song in app.library.songs)
+          if (song.hasCover && song.path.endsWith('.mp3')) song,
+      ];
+      expect({for (final song in album) song.cover}, hasLength(1));
+      await artworkReady(tester);
+      await settle(tester);
+      await app.player.playSongs(album);
+      final song = app.player.song!;
+      final next = app.player.queue.following!.song;
+      expect(next.cover, song.cover);
+      final covers = await tester.runAsync(() async {
+        final gone = await File(song.path).delete();
+        // Where there are no thumbnails yet
+        return Covers('${gone.parent.parent.path}/new');
+      });
+      imageCache
+        ..clear()
+        ..clearLiveImages();
+      final artwork = ArtworkController(covers!, app.player, app.settings);
+      await pumpUntil(
+        tester,
+        () => artwork.of(next)?.large != null && artwork.of(song) != null,
+      );
+      expect(app.player.song, song);
+      expect(artwork.of(song)!.large, isNull);
+      artwork.dispose();
+      await stop(tester);
+    },
+  );
 
   testWidgets('a song changed out of view leaves no fade for later', (
     tester,

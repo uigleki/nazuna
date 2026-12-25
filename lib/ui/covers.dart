@@ -232,9 +232,17 @@ class _CoverImage extends ImageProvider<_CoverImage> {
   ImageStreamCompleter loadImage(
     _CoverImage key,
     ImageDecoderCallback decode,
-  ) => OneFrameImageStreamCompleter(
-    covers._load(song, size).then((image) => ImageInfo(image: image)),
-  );
+  ) => OneFrameImageStreamCompleter(_read(key));
+
+  Future<ImageInfo> _read(_CoverImage key) async {
+    try {
+      return ImageInfo(image: await covers._load(song, size));
+    } on Object {
+      // The cache would keep the failure, also for the other songs with this cover
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      rethrow;
+    }
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -441,8 +449,13 @@ class ArtworkController extends ChangeNotifier {
   bool _enlarging = false;
   var _wanted = <Object, Song>{};
 
+  /// Songs nearby whose files can't be read, which must not stand for the others of their album.
+  final _unreadable = <SongVersion>{};
+
   /// The songs of an album share one picture.
-  static Object _keyOf(Song song) => song.cover ?? song.version;
+  Object _keyOf(Song song) => _unreadable.contains(song.version)
+      ? song.version
+      : song.cover ?? song.version;
 
   Artwork? _current;
 
@@ -457,8 +470,10 @@ class ArtworkController extends ChangeNotifier {
   Artwork? of(Song? song) => song == null ? null : _ready[_keyOf(song)];
 
   void _update() {
+    final near = _player.queue.near(_reach);
+    _unreadable.retainAll({for (final e in near) e.song.version});
     _wanted = {};
-    for (final QueueEntry(:song) in _player.queue.near(_reach)) {
+    for (final QueueEntry(:song) in near) {
       _wanted.putIfAbsent(_keyOf(song), () => song);
     }
     _ready.removeWhere((key, _) => !_wanted.containsKey(key));
@@ -506,6 +521,10 @@ class ArtworkController extends ChangeNotifier {
         if (_dropped(key)) return;
         seed = Color(await compute(seedOf, pixels!));
       } on Object {
+        if (_unreadable.add(song.version)) {
+          _loading.remove(key);
+          return _update();
+        }
         // Shown as a song without a cover
       }
     }
@@ -527,17 +546,19 @@ class ArtworkController extends ChangeNotifier {
     if (_enlarging) return;
     for (final MapEntry(:key, value: song) in _wanted.entries.take(_enlarged)) {
       final artwork = _ready[key];
-      if (!song.hasCover || artwork == null || artwork.large != null) continue;
+      if (artwork == null || artwork.large != null) continue;
+      if (!song.hasCover || _unreadable.contains(song.version)) continue;
       _enlarging = true;
       ui.Image? large;
       try {
         large = await _covers._load(song, _pixels);
       } on Object {
         // The small one stays
+        _unreadable.add(song.version);
       }
       _enlarging = false;
-      if (_ready[key] case final artwork?) {
-        _ready[key] = artwork.withLarge(large ?? artwork.small);
+      if (_ready[key] case final artwork? when large != null) {
+        _ready[key] = artwork.withLarge(large);
       }
       _update();
       return notifyListeners();
