@@ -348,6 +348,9 @@ class ArtworkController extends ChangeNotifier {
 
   static const _pixels = 1080;
 
+  /// How many songs to either side are ready, as quick swipes pass one sooner than the next is read.
+  static const _reach = 3;
+
   final Covers _covers;
   final PlayerController _player;
   final Settings _settings;
@@ -368,12 +371,7 @@ class ArtworkController extends ChangeNotifier {
   Artwork? of(Song? song) => song == null ? null : _ready[song.version];
 
   void _update() {
-    final queue = _player.queue;
-    final wanted = {
-      queue.current?.song,
-      queue.following?.song,
-      queue.preceding?.song,
-    }.nonNulls.toList();
+    final wanted = [for (final e in _player.queue.near(_reach)) e.song];
     final versions = {for (final s in wanted) s.version};
     _ready.removeWhere((key, _) => !versions.contains(key));
     for (final song in wanted) {

@@ -125,6 +125,17 @@ class PlayQueue {
     return repeat != RepeatMode.off && items.length > 1 ? items.last : null;
   }
 
+  /// The current entry and those up to [reach] skips away, the nearest first.
+  Iterable<QueueEntry> near(int reach) => {
+    ?current,
+    ?following,
+    ?preceding,
+    for (var i = 2; i <= reach; i++) ...[
+      ?items.elementAtOrNull(index + i),
+      if (index >= i) items[index - i],
+    ],
+  };
+
   /// Moves on as if the current song ended.
   /// Returns false at the end.
   bool advance() => repeat == RepeatMode.one ? current != null : skipToNext();

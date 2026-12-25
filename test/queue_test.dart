@@ -66,6 +66,19 @@ void main() {
     expect(queue.upcoming!.song.audioId, '0');
   });
 
+  test('the songs near the current one come nearest first, up to the ends', () {
+    List<String> near() => [for (final e in queue.near(3)) e.song.audioId];
+    expect(near(), isEmpty);
+    queue.setAll(songs, start: 10);
+    expect(near(), ['10', '11', '9', '12', '8', '13', '7']);
+    queue.jump(19);
+    expect(near(), ['19', '18', '17', '16']);
+    queue
+      ..repeat = RepeatMode.all
+      ..jump(0);
+    expect(near(), ['0', '1', '19', '2', '3']);
+  });
+
   test('play next, add, move, and remove with undo', () {
     queue
       ..setAll(songs.sublist(0, 3), start: 1, shuffle: false)
