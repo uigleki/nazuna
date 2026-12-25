@@ -220,18 +220,23 @@ Int16List pcm(List<(num, double)> parts) {
   return Int16List.fromList(out);
 }
 
-/// Deletes [directory], which Windows refuses until every file in it is closed.
-Future<void> delete(Directory directory) async {
+/// Deletes [directory], which Windows refuses until every file in it is closed, with a [wait] between tries.
+Future<void> delete(
+  Directory directory, {
+  Future<void> Function() wait = _pause,
+}) async {
   final clock = Stopwatch()..start();
   while (true) {
     try {
       return directory.deleteSync(recursive: true);
     } on FileSystemException {
       if (clock.elapsed > const Duration(seconds: 10)) rethrow;
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await wait();
     }
   }
 }
+
+Future<void> _pause() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 extension FindByPath on Library {
   Song? byPath(String path) => songs.where((s) => s.path == path).firstOrNull;

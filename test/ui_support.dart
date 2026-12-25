@@ -85,17 +85,22 @@ Future<void> stop(WidgetTester tester) async {
   var saved = false;
   unawaited(_database.settled.then((_) => saved = true));
   await pumpUntil(tester, () => saved);
-  await tester.runAsync(() => delete(_temp));
+  // Covers still being saved are only closed while the test is pumped
+  await delete(_temp, wait: () => _pass(tester));
 }
 
 /// Lets both real time and the test's own time pass until [done].
 Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
   while (!done()) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump();
+    await _pass(tester);
   }
+}
+
+Future<void> _pass(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 10)),
+  );
+  await tester.pump();
 }
 
 Future<void> frames(WidgetTester tester, int count) async {
