@@ -15,6 +15,7 @@ import '../data/settings.dart';
 import '../library/song.dart';
 import '../library/tags.dart';
 import '../playback/player.dart';
+import '../playback/queue.dart';
 import 'app_scope.dart';
 import 'theme.dart';
 import 'tokens.dart';
@@ -356,7 +357,7 @@ class ArtworkController extends ChangeNotifier {
   final Settings _settings;
   final _ready = <Object, Artwork>{};
   final _loading = <Object>{};
-  var _wanted = const <Object, Song>{};
+  var _wanted = <Object, Song>{};
 
   /// The songs of an album share one picture.
   static Object _keyOf(Song song) => song.cover ?? song.version;
@@ -375,9 +376,10 @@ class ArtworkController extends ChangeNotifier {
   Artwork? of(Song? song) => song == null ? null : _ready[_keyOf(song)];
 
   void _update() {
-    _wanted = {
-      for (final e in _player.queue.near(_reach)) _keyOf(e.song): e.song,
-    };
+    _wanted = {};
+    for (final QueueEntry(:song) in _player.queue.near(_reach)) {
+      _wanted.putIfAbsent(_keyOf(song), () => song);
+    }
     _ready.removeWhere((key, _) => !_wanted.containsKey(key));
     for (final (i, MapEntry(:key, value: song)) in _wanted.entries.indexed) {
       if (_ready.containsKey(key)) continue;
