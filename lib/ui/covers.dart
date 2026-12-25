@@ -121,7 +121,7 @@ class Covers {
           if (at < 0 || at >= items.length) continue;
           final song = songOf(items[at]);
           if (song == null || !song.hasCover) continue;
-          yield _CoverImage(song, size, this);
+          yield _CoverImage(song, size, this, ahead: true);
         }
       }
     }
@@ -171,7 +171,7 @@ class Covers {
     }
   }
 
-  Future<ui.Image> _load(Song song, int size) async {
+  Future<ui.Image> _load(Song song, int size, {bool ahead = false}) async {
     final small = size <= thumbSize;
     final file = File(p.join(_thumbs, '${song.cover}.png'));
     if (small) {
@@ -189,7 +189,7 @@ class Covers {
       final image = await decode(bytes, size);
       if (small) unawaited(_save(image.clone(), file));
       return image;
-    });
+    }, last: ahead);
   }
 
   Future<void> _save(ui.Image image, File file) async {
@@ -213,10 +213,11 @@ class _Semaphore {
   int _free;
   final _waiting = <Completer<void>>[];
 
-  Future<T> run<T>(Future<T> Function() action) async {
+  /// Runs [action] once there is room, or if it is to be [last], once nothing else waits.
+  Future<T> run<T>(Future<T> Function() action, {bool last = false}) async {
     if (_free == 0) {
       final turn = Completer<void>();
-      _waiting.add(turn);
+      last ? _waiting.insert(0, turn) : _waiting.add(turn);
       await turn.future;
     } else {
       _free--;
@@ -232,7 +233,13 @@ class _Semaphore {
 
 @immutable
 class _CoverImage extends ImageProvider<_CoverImage> {
-  const _CoverImage(this.song, this.size, this.covers, {this.shared = true});
+  const _CoverImage(
+    this.song,
+    this.size,
+    this.covers, {
+    this.shared = true,
+    this.ahead = false,
+  });
 
   final Song song;
   final int size;
@@ -240,6 +247,9 @@ class _CoverImage extends ImageProvider<_CoverImage> {
 
   /// Whether the songs of an album have this in common.
   final bool shared;
+
+  /// Whether it is not on screen yet, so that those that are go first.
+  final bool ahead;
 
   Object get _id => shared ? song.cover! : song.version;
 
@@ -255,7 +265,7 @@ class _CoverImage extends ImageProvider<_CoverImage> {
 
   Future<ImageInfo> _read(_CoverImage key) async {
     try {
-      return ImageInfo(image: await covers._load(song, size));
+      return ImageInfo(image: await covers._load(song, size, ahead: ahead));
     } on Object {
       // The cache would keep the failure, also for the other songs with this cover
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
@@ -479,7 +489,7 @@ class ArtworkController extends ChangeNotifier {
   final Settings _settings;
   final _ready = <SongVersion, Artwork>{};
   final _loading = <SongVersion>{};
-  bool _enlarging = false;
+  final _enlarging = <SongVersion>{};
 
   /// The nearest first.
   var _wanted = <SongVersion, Song>{};
@@ -580,19 +590,20 @@ class ArtworkController extends ChangeNotifier {
   }
 
   /// Reads the nearest large cover that is missing, one at a time, as each takes a while.
+  /// Only that of the current song waits for no other.
   Future<void> _enlarge() async {
-    if (_enlarging) return;
-    for (final song in _wanted.values.take(_enlarged)) {
+    for (final (i, song) in _wanted.values.take(_enlarged).indexed) {
       final artwork = _ready[song.version];
       if (!song.hasCover || artwork == null || artwork.large != null) continue;
-      _enlarging = true;
+      if (i > 0 && _enlarging.isNotEmpty) return;
+      if (!_enlarging.add(song.version)) continue;
       ui.Image? large;
       try {
         large = await _covers._load(song, _pixels);
       } on Object {
         // The small one stays
       }
-      _enlarging = false;
+      _enlarging.remove(song.version);
       if (_ready[song.version] case final artwork?) {
         _ready[song.version] = artwork.withLarge(large ?? artwork.small);
       }
