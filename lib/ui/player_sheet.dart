@@ -470,9 +470,12 @@ class _PlayerSheetState extends State<PlayerSheet>
                 double opacity,
                 Widget child, {
                 Key? key,
-              }) => Positioned.fromRect(
+              }) => Positioned(
                 key: key,
-                rect: rect,
+                left: rect.left,
+                top: rect.top,
+                width: _steady(rect.width),
+                height: _steady(rect.height),
                 child: Transform.translate(
                   offset: Offset(0, l.rise),
                   child: _Faded(opacity: opacity, child: child),
@@ -690,6 +693,9 @@ class _PlayerSheetState extends State<PlayerSheet>
     );
   }
 }
+
+/// A rect that moves loses the last digits of its size, and all that is in it, such as every line of the lyrics, would be laid out again for them.
+double _steady(double size) => (size * 1024).round() / 1024;
 
 /// Fades a child, and takes it out of hit testing, animation, and the accessibility tree while it can't be seen.
 class _Faded extends StatelessWidget {
