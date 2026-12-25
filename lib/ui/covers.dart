@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:isolate';
 import 'dart:ui' as ui;
 
@@ -62,10 +61,14 @@ class Covers {
     bool shared = true,
   }) => _CoverImage(song, _pixels(context, side), this, shared: shared);
 
-  static int _pixels(BuildContext context, double side) => math.max(
-    (side * MediaQuery.devicePixelRatioOf(context)).round(),
-    thumbSize,
-  );
+  /// In steps, as each size is read from the file anew while a window is resized.
+  static int _pixels(BuildContext context, double side) {
+    const step = 128;
+    final pixels = side * MediaQuery.devicePixelRatioOf(context);
+    return pixels.round() <= thumbSize
+        ? thumbSize
+        : (pixels / step).ceil() * step;
+  }
 
   /// The cover as lists show it, from the memory they share.
   Future<ui.Image> _small(Song song) async {
