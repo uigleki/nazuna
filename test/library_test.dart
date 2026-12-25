@@ -506,6 +506,19 @@ void main() {
       expect(find('ターク'), isEmpty);
     });
 
+    test('sorts groups by their number of songs, and equal ones by name', () {
+      final groups = [
+        SongGroup('A', [songs[0]]),
+        SongGroup('B', [songs[1], songs[2]]),
+        SongGroup('C', [songs[3]]),
+      ];
+      expect(sortGroups(groups, GroupSort.name), groups);
+      expect(
+        [for (final g in sortGroups(groups, GroupSort.songs)) g.name],
+        ['B', 'A', 'C'],
+      );
+    });
+
     test('finds groups by their name or what else they are known by', () {
       final albums = [
         SongGroup('所念皆星河', [songs[4]]),

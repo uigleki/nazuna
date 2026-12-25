@@ -99,6 +99,13 @@ extension AlbumSortLabel on AlbumSort {
   };
 }
 
+extension GroupSortLabel on GroupSort {
+  String label(AppLocalizations l10n) => switch (this) {
+    GroupSort.name => l10n.sortName,
+    GroupSort.songs => l10n.sortSongs,
+  };
+}
+
 extension SongSortLabel on SongSort {
   String label(AppLocalizations l10n) => switch (this) {
     SongSort.title => l10n.sortTitle,

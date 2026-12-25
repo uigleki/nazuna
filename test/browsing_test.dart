@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -208,6 +209,41 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(pages.page, 0);
+    await stop(tester);
+  });
+
+  testWidgets('every section but the playlists can be sorted and laid out', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    final home = tester.widget<HomePage>(find.byType(HomePage)).home;
+    for (final section in Section.values) {
+      home.section.value = section;
+      await settle(tester);
+      expect(
+        find.byTooltip('Sort and layout'),
+        section == Section.playlists ? findsNothing : findsOneWidget,
+        reason: section.name,
+      );
+    }
+
+    home.section.value = Section.genres;
+    await settle(tester);
+    await tester.tap(find.byTooltip('Sort and layout'));
+    await settle(tester);
+    await tester.tap(find.text('Number of songs'));
+    await settle(tester);
+    expect(app.settings.groupSort(Section.genres), GroupSort.songs);
+    expect(app.settings.groupSort(Section.artists), GroupSort.name);
+    final again = Settings();
+    var loaded = false;
+    unawaited(
+      app.settings.settled.then((_) => again.load()).then((_) => loaded = true),
+    );
+    await pumpUntil(tester, () => loaded);
+    expect(again.groupSort(Section.genres), GroupSort.songs);
+    expect(again.groupSort(Section.folders), GroupSort.name);
     await stop(tester);
   });
 

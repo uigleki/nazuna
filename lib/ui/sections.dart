@@ -99,11 +99,11 @@ class _SectionViewState extends State<SectionView>
     if (_searching) return null;
     final keys = switch (widget.section) {
       Section.songs => sortSongs(library.songs, app.settings.sort).keys,
-      Section.artists => [for (final g in library.artists) g.sortKey],
       Section.albums => sortAlbums(library.albums, app.settings.albumSort).keys,
-      Section.folders => [for (final g in library.folders) g.sortKey],
-      Section.genres => [for (final g in library.genres) g.sortKey],
-      _ => null,
+      Section.artists => _keys(library.artists),
+      Section.folders => _keys(library.folders),
+      Section.genres => _keys(library.genres),
+      Section.playlists => null,
     };
     if (keys == null || keys.isEmpty) return null;
     final years =
@@ -115,6 +115,13 @@ class _SectionViewState extends State<SectionView>
       return years ? key : letterOf(key);
     };
   }
+
+  GroupSort get _groupSort => context.app.settings.groupSort(widget.section);
+
+  List<String>? _keys(List<SongGroup> groups) => switch (_groupSort) {
+    GroupSort.name => [for (final g in groups) g.sortKey],
+    GroupSort.songs => null,
+  };
 
   bool get _searching => widget.query.value.trim().isNotEmpty;
 
@@ -156,7 +163,7 @@ class _SectionViewState extends State<SectionView>
         return [SongSliver(songs: songs, isLibrary: !_searching, grid: grid)];
       case Section.artists:
         return sliver(
-          library.artists,
+          sortGroups(library.artists, _groupSort),
           round: true,
           page: (g) => GroupPage.artist(g.name),
         );
@@ -171,7 +178,7 @@ class _SectionViewState extends State<SectionView>
       case Section.folders:
         String parent(SongGroup g) => p.dirname(g.songs.first.folder);
         return sliver(
-          library.folders,
+          sortGroups(library.folders, _groupSort),
           subtitle: (g) =>
               '${l10n.songCount(g.songs.length)} · '
               '${shortPath(parent(g), l10n)}',
@@ -191,7 +198,10 @@ class _SectionViewState extends State<SectionView>
             ),
           ];
         }
-        return sliver(library.genres, page: (g) => GroupPage.genre(g.name));
+        return sliver(
+          sortGroups(library.genres, _groupSort),
+          page: (g) => GroupPage.genre(g.name),
+        );
       case Section.playlists:
         return _searching
             ? _foundPlaylists(context, app)
@@ -389,6 +399,17 @@ SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
           keys: null,
         );
       }(),
+    };
+
+final _mostSongs = Expando<List<SongGroup>>();
+
+List<SongGroup> sortGroups(List<SongGroup> groups, GroupSort sort) =>
+    switch (sort) {
+      GroupSort.name => groups,
+      GroupSort.songs => _mostSongs[groups] ??= _stable(
+        groups,
+        (a, b) => b.songs.length.compareTo(a.songs.length),
+      ),
     };
 
 /// Songs in order, with the key each was sorted by unless that was the date.

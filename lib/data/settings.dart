@@ -14,6 +14,9 @@ enum SongSort { title, artist, added }
 
 enum AlbumSort { title, artist, year, added }
 
+/// How artists, genres, and folders are sorted, each on its own.
+enum GroupSort { name, songs }
+
 enum ThemeChoice { system, light, dark }
 
 enum SeekBarStyle { plain, moodbar, waveform, coloredWaveform }
@@ -55,6 +58,7 @@ class Settings extends ChangeNotifier {
   bool _closeToTray = false;
   SongSort _sort = SongSort.title;
   AlbumSort _albumSort = AlbumSort.title;
+  Map<Section, GroupSort> _groupSorts = {};
   Set<Section> _grids = {};
   double _volume = 1;
   String? _lyricsTree;
@@ -95,6 +99,8 @@ class Settings extends ChangeNotifier {
   bool get closeToTray => _trayIcon && _closeToTray;
   SongSort get sort => _sort;
   AlbumSort get albumSort => _albumSort;
+  GroupSort groupSort(Section section) =>
+      _groupSorts[section] ?? GroupSort.name;
 
   /// Whether [section] shows large covers instead of a list.
   bool isGrid(Section section) => _grids.contains(section);
@@ -238,6 +244,10 @@ class Settings extends ChangeNotifier {
     _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
     _albumSort =
         AlbumSort.values.asNameMap()[json['albumSort']] ?? AlbumSort.title;
+    _groupSorts = {
+      for (final section in Section.values)
+        section: ?GroupSort.values.asNameMap()[json['${section.name}Sort']],
+    };
     _grids = {
       for (final name in strings('grids') ?? const <String>[]) ?byName[name],
     };
@@ -334,6 +344,12 @@ class Settings extends ChangeNotifier {
       'closeToTray': _closeToTray,
       'sort': _sort.name,
       'albumSort': _albumSort.name,
+      for (final section in const [
+        Section.artists,
+        Section.genres,
+        Section.folders,
+      ])
+        '${section.name}Sort': groupSort(section).name,
       'grids': [for (final s in _grids) s.name],
       'volume': _volume,
       'lyricsTree': _lyricsTree,
@@ -420,6 +436,11 @@ class Settings extends ChangeNotifier {
 
   set albumSort(AlbumSort value) {
     _albumSort = value;
+    _changed();
+  }
+
+  void setGroupSort(Section section, GroupSort value) {
+    _groupSorts = {..._groupSorts, section: value};
     _changed();
   }
 

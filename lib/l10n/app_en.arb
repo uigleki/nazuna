@@ -387,6 +387,8 @@
     }
   },
   "sortYear": "Year",
+  "sortName": "Name",
+  "sortSongs": "Number of songs",
   "fadeOnPause": "Fade on pause and play",
   "fadeOnPauseHint": "Instead of stopping and starting abruptly",
   "equalizer": "Equalizer",

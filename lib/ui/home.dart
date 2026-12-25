@@ -121,10 +121,7 @@ class ViewButton extends StatelessWidget {
   final Section section;
 
   /// Whether [section] can be shown in more than one way.
-  static bool applies(Section section) => switch (section) {
-    Section.songs || Section.artists || Section.albums => true,
-    Section.folders || Section.playlists || Section.genres => false,
-  };
+  static bool applies(Section section) => section != Section.playlists;
 
   @override
   Widget build(BuildContext context) {
@@ -138,39 +135,70 @@ class ViewButton extends StatelessWidget {
     }
     final settings = context.app.settings;
     final l10n = context.l10n;
-    List<MenuAction> choices<T>(
-      String group,
-      T current,
-      Map<T, String> labels,
-      void Function(T) choose,
-    ) => [
-      for (final MapEntry(key: choice, value: label) in labels.entries)
-        MenuAction.choice(
-          label,
-          () => choose(choice),
-          group: group,
-          checked: choice == current,
-        ),
-    ];
     return MenuButton(
       tooltip: l10n.sortAndLayout,
       icon: Icons.sort_rounded,
       items: [
-        if (section == Section.songs)
-          ...choices(l10n.sort, settings.sort, {
-            for (final sort in SongSort.values) sort: sort.label(l10n),
-          }, (sort) => settings.sort = sort),
-        if (section == Section.albums)
-          ...choices(l10n.sort, settings.albumSort, {
-            for (final sort in AlbumSort.values) sort: sort.label(l10n),
-          }, (sort) => settings.albumSort = sort),
-        ...choices(l10n.layout, settings.isGrid(section), {
-          false: l10n.layoutList,
-          true: l10n.layoutGrid,
-        }, (grid) => settings.setGrid(section, grid)),
+        for (final sort in _sorts(section, settings, l10n))
+          MenuAction.choice(
+            sort.label,
+            sort.choose,
+            group: l10n.sort,
+            checked: sort.current,
+          ),
+        for (final (grid, label) in [
+          (false, l10n.layoutList),
+          (true, l10n.layoutGrid),
+        ])
+          MenuAction.choice(
+            label,
+            () => settings.setGrid(section, grid),
+            group: l10n.layout,
+            checked: grid == settings.isGrid(section),
+          ),
       ],
     );
   }
+}
+
+typedef _Sort = ({String label, bool current, VoidCallback choose});
+
+/// The ways to sort [section], none for playlists, whose order is the user's own.
+List<_Sort> _sorts(Section section, Settings settings, AppLocalizations l10n) {
+  List<_Sort> all<T>(
+    List<T> sorts,
+    T current,
+    String Function(T) label,
+    void Function(T) choose,
+  ) => [
+    for (final sort in sorts)
+      (
+        label: label(sort),
+        current: sort == current,
+        choose: () => choose(sort),
+      ),
+  ];
+  return switch (section) {
+    Section.songs => all(
+      SongSort.values,
+      settings.sort,
+      (sort) => sort.label(l10n),
+      (sort) => settings.sort = sort,
+    ),
+    Section.albums => all(
+      AlbumSort.values,
+      settings.albumSort,
+      (sort) => sort.label(l10n),
+      (sort) => settings.albumSort = sort,
+    ),
+    Section.artists || Section.genres || Section.folders => all(
+      GroupSort.values,
+      settings.groupSort(section),
+      (sort) => sort.label(l10n),
+      (sort) => settings.setGroupSort(section, sort),
+    ),
+    Section.playlists => const [],
+  };
 }
 
 /// The choices of a [ViewButton] in a sheet, which stays open so that both can be changed.
@@ -193,63 +221,52 @@ class _ViewPanel extends StatelessWidget {
         ),
       ),
     );
-    List<Widget> sorts<T>(
-      T current,
-      Map<T, String> labels,
-      void Function(T) choose,
-    ) => [
-      title(l10n.sort),
-      RadioGroup<T>(
-        groupValue: current,
-        onChanged: (sort) => choose(sort as T),
-        child: Column(
-          children: [
-            for (final MapEntry(key: sort, value: label) in labels.entries)
-              RadioListTile<T>(value: sort, title: Text(label)),
-          ],
-        ),
-      ),
-      const SizedBox(height: Space.l),
-    ];
     return ListenableBuilder(
       listenable: settings,
-      builder: (context, _) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (section == Section.songs)
-            ...sorts(settings.sort, {
-              for (final sort in SongSort.values) sort: sort.label(l10n),
-            }, (sort) => settings.sort = sort),
-          if (section == Section.albums)
-            ...sorts(settings.albumSort, {
-              for (final sort in AlbumSort.values) sort: sort.label(l10n),
-            }, (sort) => settings.albumSort = sort),
-          title(l10n.layout),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: inset),
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  icon: const Icon(Icons.view_list_rounded),
-                  label: Text(l10n.layoutList),
-                ),
-                ButtonSegment(
-                  value: true,
-                  icon: const Icon(Icons.grid_view_rounded),
-                  label: Text(l10n.layoutGrid),
-                ),
-              ],
-              selected: {settings.isGrid(section)},
-              onSelectionChanged: (grid) =>
-                  settings.setGrid(section, grid.single),
+      builder: (context, _) {
+        final sorts = _sorts(section, settings, l10n);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            title(l10n.sort),
+            RadioGroup<int>(
+              groupValue: sorts.indexWhere((sort) => sort.current),
+              onChanged: (i) => sorts[i!].choose(),
+              child: Column(
+                children: [
+                  for (final (i, sort) in sorts.indexed)
+                    RadioListTile<int>(value: i, title: Text(sort.label)),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: Space.l),
+            title(l10n.layout),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.view_list_rounded),
+                    label: Text(l10n.layoutList),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.grid_view_rounded),
+                    label: Text(l10n.layoutGrid),
+                  ),
+                ],
+                selected: {settings.isGrid(section)},
+                onSelectionChanged: (grid) =>
+                    settings.setGrid(section, grid.single),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

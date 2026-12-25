@@ -216,6 +216,8 @@
   "genresEmpty": "流派来自歌曲的标签。",
   "searchIn": "在“{name}”中搜索",
   "sortYear": "年份",
+  "sortName": "名称",
+  "sortSongs": "歌曲数量",
   "fadeOnPause": "暂停和播放时淡入淡出",
   "fadeOnPauseHint": "而不是突然停下或响起",
   "equalizer": "均衡器",
