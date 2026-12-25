@@ -83,25 +83,18 @@ class Covers {
   static Future<ui.Image> _shared(_CoverImage cover) {
     final done = Completer<ui.Image>();
     final stream = cover.resolve(ImageConfiguration.empty);
-    late final ImageStreamListener listener;
-    listener = ImageStreamListener(
-      (info, _) {
-        done.complete(info.image);
-        stream.removeListener(listener);
-      },
-      onError: (error, stack) {
-        done.completeError(error, stack);
-        stream.removeListener(listener);
-      },
+    final listener = ImageStreamListener(
+      (info, _) => done.complete(info.image),
+      onError: done.completeError,
     );
     stream.addListener(listener);
-    return done.future;
+    return done.future.whenComplete(() => stream.removeListener(listener));
   }
 
   /// What the covers around those on screen may take, in bytes.
   static const _around = 40 * 1000 * 1000;
 
-  Iterable<_CoverImage>? _next;
+  Iterator<_CoverImage> _next = const <_CoverImage>[].iterator;
   bool _reading = false;
 
   /// Songs not to read ahead again, as their files hold no cover or are gone.
@@ -129,7 +122,7 @@ class Covers {
       }
     }
 
-    _next = covers();
+    _next = covers().iterator;
     if (!_reading) unawaited(_readNext());
   }
 
@@ -137,18 +130,14 @@ class Covers {
     _reading = true;
     // Those on screen ask first
     await null;
-    while (_next != null) {
-      final covers = _next!;
-      _next = null;
-      for (final cover in covers) {
-        if (_next != null) break;
-        if (_failed.contains(cover.song.version)) continue;
-        if (PaintingBinding.instance.imageCache.containsKey(cover)) continue;
-        try {
-          (await _shared(cover)).dispose();
-        } on Object {
-          _failed.add(cover.song.version);
-        }
+    while (_next.moveNext()) {
+      final cover = _next.current;
+      if (_failed.contains(cover.song.version)) continue;
+      if (PaintingBinding.instance.imageCache.containsKey(cover)) continue;
+      try {
+        (await _shared(cover)).dispose();
+      } on Object {
+        _failed.add(cover.song.version);
       }
     }
     _reading = false;
@@ -464,8 +453,9 @@ class Artwork {
 
   final CoverColors colors;
 
-  Artwork withLarge(ui.Image? large) =>
-      Artwork(small, blurred, colors, cover: cover, large: large);
+  Artwork withLarge(ui.Image? large) => identical(large, this.large)
+      ? this
+      : Artwork(small, blurred, colors, cover: cover, large: large);
 }
 
 /// Keeps the artwork of the current song and its neighbors ready.
@@ -516,14 +506,12 @@ class ArtworkController extends ChangeNotifier {
     };
     for (final (i, song) in _wanted.values.indexed) {
       final key = song.version;
-      final artwork = _ready[key] ?? _sameCover(song);
+      final same = _sameCover(song);
+      final artwork = _ready[key] ?? same;
       if (artwork != null) {
-        final large = i < _enlarged
-            ? artwork.large ?? _sameCover(song)?.large
-            : null;
-        _ready[key] = identical(large, artwork.large)
-            ? artwork
-            : artwork.withLarge(large);
+        _ready[key] = artwork.withLarge(
+          i < _enlarged ? artwork.large ?? same?.large : null,
+        );
       } else if ((i == 0 || _loading.isEmpty) && _loading.add(key)) {
         unawaited(_load(song));
       }
@@ -571,7 +559,11 @@ class ArtworkController extends ChangeNotifier {
           _ready[key] = Artwork(small, await _blur(small), _colors);
           _settle();
         }
-        if (_dropped(key)) return;
+        if (!_wanted.containsKey(key)) {
+          // Gives way to the covers the queue is near now
+          _loading.remove(key);
+          return _update();
+        }
         seed = Color(await compute(seedOf, pixels!));
       } on Object {
         // Shown as a song without a cover
@@ -615,14 +607,6 @@ class ArtworkController extends ChangeNotifier {
       _update();
       return notifyListeners();
     }
-  }
-
-  /// Gives up on a cover the queue has moved away from, for those it is near now.
-  bool _dropped(SongVersion key) {
-    if (_wanted.containsKey(key)) return false;
-    _loading.remove(key);
-    _update();
-    return true;
   }
 
   static Future<ui.Image> _draw(int size, void Function(Canvas) paint) {
