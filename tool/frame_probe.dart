@@ -231,6 +231,18 @@ Future<void> _run() async {
       await _wait(1300);
     }
   });
+  open(const SettingsPage());
+  await _wait(1000);
+  await _hands.tap(find.byIcon(Icons.graphic_eq_rounded).hitTestable().first);
+  await _wait(1000);
+  await _measure('change the song on a page of settings', () async {
+    for (var i = 0; i < 5; i++) {
+      player.next();
+      await _wait(1300);
+    }
+  });
+  await back();
+  await back();
   await _measure('switch between light and dark', () async {
     final was = settings.theme;
     for (final theme in [ThemeChoice.dark, ThemeChoice.light, was]) {
