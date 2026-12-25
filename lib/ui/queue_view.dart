@@ -107,18 +107,21 @@ class _QueueViewState extends State<QueueView> {
                         ),
                       ),
                       itemBuilder: (context, i) {
-                        context.app.covers.readAround(
-                          context,
-                          queue.items,
-                          i,
-                          (entry) => entry.song,
-                        );
+                        final cover = box.maxWidth >= 240;
+                        if (cover) {
+                          context.app.covers.readAround(
+                            context,
+                            queue.items,
+                            i,
+                            (entry) => entry.song,
+                          );
+                        }
                         return _QueueRow(
                           key: ObjectKey(queue.items[i]),
                           entry: queue.items[i],
                           index: i,
                           current: queue.index,
-                          cover: box.maxWidth >= 240,
+                          cover: cover,
                           onTap: () => _player.jumpTo(i),
                           onRemove: () => _remove(i),
                         );
