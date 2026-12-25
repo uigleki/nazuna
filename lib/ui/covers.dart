@@ -38,7 +38,7 @@ class Covers {
   );
 
   /// Bounds how many large covers are in memory at once.
-  static final _slots = _Semaphore(3);
+  final _slots = _Semaphore(3);
 
   static Future<Uint8List?> read(Song song) {
     final path = song.path;
@@ -53,9 +53,88 @@ class Covers {
     });
   }
 
-  /// The cover at [size] physical pixels, and no smaller than those kept on disk.
-  ImageProvider sized(Song song, int size) =>
-      _CoverImage(song, math.max(size, thumbSize), this);
+  /// The cover for a square of [side], and no smaller than those kept on disk.
+  ImageProvider sized(BuildContext context, Song song, double side) =>
+      _CoverImage(song, _pixels(context, side), this);
+
+  static int _pixels(BuildContext context, double side) => math.max(
+    (side * MediaQuery.devicePixelRatioOf(context)).round(),
+    thumbSize,
+  );
+
+  /// The cover as lists show it, from the memory they share.
+  Future<ui.Image> _small(Song song) =>
+      _shared(_CoverImage(song, thumbSize, this));
+
+  static Future<ui.Image> _shared(_CoverImage cover) {
+    final done = Completer<ui.Image>();
+    final stream = cover.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        done.complete(info.image);
+        stream.removeListener(listener);
+      },
+      onError: (error, stack) {
+        done.completeError(error, stack);
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+    return done.future;
+  }
+
+  /// What the covers around those on screen may take, in bytes.
+  static const _around = 40 * 1000 * 1000;
+
+  Iterable<_CoverImage>? _next;
+  bool _reading = false;
+
+  /// Reads the covers around [items] at [index], the nearest first, before they are scrolled to.
+  /// Flutter leaves out those that pass too fast, unless they are in memory.
+  void readAround<T>(
+    BuildContext context,
+    List<T> items,
+    int index,
+    Song? Function(T) songOf, {
+    double side = Sizes.listImage,
+  }) {
+    final size = _pixels(context, side);
+    final reach = _around ~/ (size * size * 4) ~/ 2;
+    Iterable<_CoverImage> covers() sync* {
+      for (var by = 0; by <= reach; by++) {
+        for (final at in {index + by, index - by}) {
+          if (at < 0 || at >= items.length) continue;
+          final song = songOf(items[at]);
+          if (song == null || !song.hasCover) continue;
+          yield _CoverImage(song, size, this);
+        }
+      }
+    }
+
+    _next = covers();
+    if (!_reading) unawaited(_readNext());
+  }
+
+  Future<void> _readNext() async {
+    _reading = true;
+    // Those on screen ask first
+    await null;
+    while (_next != null) {
+      final covers = _next!;
+      _next = null;
+      for (final cover in covers) {
+        if (_next != null) break;
+        if (PaintingBinding.instance.imageCache.containsKey(cover)) continue;
+        try {
+          (await _shared(cover)).dispose();
+        } on Object {
+          // Left to the list, which shows that there is none
+        }
+      }
+    }
+    _reading = false;
+  }
 
   static Future<ui.Image> decode(Uint8List bytes, int size) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
@@ -136,6 +215,7 @@ class _Semaphore {
   }
 }
 
+/// The songs of an album share one.
 @immutable
 class _CoverImage extends ImageProvider<_CoverImage> {
   const _CoverImage(this.song, this.size, this.covers);
@@ -159,11 +239,11 @@ class _CoverImage extends ImageProvider<_CoverImage> {
   @override
   bool operator ==(Object other) =>
       other is _CoverImage &&
-      other.song.version == song.version &&
+      other.song.cover == song.cover &&
       other.size == size;
 
   @override
-  int get hashCode => Object.hash(song.version, size);
+  int get hashCode => Object.hash(song.cover, size);
 }
 
 /// Colors for a song without a cover, always the same for the same song.
@@ -211,37 +291,27 @@ class CoverBox extends StatelessWidget {
         ),
       ),
     );
-    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Container(
           width: size,
           height: size,
+          color: colors.surfaceContainerHighest,
           // White covers would have no edge on a light page
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.onSurface
-                  .withValues(alpha: 0.1),
-            ),
+            border: Border.all(color: colors.onSurface.withValues(alpha: 0.1)),
           ),
           child: song == null || !song.hasCover
               ? placeholder
               : Image(
-                  image: context.app.covers.sized(song, pixels),
+                  image: context.app.covers.sized(context, song, size),
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
                   gaplessPlayback: true,
                   excludeFromSemantics: true,
                   errorBuilder: (_, _, _) => placeholder,
-                  frameBuilder: (context, child, frame, sync) => sync
-                      ? child
-                      : AnimatedOpacity(
-                          opacity: frame == null ? 0 : 1,
-                          duration: Durations.short4,
-                          child: child,
-                        ),
                 ),
         ),
       ),
@@ -326,14 +396,22 @@ Future<int> seedOf(ByteData pixels) async {
 
 /// Everything the player draws from one cover.
 class Artwork {
-  const Artwork(this.image, this.blurred, this.colors);
+  const Artwork(this.small, this.blurred, this.colors, {this.large});
 
-  final ui.Image image;
+  final ui.Image small;
+
+  /// For the open player, only of the current song and those beside it.
+  final ui.Image? large;
+
+  ui.Image get image => large ?? small;
 
   /// Tiny and soft, to be stretched over the whole background.
   final ui.Image blurred;
 
   final CoverColors colors;
+
+  Artwork withLarge(ui.Image? large) =>
+      Artwork(small, blurred, colors, large: large);
 }
 
 /// Keeps the artwork of the current song and its neighbors ready.
@@ -350,13 +428,17 @@ class ArtworkController extends ChangeNotifier {
   static const _pixels = 1080;
 
   /// How many songs to either side are ready, as quick swipes pass one sooner than the next is read.
-  static const _reach = 3;
+  static const _reach = 5;
+
+  /// The current song and one to either side.
+  static const _enlarged = 3;
 
   final Covers _covers;
   final PlayerController _player;
   final Settings _settings;
   final _ready = <Object, Artwork>{};
   final _loading = <Object>{};
+  bool _enlarging = false;
   var _wanted = <Object, Song>{};
 
   /// The songs of an album share one picture.
@@ -365,7 +447,6 @@ class ArtworkController extends ChangeNotifier {
   Artwork? _current;
 
   /// The artwork of the current song, or of the last one until it is ready.
-  /// The first one starts from the thumbnail, as there is no last one to show.
   Artwork? get current => _current;
 
   CoverColors _colors;
@@ -382,11 +463,16 @@ class ArtworkController extends ChangeNotifier {
     }
     _ready.removeWhere((key, _) => !_wanted.containsKey(key));
     for (final (i, MapEntry(:key, value: song)) in _wanted.entries.indexed) {
-      if (_ready.containsKey(key)) continue;
-      // Those further away come one by one, to hold up neither the nearest nor the frames
-      if (i > 2 && _loading.isNotEmpty) break;
-      if (_loading.add(key)) unawaited(_load(key, song));
+      final artwork = _ready[key];
+      if (artwork == null) {
+        if ((i == 0 || _loading.isEmpty) && _loading.add(key)) {
+          unawaited(_load(key, song));
+        }
+      } else if (i >= _enlarged && artwork.large != null) {
+        _ready[key] = artwork.withLarge(null);
+      }
     }
+    unawaited(_enlarge());
     _settle();
   }
 
@@ -404,35 +490,58 @@ class ArtworkController extends ChangeNotifier {
 
   Future<void> _load(Object key, Song song) async {
     final (a, b) = placeholderColors(song);
-    ui.Image? image;
+    ui.Image? small;
     var seed = a;
     if (song.hasCover) {
       try {
-        final small = await _covers._load(song, Covers.thumbSize);
+        small = await _covers._small(song);
         final pixels = await small.toByteData();
         if (_current == null &&
             _settings.coverSeed != null &&
             key == _wanted.keys.firstOrNull) {
-          image = small;
+          // With the colors of last time, as there is nothing else to show yet
           _ready[key] = Artwork(small, await _blur(small), _colors);
           _settle();
-        } else {
-          small.dispose();
         }
         if (_dropped(key)) return;
         seed = Color(await compute(seedOf, pixels!));
-        if (_dropped(key)) return;
-        image = await _covers._load(song, _pixels);
       } on Object {
         // Shown as a song without a cover
       }
     }
-    image ??= await _placeholder(a, b);
-    final artwork = Artwork(image, await _blur(image), CoverColors(seed));
+    small ??= await _placeholder(a, b);
+    final before = _ready[key];
+    _ready[key] = Artwork(
+      small,
+      before?.blurred ?? await _blur(small),
+      CoverColors(seed),
+      large: _ready[key]?.large,
+    );
     _loading.remove(key);
-    _ready[key] = artwork;
     _update();
     notifyListeners();
+  }
+
+  /// Reads the nearest large cover that is missing, one at a time, as each takes a while.
+  Future<void> _enlarge() async {
+    if (_enlarging) return;
+    for (final MapEntry(:key, value: song) in _wanted.entries.take(_enlarged)) {
+      final artwork = _ready[key];
+      if (!song.hasCover || artwork == null || artwork.large != null) continue;
+      _enlarging = true;
+      ui.Image? large;
+      try {
+        large = await _covers._load(song, _pixels);
+      } on Object {
+        // The small one stays
+      }
+      _enlarging = false;
+      if (_ready[key] case final artwork?) {
+        _ready[key] = artwork.withLarge(large ?? artwork.small);
+      }
+      _update();
+      return notifyListeners();
+    }
   }
 
   /// Gives up on a cover the queue has moved away from, for those it is near now.

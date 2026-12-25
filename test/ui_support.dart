@@ -32,6 +32,10 @@ Future<SpringValue> start(
   int copies = 0,
   String latest = '0.1.0',
 }) async {
+  // The tests share their covers, but not the time those load in
+  imageCache
+    ..clear()
+    ..clearLiveImages();
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;

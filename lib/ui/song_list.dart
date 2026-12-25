@@ -556,21 +556,29 @@ class SongSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.app.player;
-    Widget item(int i, [double? side]) => SongRow(
-      song: songs[i],
-      index: i,
-      side: side,
-      onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
-    );
+    final covers = context.app.covers;
+    Widget item(BuildContext context, int i, [double? side]) {
+      covers.readAround(
+        context,
+        songs,
+        i,
+        (song) => song,
+        side: side ?? Sizes.listImage,
+      );
+      return SongRow(
+        song: songs[i],
+        index: i,
+        side: side,
+        onTap: () => player.playSongs(songs, start: i, isLibrary: isLibrary),
+      );
+    }
+
     return grid
-        ? CoverGrid(
-            itemCount: songs.length,
-            itemBuilder: (context, i, side) => item(i, side),
-          )
+        ? CoverGrid(itemCount: songs.length, itemBuilder: item)
         : SliverFixedExtentList.builder(
             itemExtent: SongRow.heightOf(context),
             itemCount: songs.length,
-            itemBuilder: (context, i) => item(i),
+            itemBuilder: item,
           );
   }
 }

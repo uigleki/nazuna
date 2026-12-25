@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../playback/player.dart';
 import '../playback/queue.dart';
+import 'app_scope.dart';
 import 'covers.dart';
 import 'drag_handle.dart';
 import 'l10n.dart';
@@ -105,15 +106,23 @@ class _QueueViewState extends State<QueueView> {
                           child: child,
                         ),
                       ),
-                      itemBuilder: (context, i) => _QueueRow(
-                        key: ObjectKey(queue.items[i]),
-                        entry: queue.items[i],
-                        index: i,
-                        current: queue.index,
-                        cover: box.maxWidth >= 240,
-                        onTap: () => _player.jumpTo(i),
-                        onRemove: () => _remove(i),
-                      ),
+                      itemBuilder: (context, i) {
+                        context.app.covers.readAround(
+                          context,
+                          queue.items,
+                          i,
+                          (entry) => entry.song,
+                        );
+                        return _QueueRow(
+                          key: ObjectKey(queue.items[i]),
+                          entry: queue.items[i],
+                          index: i,
+                          current: queue.index,
+                          cover: box.maxWidth >= 240,
+                          onTap: () => _player.jumpTo(i),
+                          onRemove: () => _remove(i),
+                        );
+                      },
                     ),
                     const SliverPadding(
                       padding: EdgeInsets.only(bottom: Space.xxl),

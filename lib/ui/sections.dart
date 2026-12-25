@@ -469,10 +469,12 @@ class _GroupSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final covers = context.app.covers;
     if (grid) {
       return CoverGrid(
         itemCount: groups.length,
         itemBuilder: (context, i, side) {
+          covers.readAround(context, groups, i, (g) => g.face, side: side);
           final group = groups[i];
           return CoverTile(
             cover: CoverBox(
@@ -493,6 +495,7 @@ class _GroupSliver extends StatelessWidget {
       itemExtent: SongRow.heightOf(context),
       itemCount: groups.length,
       itemBuilder: (context, i) {
+        covers.readAround(context, groups, i, (g) => g.face);
         final group = groups[i];
         return _GroupRow(
           leading: CoverBox(

@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/ui/tokens.dart';
+import 'package:nazuna/library/song.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/home.dart';
@@ -335,6 +337,31 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(NavigationRail), findsNothing);
     expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 2);
+    await stop(tester);
+  });
+
+  testWidgets('covers around what a list shows are in memory before it does', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final context = tester.element(find.byType(HomePage));
+    final songs = [
+      for (final song in app.library.songs)
+        if (song.hasCover) song,
+    ];
+    ImageProvider cover(Song song) =>
+        app.covers.sized(context, song, Sizes.listImage);
+    await pumpUntil(tester, () => imageCache.containsKey(cover(songs.last)));
+    await settle(tester);
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    app.covers.readAround(context, songs, 0, (song) => song);
+    await pumpUntil(
+      tester,
+      () =>
+          songs.every((song) => imageCache.statusForKey(cover(song)).keepAlive),
+    );
     await stop(tester);
   });
 }
