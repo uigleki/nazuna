@@ -58,6 +58,7 @@ class _SongRowState extends State<SongRow> {
   late final _player = context.app.player;
   late final _artwork = context.app.artwork;
   late var _now = _look();
+  late var _cover = _artwork.colors;
 
   /// Whether the song is the current one, and playing as such.
   (bool current, bool playing) _look() {
@@ -84,6 +85,8 @@ class _SongRowState extends State<SongRow> {
   }
 
   void _recolor() {
+    if (identical(_cover, _artwork.colors)) return;
+    _cover = _artwork.colors;
     if (_now.$1) setState(() {});
   }
 
@@ -112,17 +115,15 @@ class _SongRowState extends State<SongRow> {
     final picked = selection?.contains(index!) ?? false;
     final Widget leading;
     if (picked) {
-      leading = Accent(
-        child: Builder(
-          builder: (context) {
-            final colors = Theme.of(context).colorScheme;
-            return _Marked(
-              cover: cover,
-              color: colors.primary,
-              child: Icon(Icons.check_rounded, color: colors.onPrimary),
-            );
-          },
-        ),
+      leading = Accent.builder(
+        builder: (context) {
+          final colors = Theme.of(context).colorScheme;
+          return _Marked(
+            cover: cover,
+            color: colors.primary,
+            child: Icon(Icons.check_rounded, color: colors.onPrimary),
+          );
+        },
       );
     } else if (!selecting && (current || (_hover && desktop))) {
       // Over a cover, whatever the theme, so dark under light ink.
@@ -136,7 +137,7 @@ class _SongRowState extends State<SongRow> {
     } else {
       leading = cover;
     }
-    final playingColors = _artwork.colors.scheme(colors.brightness);
+    final playingColors = _cover.scheme(colors.brightness);
     final lit = picked || current;
     final fill = picked
         ? colors.primaryContainer
