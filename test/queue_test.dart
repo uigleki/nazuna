@@ -76,7 +76,24 @@ void main() {
     queue
       ..repeat = RepeatMode.all
       ..jump(0);
-    expect(near(), ['0', '1', '19', '2', '3']);
+    expect(near(), ['0', '1', '19', '2', '18', '3', '17']);
+    queue.jump(19);
+    expect(near(), ['19', '0', '18', '1', '17', '2', '16']);
+    queue.setAll(songs.sublist(0, 2));
+    expect(near(), ['0', '1']);
+  });
+
+  test('a round prepared early does not begin with the last song', () {
+    queue
+      ..setAll(songs.sublist(0, 4), shuffle: true)
+      ..repeat = RepeatMode.all;
+    for (var i = 0; i < 200; i++) {
+      final before = queue.current;
+      queue
+        ..near(3)
+        ..advance();
+      expect(queue.current, isNot(before));
+    }
   });
 
   test('play next, add, move, and remove with undo', () {

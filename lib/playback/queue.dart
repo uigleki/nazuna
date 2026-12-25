@@ -103,7 +103,7 @@ class PlayQueue {
     if (!_shuffle) return items;
     if (_nextRound != null) return _nextRound!;
     final round = List.of(items)..shuffle(_random);
-    if (round.length > 1 && identical(round.first, current)) {
+    if (round.length > 1 && identical(round.first, items.last)) {
       round.add(round.removeAt(0));
     }
     return _nextRound = round;
@@ -130,11 +130,20 @@ class PlayQueue {
     ?current,
     ?following,
     ?preceding,
-    for (var i = 2; i <= reach; i++) ...[
-      ?items.elementAtOrNull(index + i),
-      if (index >= i) items[index - i],
-    ],
+    for (var i = 2; i <= reach; i++) ...[?_ahead(i), ?_behind(i)],
   };
+
+  QueueEntry? _ahead(int by) {
+    final past = index + by - items.length;
+    if (past < 0) return items[index + by];
+    return repeat == RepeatMode.off ? null : _round().elementAtOrNull(past);
+  }
+
+  QueueEntry? _behind(int by) {
+    if (index >= by) return items[index - by];
+    final at = items.length + index - by;
+    return repeat == RepeatMode.off || at < 0 ? null : items[at];
+  }
 
   /// Moves on as if the current song ended.
   /// Returns false at the end.

@@ -354,8 +354,12 @@ class ArtworkController extends ChangeNotifier {
   final Covers _covers;
   final PlayerController _player;
   final Settings _settings;
-  final _ready = <SongVersion, Artwork>{};
-  final _loading = <SongVersion>{};
+  final _ready = <Object, Artwork>{};
+  final _loading = <Object>{};
+  var _wanted = const <Object, Song>{};
+
+  /// The songs of an album share one picture.
+  static Object _keyOf(Song song) => song.cover ?? song.version;
 
   Artwork? _current;
 
@@ -368,22 +372,25 @@ class ArtworkController extends ChangeNotifier {
   /// The colors of [current], or until there is one, those the app last had.
   CoverColors get colors => _colors;
 
-  Artwork? of(Song? song) => song == null ? null : _ready[song.version];
+  Artwork? of(Song? song) => song == null ? null : _ready[_keyOf(song)];
 
   void _update() {
-    final wanted = [for (final e in _player.queue.near(_reach)) e.song];
-    final versions = {for (final s in wanted) s.version};
-    _ready.removeWhere((key, _) => !versions.contains(key));
-    for (final song in wanted) {
-      if (_ready.containsKey(song.version)) continue;
-      if (_loading.add(song.version)) unawaited(_load(song));
+    _wanted = {
+      for (final e in _player.queue.near(_reach)) _keyOf(e.song): e.song,
+    };
+    _ready.removeWhere((key, _) => !_wanted.containsKey(key));
+    for (final (i, MapEntry(:key, value: song)) in _wanted.entries.indexed) {
+      if (_ready.containsKey(key)) continue;
+      // Those further away come one by one, to hold up neither the nearest nor the frames
+      if (i > 2 && _loading.isNotEmpty) break;
+      if (_loading.add(key)) unawaited(_load(key, song));
     }
     _settle();
   }
 
   void _settle() {
     final song = _player.song;
-    final next = song == null ? null : _ready[song.version] ?? _current;
+    final next = of(song) ?? (song == null ? null : _current);
     if (identical(next, _current)) return;
     _current = next;
     if (next != null) {
@@ -393,7 +400,7 @@ class ArtworkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _load(Song song) async {
+  Future<void> _load(Object key, Song song) async {
     final (a, b) = placeholderColors(song);
     ui.Image? image;
     var seed = a;
@@ -403,14 +410,16 @@ class ArtworkController extends ChangeNotifier {
         final pixels = await small.toByteData();
         if (_current == null &&
             _settings.coverSeed != null &&
-            song.version == _player.song?.version) {
+            key == _wanted.keys.firstOrNull) {
           image = small;
-          _ready[song.version] = Artwork(small, await _blur(small), _colors);
+          _ready[key] = Artwork(small, await _blur(small), _colors);
           _settle();
         } else {
           small.dispose();
         }
+        if (_dropped(key)) return;
         seed = Color(await compute(seedOf, pixels!));
+        if (_dropped(key)) return;
         image = await _covers._load(song, _pixels);
       } on Object {
         // Shown as a song without a cover
@@ -418,10 +427,18 @@ class ArtworkController extends ChangeNotifier {
     }
     image ??= await _placeholder(a, b);
     final artwork = Artwork(image, await _blur(image), CoverColors(seed));
-    _loading.remove(song.version);
-    _ready[song.version] = artwork;
+    _loading.remove(key);
+    _ready[key] = artwork;
     _update();
     notifyListeners();
+  }
+
+  /// Gives up on a cover the queue has moved away from, for those it is near now.
+  bool _dropped(Object key) {
+    if (_wanted.containsKey(key)) return false;
+    _loading.remove(key);
+    _update();
+    return true;
   }
 
   static Future<ui.Image> _draw(int size, void Function(Canvas) paint) {
