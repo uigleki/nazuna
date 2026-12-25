@@ -252,10 +252,12 @@ void main() {
       final artwork = ArtworkController(covers!, app.player, app.settings);
       await pumpUntil(
         tester,
-        () => artwork.of(next)?.large != null && artwork.of(song) != null,
+        () =>
+            artwork.of(next)?.large != null && artwork.of(song)?.large != null,
       );
       expect(app.player.song, song);
-      expect(artwork.of(song)!.large, isNull);
+      expect(artwork.of(song)!.image, artwork.of(song)!.small);
+      expect(artwork.of(next)!.image, isNot(artwork.of(next)!.small));
       artwork.dispose();
       await stop(tester);
     },

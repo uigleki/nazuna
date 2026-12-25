@@ -63,8 +63,14 @@ class Covers {
   );
 
   /// The cover as lists show it, from the memory they share.
-  Future<ui.Image> _small(Song song) =>
-      _shared(_CoverImage(song, thumbSize, this));
+  Future<ui.Image> _small(Song song) async {
+    try {
+      return await _shared(_CoverImage(song, thumbSize, this));
+    } on Object {
+      // Perhaps read from another song of the album, whose file is gone
+      return _load(song, thumbSize);
+    }
+  }
 
   static Future<ui.Image> _shared(_CoverImage cover) {
     final done = Completer<ui.Image>();
@@ -89,6 +95,9 @@ class Covers {
 
   Iterable<_CoverImage>? _next;
   bool _reading = false;
+
+  /// Songs not to read ahead again, as their files hold no cover or are gone.
+  final _failed = <SongVersion>{};
 
   /// Reads the covers around [items] at [index], the nearest first, before they are scrolled to.
   /// Flutter leaves out those that pass too fast, unless they are in memory.
@@ -125,11 +134,12 @@ class Covers {
       _next = null;
       for (final cover in covers) {
         if (_next != null) break;
+        if (_failed.contains(cover.song.version)) continue;
         if (PaintingBinding.instance.imageCache.containsKey(cover)) continue;
         try {
           (await _shared(cover)).dispose();
         } on Object {
-          // Left to the list, which shows that there is none
+          _failed.add(cover.song.version);
         }
       }
     }
@@ -404,7 +414,16 @@ Future<int> seedOf(ByteData pixels) async {
 
 /// Everything the player draws from one cover.
 class Artwork {
-  const Artwork(this.small, this.blurred, this.colors, {this.large});
+  const Artwork(
+    this.small,
+    this.blurred,
+    this.colors, {
+    this.cover,
+    this.large,
+  });
+
+  /// The [Song.cover] this shows, or null for a placeholder.
+  final String? cover;
 
   final ui.Image small;
 
@@ -419,7 +438,7 @@ class Artwork {
   final CoverColors colors;
 
   Artwork withLarge(ui.Image? large) =>
-      Artwork(small, blurred, colors, large: large);
+      Artwork(small, blurred, colors, cover: cover, large: large);
 }
 
 /// Keeps the artwork of the current song and its neighbors ready.
@@ -444,18 +463,12 @@ class ArtworkController extends ChangeNotifier {
   final Covers _covers;
   final PlayerController _player;
   final Settings _settings;
-  final _ready = <Object, Artwork>{};
-  final _loading = <Object>{};
+  final _ready = <SongVersion, Artwork>{};
+  final _loading = <SongVersion>{};
   bool _enlarging = false;
-  var _wanted = <Object, Song>{};
 
-  /// Songs nearby whose files can't be read, which must not stand for the others of their album.
-  final _unreadable = <SongVersion>{};
-
-  /// The songs of an album share one picture.
-  Object _keyOf(Song song) => _unreadable.contains(song.version)
-      ? song.version
-      : song.cover ?? song.version;
+  /// The nearest first.
+  var _wanted = <SongVersion, Song>{};
 
   Artwork? _current;
 
@@ -467,28 +480,40 @@ class ArtworkController extends ChangeNotifier {
   /// The colors of [current], or until there is one, those the app last had.
   CoverColors get colors => _colors;
 
-  Artwork? of(Song? song) => song == null ? null : _ready[_keyOf(song)];
+  Artwork? of(Song? song) => song == null ? null : _ready[song.version];
 
   void _update() {
-    final near = _player.queue.near(_reach);
-    _unreadable.retainAll({for (final e in near) e.song.version});
-    _wanted = {};
-    for (final QueueEntry(:song) in near) {
-      _wanted.putIfAbsent(_keyOf(song), () => song);
-    }
-    _ready.removeWhere((key, _) => !_wanted.containsKey(key));
-    for (final (i, MapEntry(:key, value: song)) in _wanted.entries.indexed) {
-      final artwork = _ready[key];
-      if (artwork == null) {
-        if ((i == 0 || _loading.isEmpty) && _loading.add(key)) {
-          unawaited(_load(key, song));
-        }
-      } else if (i >= _enlarged && artwork.large != null) {
-        _ready[key] = artwork.withLarge(null);
+    _wanted = {
+      for (final QueueEntry(:song) in _player.queue.near(_reach))
+        song.version: song,
+    };
+    for (final (i, song) in _wanted.values.indexed) {
+      final key = song.version;
+      final artwork = _ready[key] ?? _sameCover(song);
+      if (artwork != null) {
+        final large = i < _enlarged
+            ? artwork.large ?? _sameCover(song)?.large
+            : null;
+        _ready[key] = identical(large, artwork.large)
+            ? artwork
+            : artwork.withLarge(large);
+      } else if ((i == 0 || _loading.isEmpty) && _loading.add(key)) {
+        unawaited(_load(song));
       }
     }
+    _ready.removeWhere((key, _) => !_wanted.containsKey(key));
     unawaited(_enlarge());
     _settle();
+  }
+
+  /// What another song of the album has, with its large cover if it could be read.
+  Artwork? _sameCover(Song song) {
+    if (!song.hasCover) return null;
+    final same = _ready.values.where((a) => a.cover == song.cover);
+    return same
+            .where((a) => a.large != null && a.large != a.small)
+            .firstOrNull ??
+        same.firstOrNull?.withLarge(null);
   }
 
   void _settle() {
@@ -503,7 +528,8 @@ class ArtworkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _load(Object key, Song song) async {
+  Future<void> _load(Song song) async {
+    final key = song.version;
     final (a, b) = placeholderColors(song);
     ui.Image? small;
     var seed = a;
@@ -521,19 +547,17 @@ class ArtworkController extends ChangeNotifier {
         if (_dropped(key)) return;
         seed = Color(await compute(seedOf, pixels!));
       } on Object {
-        if (_unreadable.add(song.version)) {
-          _loading.remove(key);
-          return _update();
-        }
         // Shown as a song without a cover
       }
     }
+    final cover = small == null ? null : song.cover;
     small ??= await _placeholder(a, b);
     final before = _ready[key];
     _ready[key] = Artwork(
       small,
       before?.blurred ?? await _blur(small),
       CoverColors(seed),
+      cover: cover,
       large: _ready[key]?.large,
     );
     _loading.remove(key);
@@ -544,21 +568,19 @@ class ArtworkController extends ChangeNotifier {
   /// Reads the nearest large cover that is missing, one at a time, as each takes a while.
   Future<void> _enlarge() async {
     if (_enlarging) return;
-    for (final MapEntry(:key, value: song) in _wanted.entries.take(_enlarged)) {
-      final artwork = _ready[key];
-      if (artwork == null || artwork.large != null) continue;
-      if (!song.hasCover || _unreadable.contains(song.version)) continue;
+    for (final song in _wanted.values.take(_enlarged)) {
+      final artwork = _ready[song.version];
+      if (!song.hasCover || artwork == null || artwork.large != null) continue;
       _enlarging = true;
       ui.Image? large;
       try {
         large = await _covers._load(song, _pixels);
       } on Object {
         // The small one stays
-        _unreadable.add(song.version);
       }
       _enlarging = false;
-      if (_ready[key] case final artwork? when large != null) {
-        _ready[key] = artwork.withLarge(large);
+      if (_ready[song.version] case final artwork?) {
+        _ready[song.version] = artwork.withLarge(large ?? artwork.small);
       }
       _update();
       return notifyListeners();
@@ -566,7 +588,7 @@ class ArtworkController extends ChangeNotifier {
   }
 
   /// Gives up on a cover the queue has moved away from, for those it is near now.
-  bool _dropped(Object key) {
+  bool _dropped(SongVersion key) {
     if (_wanted.containsKey(key)) return false;
     _loading.remove(key);
     _update();
