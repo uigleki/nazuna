@@ -105,6 +105,8 @@ void main() {
         Future<void> check(String where) async {
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(seconds: 1));
+          // What came into view with the last frame
+          await tester.pump();
           for (final guideline in [...guidelines, textContrastGuideline]) {
             await expectLater(tester, meetsGuideline(guideline), reason: where);
           }

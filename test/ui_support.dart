@@ -24,10 +24,11 @@ late Database _database;
 /// The app of the running test, from [start] to [stop].
 late App app;
 
-/// Starts the app with two songs, and [copies] more of one of them.
+/// Starts the app with the songs of two [fixtures], and [copies] more of one of them.
 Future<SpringValue> start(
   WidgetTester tester,
   Size size, {
+  List<String> fixtures = const ['song.flac', 'song.mp3'],
   int copies = 0,
   String latest = '0.1.0',
 }) async {
@@ -38,7 +39,7 @@ Future<SpringValue> start(
   await tester.runAsync(() async {
     _temp = Directory.systemTemp.createTempSync('nazuna');
     final music = Directory('${_temp.path}/music')..createSync();
-    for (final name in ['song.flac', 'song.mp3']) {
+    for (final name in fixtures) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
     }
     for (var i = 0; i < copies; i++) {

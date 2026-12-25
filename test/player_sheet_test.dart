@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +24,125 @@ import 'ui_support.dart';
 Future<void> lyricsRead(WidgetTester tester) =>
     pumpUntil(tester, () => app.lyrics.lyrics != null || app.lyrics.missing);
 
+/// The pixels of the window.
+Future<Uint8List> picture(WidgetTester tester) async {
+  final view = tester.binding.renderViews.single;
+  final layer = view.debugLayer! as OffsetLayer;
+  final bytes = await tester.runAsync(() async {
+    final image = await layer.toImage(Offset.zero & view.size);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+  return bytes!;
+}
+
+/// Changes the song, and waits until its colors have reached everything in view.
+Future<void> recolored(WidgetTester tester) async {
+  final before = app.artwork.colors;
+  await app.player.next();
+  await app.player.pause();
+  await pumpUntil(tester, () => !identical(app.artwork.colors, before));
+  await lyricsRead(tester);
+  await settle(tester);
+}
+
+/// Songs whose covers, and so whose colors, differ.
+const twoColors = ['song.flac', 'song.aac'];
+
 void main() {
+  for (final (name, size, away, back)
+      in <
+        (
+          String,
+          Size,
+          void Function(SheetController),
+          void Function(SheetController),
+        )
+      >[
+        (
+          'from the lyrics to the cover',
+          const Size(412, 892),
+          (sheet) => sheet.page = PlayerPage.lyrics,
+          (sheet) => sheet.page = PlayerPage.cover,
+        ),
+        (
+          'from the queue to the cover',
+          const Size(412, 892),
+          (sheet) => sheet.page = PlayerPage.queue,
+          (sheet) => sheet.page = PlayerPage.cover,
+        ),
+        (
+          'from the cover to the lyrics',
+          const Size(412, 892),
+          (sheet) => sheet.page = PlayerPage.cover,
+          (sheet) => sheet.page = PlayerPage.lyrics,
+        ),
+        (
+          'opening the player',
+          const Size(412, 892),
+          (sheet) => sheet.collapse(),
+          (sheet) => sheet.expand(),
+        ),
+        (
+          'closing the player',
+          const Size(412, 892),
+          (sheet) => sheet.expand(),
+          (sheet) => sheet.collapse(),
+        ),
+        (
+          'opening the player in a wide window',
+          const Size(1180, 760),
+          (sheet) => sheet.collapse(),
+          (sheet) => sheet.expand(),
+        ),
+      ]) {
+    testWidgets('$name shows nothing from before the song changed', (
+      tester,
+    ) async {
+      await start(tester, size, fixtures: twoColors);
+      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+      await pumpUntil(tester, () => app.artwork.current != null);
+      sheet.expand();
+      await settle(tester);
+
+      Future<List<Uint8List>> turn() async {
+        final seen = <Uint8List>[];
+        back(sheet);
+        // The first frame only starts the motion, and the next brings what was out of view up to date
+        await frames(tester, 3);
+        for (var i = 0; i < 6; i++) {
+          await frames(tester, 5);
+          seen.add(await picture(tester));
+        }
+        await settle(tester);
+        return seen;
+      }
+
+      away(sheet);
+      await settle(tester);
+      await recolored(tester);
+      final changed = await turn();
+      away(sheet);
+      await settle(tester);
+      final again = await turn();
+      for (var i = 0; i < changed.length; i++) {
+        var different = 0;
+        for (var k = 0; k < changed[i].length; k += 4) {
+          for (var c = 0; c < 3; c++) {
+            // What comes back is a frame late, while still too faint to see
+            if ((changed[i][k + c] - again[i][k + c]).abs() > 12) {
+              different++;
+              break;
+            }
+          }
+        }
+        expect(different, 0, reason: 'pixels in picture $i');
+      }
+      await stop(tester);
+    });
+  }
+
   testWidgets('a grab halfway through opening carries on from there', (
     tester,
   ) async {

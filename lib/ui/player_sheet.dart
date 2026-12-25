@@ -12,7 +12,6 @@ import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'app_scope.dart';
 import 'covers.dart';
-import 'frozen.dart';
 import 'l10n.dart';
 import 'lyrics_view.dart';
 import 'menu.dart';
@@ -395,15 +394,15 @@ class _PlayerSheetState extends State<PlayerSheet>
       tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
       icon: const Icon(Icons.keyboard_arrow_down_rounded),
-      color: context.onPlayerDim,
+      color: theme.colorScheme.onSurfaceVariant,
     );
 
     return Theme(
       data: theme,
       child: IconTheme(
-        data: IconThemeData(color: context.onPlayer),
+        data: IconThemeData(color: theme.colorScheme.onSurface),
         child: DefaultTextStyle.merge(
-          style: TextStyle(color: context.onPlayer),
+          style: TextStyle(color: theme.colorScheme.onSurface),
           child: AnimatedBuilder(
             animation: Listenable.merge([_sheet.open, _page]),
             builder: (context, _) {
@@ -654,11 +653,8 @@ class _Faded extends StatelessWidget {
           excluding: !seen,
           child: IgnorePointer(
             ignoring: !seen,
-            child: Frozen(
-              frozen: opacity > 0 && opacity < 1,
-              opacity: opacity,
-              child: child,
-            ),
+            // Not a still picture, which would keep what changed out of view as it was until the fade ends
+            child: Opacity(opacity: opacity, child: child),
           ),
         ),
       ),
@@ -1730,8 +1726,6 @@ class _Header extends StatelessWidget {
               child: SegmentedButton<PlayerPage>(
                 showSelectedIcon: false,
                 style: SegmentedButton.styleFrom(
-                  // Animated, they would still wear an old theme's colors when the player opens
-                  animationDuration: Duration.zero,
                   foregroundColor: context.onPlayerDim,
                   selectedForegroundColor: context.onPlayer,
                   selectedBackgroundColor: context.onPlayer.withValues(
