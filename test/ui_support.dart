@@ -19,10 +19,17 @@ import 'package:nazuna/ui/shell.dart';
 import 'support.dart';
 
 late Directory _temp;
-late Database _database;
+
+/// Where [app] keeps its data.
+late Database database;
 
 /// The app of the running test, from [start] to [stop].
 late App app;
+
+/// Empties the memory that covers are shared from.
+void forgetCovers() => imageCache
+  ..clear()
+  ..clearLiveImages();
 
 /// Starts the app with the songs of two [fixtures], and [copies] more of one of them.
 Future<SpringValue> start(
@@ -33,9 +40,7 @@ Future<SpringValue> start(
   String latest = '0.1.0',
 }) async {
   // The tests share their covers, but not the time those load in
-  imageCache
-    ..clear()
-    ..clearLiveImages();
+  forgetCovers();
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
@@ -49,7 +54,7 @@ Future<SpringValue> start(
     for (var i = 0; i < copies; i++) {
       File('test/fixtures/song.mp3').copySync('${music.path}/$i.mp3');
     }
-    final database = _database = memoryDatabase();
+    database = memoryDatabase();
     final settings = Settings();
     final platform = FolderPlatform(settings, music.path);
     final library = Library(database, platform);
@@ -90,7 +95,7 @@ Future<void> stop(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 5));
   // Writes begun in the test's own time only go on while it is pumped, and closing the database waits for them.
   var saved = false;
-  unawaited(_database.settled.then((_) => saved = true));
+  unawaited(database.settled.then((_) => saved = true));
   await pumpUntil(tester, () => saved);
   // Covers still being saved are only closed while the test is pumped
   await delete(_temp, wait: () => _pass(tester));

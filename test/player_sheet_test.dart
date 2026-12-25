@@ -10,7 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/lyrics.dart';
+import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/ui/accent.dart';
 import 'package:nazuna/ui/app_scope.dart';
@@ -24,6 +27,7 @@ import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 
+import 'support.dart';
 import 'ui_support.dart';
 
 /// The lyrics are read in an isolate, in real time.
@@ -237,28 +241,37 @@ void main() {
       expect({for (final song in album) song.cover}, hasLength(1));
       await artworkReady(tester);
       await settle(tester);
-      await app.player.playSongs(album);
-      final song = app.player.song!;
-      final next = app.player.queue.following!.song;
+      // Never started, so that no scan takes the song that is gone out of the queue
+      final library = Library(database, app.platform);
+      final player = PlayerController(
+        engine: FakeEngine(),
+        library: library,
+        settings: app.settings,
+        stats: PlayStats(database),
+        database: database,
+      );
+      await player.playSongs(album);
+      final song = player.song!;
+      final next = player.queue.following!.song;
       expect(next.cover, song.cover);
       final covers = await tester.runAsync(() async {
         final gone = await File(song.path).delete();
         // Where there are no thumbnails yet
         return Covers('${gone.parent.parent.path}/new');
       });
-      imageCache
-        ..clear()
-        ..clearLiveImages();
-      final artwork = ArtworkController(covers!, app.player, app.settings);
+      forgetCovers();
+      final artwork = ArtworkController(covers!, player, app.settings);
       await pumpUntil(
         tester,
         () =>
             artwork.of(next)?.large != null && artwork.of(song)?.large != null,
       );
-      expect(app.player.song, song);
+      expect(player.song, song);
       expect(artwork.of(song)!.image, artwork.of(song)!.small);
       expect(artwork.of(next)!.image, isNot(artwork.of(next)!.small));
       artwork.dispose();
+      player.dispose();
+      library.dispose();
       await stop(tester);
     },
   );

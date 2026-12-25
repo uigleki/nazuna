@@ -356,9 +356,7 @@ void main() {
         app.covers.sized(context, song, Sizes.listImage);
     await pumpUntil(tester, () => imageCache.containsKey(cover(songs.last)));
     await settle(tester);
-    imageCache
-      ..clear()
-      ..clearLiveImages();
+    forgetCovers();
     app.covers.readAround(context, songs, 0, (song) => song);
     await pumpUntil(
       tester,
