@@ -81,6 +81,9 @@ void main() {
     expect(near(), ['19', '0', '18', '1', '17', '2', '16']);
     queue.setAll(songs.sublist(0, 2));
     expect(near(), ['0', '1']);
+    queue.setAll(songs.sublist(0, 1));
+    expect(near(), ['0']);
+    expect(queue.preceding, isNull);
   });
 
   test('a round prepared early does not begin with the last song', () {

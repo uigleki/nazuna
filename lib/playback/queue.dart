@@ -113,24 +113,15 @@ class PlayQueue {
   QueueEntry? get upcoming => repeat == RepeatMode.one ? current : following;
 
   /// What [skipToNext] would go to.
-  QueueEntry? get following {
-    if (items.isEmpty) return null;
-    if (index + 1 < items.length) return items[index + 1];
-    return repeat == RepeatMode.off ? null : _round().first;
-  }
+  QueueEntry? get following => _ahead(1);
 
   /// What [skipToPrevious] would go to.
-  QueueEntry? get preceding {
-    if (index > 0) return items[index - 1];
-    return repeat != RepeatMode.off && items.length > 1 ? items.last : null;
-  }
+  QueueEntry? get preceding => _behind(1);
 
   /// The current entry and those up to [reach] skips away, the nearest first.
   Iterable<QueueEntry> near(int reach) => {
     ?current,
-    ?following,
-    ?preceding,
-    for (var i = 2; i <= reach; i++) ...[?_ahead(i), ?_behind(i)],
+    for (var i = 1; i <= reach; i++) ...[?_ahead(i), ?_behind(i)],
   };
 
   QueueEntry? _ahead(int by) {
@@ -141,8 +132,9 @@ class PlayQueue {
 
   QueueEntry? _behind(int by) {
     if (index >= by) return items[index - by];
-    final at = items.length + index - by;
-    return repeat == RepeatMode.off || at < 0 ? null : items[at];
+    return repeat == RepeatMode.off || by >= items.length
+        ? null
+        : items[items.length + index - by];
   }
 
   /// Moves on as if the current song ended.
