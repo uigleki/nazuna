@@ -768,10 +768,7 @@ class _FloatingLook extends StatelessWidget {
   /// What the color is while it follows the cover.
   final Color cover;
 
-  Color get _color => switch (settings.floatingColor) {
-    final color? => Color(color),
-    null => cover,
-  };
+  Color get _color => Color(settings.floatingColor ?? cover.toARGB32());
 
   Future<void> _pickColor(BuildContext context) async {
     final picked = await showColorPickerDialog(

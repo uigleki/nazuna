@@ -540,13 +540,11 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Accent(
-              child: Builder(
-                builder: (context) => Icon(
-                  icon,
-                  size: Space.xxxl,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+            Accent.builder(
+              builder: (context) => Icon(
+                icon,
+                size: Space.xxxl,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(height: Space.l),
