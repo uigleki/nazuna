@@ -14,6 +14,7 @@ import '../library/tags.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
 import 'l10n.dart';
+import 'accent.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -823,10 +824,12 @@ class _TimedLyricsState extends State<_TimedLyrics>
                       ),
                     ),
                   ),
-                  child: FilledButton.icon(
-                    onPressed: _follow,
-                    icon: const Icon(Icons.my_location_rounded, size: 18),
-                    label: Text(context.l10n.currentLine),
+                  child: Accent(
+                    child: FilledButton.icon(
+                      onPressed: _follow,
+                      icon: const Icon(Icons.my_location_rounded, size: 18),
+                      label: Text(context.l10n.currentLine),
+                    ),
                   ),
                 ),
               ),

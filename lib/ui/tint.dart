@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'frozen.dart';
+
 /// A color that fades to the next, in step with the player's background when a new cover brings it.
 ///
 /// Only what stands out is worth this. Fading the whole theme instead rebuilds all that has a color, on every frame.
@@ -10,17 +12,6 @@ class Tint extends StatefulWidget {
     required this.color,
     required this.builder,
   });
-
-  /// Tints the icons in [child].
-  Tint.icons({
-    super.key,
-    required this.scheme,
-    required this.color,
-    required Widget child,
-  }) : builder = ((_, color) => IconTheme.merge(
-         data: IconThemeData(color: color),
-         child: child,
-       ));
 
   /// How the player takes on the colors of a new cover.
   static const duration = Duration(milliseconds: 700);
@@ -54,6 +45,11 @@ class _TintState extends State<Tint> with SingleTickerProviderStateMixin {
       return;
     }
     if (widget.color == oldWidget.color) return;
+    if (!motionSeen(context)) {
+      _fade?.value = 1;
+      _from = widget.color;
+      return;
+    }
     _from = Color.lerp(_from, oldWidget.color, _mix)!;
     (_fade ??= AnimationController(vsync: this))
       ..duration = widget.scheme != oldWidget.scheme

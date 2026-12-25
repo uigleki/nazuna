@@ -11,7 +11,7 @@ import 'l10n.dart';
 import 'motion.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
-import 'tint.dart';
+import 'accent.dart';
 import 'tokens.dart';
 
 /// The progress bar, which also seeks.
@@ -155,15 +155,16 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
               onHorizontalDragUpdate: (d) =>
                   _scrubTo(d.localPosition.dx, box.maxWidth),
               onHorizontalDragEnd: (_) => _release(),
-              child: Tint(
-                scheme: Theme.of(context).colorScheme,
-                color: Theme.of(context).colorScheme.primary,
-                builder: (context, accent) => CustomPaint(
+              child: Accent.builder(
+                builder: (context) => CustomPaint(
                   size: Size(
                     box.maxWidth,
                     widget.inlineTimes ? SheetLayout.denseTarget : Sizes.target,
                   ),
-                  painter: _BarPainter(this, accent),
+                  painter: _BarPainter(
+                    this,
+                    Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ),

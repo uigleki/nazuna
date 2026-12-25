@@ -124,6 +124,12 @@ class _FadePainter extends SnapshotPainter {
   bool shouldRepaint(_FadePainter oldPainter) => true;
 }
 
+/// Whether motion that begins now in [context] would be seen.
+/// Tells only once, without building [context] again when that changes.
+bool motionSeen(BuildContext context) =>
+    TickerMode.getValuesNotifier(context).value.enabled &&
+    !(context.getInheritedWidgetOfExactType<Still>()?.still ?? false);
+
 /// Whether what is below is a still picture or covered, for motion without an end, which then waits.
 /// A [TickerMode] would also hold up the pages that open meanwhile.
 class Still extends InheritedWidget {

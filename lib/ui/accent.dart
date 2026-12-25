@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_scope.dart';
+import 'frozen.dart';
 import 'tint.dart';
 
 /// Gives the controls in [child] the colors of the cover that plays, and fades them to those of the next.
@@ -9,6 +10,10 @@ import 'tint.dart';
 /// All in [child] that reads the theme is built again on every frame of the fade, so it holds as little else as it can.
 class Accent extends StatefulWidget {
   const Accent({super.key, required this.child});
+
+  /// For a child that reads the colors itself, from the context it is given.
+  Accent.builder({super.key, required WidgetBuilder builder})
+    : child = Builder(builder: builder);
 
   final Widget child;
 
@@ -40,7 +45,8 @@ class _AccentState extends State<Accent> with SingleTickerProviderStateMixin {
     _fromLight = ColorScheme.lerp(_fromLight, _to.light, _mix);
     _fromDark = ColorScheme.lerp(_fromDark, _to.dark, _mix);
     _to = _artwork.colors;
-    _fade.forward(from: 0);
+    // Out of view, the fade would be wasted, or wait and show the old colors later
+    motionSeen(context) ? _fade.forward(from: 0) : _fade.value = 1;
   }
 
   @override

@@ -12,11 +12,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
+import 'package:nazuna/ui/accent.dart';
+import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/player_sheet.dart';
 import 'package:nazuna/ui/queue_view.dart';
-import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/sleep_sheet.dart';
 import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
@@ -40,6 +41,32 @@ Future<Uint8List> picture(WidgetTester tester) async {
   });
   return bytes!;
 }
+
+Future<void> artworkReady(WidgetTester tester) =>
+    pumpUntil(tester, () => app.artwork.current != null);
+
+Future<void> nextArtworkReady(WidgetTester tester) => pumpUntil(
+  tester,
+  () => app.artwork.of(app.player.queue.following?.song) != null,
+);
+
+/// Begins to swipe the mini player to the next song.
+Future<TestGesture> grabMini(WidgetTester tester) async {
+  final finger = await tester.startGesture(const Offset(200, 850));
+  await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+  return finger;
+}
+
+/// What draws the seek bar, within the colors of the cover.
+final seekBarPaint = find.descendant(
+  of: find.descendant(
+    of: find.byType(SeekBar, skipOffstage: false),
+    matching: find.byType(Accent, skipOffstage: false),
+    skipOffstage: false,
+  ),
+  matching: find.byType(CustomPaint, skipOffstage: false),
+  skipOffstage: false,
+);
 
 /// Changes the song, and waits until its colors have reached everything in view.
 Future<void> recolored(WidgetTester tester) async {
@@ -105,8 +132,8 @@ void main() {
       tester,
     ) async {
       await start(tester, size, fixtures: twoColors);
-      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
-      await pumpUntil(tester, () => app.artwork.current != null);
+      final sheet = shellOf(tester).sheet;
+      await artworkReady(tester);
       sheet.expand();
       await settle(tester);
 
@@ -152,8 +179,8 @@ void main() {
   ) async {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
-    await pumpUntil(tester, () => app.artwork.current != null);
+    final sheet = shellOf(tester).sheet;
+    await artworkReady(tester);
     sheet.expand();
     await settle(tester);
     // The play button, and the favorite button
@@ -198,11 +225,27 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('a song changed out of view leaves no fade for later', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await artworkReady(tester);
+    await settle(tester);
+    await recolored(tester);
+    shellOf(tester).sheet.expand();
+    await frames(tester, 3);
+    expect(
+      Theme.of(tester.element(seekBarPaint.first)).colorScheme.primary,
+      app.artwork.colors.light.primary,
+    );
+    await stop(tester);
+  });
+
   testWidgets('only the row of what plays takes the colors of its cover', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(tester, () => app.artwork.current != null);
+    await artworkReady(tester);
     await settle(tester);
     ColorScheme library() =>
         Theme.of(tester.element(find.byType(HomePage))).colorScheme;
@@ -233,9 +276,9 @@ void main() {
     'the bars wait behind the player, and go on once it looks closed',
     (tester) async {
       await start(tester, const Size(412, 892));
-      await pumpUntil(tester, () => app.artwork.current != null);
+      await artworkReady(tester);
       await settle(tester);
-      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+      final sheet = shellOf(tester).sheet;
       final bars = find.descendant(
         of: find.byType(Equalizer, skipOffstage: false),
         matching: find.byType(CustomPaint, skipOffstage: false),
@@ -286,7 +329,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(tester, () => app.artwork.current != null);
+    await artworkReady(tester);
     await app.player.pause();
     await settle(tester);
     final first = await background(tester);
@@ -307,18 +350,14 @@ void main() {
 
   testWidgets('the background follows a swipe between songs', (tester) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(
-      tester,
-      () => app.artwork.of(app.player.queue.following?.song) != null,
-    );
+    await nextArtworkReady(tester);
     await app.player.pause();
     await settle(tester);
     final first = await background(tester);
     final song = app.player.song;
 
     Future<TestGesture> drag(double by) async {
-      final finger = await tester.startGesture(const Offset(200, 850));
-      await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+      final finger = await grabMini(tester);
       await finger.moveBy(Offset(-by, 0));
       await tester.pump(const Duration(milliseconds: 300));
       return finger;
@@ -348,12 +387,8 @@ void main() {
     'a swipe during a fade begun halfway leaves the background whole',
     (tester) async {
       await start(tester, const Size(412, 892), fixtures: twoColors);
-      await pumpUntil(
-        tester,
-        () =>
-            app.artwork.current != null &&
-            app.artwork.of(app.player.queue.following?.song) != null,
-      );
+      await artworkReady(tester);
+      await nextArtworkReady(tester);
       await app.player.pause();
       await settle(tester);
       final first = await background(tester);
@@ -365,8 +400,7 @@ void main() {
       await app.player.pause();
       await tester.pump(const Duration(milliseconds: 50));
 
-      final finger = await tester.startGesture(const Offset(200, 850));
-      await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+      final finger = await grabMini(tester);
       for (var i = 0; i < 4; i++) {
         await finger.moveBy(const Offset(-10, 0));
         await tester.pump(const Duration(milliseconds: 16));
@@ -387,15 +421,11 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(
-      tester,
-      () => app.artwork.of(app.player.queue.following?.song) != null,
-    );
+    await nextArtworkReady(tester);
     await app.player.pause();
     await settle(tester);
     final first = await background(tester);
-    final finger = await tester.startGesture(const Offset(200, 850));
-    await finger.moveBy(const Offset(-kTouchSlop - 1, 0));
+    final finger = await grabMini(tester);
     await finger.moveBy(const Offset(-60, 0));
     await tester.pump();
     expect(apart(await background(tester), first), lessThan(3));
@@ -407,7 +437,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(tester, () => app.artwork.current != null);
+    await artworkReady(tester);
     await settle(tester);
     ColorScheme tabs() =>
         Theme.of(tester.element(find.byType(TabBar))).colorScheme;
@@ -438,10 +468,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 8));
-      for (final find in [
-        find.byType(TabBar),
-        find.byType(SeekBar, skipOffstage: false),
-      ]) {
+      for (final find in [find.byType(TabBar), seekBarPaint]) {
         final colors = Theme.of(tester.element(find.first)).colorScheme;
         final light = colors.primary.computeLuminance() + 0.05;
         final dark = colors.onPrimary.computeLuminance() + 0.05;
@@ -455,10 +482,10 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(tester, () => app.artwork.current != null);
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await artworkReady(tester);
+    shellOf(tester).sheet.expand();
     await settle(tester);
-    final player = Theme.of(tester.element(find.byType(SeekBar))).colorScheme;
+    final player = Theme.of(tester.element(seekBarPaint.first)).colorScheme;
     final page = Theme.of(tester.element(find.byType(HomePage))).colorScheme;
     expect(player.primary, app.artwork.colors.light.primary);
     expect(player.onSurface, page.onSurface);
@@ -470,8 +497,8 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await pumpUntil(tester, () => app.artwork.current != null);
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await artworkReady(tester);
+    shellOf(tester).sheet.expand();
     await settle(tester);
     await tester.tap(find.byType(SongMenuButton).hitTestable().first);
     await settle(tester);
@@ -518,7 +545,7 @@ void main() {
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await frames(tester, 12);
     final (value, velocity) = (open.value, open.velocity);
@@ -546,7 +573,7 @@ void main() {
 
   testWidgets('emptying the queue brings the library back', (tester) async {
     final open = await start(tester, const Size(412, 892));
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Artists').hitTestable(), findsNothing);
@@ -565,7 +592,7 @@ void main() {
   ) async {
     final open = await start(tester, const Size(412, 892));
     app.settings.language = 'en';
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
     await lyricsRead(tester);
@@ -605,7 +632,7 @@ void main() {
   testWidgets('what turns with the page is laid out only once', (tester) async {
     await start(tester, const Size(360, 788));
     await lyricsRead(tester);
-    final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+    final sheet = shellOf(tester).sheet;
     sheet
       ..page = PlayerPage.cover
       ..expand();
@@ -634,7 +661,7 @@ void main() {
   ) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
     final more = find.byTooltip('More').hitTestable();
@@ -670,7 +697,7 @@ void main() {
   ) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
     await tester.tapAt(const Offset(200, 300));
@@ -695,7 +722,7 @@ void main() {
   ) async {
     await start(tester, const Size(1180, 760));
     app.settings.language = 'en';
-    final shell = tester.state<ShellState>(find.byType(Shell));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await lyricsRead(tester);
     await settle(tester);
@@ -715,7 +742,7 @@ void main() {
   ) async {
     await start(tester, const Size(1180, 760));
     app.settings.language = 'en';
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await tester.runAsync(() => File(app.library.songs.last.path).delete());
     await app.player.next();
     await tester.pump();
@@ -730,7 +757,7 @@ void main() {
 
   testWidgets('the volume slider unfolds for the mouse', (tester) async {
     await start(tester, const Size(1180, 760));
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     final control = find.byWidgetPredicate(
       (w) => w is VolumeControl && w.folds,
@@ -751,7 +778,7 @@ void main() {
   testWidgets('a speed other than normal shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     await tester.tap(find.byIcon(Icons.more_vert_rounded).hitTestable());
     await settle(tester);
@@ -776,7 +803,7 @@ void main() {
   testWidgets('a running sleep timer shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await settle(tester);
     expect(find.text('25 min'), findsNothing);
     app.player.sleepIn(const Duration(minutes: 25));
@@ -794,7 +821,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892));
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
     final jumps = <Duration>[];
@@ -814,15 +841,18 @@ void main() {
     await start(tester, const Size(412, 892));
     final lyrics = Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!;
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Material(
-          child: LyricsView(
-            song: app.library.songs.first,
-            lyrics: lyrics,
-            player: app.player,
-            style: const TextStyle(fontSize: 24),
-            plainStyle: const TextStyle(fontSize: 16),
+      AppScope(
+        app: app,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Material(
+            child: LyricsView(
+              song: app.library.songs.first,
+              lyrics: lyrics,
+              player: app.player,
+              style: const TextStyle(fontSize: 24),
+              plainStyle: const TextStyle(fontSize: 16),
+            ),
           ),
         ),
       ),
@@ -874,7 +904,7 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final open = await start(tester, const Size(412, 892));
-    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    shellOf(tester).sheet.expand();
     await frames(tester, 40);
     expect(open.value, 1);
     expect(open.velocity, 0);
