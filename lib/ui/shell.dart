@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -530,6 +531,10 @@ class _Behind extends StatelessWidget {
   final SheetController sheet;
   final Widget child;
 
+  /// How far the player opens before the library steps back.
+  /// Too little to see, but its spring takes long to close the rest.
+  static const _rest = 0.03;
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -537,7 +542,8 @@ class _Behind extends StatelessWidget {
       animation: sheet.open,
       child: RepaintBoundary(child: child),
       builder: (context, child) {
-        final p = sheet.open.value.clamp(0.0, 1.0);
+        final open = sheet.open.value;
+        final p = open < _rest ? 0.0 : math.min(open, 1.0);
         final covered = p >= 1;
         final scale = sheet.calm ? 1.0 : 1 - 0.05 * p;
         final center = Offset(media.size.width / 2, media.size.height * 0.4);
@@ -568,10 +574,10 @@ class _Behind extends StatelessWidget {
                     ..scaleByDouble(scale, scale, 1, 1)
                     ..translateByDouble(-center.dx, -center.dy, 0, 1),
                   child: Frozen(
-                    frozen: p > 0 && p < 1,
+                    frozen: p > 0 && !covered,
                     opacity: 1 - 0.55 * p,
                     hidden: p > 0 && !sheet.calm ? hidden : null,
-                    child: child!,
+                    child: Still(still: p > 0, child: child!),
                   ),
                 ),
               ),

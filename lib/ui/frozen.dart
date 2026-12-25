@@ -123,3 +123,17 @@ class _FadePainter extends SnapshotPainter {
   @override
   bool shouldRepaint(_FadePainter oldPainter) => true;
 }
+
+/// Whether what is below is a still picture or covered, for motion without an end, which then waits.
+/// A [TickerMode] would also hold up the pages that open meanwhile.
+class Still extends InheritedWidget {
+  const Still({super.key, required this.still, required super.child});
+
+  final bool still;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Still>()?.still ?? false;
+
+  @override
+  bool updateShouldNotify(Still oldWidget) => still != oldWidget.still;
+}

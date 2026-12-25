@@ -9,6 +9,7 @@ import '../library/song.dart';
 import 'accent.dart';
 import 'app_scope.dart';
 import 'covers.dart';
+import 'frozen.dart';
 import 'menu.dart';
 import 'motion.dart';
 import 'selection.dart';
@@ -490,7 +491,8 @@ class _EqualizerState extends State<Equalizer> {
     final run =
         widget.playing &&
         !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
+        TickerMode.valuesOf(context).enabled &&
+        !Still.of(context);
     _ticker.step = run ? _step : null;
   }
 

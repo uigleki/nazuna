@@ -229,6 +229,49 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets(
+    'the bars wait behind the player, and go on once it looks closed',
+    (tester) async {
+      await start(tester, const Size(412, 892));
+      await pumpUntil(tester, () => app.artwork.current != null);
+      await settle(tester);
+      final sheet = tester.state<ShellState>(find.byType(Shell)).sheet;
+      final bars = find.descendant(
+        of: find.byType(Equalizer, skipOffstage: false),
+        matching: find.byType(CustomPaint, skipOffstage: false),
+      );
+      var beats = 0;
+      void beat() => beats++;
+      final painter = tester.widget<CustomPaint>(bars).painter!
+        ..addListener(beat);
+      Future<int> during(Duration time) async {
+        beats = 0;
+        await tester.pump(time);
+        return beats;
+      }
+
+      expect(await during(const Duration(seconds: 1)), greaterThan(10));
+      sheet.expand();
+      await settle(tester);
+      expect(await during(const Duration(seconds: 1)), 0);
+
+      sheet.collapse();
+      await tester.pump();
+      beats = 0;
+      while (sheet.open.value >= 0.03) {
+        expect(beats, 0);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(beats, greaterThan(0));
+      expect(sheet.open.isMoving, isTrue);
+      painter.removeListener(beat);
+      await stop(tester);
+    },
+  );
+
   /// The background of the mini player, between its title and its buttons.
   Future<List<int>> background(WidgetTester tester) async {
     final pixels = await picture(tester);
