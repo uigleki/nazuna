@@ -12,6 +12,7 @@ import '../library/search.dart';
 import '../library/song.dart';
 import '../library/sort.dart';
 import '../platform/platform.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'drag_handle.dart';
@@ -67,7 +68,9 @@ class _SectionViewState extends State<SectionView>
         final library = app.library;
         if (widget.section != Section.playlists) {
           if (!library.ready && library.songs.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: Accent(child: CircularProgressIndicator()),
+            );
           }
           if (library.songs.isEmpty) return EmptyLibrary(app: app);
         }
@@ -75,6 +78,7 @@ class _SectionViewState extends State<SectionView>
             ? _songs(app)
             : const <Song>[];
         final list = JumpBar(
+          colors: () => app.artwork.colors,
           controller: _scroll,
           bottom: bottomInset(context),
           letter: _letter(app),

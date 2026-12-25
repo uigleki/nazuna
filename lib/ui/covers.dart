@@ -16,6 +16,7 @@ import '../library/song.dart';
 import '../library/tags.dart';
 import '../playback/player.dart';
 import 'app_scope.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// Reads covers out of music files, keeping small ones on disk.
@@ -282,8 +283,25 @@ class CoverIcon extends StatelessWidget {
 /// The app's colors from one cover.
 class CoverColors {
   CoverColors(this.seed)
-    : light = ColorScheme.fromSeed(seedColor: seed),
-      dark = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
+    : light = _from(seed, _neutralLight),
+      dark = _from(seed, _neutralDark);
+
+  static final _neutralLight = neutralScheme(Brightness.light);
+  static final _neutralDark = neutralScheme(Brightness.dark);
+
+  /// The neutral colors, with those of the cover for what is to stand out.
+  static ColorScheme _from(Color seed, ColorScheme neutral) {
+    final cover = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: neutral.brightness,
+    );
+    return neutral.copyWith(
+      primary: cover.primary,
+      primaryContainer: cover.primaryContainer,
+      secondaryContainer: cover.secondaryContainer,
+      inversePrimary: cover.inversePrimary,
+    );
+  }
 
   final Color seed;
   final ColorScheme light;
@@ -301,7 +319,11 @@ Future<int> seedOf(ByteData pixels) async {
     for (var i = 0; i + 3 < pixels.lengthInBytes; i += 4)
       0xFF000000 | pixels.getUint32(i) >> 8,
   ], 128);
-  return Score.score(colors.colorToCount, desired: 1).first;
+  return Score.score(
+    colors.colorToCount,
+    desired: 1,
+    fallbackColorARGB: themeSeed.toARGB32(),
+  ).first;
 }
 
 /// Everything the player draws from one cover.
@@ -319,10 +341,10 @@ class Artwork {
 /// Keeps the artwork of the current song and its neighbors ready.
 class ArtworkController extends ChangeNotifier {
   ArtworkController(this._covers, this._player, this._settings)
-    : _colors = switch (_settings.coverSeed) {
-        final seed? => CoverColors(Color(seed)),
-        null => null,
-      } {
+    : _colors = CoverColors(switch (_settings.coverSeed) {
+        final seed? => Color(seed),
+        null => themeSeed,
+      }) {
     _player.addListener(_update);
     _update();
   }
@@ -341,10 +363,10 @@ class ArtworkController extends ChangeNotifier {
   /// The first one starts from the thumbnail, as there is no last one to show.
   Artwork? get current => _current;
 
-  CoverColors? _colors;
+  CoverColors _colors;
 
   /// The colors of [current], or until there is one, those the app last had.
-  CoverColors? get colors => _colors;
+  CoverColors get colors => _colors;
 
   Artwork? of(Song? song) => song == null ? null : _ready[song.version];
 
@@ -369,8 +391,10 @@ class ArtworkController extends ChangeNotifier {
     final next = song == null ? null : _ready[song.version] ?? _current;
     if (identical(next, _current)) return;
     _current = next;
-    _colors = next?.colors;
-    _settings.coverSeed = next?.colors.seed.toARGB32();
+    if (next != null) {
+      _colors = next.colors;
+      _settings.coverSeed = next.colors.seed.toARGB32();
+    }
     notifyListeners();
   }
 
@@ -382,12 +406,11 @@ class ArtworkController extends ChangeNotifier {
       try {
         final small = await _covers._load(song, Covers.thumbSize);
         final pixels = await small.toByteData();
-        final last = _colors;
         if (_current == null &&
-            last != null &&
+            _settings.coverSeed != null &&
             song.version == _player.song?.version) {
           image = small;
-          _ready[song.version] = Artwork(small, await _blur(small), last);
+          _ready[song.version] = Artwork(small, await _blur(small), _colors);
           _settle();
         } else {
           small.dispose();

@@ -40,17 +40,30 @@ Future<void> findFallbackFont() async {
   }
 }
 
-ThemeData appTheme(
-  ColorScheme? cover,
-  Brightness brightness, {
-  bool pureBlack = false,
-}) {
-  var scheme =
-      cover ??
-      ColorScheme.fromSeed(seedColor: Colors.purple, brightness: brightness);
+/// Seeds the colors of what plays when its cover has none of its own.
+const Color themeSeed = Colors.purple;
+
+/// The colors of the app, for the covers to stand out: black, white and gray.
+/// An [Accent] gives the controls in it those of the cover.
+ColorScheme neutralScheme(Brightness brightness, {bool pureBlack = false}) {
+  final gray = ColorScheme.fromSeed(
+    seedColor: themeSeed,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+  );
+  final surface = brightness == Brightness.light ? Colors.white : gray.surface;
+  final scheme = gray.copyWith(
+    surface: surface,
+    // One black, that of the text, instead of a deeper one for controls
+    primary: gray.onSurface,
+    onPrimary: surface,
+    // Material's are as strong as its buttons, too much for a whole row
+    primaryContainer: gray.secondaryContainer,
+    onPrimaryContainer: gray.onSecondaryContainer,
+  );
   if (pureBlack && brightness == Brightness.dark) {
     // Each container moves a step down, so they still stand apart.
-    scheme = scheme.copyWith(
+    return scheme.copyWith(
       surface: Colors.black,
       surfaceContainerLowest: Colors.black,
       surfaceContainerLow: scheme.surfaceContainerLowest,
@@ -59,6 +72,12 @@ ThemeData appTheme(
       surfaceContainerHighest: scheme.surfaceContainer,
     );
   }
+  return scheme;
+}
+
+ThemeData appTheme(ColorScheme scheme) {
+  // The dark ones stay apart from the page by being lighter
+  final paper = scheme.brightness == Brightness.light ? Colors.white : null;
   return ThemeData(
     colorScheme: scheme,
     // The desktop's own interface font, instead of a Roboto that may not be installed.
@@ -66,9 +85,12 @@ ThemeData appTheme(
     fontFamilyFallback: _fallback,
     splashFactory: InkSparkle.splashFactory,
     // Material 3's current slider, with its handle and gapped track.
-    // The flag is deprecated only to become the default, and is the one way in.
-    // ignore: deprecated_member_use
-    sliderTheme: const SliderThemeData(year2023: false),
+    sliderTheme: SliderThemeData(
+      // The flag is deprecated only to become the default, and is the one way in.
+      // ignore: deprecated_member_use
+      year2023: false,
+      inactiveTrackColor: scheme.secondaryContainer,
+    ),
     // Material 3 Expressive wherever material_ui has it
     iconButtonTheme: const IconButtonThemeData(
       variant: StyleVariant.material3Expressive,
@@ -92,11 +114,21 @@ ThemeData appTheme(
     ),
     // The one drawer stays beside the page, so it is square, unlike one that slides over.
     drawerTheme: const DrawerThemeData(shape: RoundedRectangleBorder()),
-    bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+    bottomSheetTheme: BottomSheetThemeData(
+      showDragHandle: true,
+      backgroundColor: paper,
+    ),
+    dialogTheme: DialogThemeData(backgroundColor: paper),
+    popupMenuTheme: PopupMenuThemeData(color: paper),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: paper == null ? null : WidgetStatePropertyAll(paper),
+      ),
+    ),
   );
 }
 
-/// The ink on the player, from the theme its cover seeds.
+/// The ink on the player.
 extension PlayerInk on BuildContext {
   Color get onPlayer => Theme.of(this).colorScheme.onSurface;
 

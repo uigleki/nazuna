@@ -12,11 +12,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
+import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/player_sheet.dart';
 import 'package:nazuna/ui/queue_view.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/sleep_sheet.dart';
+import 'package:nazuna/ui/song_actions.dart';
+import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 
 import 'ui_support.dart';
@@ -172,11 +175,11 @@ void main() {
       ).color!,
     ];
 
-    final old = app.artwork.colors!;
+    final old = app.artwork.colors;
     expect(colors(), everyElement(old.light.primary));
     await app.player.next();
     await pumpUntil(tester, () => !identical(app.artwork.colors, old));
-    final now = app.artwork.colors!;
+    final now = app.artwork.colors;
     expect(now.light.primary, isNot(old.light.primary));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
@@ -192,6 +195,37 @@ void main() {
       await frames(tester, 1);
     }
     expect(colors(), everyElement(now.dark.primary), reason: 'at once');
+    await stop(tester);
+  });
+
+  testWidgets('only the row of what plays takes the colors of its cover', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(tester, () => app.artwork.current != null);
+    await settle(tester);
+    ColorScheme library() =>
+        Theme.of(tester.element(find.byType(HomePage))).colorScheme;
+    Color row() => tester
+        .widget<ListRow>(
+          find.ancestor(
+            of: find.byType(Equalizer),
+            matching: find.byType(ListRow),
+          ),
+        )
+        .color!;
+    final gray = library();
+    final old = app.artwork.colors;
+    expect(row(), old.light.secondaryContainer);
+    await app.player.next();
+    await pumpUntil(tester, () => !identical(app.artwork.colors, old));
+    final now = app.artwork.colors.light.secondaryContainer;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(row(), isNot(now), reason: 'on its way');
+    await tester.pump(const Duration(milliseconds: 360));
+    expect(row(), now);
+    expect(library(), gray);
     await stop(tester);
   });
 
@@ -323,6 +357,92 @@ void main() {
     await tester.pump();
     expect(apart(await background(tester), first), lessThan(3));
     await finger.cancel();
+    await stop(tester);
+  });
+
+  testWidgets('controls take the colors of the cover, and nothing else does', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(tester, () => app.artwork.current != null);
+    await settle(tester);
+    ColorScheme tabs() =>
+        Theme.of(tester.element(find.byType(TabBar))).colorScheme;
+    final page = Theme.of(tester.element(find.byType(HomePage))).colorScheme;
+    final old = app.artwork.colors.light.primary;
+    expect(tabs().primary, old);
+    await app.player.next();
+    await pumpUntil(tester, () => app.artwork.colors.light.primary != old);
+    final now = app.artwork.colors.light.primary;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tabs().primary, isNot(anyOf(old, now)), reason: 'on its way');
+    await settle(tester);
+    expect(tabs().primary, now);
+    expect(tabs().surface, page.surface);
+    expect(tabs().onSurface, page.onSurface);
+    expect(tabs().onPrimary, page.onPrimary);
+    expect(tabs().onPrimaryContainer, page.onSurface);
+    expect(tabs().onSecondaryContainer, page.onSurface);
+    await stop(tester);
+  });
+
+  testWidgets('buttons stay readable as the theme turns dark', (tester) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await app.player.pause();
+    await settle(tester);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      for (final find in [
+        find.byType(TabBar),
+        find.byType(SeekBar, skipOffstage: false),
+      ]) {
+        final colors = Theme.of(tester.element(find.first)).colorScheme;
+        final light = colors.primary.computeLuminance() + 0.05;
+        final dark = colors.onPrimary.computeLuminance() + 0.05;
+        expect(math.max(light / dark, dark / light), greaterThan(4.5));
+      }
+    }
+    await stop(tester);
+  });
+
+  testWidgets('the text of the player is as neutral as that of the app', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(tester, () => app.artwork.current != null);
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    final player = Theme.of(tester.element(find.byType(SeekBar))).colorScheme;
+    final page = Theme.of(tester.element(find.byType(HomePage))).colorScheme;
+    expect(player.primary, app.artwork.colors.light.primary);
+    expect(player.onSurface, page.onSurface);
+    expect(player.onSurfaceVariant, page.onSurfaceVariant);
+    await stop(tester);
+  });
+
+  testWidgets('a menu opened from the player is as white as any other', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await pumpUntil(tester, () => app.artwork.current != null);
+    tester.state<ShellState>(find.byType(Shell)).sheet.expand();
+    await settle(tester);
+    await tester.tap(find.byType(SongMenuButton).hitTestable().first);
+    await settle(tester);
+    final sheet = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(sheet.color, Colors.white);
+    await tester.tapAt(const Offset(4, 4));
+    await settle(tester);
     await stop(tester);
   });
 

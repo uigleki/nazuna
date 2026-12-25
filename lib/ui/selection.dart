@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/collections.dart';
 import '../library/song.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'tokens.dart';
 import 'l10n.dart';
@@ -225,7 +226,6 @@ class _SelectableSongsState extends State<SelectableSongs> {
   Widget _bar(BuildContext context) {
     final app = context.app;
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
     final shown = _selection.active;
     final playlist = widget.playlist;
     final refs = widget.refs;
@@ -243,122 +243,141 @@ class _SelectableSongsState extends State<SelectableSongs> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
-              child: Material(
-                color: colors.primaryContainer,
-                elevation: 6,
-                shape: const StadiumBorder(),
-                child: Container(
-                  height: Sizes.bar,
-                  padding: const EdgeInsets.symmetric(horizontal: Space.s),
-                  child: IconTheme(
-                    data: IconThemeData(color: colors.onPrimaryContainer),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // Room for the count beside six buttons
-                        final roomy = constraints.maxWidth >= 7 * Sizes.target;
-                        void pickAll() =>
-                            _selection.pickAll(widget.songs.length);
-                        return Row(
-                          children: [
-                            IconButton(
-                              tooltip: MaterialLocalizations.of(context)
-                                  .closeButtonTooltip,
-                              onPressed: _selection.clear,
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                            Expanded(
-                              child: Text(
-                                l10n.selectedCount(_selection.length),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.text.titleMedium!.copyWith(
-                                  color: colors.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                            if (roomy)
-                              IconButton(
-                                tooltip: l10n.selectAll,
-                                onPressed: pickAll,
-                                icon: const Icon(Icons.select_all_rounded),
-                              ),
-                            IconButton(
-                              tooltip: l10n.playNext,
-                              onPressed: () {
-                                app.player.playNext(_picked);
-                                _done(l10n.playsNext);
-                              },
-                              icon: const Icon(Icons.playlist_play_rounded),
-                            ),
-                            IconButton(
-                              tooltip: l10n.addToQueue,
-                              onPressed: () {
-                                final songs = _picked;
-                                app.player.addToQueue(songs);
-                                _done(l10n.addedSongsToQueue(songs.length));
-                              },
-                              icon: const Icon(Icons.queue_music_rounded),
-                            ),
-                            IconButton(
-                              tooltip: l10n.addToPlaylist,
-                              onPressed: () {
-                                final songs = _picked;
-                                _selection.clear();
-                                showAddToPlaylist(context, songs);
-                              },
-                              icon: const Icon(Icons.playlist_add_rounded),
-                            ),
-                            MenuButton(
-                              tooltip: l10n.more,
-                              icon: Icons.more_vert_rounded,
-                              items: [
-                                if (!roomy)
-                                  MenuAction(
-                                    Icons.select_all_rounded,
-                                    l10n.selectAll,
-                                    pickAll,
+              child: Accent(
+                child: Builder(
+                  builder: (context) {
+                    final colors = Theme.of(context).colorScheme;
+                    return Material(
+                      color: colors.primaryContainer,
+                      elevation: 6,
+                      shape: const StadiumBorder(),
+                      child: Container(
+                        height: Sizes.bar,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s,
+                        ),
+                        child: IconTheme(
+                          data: IconThemeData(color: colors.onPrimaryContainer),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              // Room for the count beside six buttons
+                              final roomy =
+                                  constraints.maxWidth >= 7 * Sizes.target;
+                              void pickAll() =>
+                                  _selection.pickAll(widget.songs.length);
+                              return Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: MaterialLocalizations.of(context)
+                                        .closeButtonTooltip,
+                                    onPressed: _selection.clear,
+                                    icon: const Icon(Icons.close_rounded),
                                   ),
-                                MenuAction(
-                                  Icons.play_arrow_rounded,
-                                  l10n.play,
-                                  () {
-                                    app.player.playSongs(_picked);
-                                    _selection.clear();
-                                  },
-                                ),
-                                MenuAction(
-                                  Icons.favorite_border_rounded,
-                                  l10n.addToFavorites,
-                                  () {
-                                    final songs = _picked;
-                                    _done(
-                                      l10n.addedFavorites(songs.length),
-                                      app.collections.addFavorites(songs),
-                                    );
-                                  },
-                                ),
-                                if (playlist != null && refs != null)
-                                  MenuAction(
-                                    Icons.remove_circle_outline_rounded,
-                                    l10n.removeFromPlaylist,
-                                    () => _done(
-                                      l10n.removedFromPlaylist,
-                                      app.collections.removeFromPlaylist(
-                                        playlist,
-                                        {
-                                          for (final i in _selection.indices)
-                                            if (i < refs.length) refs[i],
-                                        },
+                                  Expanded(
+                                    child: Text(
+                                      l10n.selectedCount(_selection.length),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.titleMedium!.copyWith(
+                                        color: colors.onPrimaryContainer,
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
+                                  if (roomy)
+                                    IconButton(
+                                      tooltip: l10n.selectAll,
+                                      onPressed: pickAll,
+                                      icon: const Icon(
+                                        Icons.select_all_rounded,
+                                      ),
+                                    ),
+                                  IconButton(
+                                    tooltip: l10n.playNext,
+                                    onPressed: () {
+                                      app.player.playNext(_picked);
+                                      _done(l10n.playsNext);
+                                    },
+                                    icon: const Icon(
+                                      Icons.playlist_play_rounded,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: l10n.addToQueue,
+                                    onPressed: () {
+                                      final songs = _picked;
+                                      app.player.addToQueue(songs);
+                                      _done(
+                                        l10n.addedSongsToQueue(songs.length),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.queue_music_rounded),
+                                  ),
+                                  IconButton(
+                                    tooltip: l10n.addToPlaylist,
+                                    onPressed: () {
+                                      final songs = _picked;
+                                      _selection.clear();
+                                      showAddToPlaylist(context, songs);
+                                    },
+                                    icon: const Icon(
+                                      Icons.playlist_add_rounded,
+                                    ),
+                                  ),
+                                  MenuButton(
+                                    tooltip: l10n.more,
+                                    icon: Icons.more_vert_rounded,
+                                    items: [
+                                      if (!roomy)
+                                        MenuAction(
+                                          Icons.select_all_rounded,
+                                          l10n.selectAll,
+                                          pickAll,
+                                        ),
+                                      MenuAction(
+                                        Icons.play_arrow_rounded,
+                                        l10n.play,
+                                        () {
+                                          app.player.playSongs(_picked);
+                                          _selection.clear();
+                                        },
+                                      ),
+                                      MenuAction(
+                                        Icons.favorite_border_rounded,
+                                        l10n.addToFavorites,
+                                        () {
+                                          final songs = _picked;
+                                          _done(
+                                            l10n.addedFavorites(songs.length),
+                                            app.collections.addFavorites(songs),
+                                          );
+                                        },
+                                      ),
+                                      if (playlist != null && refs != null)
+                                        MenuAction(
+                                          Icons.remove_circle_outline_rounded,
+                                          l10n.removeFromPlaylist,
+                                          () => _done(
+                                            l10n.removedFromPlaylist,
+                                            app.collections.removeFromPlaylist(
+                                              playlist,
+                                              {
+                                                for (final i
+                                                    in _selection.indices)
+                                                  if (i < refs.length) refs[i],
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

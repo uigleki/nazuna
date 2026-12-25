@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A color that fades to the next, together with the player's background when a new cover brings it.
+/// A color that fades to the next, in step with the player's background when a new cover brings it.
 ///
 /// Only what stands out is worth this. Fading the whole theme instead rebuilds all that has a color, on every frame.
 class Tint extends StatefulWidget {
@@ -37,27 +37,25 @@ class Tint extends StatefulWidget {
 }
 
 class _TintState extends State<Tint> with SingleTickerProviderStateMixin {
-  late final _fade = AnimationController(vsync: this, value: 1);
+  /// Made for the first fade, as most rows of a list never have one.
+  AnimationController? _fade;
   late Color _from = widget.color;
 
-  Color get _color =>
-      Color.lerp(_from, widget.color, Tint.curve.transform(_fade.value))!;
+  double get _mix => Tint.curve.transform(_fade?.value ?? 1);
+
+  Color get _color => Color.lerp(_from, widget.color, _mix)!;
 
   @override
   void didUpdateWidget(Tint oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.scheme.brightness != oldWidget.scheme.brightness) {
       // Between light and dark, icons and what is behind them would meet halfway
-      _fade.value = 1;
+      _fade?.value = 1;
       return;
     }
     if (widget.color == oldWidget.color) return;
-    _from = Color.lerp(
-      _from,
-      oldWidget.color,
-      Tint.curve.transform(_fade.value),
-    )!;
-    _fade
+    _from = Color.lerp(_from, oldWidget.color, _mix)!;
+    (_fade ??= AnimationController(vsync: this))
       ..duration = widget.scheme != oldWidget.scheme
           ? Tint.duration
           : Durations.short4
@@ -66,13 +64,13 @@ class _TintState extends State<Tint> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    _fade.dispose();
+    _fade?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _fade,
+    animation: _fade ?? kAlwaysCompleteAnimation,
     builder: (context, _) => widget.builder(context, _color),
   );
 }

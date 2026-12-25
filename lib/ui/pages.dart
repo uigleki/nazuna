@@ -5,6 +5,7 @@ import '../library/library.dart';
 import '../library/m3u.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'drag_handle.dart';
@@ -275,19 +276,23 @@ class _GroupPageState extends State<GroupPage> {
         runSpacing: Space.s,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          FilledButton.icon(
-            onPressed: songs.isEmpty
-                ? null
-                : () => app.player.playSongs(songs, shuffle: false),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(l10n.play),
+          Accent(
+            child: FilledButton.icon(
+              onPressed: songs.isEmpty
+                  ? null
+                  : () => app.player.playSongs(songs, shuffle: false),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(l10n.play),
+            ),
           ),
-          FilledButton.tonalIcon(
-            onPressed: songs.isEmpty
-                ? null
-                : () => app.player.shuffleSongs(songs),
-            icon: const Icon(Icons.shuffle_rounded),
-            label: Text(l10n.shuffle),
+          Accent(
+            child: FilledButton.tonalIcon(
+              onPressed: songs.isEmpty
+                  ? null
+                  : () => app.player.shuffleSongs(songs),
+              icon: const Icon(Icons.shuffle_rounded),
+              label: Text(l10n.shuffle),
+            ),
           ),
           IconButton(
             tooltip: l10n.addToQueue,
@@ -535,7 +540,15 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: Space.xxxl, color: theme.colorScheme.primary),
+            Accent(
+              child: Builder(
+                builder: (context) => Icon(
+                  icon,
+                  size: Space.xxxl,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
             const SizedBox(height: Space.l),
             Text(title, style: theme.textTheme.titleLarge),
             const SizedBox(height: Space.s),
@@ -546,7 +559,10 @@ class EmptyState extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (action != null) ...[const SizedBox(height: Space.xl), action!],
+            if (action != null) ...[
+              const SizedBox(height: Space.xl),
+              Accent(child: action!),
+            ],
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'covers.dart';
 import 'tokens.dart';
 
 /// A scrollbar that shows what the list has reached while its thumb is dragged.
@@ -10,6 +11,7 @@ class JumpBar extends RawScrollbar {
     required ScrollController super.controller,
     required super.child,
     required this.bottom,
+    required this.colors,
     this.letter,
   }) : super(
          // Material's scrollbar
@@ -23,6 +25,9 @@ class JumpBar extends RawScrollbar {
 
   /// Space covered by what floats above the list, which the list leaves empty at its end.
   final double bottom;
+
+  /// The colors of the cover that plays, asked for as the thumb is grabbed: fading them would take the whole list along.
+  final CoverColors Function() colors;
 
   /// What to show for the row a fraction of the way down the list, which is the one at the top of the view.
   /// Null for an unsorted list.
@@ -49,12 +54,15 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
     super.dispose();
   }
 
+  ColorScheme get _accent =>
+      widget.colors().scheme(Theme.of(context).brightness);
+
   @override
   void updateScrollbarPainter() {
     final colors = Theme.of(context).colorScheme;
     scrollbarPainter
       ..color = _finger.value != null
-          ? colors.primary
+          ? _accent.primary
           : colors.onSurface.withValues(alpha: _hover ? 0.5 : 0.3)
       ..textDirection = Directionality.of(context)
       ..thickness = widget.thickness!
@@ -151,7 +159,6 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
               final fraction = length > 0
                   ? (position.pixels / length).clamp(0.0, 1.0)
                   : 0.0;
-              final colors = Theme.of(context).colorScheme;
               return Positioned(
                 right: 56,
                 top: (y - _bubble / 2).clamp(
@@ -171,13 +178,13 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
                     padding: const EdgeInsets.symmetric(horizontal: Space.l),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      color: _accent.primaryContainer,
                       borderRadius: BorderRadius.circular(_bubble / 2),
                     ),
                     child: Text(
                       letter(fraction),
                       style: context.text.headlineSmall!.copyWith(
-                        color: colors.onPrimaryContainer,
+                        color: _accent.onPrimaryContainer,
                       ),
                     ),
                   ),

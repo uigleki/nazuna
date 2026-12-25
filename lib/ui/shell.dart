@@ -31,34 +31,25 @@ class NazunaApp extends StatefulWidget {
 class _NazunaAppState extends State<NazunaApp> {
   late final _home = Shell(app: widget.app);
   late var _looks = _currentLooks;
-  late var _colors = _app.artwork.colors;
-  Timer? _recolor;
   Timer? _grouping;
 
   App get _app => widget.app;
 
-  (String?, ThemeChoice, bool, bool) get _currentLooks => (
-    _app.settings.language,
-    _app.settings.theme,
-    _app.settings.coverColors,
-    _app.settings.pureBlack,
-  );
+  (String?, ThemeChoice, bool) get _currentLooks =>
+      (_app.settings.language, _app.settings.theme, _app.settings.pureBlack);
 
   @override
   void initState() {
     super.initState();
     _app.settings.addListener(_onSettings);
-    _app.artwork.addListener(_onArtwork);
     _app.library.addListener(_groupSongs);
     _groupSongs();
   }
 
   @override
   void dispose() {
-    _recolor?.cancel();
     _grouping?.cancel();
     _app.library.removeListener(_groupSongs);
-    _app.artwork.removeListener(_onArtwork);
     _app.settings.removeListener(_onSettings);
     super.dispose();
   }
@@ -85,22 +76,12 @@ class _NazunaAppState extends State<NazunaApp> {
     });
   }
 
-  /// New colors rebuild every widget, which takes longer than a frame, so they wait until the covers have come to rest.
-  void _onArtwork() {
-    if (identical(_app.artwork.colors, _colors)) return;
-    _recolor?.cancel();
-    _recolor = Timer(const Duration(milliseconds: 450), () {
-      setState(() => _colors = _app.artwork.colors);
-    });
-  }
-
   @override
   Widget build(BuildContext context) => AppScope(
     app: _app,
     child: Builder(
       builder: (context) {
-        final (language, theme, coverColors, pureBlack) = _looks;
-        final colors = coverColors ? _colors : null;
+        final (language, theme, pureBlack) = _looks;
         return MaterialApp(
           title: 'Nazuna',
           debugShowCheckedModeBanner: false,
@@ -110,13 +91,10 @@ class _NazunaAppState extends State<NazunaApp> {
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
-          theme: appTheme(colors?.light, Brightness.light),
+          theme: appTheme(neutralScheme(Brightness.light)),
           darkTheme: appTheme(
-            colors?.dark,
-            Brightness.dark,
-            pureBlack: pureBlack,
+            neutralScheme(Brightness.dark, pureBlack: pureBlack),
           ),
-          themeAnimationDuration: const Duration(milliseconds: 500),
           themeMode: switch (theme) {
             ThemeChoice.system => ThemeMode.system,
             ThemeChoice.light => ThemeMode.light,
@@ -191,7 +169,7 @@ class ShellState extends State<Shell>
     showMessage(
       context,
       l10n.updateAvailable(updates.latest),
-      action: SnackBarAction(label: l10n.view, onPressed: openLatestRelease),
+      action: (l10n.view, openLatestRelease),
     );
   }
 

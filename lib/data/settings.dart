@@ -83,7 +83,6 @@ class Settings extends ChangeNotifier {
   Equalizer _equalizer = const Equalizer();
   String? _output;
   int _shortest = _defaultShortest;
-  bool _coverColors = true;
   int? _coverSeed;
   bool _pureBlack = false;
   double _lyricsScale = 1;
@@ -121,9 +120,6 @@ class Settings extends ChangeNotifier {
   /// A language tag, or null to follow the system.
   String? get language => _language;
   ThemeChoice get theme => _theme;
-
-  /// Whether the playing song's cover colors the app.
-  bool get coverColors => _coverColors;
 
   /// The color the last playing song's cover gave, as ARGB, for the app to open in.
   int? get coverSeed => _coverSeed;
@@ -276,7 +272,6 @@ class Settings extends ChangeNotifier {
     );
     _floatingColor = floating['color'] as int? ?? _floatingColor;
     _output = json['output'] as String?;
-    _coverColors = json['coverColors'] != false;
     _coverSeed = json['coverSeed'] as int?;
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
@@ -370,7 +365,6 @@ class Settings extends ChangeNotifier {
       ...group('equalizer', _equalizer.toJson()),
       'output': _output,
       'shortest': _shortest,
-      'coverColors': _coverColors,
       'coverSeed': _coverSeed,
       'pureBlack': _pureBlack,
       'lyricsScale': _lyricsScale,
@@ -539,11 +533,6 @@ class Settings extends ChangeNotifier {
 
   set pureBlack(bool value) {
     _pureBlack = value;
-    _changed();
-  }
-
-  set coverColors(bool value) {
-    _coverColors = value;
     _changed();
   }
 

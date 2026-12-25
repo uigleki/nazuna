@@ -9,6 +9,7 @@ import '../data/updates.dart';
 import '../library/loudness.dart';
 import '../playback/equalizer.dart';
 import '../platform/platform.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'drag_handle.dart';
 import 'tokens.dart';
@@ -98,7 +99,6 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
     final categories = _Category.on(context.app.platform);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -113,25 +113,33 @@ class _SettingsPageState extends State<SettingsPage> {
             for (final category in categories)
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: split ? Space.m : 0),
-                child: ListTile(
-                  shape: split
-                      ? const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(Corner.large),
+                child: Builder(
+                  builder: (context) => ListTile(
+                    shape: split
+                        ? const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(Corner.large),
+                            ),
+                          )
+                        : null,
+                    leading: Icon(category.icon),
+                    title: Text(category.title(l10n)),
+                    subtitle: Text(
+                      category.summary(l10n, context.app.platform),
+                    ),
+                    selected: split && category == selected,
+                    selectedColor: Theme.of(context)
+                        .colorScheme
+                        .onSecondaryContainer,
+                    selectedTileColor: Theme.of(context)
+                        .colorScheme
+                        .secondaryContainer,
+                    onTap: split
+                        ? () => setState(() => _selected = category)
+                        : () => PageOpener.of(context)(
+                            _CategoryPage(category: category),
                           ),
-                        )
-                      : null,
-                  leading: Icon(category.icon),
-                  title: Text(category.title(l10n)),
-                  subtitle: Text(category.summary(l10n, context.app.platform)),
-                  selected: split && category == selected,
-                  selectedColor: colors.onSecondaryContainer,
-                  selectedTileColor: colors.secondaryContainer,
-                  onTap: split
-                      ? () => setState(() => _selected = category)
-                      : () => PageOpener.of(context)(
-                          _CategoryPage(category: category),
-                        ),
+                  ),
                 ),
               ),
             if (context.app.platform case final DesktopPlatform platform) ...[
@@ -186,16 +194,22 @@ class _Page extends StatelessWidget {
     final app = context.app;
     return Scaffold(
       appBar: AppBar(title: Text(title), automaticallyImplyLeading: !beside),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([app.settings, app.library, app.updates]),
-        builder: (context, _) => Align(
-          alignment: AlignmentDirectional.topStart,
-          // Material 3's widest pane of the medium window class, past which lines of settings grow too long to read.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 840),
-            child: ListView(
-              padding: EdgeInsets.only(bottom: bottomInset(context)),
-              children: children(context),
+      body: Accent(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([
+            app.settings,
+            app.library,
+            app.updates,
+          ]),
+          builder: (context, _) => Align(
+            alignment: AlignmentDirectional.topStart,
+            // Material 3's widest pane of the medium window class, past which lines of settings grow too long to read.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 840),
+              child: ListView(
+                padding: EdgeInsets.only(bottom: bottomInset(context)),
+                children: children(context),
+              ),
             ),
           ),
         ),
@@ -276,13 +290,6 @@ class _CategoryPage extends StatelessWidget {
         onChanged: settings.theme == ThemeChoice.light
             ? null
             : (v) => settings.pureBlack = v,
-      ),
-      SwitchListTile(
-        secondary: const Icon(Icons.palette_outlined),
-        title: Text(l10n.coverColors),
-        subtitle: Text(l10n.coverColorsHint),
-        value: settings.coverColors,
-        onChanged: (v) => settings.coverColors = v,
       ),
       _Choice(
         title: l10n.seekBarStyle,
@@ -657,7 +664,6 @@ class _CategoryPage extends StatelessWidget {
 
   List<Widget> _about(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
     final App(:settings, :updates) = context.app;
     final version = l10n.version(updates.running);
     return [
@@ -667,15 +673,17 @@ class _CategoryPage extends StatelessWidget {
         subtitle: Text(version),
       ),
       if (updates.state == UpdateState.available)
-        ListTile(
-          leading: const Icon(Icons.system_update_alt_rounded),
-          title: Text(l10n.updateAvailable(updates.latest)),
-          subtitle: Text(l10n.openDownloadPage),
-          trailing: const Icon(Icons.open_in_new_rounded),
-          selected: true,
-          selectedColor: colors.onSecondaryContainer,
-          selectedTileColor: colors.secondaryContainer,
-          onTap: openLatestRelease,
+        Builder(
+          builder: (context) => ListTile(
+            leading: const Icon(Icons.system_update_alt_rounded),
+            title: Text(l10n.updateAvailable(updates.latest)),
+            subtitle: Text(l10n.openDownloadPage),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            selected: true,
+            selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
+            selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+            onTap: openLatestRelease,
+          ),
         )
       else
         ListTile(

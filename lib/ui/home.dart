@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'l10n.dart';
 import 'menu.dart';
@@ -327,15 +328,17 @@ class _PhoneHomeState extends State<_PhoneHome>
           ),
         ),
         const SizedBox(height: Space.s),
-        TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: EdgeInsets.symmetric(horizontal: margin - Space.l),
-          tabs: [
-            for (final section in widget.sections)
-              Tab(text: section.label(context.l10n)),
-          ],
+        Accent(
+          child: TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.symmetric(horizontal: margin - Space.l),
+            tabs: [
+              for (final section in widget.sections)
+                Tab(text: section.label(context.l10n)),
+            ],
+          ),
         ),
         Expanded(
           // A narrow window has no other way to reach the pages whose tabs have slid out of view.
@@ -456,25 +459,27 @@ class SectionRail extends StatelessWidget {
       builder: (context, _) {
         final sections = app.settings.visibleSections;
         final selected = sections.indexOf(home.section.value);
-        return NavigationRail(
-          labelType: NavigationRailLabelType.all,
-          scrollable: true,
-          destinations: [
-            for (final section in sections)
-              NavigationRailDestination(
-                icon: Icon(_sectionIcons[section]),
-                label: Text(section.label(context.l10n)),
+        return Accent(
+          child: NavigationRail(
+            labelType: NavigationRailLabelType.all,
+            scrollable: true,
+            destinations: [
+              for (final section in sections)
+                NavigationRailDestination(
+                  icon: Icon(_sectionIcons[section]),
+                  label: Text(section.label(context.l10n)),
+                ),
+            ],
+            selectedIndex: selected < 0 ? null : selected,
+            onDestinationSelected: (i) => onSection(sections[i]),
+            trailingAtBottom: true,
+            trailing: Padding(
+              padding: EdgeInsets.only(bottom: bottomInset(context)),
+              child: IconButton(
+                tooltip: context.l10n.settings,
+                onPressed: onSettings,
+                icon: const Icon(Icons.settings_rounded),
               ),
-          ],
-          selectedIndex: selected < 0 ? null : selected,
-          onDestinationSelected: (i) => onSection(sections[i]),
-          trailingAtBottom: true,
-          trailing: Padding(
-            padding: EdgeInsets.only(bottom: bottomInset(context)),
-            child: IconButton(
-              tooltip: context.l10n.settings,
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_rounded),
             ),
           ),
         );
@@ -557,19 +562,21 @@ class Sidebar extends StatelessWidget {
                   ),
                 ),
               );
-          return NavigationDrawer(
-            selectedIndex: selected < 0 ? null : selected,
-            onDestinationSelected: (i) => destinations[i].$4(),
-            header: const SizedBox(height: Space.l),
-            children: [
-              for (var i = 0; i < sections.length; i++) destination(i),
-              const Divider(indent: _dividerInset, endIndent: _dividerInset),
-              for (var i = sections.length; i < destinations.length - 1; i++)
-                destination(i),
-              const Divider(indent: _dividerInset, endIndent: _dividerInset),
-              destination(destinations.length - 1),
-              SizedBox(height: bottomInset(context)),
-            ],
+          return Accent(
+            child: NavigationDrawer(
+              selectedIndex: selected < 0 ? null : selected,
+              onDestinationSelected: (i) => destinations[i].$4(),
+              header: const SizedBox(height: Space.l),
+              children: [
+                for (var i = 0; i < sections.length; i++) destination(i),
+                const Divider(indent: _dividerInset, endIndent: _dividerInset),
+                for (var i = sections.length; i < destinations.length - 1; i++)
+                  destination(i),
+                const Divider(indent: _dividerInset, endIndent: _dividerInset),
+                destination(destinations.length - 1),
+                SizedBox(height: bottomInset(context)),
+              ],
+            ),
           );
         },
       ),

@@ -8,6 +8,7 @@ import '../data/updates.dart';
 import '../library/library.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'l10n.dart';
@@ -34,7 +35,11 @@ class PageOpener extends InheritedWidget {
   bool updateShouldNotify(PageOpener oldWidget) => false;
 }
 
-void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
+void showMessage(
+  BuildContext context,
+  String text, {
+  (String label, VoidCallback run)? action,
+}) {
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(
@@ -53,7 +58,15 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
                     Space.s,
               ),
         persist: false,
-        action: action,
+        action: action == null
+            ? null
+            : SnackBarAction(
+                label: action.$1,
+                textColor: context.app.artwork.colors
+                    .scheme(Theme.of(context).brightness)
+                    .inversePrimary,
+                onPressed: action.$2,
+              ),
       ),
     );
 }
@@ -62,17 +75,17 @@ Future<void> openLatestRelease() =>
     launchUrl(Uri.parse('https://$sourcePage/releases/latest'));
 
 void showUndo(BuildContext context, String text, VoidCallback undo) =>
-    showMessage(
-      context,
-      text,
-      action: SnackBarAction(label: context.l10n.undo, onPressed: undo),
-    );
+    showMessage(context, text, action: (context.l10n.undo, undo));
+
+/// Opens what [context] asks for in the theme of the app, even from the player, whose own knows no pure black.
+BuildContext outsidePlayer(BuildContext context) =>
+    Navigator.of(context, rootNavigator: true).context;
 
 /// A bottom sheet on phones and a dialog on the desktop.
 Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
   if (isDesktop(context)) {
     return showDialog<T>(
-      context: context,
+      context: outsidePlayer(context),
       builder: (context) => Dialog(
         // Material 3's widest basic dialog
         child: ConstrainedBox(
@@ -86,7 +99,7 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     );
   }
   return showModalBottomSheet<T>(
-    context: context,
+    context: outsidePlayer(context),
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
@@ -111,7 +124,7 @@ Widget _panelBody(BuildContext context, WidgetBuilder builder) {
     contentPadding: EdgeInsets.symmetric(horizontal: inset),
     child: SingleChildScrollView(
       padding: EdgeInsets.only(bottom: inset),
-      child: Builder(builder: builder),
+      child: Accent(child: Builder(builder: builder)),
     ),
   );
 }
@@ -146,7 +159,7 @@ Future<String?> askName(
   required String title,
   String initial = '',
 }) => showDialog(
-  context: context,
+  context: outsidePlayer(context),
   builder: (context) => FieldDialog<String>(
     title: title,
     label: context.l10n.name,
@@ -204,23 +217,25 @@ class _FieldDialogState<T extends Object> extends State<FieldDialog<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _text,
-      autofocus: true,
-      keyboardType: widget.keyboardType,
-      inputFormatters: widget.formatters,
-      decoration: InputDecoration(labelText: widget.label),
-      onSubmitted: (_) => _done(),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.l10n.cancel),
+  Widget build(BuildContext context) => Accent(
+    child: AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        keyboardType: widget.keyboardType,
+        inputFormatters: widget.formatters,
+        decoration: InputDecoration(labelText: widget.label),
+        onSubmitted: (_) => _done(),
       ),
-      FilledButton(onPressed: _done, child: Text(widget.action)),
-    ],
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.cancel),
+        ),
+        FilledButton(onPressed: _done, child: Text(widget.action)),
+      ],
+    ),
   );
 }
 
@@ -341,7 +356,7 @@ Future<void> showSongMenu(
             as RenderBox;
     final local = overlay.globalToLocal(at);
     final chosen = await showMenu<MenuAction>(
-      context: context,
+      context: outsidePlayer(context),
       useRootNavigator: true,
       position: RelativeRect.fromRect(
         local & Size.zero,

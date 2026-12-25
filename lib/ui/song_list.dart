@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/song.dart';
+import 'accent.dart';
 import 'app_scope.dart';
 import 'covers.dart';
 import 'menu.dart';
@@ -13,6 +14,7 @@ import 'motion.dart';
 import 'selection.dart';
 import 'song_actions.dart';
 import 'theme.dart';
+import 'tint.dart';
 import 'tokens.dart';
 
 class SongRow extends StatefulWidget {
@@ -53,6 +55,7 @@ class _SongRowState extends State<SongRow> {
   bool _hover = false;
   bool _focus = false;
   late final _player = context.app.player;
+  late final _artwork = context.app.artwork;
   late var _now = _look();
 
   /// Whether the song is the current one, and playing as such.
@@ -65,6 +68,7 @@ class _SongRowState extends State<SongRow> {
   void initState() {
     super.initState();
     _player.addListener(_update);
+    _artwork.addListener(_recolor);
   }
 
   @override
@@ -78,9 +82,14 @@ class _SongRowState extends State<SongRow> {
     if (now != _now) setState(() => _now = now);
   }
 
+  void _recolor() {
+    if (_now.$1) setState(() {});
+  }
+
   @override
   void dispose() {
     _player.removeListener(_update);
+    _artwork.removeListener(_recolor);
     super.dispose();
   }
 
@@ -102,10 +111,17 @@ class _SongRowState extends State<SongRow> {
     final picked = selection?.contains(index!) ?? false;
     final Widget leading;
     if (picked) {
-      leading = _Marked(
-        cover: cover,
-        color: colors.primary,
-        child: Icon(Icons.check_rounded, color: colors.onPrimary),
+      leading = Accent(
+        child: Builder(
+          builder: (context) {
+            final colors = Theme.of(context).colorScheme;
+            return _Marked(
+              cover: cover,
+              color: colors.primary,
+              child: Icon(Icons.check_rounded, color: colors.onPrimary),
+            );
+          },
+        ),
       );
     } else if (!selecting && (current || (_hover && desktop))) {
       // Over a cover, whatever the theme, so dark under light ink.
@@ -119,16 +135,11 @@ class _SongRowState extends State<SongRow> {
     } else {
       leading = cover;
     }
-    final ink = picked
-        ? colors.onPrimaryContainer
-        : current
-        ? colors.onSecondaryContainer
-        : colors.onSurface;
-    final color = picked
+    final playingColors = _artwork.colors.scheme(colors.brightness);
+    final lit = picked || current;
+    final fill = picked
         ? colors.primaryContainer
-        : current
-        ? colors.secondaryContainer
-        : null;
+        : playingColors.secondaryContainer;
     void onTap() {
       if (selection != null) {
         final keys = HardwareKeyboard.instance;
@@ -156,53 +167,61 @@ class _SongRowState extends State<SongRow> {
           ? null
           : () =>
                 selecting ? selection.extend(index!) : selection.toggle(index!),
-      child: side != null
-          ? CoverTile(
-              cover: leading,
-              title: song.title,
-              subtitle: song.artist,
-              locale: songLocale(song),
-              color: color,
-              ink: ink,
-              onTap: onTap,
-              onHover: (v) => setState(() => _hover = v),
-              onFocusChange: (v) => setState(() => _focus = v),
-              trailing: menu,
-            )
-          : ListRow(
-              color: color,
-              onTap: onTap,
-              onHover: (v) => setState(() => _hover = v),
-              onFocusChange: (v) => setState(() => _focus = v),
-              leading: leading,
-              trailing: [
-                if (desktop) ...[
-                  Expanded(
-                    flex: 4,
-                    child: Text(
-                      song.album,
-                      locale: songLocale(song),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodyMedium!.copyWith(
-                        color: colors.onSurfaceVariant,
+      child: Tint(
+        // Another song in this place has nothing to fade from
+        key: ValueKey(song.path),
+        scheme: current && !picked ? playingColors : colors,
+        color: lit ? fill : fill.withValues(alpha: 0),
+        builder: (context, color) {
+          return side != null
+              ? CoverTile(
+                  cover: leading,
+                  title: song.title,
+                  subtitle: song.artist,
+                  locale: songLocale(song),
+                  color: color,
+                  inset: lit,
+                  onTap: onTap,
+                  onHover: (v) => setState(() => _hover = v),
+                  onFocusChange: (v) => setState(() => _focus = v),
+                  trailing: menu,
+                )
+              : ListRow(
+                  color: color,
+                  onTap: onTap,
+                  onHover: (v) => setState(() => _hover = v),
+                  onFocusChange: (v) => setState(() => _focus = v),
+                  leading: leading,
+                  trailing: [
+                    if (desktop) ...[
+                      Expanded(
+                        flex: 4,
+                        child: Text(
+                          song.album,
+                          locale: songLocale(song),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodyMedium!.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: Space.l),
-                  Text(
-                    formatDuration(song.duration),
-                    style: context.text.bodyMedium!.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-                menu,
-                ?widget.trailing,
-              ],
-              child: SongText(song, titleStyle: TextStyle(color: ink)),
-            ),
+                      const SizedBox(width: Space.l),
+                      Text(
+                        formatDuration(song.duration),
+                        style: context.text.bodyMedium!.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    menu,
+                    ?widget.trailing,
+                  ],
+                  child: SongText(song),
+                );
+        },
+      ),
     );
   }
 }
@@ -355,7 +374,7 @@ class CoverTile extends StatelessWidget {
     this.locale,
     this.centered = false,
     this.color,
-    this.ink,
+    this.inset = false,
     this.onHover,
     this.onFocusChange,
     this.trailing,
@@ -369,8 +388,8 @@ class CoverTile extends StatelessWidget {
   final bool centered;
   final Color? color;
 
-  /// The color of the title.
-  final Color? ink;
+  /// Whether the text keeps clear of the edges of [color].
+  final bool inset;
   final ValueChanged<bool>? onHover;
   final ValueChanged<bool>? onFocusChange;
 
@@ -380,7 +399,7 @@ class CoverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget line(String text, TextStyle style) => Padding(
-      padding: EdgeInsets.symmetric(horizontal: color == null ? 0 : Space.s),
+      padding: EdgeInsets.symmetric(horizontal: inset ? Space.s : 0),
       child: Text(
         text,
         locale: locale,
@@ -394,7 +413,7 @@ class CoverTile extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        line(title, context.text.titleSmall!.copyWith(color: ink)),
+        line(title, context.text.titleSmall!),
         line(
           subtitle,
           context.text.bodyMedium!.copyWith(

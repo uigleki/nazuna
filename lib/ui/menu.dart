@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'accent.dart';
 import 'song_actions.dart';
 import 'tokens.dart';
 
@@ -48,49 +49,51 @@ class MenuButton extends StatelessWidget {
     child: Text(item.label),
   );
 
-  Widget _menu() => MenuAnchor(
-    useRootOverlay: true,
-    menuChildren: [
-      for (final (i, item) in items.indexed) ...[
-        if (_groupAt(i) case final group?) ...[
-          if (i > 0) const Divider(),
-          Builder(
-            builder: (context) => Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.m,
-                vertical: Space.s,
-              ),
-              child: Text(
-                group,
-                style: context.text.labelMedium!.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+  Widget _menu() => Accent(
+    child: MenuAnchor(
+      useRootOverlay: true,
+      menuChildren: [
+        for (final (i, item) in items.indexed) ...[
+          if (_groupAt(i) case final group?) ...[
+            if (i > 0) const Divider(),
+            Builder(
+              builder: (context) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.m,
+                  vertical: Space.s,
+                ),
+                child: Text(
+                  group,
+                  style: context.text.labelMedium!.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
+          if (item.group == null)
+            MenuItemButton(
+              style: _itemStyle,
+              leadingIcon: Icon(item.icon),
+              onPressed: item.run,
+              child: _label(item),
+            )
+          else
+            RadioMenuButton<bool>(
+              style: _itemStyle,
+              value: true,
+              groupValue: item.checked,
+              onChanged: (_) => item.run(),
+              child: _label(item),
+            ),
         ],
-        if (item.group == null)
-          MenuItemButton(
-            style: _itemStyle,
-            leadingIcon: Icon(item.icon),
-            onPressed: item.run,
-            child: _label(item),
-          )
-        else
-          RadioMenuButton<bool>(
-            style: _itemStyle,
-            value: true,
-            groupValue: item.checked,
-            onChanged: (_) => item.run(),
-            child: _label(item),
-          ),
       ],
-    ],
-    builder: (context, controller, _) => IconButton(
-      tooltip: tooltip,
-      icon: Icon(icon),
-      onPressed: () =>
-          controller.isOpen ? controller.close() : controller.open(),
+      builder: (context, controller, _) => IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
     ),
   );
 }

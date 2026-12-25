@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/jump_bar.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: JumpBar(
+            colors: () => CoverColors(Colors.purple),
             controller: scroll,
             bottom: 100,
             letter: (f) => f < 0.5 ? 'first' : 'second',
@@ -55,6 +57,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: JumpBar(
+            colors: () => CoverColors(Colors.purple),
             controller: scroll,
             bottom: 100,
             letter: (f) => 'letter ${(f * 100).floor()}',
@@ -94,6 +97,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: JumpBar(
+            colors: () => CoverColors(Colors.purple),
             controller: scroll,
             bottom: 0,
             letter: (_) => '',
@@ -140,6 +144,7 @@ void main() {
     Widget list(int count) => MaterialApp(
       home: Scaffold(
         body: JumpBar(
+          colors: () => CoverColors(Colors.purple),
           controller: scroll,
           bottom: 0,
           letter: (f) => '${(f * count).floor()}',
