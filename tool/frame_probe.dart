@@ -192,12 +192,14 @@ Future<void> _run() async {
       await _wait(1000);
     }
   });
-  await _measure('press next', () async {
+  Future<void> changeSongs() async {
     for (var i = 0; i < 5; i++) {
       player.next();
       await _wait(1300);
     }
-  });
+  }
+
+  await _measure('press next', changeSongs);
   await _measure('drag the seek bar', () async {
     final bar = _hands.getRect(find.byType(SeekBar).hitTestable().first);
     final from = Offset(bar.left + bar.width * 0.2, bar.center.dy);
@@ -225,22 +227,12 @@ Future<void> _run() async {
     );
   }
   sheet.collapse();
-  await _measure('change the song on the home page', () async {
-    for (var i = 0; i < 5; i++) {
-      player.next();
-      await _wait(1300);
-    }
-  });
+  await _measure('change the song on the home page', changeSongs);
   open(const SettingsPage());
   await _wait(1000);
   await _hands.tap(find.byIcon(Icons.graphic_eq_rounded).hitTestable().first);
   await _wait(1000);
-  await _measure('change the song on a page of settings', () async {
-    for (var i = 0; i < 5; i++) {
-      player.next();
-      await _wait(1300);
-    }
-  });
+  await _measure('change the song on a page of settings', changeSongs);
   await back();
   await back();
   await _measure('switch between light and dark', () async {
