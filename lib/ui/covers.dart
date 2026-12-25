@@ -54,8 +54,13 @@ class Covers {
   }
 
   /// The cover for a square of [side], and no smaller than those kept on disk.
-  ImageProvider sized(BuildContext context, Song song, double side) =>
-      _CoverImage(song, _pixels(context, side), this);
+  /// Unless it is [shared], it comes from the file of [song] itself, and from no other of the album.
+  ImageProvider sized(
+    BuildContext context,
+    Song song,
+    double side, {
+    bool shared = true,
+  }) => _CoverImage(song, _pixels(context, side), this, shared: shared);
 
   static int _pixels(BuildContext context, double side) => math.max(
     (side * MediaQuery.devicePixelRatioOf(context)).round(),
@@ -225,14 +230,18 @@ class _Semaphore {
   }
 }
 
-/// The songs of an album share one.
 @immutable
 class _CoverImage extends ImageProvider<_CoverImage> {
-  const _CoverImage(this.song, this.size, this.covers);
+  const _CoverImage(this.song, this.size, this.covers, {this.shared = true});
 
   final Song song;
   final int size;
   final Covers covers;
+
+  /// Whether the songs of an album have this in common.
+  final bool shared;
+
+  Object get _id => shared ? song.cover! : song.version;
 
   @override
   Future<_CoverImage> obtainKey(ImageConfiguration configuration) =>
@@ -256,12 +265,10 @@ class _CoverImage extends ImageProvider<_CoverImage> {
 
   @override
   bool operator ==(Object other) =>
-      other is _CoverImage &&
-      other.song.cover == song.cover &&
-      other.size == size;
+      other is _CoverImage && other._id == _id && other.size == size;
 
   @override
-  int get hashCode => Object.hash(song.cover, size);
+  int get hashCode => Object.hash(_id, size);
 }
 
 /// Colors for a song without a cover, always the same for the same song.
@@ -309,6 +316,15 @@ class CoverBox extends StatelessWidget {
         ),
       ),
     );
+    Widget cover(Song song, {required bool shared, required Widget orElse}) =>
+        Image(
+          image: context.app.covers.sized(context, song, size, shared: shared),
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => orElse,
+        );
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
@@ -323,13 +339,11 @@ class CoverBox extends StatelessWidget {
           ),
           child: song == null || !song.hasCover
               ? placeholder
-              : Image(
-                  image: context.app.covers.sized(context, song, size),
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => placeholder,
+              : cover(
+                  song,
+                  shared: true,
+                  // It may have been read from another song, whose file is gone
+                  orElse: cover(song, shared: false, orElse: placeholder),
                 ),
         ),
       ),

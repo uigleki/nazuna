@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/ui/tokens.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/home.dart';
 import 'package:nazuna/ui/selection.dart';
@@ -361,6 +364,44 @@ void main() {
       tester,
       () =>
           songs.every((song) => imageCache.statusForKey(cover(song)).keepAlive),
+    );
+    await stop(tester);
+  });
+
+  testWidgets('a song that is gone takes no cover from others in a list', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), copies: 2);
+    final [gone, there, ...] = [
+      for (final song in app.library.songs)
+        if (song.path.endsWith('.mp3')) song,
+    ];
+    expect(there.cover, gone.cover);
+    await tester.runAsync(() => File(gone.path).delete());
+    await tester.pumpWidget(
+      AppScope(
+        app: app,
+        child: MaterialApp(
+          home: Column(
+            children: [
+              // Larger than the thumbnails, so read from the files
+              for (final song in [gone, there]) CoverBox(song, size: 200),
+            ],
+          ),
+        ),
+      ),
+    );
+    Finder within(int i, Type type) => find.descendant(
+      of: find.byType(CoverBox).at(i),
+      matching: find.byType(type),
+    );
+    await pumpUntil(
+      tester,
+      () =>
+          within(0, Icon).evaluate().isNotEmpty &&
+          tester
+              .widgetList<RawImage>(within(1, RawImage))
+              .any((i) => i.image != null),
     );
     await stop(tester);
   });
