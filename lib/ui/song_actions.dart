@@ -78,14 +78,14 @@ void showUndo(BuildContext context, String text, VoidCallback undo) =>
     showMessage(context, text, action: (context.l10n.undo, undo));
 
 /// Opens what [context] asks for in the theme of the app, even from the player, whose own knows no pure black.
-BuildContext outsidePlayer(BuildContext context) =>
+BuildContext _outsidePlayer(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).context;
 
 /// A bottom sheet on phones and a dialog on the desktop.
 Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
   if (isDesktop(context)) {
     return showDialog<T>(
-      context: outsidePlayer(context),
+      context: _outsidePlayer(context),
       builder: (context) => Dialog(
         // Material 3's widest basic dialog
         child: ConstrainedBox(
@@ -99,10 +99,9 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
     );
   }
   return showModalBottomSheet<T>(
-    context: outsidePlayer(context),
+    context: _outsidePlayer(context),
     isScrollControlled: true,
     useSafeArea: true,
-    useRootNavigator: true,
     builder: (context) => Padding(
       padding: EdgeInsets.only(
         bottom:
@@ -124,7 +123,7 @@ Widget _panelBody(BuildContext context, WidgetBuilder builder) {
     contentPadding: EdgeInsets.symmetric(horizontal: inset),
     child: SingleChildScrollView(
       padding: EdgeInsets.only(bottom: inset),
-      child: Accent(child: Builder(builder: builder)),
+      child: Accent.builder(builder: builder),
     ),
   );
 }
@@ -158,9 +157,9 @@ Future<String?> askName(
   BuildContext context, {
   required String title,
   String initial = '',
-}) => showDialog(
-  context: outsidePlayer(context),
-  builder: (context) => FieldDialog<String>(
+}) => showField(
+  context,
+  FieldDialog(
     title: title,
     label: context.l10n.name,
     action: context.l10n.save,
@@ -168,6 +167,12 @@ Future<String?> askName(
     parse: (text) => text.trim().isEmpty ? null : text.trim(),
   ),
 );
+
+/// Shows [dialog], and returns what was entered.
+Future<T?> showField<T extends Object>(
+  BuildContext context,
+  FieldDialog<T> dialog,
+) => showDialog(context: _outsidePlayer(context), builder: (_) => dialog);
 
 /// A dialog that asks for one thing, and closes with it.
 class FieldDialog<T extends Object> extends StatefulWidget {
@@ -356,8 +361,7 @@ Future<void> showSongMenu(
             as RenderBox;
     final local = overlay.globalToLocal(at);
     final chosen = await showMenu<MenuAction>(
-      context: outsidePlayer(context),
-      useRootNavigator: true,
+      context: _outsidePlayer(context),
       position: RelativeRect.fromRect(
         local & Size.zero,
         Offset.zero & overlay.size,

@@ -42,9 +42,9 @@ class _SleepTimerState extends State<_SleepTimer> {
   }
 
   Future<void> _setCustom() async {
-    final minutes = await showDialog<int>(
-      context: outsidePlayer(context),
-      builder: (context) => FieldDialog(
+    final minutes = await showField(
+      context,
+      FieldDialog<int>(
         title: context.l10n.sleepTimer,
         label: context.l10n.minutesUntilSleep,
         action: context.l10n.start,
