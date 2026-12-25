@@ -283,19 +283,13 @@ class CoverIcon extends StatelessWidget {
 /// The app's colors from one cover.
 class CoverColors {
   CoverColors(this.seed)
-    : light = _from(seed, _neutralLight),
-      dark = _from(seed, _neutralDark);
-
-  static final _neutralLight = neutralScheme(Brightness.light);
-  static final _neutralDark = neutralScheme(Brightness.dark);
+    : light = _from(seed, Brightness.light),
+      dark = _from(seed, Brightness.dark);
 
   /// The neutral colors, with those of the cover for what is to stand out.
-  static ColorScheme _from(Color seed, ColorScheme neutral) {
-    final cover = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: neutral.brightness,
-    );
-    return neutral.copyWith(
+  static ColorScheme _from(Color seed, Brightness brightness) {
+    final cover = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+    return neutralScheme(brightness).copyWith(
       primary: cover.primary,
       primaryContainer: cover.primaryContainer,
       secondaryContainer: cover.secondaryContainer,

@@ -43,16 +43,16 @@ Future<void> findFallbackFont() async {
 /// Seeds the colors of what plays when its cover has none of its own.
 const Color themeSeed = Colors.purple;
 
-/// The colors of the app, for the covers to stand out: black, white and gray.
-/// An [Accent] gives the controls in it those of the cover.
-ColorScheme neutralScheme(Brightness brightness, {bool pureBlack = false}) {
+final _neutral = {for (final b in Brightness.values) b: _neutralFrom(b)};
+
+ColorScheme _neutralFrom(Brightness brightness) {
   final gray = ColorScheme.fromSeed(
     seedColor: themeSeed,
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
   );
   final surface = brightness == Brightness.light ? Colors.white : gray.surface;
-  final scheme = gray.copyWith(
+  return gray.copyWith(
     surface: surface,
     // One black, that of the text, instead of a deeper one for controls
     primary: gray.onSurface,
@@ -61,6 +61,12 @@ ColorScheme neutralScheme(Brightness brightness, {bool pureBlack = false}) {
     primaryContainer: gray.secondaryContainer,
     onPrimaryContainer: gray.onSecondaryContainer,
   );
+}
+
+/// The colors of the app, for the covers to stand out: black, white and gray.
+/// An [Accent] gives the controls in it those of the cover.
+ColorScheme neutralScheme(Brightness brightness, {bool pureBlack = false}) {
+  final scheme = _neutral[brightness]!;
   if (pureBlack && brightness == Brightness.dark) {
     // Each container moves a step down, so they still stand apart.
     return scheme.copyWith(
@@ -121,9 +127,7 @@ ThemeData appTheme(ColorScheme scheme) {
     dialogTheme: DialogThemeData(backgroundColor: paper),
     popupMenuTheme: PopupMenuThemeData(color: paper),
     menuTheme: MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: paper == null ? null : WidgetStatePropertyAll(paper),
-      ),
+      style: MenuStyle(backgroundColor: WidgetStatePropertyAll(paper)),
     ),
   );
 }
