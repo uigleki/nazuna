@@ -126,7 +126,7 @@ void main() {
       ),
       closeTo(9, 1e-9),
     );
-    expect(loudness.factor(const ReplayGain(mode: ReplayGainMode.off)), 1);
+    expect(loudness.factor(const ReplayGain()), 1);
 
     final albumOnly = (Tags()..add('REPLAYGAIN_ALBUM_GAIN', '-3 dB')).loudness;
     expect(

@@ -569,7 +569,7 @@ class PlayerController extends ChangeNotifier {
   void _onLibrary() {
     if (_restoring || !library.ready || library.scanning) return;
     final before = queue.items.length;
-    queue.sync((s) => library.latest(s), [
+    queue.sync(library.latest, [
       for (final s in library.songs)
         if (!_known.contains(s.id)) s,
     ]);

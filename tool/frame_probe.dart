@@ -2,6 +2,7 @@
 // Run it with `tool/headless probe` or `tool/phone probe`.
 // ignore_for_file: avoid_print
 
+import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
@@ -148,7 +149,7 @@ Future<void> _run() async {
   // Left out by the pattern, but what follows needs the music
   if (!player.playing) await play();
   await _measure('music plays, nothing touched', () => _wait(5000));
-  await _measure('scroll the songs while music plays', () => scroll());
+  await _measure('scroll the songs while music plays', scroll);
 
   // Clear of the seek bar in the middle of the wide layout
   final mini = Offset((size.width * 0.3).clamp(0, 290), size.height - 40);
@@ -198,7 +199,7 @@ Future<void> _run() async {
   });
   Future<void> changeSongs() async {
     for (var i = 0; i < 5; i++) {
-      player.next();
+      unawaited(player.next());
       await _wait(1300);
     }
   }

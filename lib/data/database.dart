@@ -222,12 +222,14 @@ class Database extends _$Database {
   /// Deletes the songs that have no file and that nothing else points at.
   /// Only done at the start, since undoing the removal of a folder brings its songs back.
   Future<void> _forgetSongs() {
-    Expression<bool> unused(TableInfo table, GeneratedColumn<int> songId) =>
-        notExistsQuery(
-          selectOnly(table)
-            ..addColumns([songId])
-            ..where(songId.equalsExp(songs.id)),
-        );
+    Expression<bool> unused(
+      TableInfo<Table, Object?> table,
+      GeneratedColumn<int> songId,
+    ) => notExistsQuery(
+      selectOnly(table)
+        ..addColumns([songId])
+        ..where(songId.equalsExp(songs.id)),
+    );
     return (delete(songs)..where(
           (s) =>
               s.favoritedAt.isNull() &

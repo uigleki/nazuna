@@ -8,7 +8,7 @@ import 'package:nazuna/ui/l10n.dart';
 Map<String, String> _messages(File file) => {
   for (final MapEntry(:key, :value)
       in (jsonDecode(file.readAsStringSync()) as Map<String, Object?>).entries)
-    if (!key.startsWith('@')) key: value as String,
+    if (!key.startsWith('@')) key: value! as String,
 };
 
 /// The names a message fills in, such as `count` in `{count, plural, …}`.

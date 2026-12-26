@@ -217,10 +217,7 @@ Future<(Analysis, Sound, Duration)> _analyzeApart(String pcm) =>
 /// Decodes with a player of its own, never heard, which writes what it would play to a file as fast as it decodes.
 Future<void> decodeWithMpv(String path, String out) async {
   final player = Player(
-    configuration: const PlayerConfiguration(
-      autoPlay: false,
-      resumePlayback: false,
-    ),
+    configuration: const PlayerConfiguration(resumePlayback: false),
   );
   final done = Completer<void>();
   final subscriptions = [

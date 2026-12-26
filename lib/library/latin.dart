@@ -64,12 +64,7 @@ const _finals = [
 /// Kanji are always spelled as pinyin, because their Japanese reading cannot be told from the characters alone.
 String toLatin(String folded) => _spell(
   _han.hasMatch(folded)
-      ? PinyinHelper.getPinyinE(
-          _repeat(folded),
-          separator: '',
-          defPinyin: ' ',
-          format: PinyinFormat.WITHOUT_TONE,
-        ).toLowerCase()
+      ? PinyinHelper.getPinyinE(_repeat(folded), separator: '').toLowerCase()
       : folded,
 );
 

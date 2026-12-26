@@ -104,7 +104,7 @@ class MpvEngine implements AudioEngine {
       player.stream.completed.listen((v) {
         if (v) _ended.add(null);
       }),
-      player.stream.position.listen((p) => _positions.add(p)),
+      player.stream.position.listen(_positions.add),
       player.stream.error.listen((e) {
         if (e is EndFileError) _failed.add(e.message);
       }),
@@ -115,9 +115,7 @@ class MpvEngine implements AudioEngine {
 
   static Future<MpvEngine> create() async {
     MpvAudioKit.ensureInitialized();
-    final player = Player(
-      configuration: const PlayerConfiguration(autoPlay: false),
-    );
+    final player = Player();
     await player.setAudioClientName('Nazuna');
     await player.setAudioMediaRole(true);
     await player.setGapless(Gapless.weak);

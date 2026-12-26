@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/queue.dart';
 
 import '../support.dart';
@@ -33,7 +32,7 @@ void main() {
   });
 
   test('songs added to the library join a shuffled queue unheard', () {
-    queue.setAll(songs, start: 0, shuffle: true, isLibrary: true);
+    queue.setAll(songs, shuffle: true, isLibrary: true);
     for (var i = 0; i < 10; i++) {
       queue.advance();
     }
@@ -117,7 +116,7 @@ void main() {
 
   test('removed files leave the queue, except the one playing', () {
     queue.setAll(songs.sublist(0, 4), start: 2, shuffle: false);
-    queue.sync((Song s) => s.audioId == '3' ? s : null, const []);
+    queue.sync((s) => s.audioId == '3' ? s : null, const []);
     expect(names(), ['2', '3']);
     expect(queue.index, 0);
   });

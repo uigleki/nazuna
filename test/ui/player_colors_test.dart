@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -28,7 +27,7 @@ Future<Uint8List> picture(WidgetTester tester) async {
   final layer = view.debugLayer! as OffsetLayer;
   final bytes = await tester.runAsync(() async {
     final image = await layer.toImage(Offset.zero & view.size);
-    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final data = await image.toByteData();
     image.dispose();
     return data!.buffer.asUint8List();
   });

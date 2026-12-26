@@ -63,7 +63,7 @@ void main() {
     final tagged = library.songs.where((s) => s.path.endsWith('.flac'));
     await player.playSongs([...tagged, ...library.songs]);
     expect(engine.current!.gain, closeTo(0.5, 0.001));
-    settings.replayGain = const ReplayGain(mode: ReplayGainMode.off);
+    settings.replayGain = const ReplayGain();
     expect(engine.gains[engine.current!.path], 1);
     expect(engine.gains[engine.next!.path], 1);
     await player.next();
