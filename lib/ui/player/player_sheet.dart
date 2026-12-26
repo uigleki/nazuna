@@ -62,7 +62,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   void initState() {
     super.initState();
     _player.addListener(_onPlayer);
-    _lyrics.addListener(_syncPage);
+    _lyrics.addListener(_syncAwake);
     _sheet.addListener(_syncPage);
     _sheet.open.addListener(_syncDrift);
     _settings.addListener(_syncAwake);
@@ -252,7 +252,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   @override
   void dispose() {
     _player.removeListener(_onPlayer);
-    _lyrics.removeListener(_syncPage);
+    _lyrics.removeListener(_syncAwake);
     _sheet.removeListener(_syncPage);
     _sheet.open.removeListener(_syncDrift);
     _settings.removeListener(_syncAwake);
