@@ -77,7 +77,6 @@ final seekBarPaint = find.descendant(
 Future<void> recolored(WidgetTester tester) async {
   final before = app.artwork.colors;
   await app.player.next();
-  await app.player.pause();
   await pumpUntil(tester, () => !identical(app.artwork.colors, before));
   await lyricsRead(tester);
   await settle(tester);
@@ -133,9 +132,7 @@ void main() {
           (sheet) => sheet.expand(),
         ),
       ]) {
-    testWidgets('$name shows nothing from before the song changed', (
-      tester,
-    ) async {
+    testApp('$name shows nothing from before the song changed', (tester) async {
       await start(tester, size, fixtures: twoColors);
       final sheet = shellOf(tester).sheet;
       await artworkReady(tester);
@@ -175,13 +172,10 @@ void main() {
         }
         expect(different, 0, reason: 'pixels in picture $i');
       }
-      await stop(tester);
     });
   }
 
-  testWidgets('the buttons fade to new colors with the background', (
-    tester,
-  ) async {
+  testApp('the buttons fade to new colors with the background', (tester) async {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await start(tester, const Size(412, 892), fixtures: twoColors);
     final sheet = shellOf(tester).sheet;
@@ -194,7 +188,7 @@ void main() {
           .widget<Material>(
             find
                 .ancestor(
-                  of: find.byIcon(Icons.pause_rounded).hitTestable(),
+                  of: find.byIcon(Icons.play_arrow_rounded).hitTestable(),
                   matching: find.byType(Material),
                 )
                 .first,
@@ -227,56 +221,52 @@ void main() {
       await frames(tester, 1);
     }
     expect(colors(), everyElement(now.dark.primary), reason: 'at once');
-    await stop(tester);
   });
 
-  testWidgets(
-    'a song that is gone leaves the others of its album their cover',
-    (tester) async {
-      await start(tester, const Size(412, 892), copies: 3);
-      final album = [
-        for (final song in app.library.songs)
-          if (song.hasCover && song.path.endsWith('.mp3')) song,
-      ];
-      expect({for (final song in album) song.cover}, hasLength(1));
-      await artworkReady(tester);
-      await settle(tester);
-      // Never started, so that no scan takes the song that is gone out of the queue
-      final library = Library(database, app.platform);
-      final player = PlayerController(
-        engine: FakeEngine(),
-        library: library,
-        settings: app.settings,
-        stats: PlayStats(database),
-        database: database,
-      );
-      await player.playSongs(album);
-      final song = player.song!;
-      final next = player.queue.following!.song;
-      expect(next.cover, song.cover);
-      final covers = await tester.runAsync(() async {
-        final gone = await File(song.path).delete();
-        // Where there are no thumbnails yet
-        return Covers('${gone.parent.parent.path}/new');
-      });
-      forgetCovers();
-      final artwork = ArtworkController(covers!, player, app.settings);
-      await pumpUntil(
-        tester,
-        () =>
-            artwork.of(next)?.large != null && artwork.of(song)?.large != null,
-      );
-      expect(player.song, song);
-      expect(artwork.of(song)!.image, artwork.of(song)!.small);
-      expect(artwork.of(next)!.image, isNot(artwork.of(next)!.small));
-      artwork.dispose();
-      player.dispose();
-      library.dispose();
-      await stop(tester);
-    },
-  );
+  testApp('a song that is gone leaves the others of its album their cover', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), copies: 3);
+    final album = [
+      for (final song in app.library.songs)
+        if (song.hasCover && song.path.endsWith('.mp3')) song,
+    ];
+    expect({for (final song in album) song.cover}, hasLength(1));
+    await artworkReady(tester);
+    await settle(tester);
+    // Never started, so that no scan takes the song that is gone out of the queue
+    final library = Library(database, app.platform);
+    final player = PlayerController(
+      engine: FakeEngine(),
+      library: library,
+      settings: app.settings,
+      stats: PlayStats(database),
+      database: database,
+    );
+    await player.playSongs(album);
+    final song = player.song!;
+    final next = player.queue.following!.song;
+    expect(next.cover, song.cover);
+    final covers = await tester.runAsync(() async {
+      final gone = await File(song.path).delete();
+      // Where there are no thumbnails yet
+      return Covers('${gone.parent.parent.path}/new');
+    });
+    forgetCovers();
+    final artwork = ArtworkController(covers!, player, app.settings);
+    await pumpUntil(
+      tester,
+      () => artwork.of(next)?.large != null && artwork.of(song)?.large != null,
+    );
+    expect(player.song, song);
+    expect(artwork.of(song)!.image, artwork.of(song)!.small);
+    expect(artwork.of(next)!.image, isNot(artwork.of(next)!.small));
+    artwork.dispose();
+    player.dispose();
+    library.dispose();
+  });
 
-  testWidgets('a song changed out of view leaves no fade for later', (
+  testApp('a song changed out of view leaves no fade for later', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
@@ -289,10 +279,9 @@ void main() {
       Theme.of(tester.element(seekBarPaint.first)).colorScheme.primary,
       app.artwork.colors.light.primary,
     );
-    await stop(tester);
   });
 
-  testWidgets('only the row of what plays takes the colors of its cover', (
+  testApp('only the row of what plays takes the colors of its cover', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
@@ -320,51 +309,48 @@ void main() {
     await tester.pump(const Duration(milliseconds: 360));
     expect(row(), now);
     expect(library(), gray);
-    await stop(tester);
   });
 
-  testWidgets(
-    'the bars wait behind the player, and go on once it looks closed',
-    (tester) async {
-      await start(tester, const Size(412, 892));
-      await artworkReady(tester);
-      await settle(tester);
-      final sheet = shellOf(tester).sheet;
-      final bars = find.descendant(
-        of: find.byType(Equalizer, skipOffstage: false),
-        matching: find.byType(CustomPaint, skipOffstage: false),
-      );
-      var beats = 0;
-      void beat() => beats++;
-      final painter = tester.widget<CustomPaint>(bars).painter!
-        ..addListener(beat);
-      Future<int> during(Duration time) async {
-        beats = 0;
-        await tester.pump(time);
-        return beats;
-      }
-
-      expect(await during(const Duration(seconds: 1)), greaterThan(10));
-      sheet.expand();
-      await settle(tester);
-      expect(await during(const Duration(seconds: 1)), 0);
-
-      sheet.collapse();
-      await tester.pump();
+  testApp('the bars wait behind the player, and go on once it looks closed', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), playing: true);
+    await artworkReady(tester);
+    await settle(tester);
+    final sheet = shellOf(tester).sheet;
+    final bars = find.descendant(
+      of: find.byType(Equalizer, skipOffstage: false),
+      matching: find.byType(CustomPaint, skipOffstage: false),
+    );
+    var beats = 0;
+    void beat() => beats++;
+    final painter = tester.widget<CustomPaint>(bars).painter!
+      ..addListener(beat);
+    Future<int> during(Duration time) async {
       beats = 0;
-      while (sheet.open.value >= 0.03) {
-        expect(beats, 0);
-        await tester.pump(const Duration(milliseconds: 8));
-      }
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 8));
-      }
-      expect(beats, greaterThan(0));
-      expect(sheet.open.isMoving, isTrue);
-      painter.removeListener(beat);
-      await stop(tester);
-    },
-  );
+      await tester.pump(time);
+      return beats;
+    }
+
+    expect(await during(const Duration(seconds: 1)), greaterThan(10));
+    sheet.expand();
+    await settle(tester);
+    expect(await during(const Duration(seconds: 1)), 0);
+
+    sheet.collapse();
+    await tester.pump();
+    beats = 0;
+    while (sheet.open.value >= 0.03) {
+      expect(beats, 0);
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(beats, greaterThan(0));
+    expect(sheet.open.isMoving, isTrue);
+    painter.removeListener(beat);
+  });
 
   /// The background of the mini player, between its title and its buttons.
   Future<List<int>> background(WidgetTester tester) async {
@@ -376,33 +362,28 @@ void main() {
   int apart(List<int> a, List<int> b) =>
       [for (var i = 0; i < 3; i++) (a[i] - b[i]).abs()].reduce(math.max);
 
-  testWidgets('a song changed during the fade carries on from its colors', (
+  testApp('a song changed during the fade carries on from its colors', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
     await artworkReady(tester);
-    await app.player.pause();
     await settle(tester);
     final first = await background(tester);
     await app.player.next();
-    await app.player.pause();
     await pumpUntil(tester, () => app.artwork.of(app.player.song) != null);
     await tester.pump(const Duration(milliseconds: 350));
     final halfway = await background(tester);
     expect(apart(halfway, first), greaterThan(8));
     await app.player.back();
-    await app.player.pause();
     await tester.pump();
     expect(apart(await background(tester), halfway), lessThan(5));
     await settle(tester);
     expect(apart(await background(tester), first), lessThan(3));
-    await stop(tester);
   });
 
-  testWidgets('the background follows a swipe between songs', (tester) async {
+  testApp('the background follows a swipe between songs', (tester) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
     await nextArtworkReady(tester);
-    await app.player.pause();
     await settle(tester);
     final first = await background(tester);
     final song = app.player.song;
@@ -425,47 +406,40 @@ void main() {
     finger = await drag(200);
     final held = await background(tester);
     await finger.up();
-    await app.player.pause();
     await tester.pump();
     expect(app.player.song, isNot(song));
     expect(apart(await background(tester), held), lessThan(5));
     await settle(tester);
     expect(apart(await background(tester), first), greaterThan(8));
-    await stop(tester);
   });
 
-  testWidgets(
-    'a swipe during a fade begun halfway leaves the background whole',
-    (tester) async {
-      await start(tester, const Size(412, 892), fixtures: twoColors);
-      await artworkReady(tester);
-      await nextArtworkReady(tester);
-      await app.player.pause();
-      await settle(tester);
-      final first = await background(tester);
-      await app.player.next();
-      await app.player.pause();
-      await pumpUntil(tester, () => app.artwork.of(app.player.song) != null);
-      await tester.pump(const Duration(milliseconds: 200));
-      await app.player.back();
-      await app.player.pause();
-      await tester.pump(const Duration(milliseconds: 50));
+  testApp('a swipe during a fade begun halfway leaves the background whole', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), fixtures: twoColors);
+    await artworkReady(tester);
+    await nextArtworkReady(tester);
+    await settle(tester);
+    final first = await background(tester);
+    await app.player.next();
+    await pumpUntil(tester, () => app.artwork.of(app.player.song) != null);
+    await tester.pump(const Duration(milliseconds: 200));
+    await app.player.back();
+    await tester.pump(const Duration(milliseconds: 50));
 
-      final finger = await grabMini(tester);
-      for (var i = 0; i < 4; i++) {
-        await finger.moveBy(const Offset(-10, 0));
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await finger.moveBy(const Offset(40, 0));
-      await finger.up();
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(apart(await background(tester), first), lessThan(3));
-      await stop(tester);
-    },
-  );
+    final finger = await grabMini(tester);
+    for (var i = 0; i < 4; i++) {
+      await finger.moveBy(const Offset(-10, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.moveBy(const Offset(40, 0));
+    await finger.up();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(apart(await background(tester), first), lessThan(3));
+  });
 
-  testWidgets('with reduced motion a swipe leaves the background alone', (
+  testApp('with reduced motion a swipe leaves the background alone', (
     tester,
   ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -473,7 +447,6 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await start(tester, const Size(412, 892), fixtures: twoColors);
     await nextArtworkReady(tester);
-    await app.player.pause();
     await settle(tester);
     final first = await background(tester);
     final finger = await grabMini(tester);
@@ -481,10 +454,9 @@ void main() {
     await tester.pump();
     expect(apart(await background(tester), first), lessThan(3));
     await finger.cancel();
-    await stop(tester);
   });
 
-  testWidgets('controls take the colors of the cover, and nothing else does', (
+  testApp('controls take the colors of the cover, and nothing else does', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
@@ -508,12 +480,10 @@ void main() {
     expect(tabs().onPrimary, page.onPrimary);
     expect(tabs().onPrimaryContainer, page.onSurface);
     expect(tabs().onSecondaryContainer, page.onSurface);
-    await stop(tester);
   });
 
-  testWidgets('buttons stay readable as the theme turns dark', (tester) async {
+  testApp('buttons stay readable as the theme turns dark', (tester) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
-    await app.player.pause();
     await settle(tester);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -526,10 +496,9 @@ void main() {
         expect(math.max(light / dark, dark / light), greaterThan(4.5));
       }
     }
-    await stop(tester);
   });
 
-  testWidgets('the text of the player is as neutral as that of the app', (
+  testApp('the text of the player is as neutral as that of the app', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
@@ -541,10 +510,9 @@ void main() {
     expect(player.primary, app.artwork.colors.light.primary);
     expect(player.onSurface, page.onSurface);
     expect(player.onSurfaceVariant, page.onSurfaceVariant);
-    await stop(tester);
   });
 
-  testWidgets('a menu opened from the player is as white as any other', (
+  testApp('a menu opened from the player is as white as any other', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), fixtures: twoColors);
@@ -564,10 +532,9 @@ void main() {
     expect(sheet.color, Colors.white);
     await tester.tapAt(const Offset(4, 4));
     await settle(tester);
-    await stop(tester);
   });
 
-  testWidgets('a grab halfway through opening carries on from there', (
+  testApp('a grab halfway through opening carries on from there', (
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
@@ -589,12 +556,9 @@ void main() {
     final travel = 892 - 64 - 10;
     expect(open.value, closeTo(from - 82 / travel, 0.001), reason: '1:1');
     await finger.cancel();
-    await stop(tester);
   });
 
-  testWidgets('reversing mid-flight keeps position and velocity', (
-    tester,
-  ) async {
+  testApp('reversing mid-flight keeps position and velocity', (tester) async {
     final open = await start(tester, const Size(412, 892));
     final shell = shellOf(tester);
     shell.sheet.expand();
@@ -610,19 +574,17 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await frames(tester, 5);
     expect(open.value, 0);
-    await stop(tester);
   });
 
-  testWidgets('a release carries the speed of the finger', (tester) async {
+  testApp('a release carries the speed of the finger', (tester) async {
     final open = await start(tester, const Size(412, 892));
     await tester.flingFrom(const Offset(150, 850), const Offset(0, -120), 2000);
     expect(open.velocity, closeTo(2000 / (892 - 74), 0.5));
     expect(open.target, 1);
     await tester.pump(const Duration(seconds: 2));
-    await stop(tester);
   });
 
-  testWidgets('emptying the queue brings the library back', (tester) async {
+  testApp('emptying the queue brings the library back', (tester) async {
     final open = await start(tester, const Size(412, 892));
     final shell = shellOf(tester);
     shell.sheet.expand();
@@ -635,10 +597,9 @@ void main() {
     await tester.pump();
     expect(open.value, 0);
     expect(find.text('Artists').hitTestable(), findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('a phone swipes between the queue, the cover, and the lyrics', (
+  testApp('a phone swipes between the queue, the cover, and the lyrics', (
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
@@ -677,10 +638,9 @@ void main() {
     shell.sheet.expand();
     await settle(tester);
     expect(lyrics, findsOneWidget, reason: 'opens where it was left');
-    await stop(tester);
   });
 
-  testWidgets('what turns with the page is laid out only once', (tester) async {
+  testApp('what turns with the page is laid out only once', (tester) async {
     await start(tester, const Size(360, 788));
     await lyricsRead(tester);
     final sheet = shellOf(tester).sheet;
@@ -704,12 +664,9 @@ void main() {
       sheet.page = PlayerPage.cover;
       await settle(tester);
     }
-    await stop(tester);
   });
 
-  testWidgets('a page swipe cut short leaves no half-turned page', (
-    tester,
-  ) async {
+  testApp('a page swipe cut short leaves no half-turned page', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
     final shell = shellOf(tester);
@@ -740,10 +697,9 @@ void main() {
     tester.view.physicalSize = const Size(412, 892);
     await settle(tester);
     expect(tester.getCenter(more), rest);
-    await stop(tester);
   });
 
-  testWidgets('the cover leads to the lyrics, and the next song to the queue', (
+  testApp('the cover leads to the lyrics, and the next song to the queue', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -765,12 +721,9 @@ void main() {
     await tester.tap(find.byTooltip('Remove').hitTestable().last);
     await tester.pump();
     expect(app.player.queue.items, hasLength(1));
-    await stop(tester);
   });
 
-  testWidgets('a wide window always has the queue or the lyrics', (
-    tester,
-  ) async {
+  testApp('a wide window always has the queue or the lyrics', (tester) async {
     await start(tester, const Size(1180, 760));
     app.settings.language = 'en';
     final shell = shellOf(tester);
@@ -785,10 +738,9 @@ void main() {
     await settle(tester);
     expect(find.byType(QueueView).hitTestable(), findsOneWidget);
     expect(app.settings.playerPage, PlayerPage.queue);
-    await stop(tester);
   });
 
-  testWidgets('a song without lyrics says so, once they have been looked for', (
+  testApp('a song without lyrics says so, once they have been looked for', (
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
@@ -803,10 +755,9 @@ void main() {
     expect(app.lyrics.missing, isTrue);
     expect(find.text('No lyrics').hitTestable(), findsOneWidget);
     expect(find.byType(QueueView), findsNothing);
-    await stop(tester);
   });
 
-  testWidgets('the volume slider unfolds for the mouse', (tester) async {
+  testApp('the volume slider unfolds for the mouse', (tester) async {
     await start(tester, const Size(1180, 760));
     shellOf(tester).sheet.expand();
     await settle(tester);
@@ -823,10 +774,9 @@ void main() {
     await mouse.moveTo(tester.getCenter(control) + const Offset(1, 0));
     await settle(tester);
     expect(slider, findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('a speed other than normal shows on the player', (tester) async {
+  testApp('a speed other than normal shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
     shellOf(tester).sheet.expand();
@@ -848,10 +798,9 @@ void main() {
     await settle(tester);
     expect(app.player.speed, 1);
     expect(find.text('1×'), findsNothing);
-    await stop(tester);
   });
 
-  testWidgets('a running sleep timer shows on the player', (tester) async {
+  testApp('a running sleep timer shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
     shellOf(tester).sheet.expand();
@@ -865,12 +814,9 @@ void main() {
     await settle(tester);
     expect(app.player.sleepAt, isNull);
     expect(find.text('25 min'), findsNothing);
-    await stop(tester);
   });
 
-  testWidgets('a long press on the progress bar seeks on release', (
-    tester,
-  ) async {
+  testApp('a long press on the progress bar seeks on release', (tester) async {
     await start(tester, const Size(412, 892));
     shellOf(tester).sheet.expand();
     await tester.pump(const Duration(seconds: 2));
@@ -883,10 +829,9 @@ void main() {
     await finger.up();
     await tester.pump();
     expect(jumps, hasLength(1));
-    await stop(tester);
   });
 
-  testWidgets('the lines of lyrics show their times while scrolled by hand', (
+  testApp('the lines of lyrics show their times while scrolled by hand', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -919,10 +864,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.my_location_rounded));
     await frames(tester, 120);
     expect(flow, isNot(paints..paragraph()));
-    await stop(tester);
   });
 
-  testWidgets('the sleep timer takes any number of minutes', (tester) async {
+  testApp('the sleep timer takes any number of minutes', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
     await tester.pump();
@@ -947,10 +891,9 @@ void main() {
     await frames(tester, 40);
     expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
     app.player.cancelSleep();
-    await stop(tester);
   });
 
-  testWidgets('reduced motion opens without a spring', (tester) async {
+  testApp('reduced motion opens without a spring', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -959,6 +902,5 @@ void main() {
     await frames(tester, 40);
     expect(open.value, 1);
     expect(open.velocity, 0);
-    await stop(tester);
   });
 }

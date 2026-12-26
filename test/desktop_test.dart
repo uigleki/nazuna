@@ -12,10 +12,8 @@ import 'support.dart';
 import 'ui_support.dart';
 
 void main() {
-  testWidgets('the tray menu follows the player and the language', (
-    tester,
-  ) async {
-    await start(tester, const Size(1180, 760));
+  testApp('the tray menu follows the player and the language', (tester) async {
+    await start(tester, const Size(1180, 760), playing: true);
     final platform = app.platform as FolderPlatform;
     Tray(app, platform).start();
     List<String> labels() => [for (final item in platform.tray) item.label];
@@ -34,10 +32,9 @@ void main() {
     expect(platform.tray, isEmpty);
     app.settings.trayIcon = true;
     expect(platform.tray, hasLength(5));
-    await stop(tester);
   });
 
-  testWidgets('closing quits, unless it is set to keep the tray icon', (
+  testApp('closing quits, unless it is set to keep the tray icon', (
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
@@ -60,7 +57,6 @@ void main() {
       return calls.single;
     }
 
-    app.player.play();
     expect(await close(), 'quit');
     app.settings.closeToTray = true;
     expect(await close(), 'hide');
@@ -79,10 +75,9 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(calls, ['quit']);
-    await stop(tester);
   });
 
-  testWidgets('leaves the focus to the tray menu, and takes keys again after', (
+  testApp('leaves the focus to the tray menu, and takes keys again after', (
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
@@ -113,10 +108,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await mutes('after leaving the search');
-    await stop(tester);
   });
 
-  testWidgets('the input method is on only while a text field has the focus', (
+  testApp('the input method is on only while a text field has the focus', (
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
@@ -128,12 +122,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(platform.inputMethod, isFalse);
-    await stop(tester);
   });
 
-  testWidgets('the wheel over the volume bar changes the volume', (
-    tester,
-  ) async {
+  testApp('the wheel over the volume bar changes the volume', (tester) async {
     await start(tester, const Size(1180, 760));
     app.player.setVolume(0.5);
     await tester.pump();
@@ -147,11 +138,10 @@ void main() {
       await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
     }
     expect(app.player.volume, 0);
-    await stop(tester);
   });
 
   for (final mouse in [false, true]) {
-    testWidgets('a touch beside the dots of a row menu opens it, '
+    testApp('a touch beside the dots of a row menu opens it, '
         '${mouse ? 'with' : 'without'} a mouse', (tester) async {
       if (mouse) {
         final pointer = await tester.createGesture(
@@ -170,7 +160,6 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Play next'), findsOneWidget);
       expect(app.player.song, playing);
-      await stop(tester);
     });
   }
 }

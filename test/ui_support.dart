@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,8 +24,20 @@ late Directory _temp;
 /// Where [app] keeps its data.
 late Database database;
 
-/// The app of the running test, from [start] to [stop].
-late App app;
+/// The app of the running test, once it called [start].
+App get app => _app!;
+App? _app;
+
+/// A widget test that may [start] the app, which is stopped again even if the test fails.
+void testApp(String description, WidgetTesterCallback body) =>
+    testWidgets(description, (tester) async {
+      try {
+        await body(tester);
+      } finally {
+        if (_app != null) await _stop(tester);
+        _app = null;
+      }
+    });
 
 /// Empties the memory that covers are shared from.
 void forgetCovers() => imageCache
@@ -32,12 +45,14 @@ void forgetCovers() => imageCache
   ..clearLiveImages();
 
 /// Starts the app with the songs of two [fixtures], and [copies] more of one of them.
+/// The first is paused unless it is to be [playing], as the player draws every frame while it plays.
 Future<SpringValue> start(
   WidgetTester tester,
   Size size, {
   List<String> fixtures = const ['song.flac', 'song.mp3'],
   int copies = 0,
   String latest = '0.1.0',
+  bool playing = false,
 }) async {
   // The tests share their covers, but not the time those load in
   forgetCovers();
@@ -45,6 +60,8 @@ Future<SpringValue> start(
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // The time of the test, and not the real one
+  final stopwatch = clock.stopwatch;
   await tester.runAsync(() async {
     _temp = Directory.systemTemp.createTempSync('nazuna');
     final music = Directory('${_temp.path}/music')..createSync();
@@ -59,7 +76,7 @@ Future<SpringValue> start(
     final platform = FolderPlatform(settings, music.path);
     final library = Library(database, platform);
     await library.start();
-    app = App(
+    _app = App(
       settings: settings,
       collections: Collections(database),
       library: library,
@@ -69,6 +86,7 @@ Future<SpringValue> start(
         settings: settings,
         stats: PlayStats(database),
         database: database,
+        stopwatch: stopwatch,
       ),
       covers: Covers(_temp.path),
       platform: platform,
@@ -78,6 +96,7 @@ Future<SpringValue> start(
   });
   await tester.pumpWidget(NazunaApp(app: app));
   await app.player.playSongs(app.library.songs);
+  if (!playing) await app.player.pause();
   await tester.pump(const Duration(seconds: 1));
   return shellOf(tester).sheet.open;
 }
@@ -85,7 +104,7 @@ Future<SpringValue> start(
 ShellState shellOf(WidgetTester tester) =>
     tester.state<ShellState>(find.byType(Shell));
 
-Future<void> stop(WidgetTester tester) async {
+Future<void> _stop(WidgetTester tester) async {
   await app.player.pause();
   await tester.pumpWidget(const SizedBox());
   // A rescan runs in an isolate, in real time
@@ -103,7 +122,9 @@ Future<void> stop(WidgetTester tester) async {
 
 /// Lets both real time and the test's own time pass until [done].
 Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
+  final waited = Stopwatch()..start();
   while (!done()) {
+    if (waited.elapsed > const Duration(seconds: 20)) fail('Waited in vain');
     await _pass(tester);
   }
 }
@@ -121,10 +142,11 @@ Future<void> frames(WidgetTester tester, int count) async {
   }
 }
 
-/// Lets every animation end.
+/// Lets every animation end, but those that go on while a song plays.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
     await tester.pump(const Duration(milliseconds: 100));
+    if (!tester.binding.hasScheduledFrame) return;
   }
 }
 

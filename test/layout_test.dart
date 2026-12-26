@@ -29,7 +29,7 @@ void main() {
     ('landscape phone with large text', Size(800, 360), 1.5),
     ('desktop with large text', Size(1180, 760), 1.5),
   ]) {
-    testWidgets('fits a $name', (tester) async {
+    testApp('fits a $name', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = text;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size);
@@ -58,23 +58,19 @@ void main() {
       await tester.tap(queueControl());
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
-      await stop(tester);
     });
   }
 
-  testWidgets('large text leaves the controls on a short screen', (
-    tester,
-  ) async {
+  testApp('large text leaves the controls on a short screen', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await start(tester, const Size(640, 320));
     tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
     shellOf(tester).sheet.expand();
     await settle(tester);
-    final play = find.byIcon(Icons.pause_rounded).hitTestable();
+    final play = find.byIcon(Icons.play_arrow_rounded).hitTestable();
     final button = find.ancestor(of: play, matching: find.byType(InkWell));
     expect(tester.getRect(button.first).bottom, lessThanOrEqualTo(320 - 24));
-    await stop(tester);
   });
 
   for (final (name, size, guidelines) in [
@@ -92,7 +88,7 @@ void main() {
     ('desktop', const Size(1180, 760), [labeledTapTargetGuideline]),
   ]) {
     for (final theme in [ThemeChoice.light, ThemeChoice.dark]) {
-      testWidgets('is accessible on a $name, ${theme.name}', (tester) async {
+      testApp('is accessible on a $name, ${theme.name}', (tester) async {
         final semantics = tester.ensureSemantics();
         await start(tester, size);
         app.settings.theme = theme;
@@ -134,7 +130,6 @@ void main() {
         );
         await check('settings');
         semantics.dispose();
-        await stop(tester);
       });
     }
   }

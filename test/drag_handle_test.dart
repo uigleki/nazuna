@@ -28,7 +28,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('the handle in the queue moves songs, and turns the page', (
+  testApp('the handle in the queue moves songs, and turns the page', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), copies: 4);
@@ -53,11 +53,10 @@ void main() {
     await drag(tester, const [Offset(-250, 20)]);
     expect(order(), before);
     expect(sheet.page, PlayerPage.cover);
-    await stop(tester);
   });
 
   for (final size in const [Size(412, 892), Size(1180, 760)]) {
-    testWidgets('a mouse may start sideways at $size', (tester) async {
+    testApp('a mouse may start sideways at $size', (tester) async {
       await start(tester, size, copies: 4);
       final sheet = shellOf(tester).sheet;
       sheet.expand();
@@ -73,11 +72,10 @@ void main() {
         expect(app.player.queue.items, isNot(before), reason: '$kind');
       }
       expect(sheet.page, PlayerPage.queue);
-      await stop(tester);
     });
   }
 
-  testWidgets('the handle of a playlist moves it, and turns the tab', (
+  testApp('the handle of a playlist moves it, and turns the tab', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -99,6 +97,5 @@ void main() {
     await drag(tester, const [Offset(300, 20)]);
     expect(names(), moved);
     expect(find.byType(DragHandle).hitTestable(), findsNothing);
-    await stop(tester);
   });
 }

@@ -34,6 +34,14 @@ class FolderPlatform extends DesktopPlatform {
   List<TrayItem> tray = const [];
   bool? inputMethod;
 
+  /// Names the files, as a folder would be watched for changes in real time.
+  @override
+  Future<ScanRequest> request(Map<String, Song> known) async => ScanRequest(
+    files: [for (final file in Directory(defaultFolder).listSync()) file.path]
+      ..sort(),
+    known: known,
+  );
+
   @override
   void showTray(List<TrayItem> items) => tray = items;
 

@@ -22,7 +22,7 @@ void main() {
     ('phone', Size(412, 892)),
     ('desktop', Size(1920, 1080)),
   ]) {
-    testWidgets('search narrows the open section on a $name', (tester) async {
+    testApp('search narrows the open section on a $name', (tester) async {
       await start(tester, size);
       await tester.ensureVisible(find.text('Albums'));
       await tester.pump(const Duration(seconds: 1));
@@ -38,11 +38,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'albu');
       await tester.pump(const Duration(seconds: 1));
       expect(album, findsOneWidget);
-      await stop(tester);
     });
   }
 
-  testWidgets('a section stays where it was scrolled to', (tester) async {
+  testApp('a section stays where it was scrolled to', (tester) async {
     await start(tester, const Size(1180, 760), copies: 20);
     double offset() => tester
         .widget<CustomScrollView>(find.byType(CustomScrollView))
@@ -73,10 +72,9 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pump(const Duration(seconds: 1));
     expect(offset(), scrolled);
-    await stop(tester);
   });
 
-  testWidgets('a tab further away slides in already searched', (tester) async {
+  testApp('a tab further away slides in already searched', (tester) async {
     await start(tester, const Size(412, 892));
     Future<void> go(String tab) async {
       await tester.ensureVisible(find.text(tab));
@@ -96,10 +94,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('Album'), findsNothing);
     await tester.pump(const Duration(seconds: 1));
-    await stop(tester);
   });
 
-  testWidgets('a long press while picking extends to the song', (tester) async {
+  testApp('a long press while picking extends to the song', (tester) async {
     await start(tester, const Size(412, 892));
     final rows = find.byType(SongRow);
     for (final row in [rows.first, rows.at(1), rows.first]) {
@@ -107,12 +104,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.text('2 selected'), findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('a long press does not pick a song let go of again', (
-    tester,
-  ) async {
+  testApp('a long press does not pick a song let go of again', (tester) async {
     await start(tester, const Size(412, 892));
     final rows = find.byType(SongRow);
     await tester.longPress(rows.first);
@@ -124,10 +118,9 @@ void main() {
     await tester.longPress(rows.at(1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('1 selected'), findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('the last song can be scrolled clear of the selection bar', (
+  testApp('the last song can be scrolled clear of the selection bar', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), copies: 20);
@@ -140,10 +133,9 @@ void main() {
       tester.getRect(find.byType(SongRow).last).bottom,
       lessThanOrEqualTo(tester.getRect(find.text('1 selected')).top),
     );
-    await stop(tester);
   });
 
-  testWidgets('a picked song is let go of on another page', (tester) async {
+  testApp('a picked song is let go of on another page', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.longPress(find.byType(SongRow).first);
     await tester.pump(const Duration(seconds: 1));
@@ -161,12 +153,9 @@ void main() {
           .first,
     );
     expect(search.ignoring, isFalse);
-    await stop(tester);
   });
 
-  testWidgets('searching a page lets go of the songs picked in it', (
-    tester,
-  ) async {
+  testApp('searching a page lets go of the songs picked in it', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.ensureVisible(find.text('Albums'));
     await tester.pump(const Duration(seconds: 1));
@@ -184,10 +173,9 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'nothing like it');
     await tester.pump(const Duration(seconds: 1));
     expect(SongSelection.picking.value, isFalse);
-    await stop(tester);
   });
 
-  testWidgets('hiding the keyboard leaves the search field', (tester) async {
+  testApp('hiding the keyboard leaves the search field', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.showKeyboard(find.byType(TextField));
     tester.view.viewInsets = const FakeViewPadding(bottom: 800);
@@ -196,10 +184,9 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('search'));
-    await stop(tester);
   });
 
-  testWidgets('a mouse drags the pages of a narrow window', (tester) async {
+  testApp('a mouse drags the pages of a narrow window', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.tap(find.text('Artists').hitTestable());
     await tester.pump(const Duration(seconds: 1));
@@ -214,10 +201,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(pages.page, 0);
-    await stop(tester);
   });
 
-  testWidgets('every section but the playlists can be sorted and laid out', (
+  testApp('every section but the playlists can be sorted and laid out', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -249,10 +235,9 @@ void main() {
     await pumpUntil(tester, () => loaded);
     expect(again.groupSort(Section.genres), GroupSort.songs);
     expect(again.groupSort(Section.folders), GroupSort.name);
-    await stop(tester);
   });
 
-  testWidgets('the sort menu switches a section to a grid', (tester) async {
+  testApp('the sort menu switches a section to a grid', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
     await tester.pump();
@@ -288,12 +273,9 @@ void main() {
     await frames(tester, 40);
     expect(find.text('1 selected'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await stop(tester);
   });
 
-  testWidgets('scrolling the settings leaves their sliders alone', (
-    tester,
-  ) async {
+  testApp('scrolling the settings leaves their sliders alone', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings
       ..language = 'en'
@@ -316,10 +298,9 @@ void main() {
     await tester.drag(slider, const Offset(100, 0));
     await frames(tester, 20);
     expect(app.settings.shortest, greaterThan(0));
-    await stop(tester);
   });
 
-  testWidgets('a window of medium width has a rail', (tester) async {
+  testApp('a window of medium width has a rail', (tester) async {
     await start(tester, const Size(700, 900));
     expect(find.byType(TabBar), findsNothing);
     final rail = find.byType(NavigationRail);
@@ -340,10 +321,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(NavigationRail), findsNothing);
     expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 2);
-    await stop(tester);
   });
 
-  testWidgets('covers around what a list shows are in memory before it does', (
+  testApp('covers around what a list shows are in memory before it does', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -363,10 +343,9 @@ void main() {
       () =>
           songs.every((song) => imageCache.statusForKey(cover(song)).keepAlive),
     );
-    await stop(tester);
   });
 
-  testWidgets('a song that is gone takes no cover from others in a list', (
+  testApp('a song that is gone takes no cover from others in a list', (
     tester,
   ) async {
     await start(tester, const Size(412, 892), copies: 2);
@@ -401,6 +380,5 @@ void main() {
               .widgetList<RawImage>(within(1, RawImage))
               .any((i) => i.image != null),
     );
-    await stop(tester);
   });
 }

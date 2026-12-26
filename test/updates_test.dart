@@ -57,7 +57,7 @@ void main() {
     }
   });
 
-  testWidgets('tells of a new version once the app is back in front', (
+  testApp('tells of a new version once the app is back in front', (
     tester,
   ) async {
     final message = find.text('Version 0.1.1 is available');
@@ -68,10 +68,9 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle(tester);
     expect(message, findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('tells of a new version once', (tester) async {
+  testApp('tells of a new version once', (tester) async {
     await start(tester, const Size(412, 892), latest: '0.1.1');
     await settle(tester);
     expect(find.text('Version 0.1.1 is available'), findsOneWidget);
@@ -86,6 +85,5 @@ void main() {
     await tester.pumpWidget(NazunaApp(app: app));
     await settle(tester);
     expect(find.text('Version 0.1.1 is available'), findsNothing);
-    await stop(tester);
   });
 }

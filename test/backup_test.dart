@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/backup.dart';
 import 'package:nazuna/data/collections.dart';
@@ -49,7 +48,6 @@ class _Device {
 void main() {
   late Directory temp;
 
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   setUp(() => temp = Directory.systemTemp.createTempSync('nazuna'));
   tearDown(() => delete(temp));
 

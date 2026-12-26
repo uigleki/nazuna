@@ -34,7 +34,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('the player leaves the edges to the system', (tester) async {
+  testApp('the player leaves the edges to the system', (tester) async {
     final shell = await open(tester);
     final song = app.player.song;
     await taken(tester, const Offset(390, 850), const Offset(-250, 0));
@@ -59,10 +59,9 @@ void main() {
     expect(shell.sheet.isOpen, isTrue);
     await taken(tester, const Offset(340, 300), const Offset(-250, 0));
     expect(shell.sheet.page, PlayerPage.lyrics);
-    await stop(tester);
   });
 
-  testWidgets('the library leaves the edges to the system', (tester) async {
+  testApp('the library leaves the edges to the system', (tester) async {
     await open(tester);
     final tabs = tester.widget<TabBarView>(find.byType(TabBarView)).controller!;
     await taken(tester, const Offset(385, 400), const Offset(-250, 0));
@@ -70,10 +69,9 @@ void main() {
     expect(tabs.index, 0);
     await taken(tester, const Offset(340, 400), const Offset(-250, 0));
     expect(tabs.index, 1);
-    await stop(tester);
   });
 
-  testWidgets('taps and scrolling still work at the edges', (tester) async {
+  testApp('taps and scrolling still work at the edges', (tester) async {
     final shell = await open(tester);
     final list = find.byType(Scrollable).hitTestable();
     double at() => [
@@ -87,6 +85,5 @@ void main() {
     await tester.tapAt(const Offset(150, 868));
     await settle(tester);
     expect(shell.sheet.isOpen, isTrue);
-    await stop(tester);
   });
 }

@@ -22,7 +22,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('a back press in the middle of a swipe closes the player', (
+  testApp('a back press in the middle of a swipe closes the player', (
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
@@ -30,10 +30,9 @@ void main() {
     await settle(tester);
     await pressedMidSwipe(tester);
     expect(open.value, 0);
-    await stop(tester);
   });
 
-  testWidgets('a back press in the middle of a swipe leaves a page usable', (
+  testApp('a back press in the middle of a swipe leaves a page usable', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -44,10 +43,9 @@ void main() {
     expect(find.byType(SettingsPage), findsNothing);
     final pages = tester.state<NavigatorState>(find.byType(Navigator).last);
     expect(pages.userGestureInProgress, isFalse);
-    await stop(tester);
   });
 
-  testWidgets('back goes to what is open, and else to Android', (tester) async {
+  testApp('back goes to what is open, and else to Android', (tester) async {
     bool? handled;
     var left = false;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -116,10 +114,9 @@ void main() {
     expect(left, isFalse);
     await back();
     expect(left, isTrue);
-    await stop(tester);
   });
 
-  testWidgets('back lets go of picked songs before it ends a search', (
+  testApp('back lets go of picked songs before it ends a search', (
     tester,
   ) async {
     await start(tester, const Size(412, 892));
@@ -147,12 +144,9 @@ void main() {
     await settle(tester);
     expect(field, findsNothing);
     expect(find.byType(GroupPage), findsOneWidget);
-    await stop(tester);
   });
 
-  testWidgets('the back gesture previews, cancels, and collapses', (
-    tester,
-  ) async {
+  testApp('the back gesture previews, cancels, and collapses', (tester) async {
     final open = await start(tester, const Size(412, 892));
     final back = backGesture(tester);
     shellOf(tester).sheet.expand();
@@ -172,6 +166,5 @@ void main() {
     await back('commitBackGesture');
     await settle(tester);
     expect(open.value, 0);
-    await stop(tester);
   });
 }
