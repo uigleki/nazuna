@@ -75,7 +75,9 @@ void main() {
     test('are kept as long as a file has it', () async {
       final first = Database(NativeDatabase(file));
       final songs = (await scan(first)).songs;
-      await Covers(first, temp.path).findSeeds(songs);
+      final covers = Covers(first, temp.path);
+      await covers.findSeeds(songs);
+      await until(() => covers.idle);
       await first.write(() => first.keepSeed('gone', 1));
       final seeds = await first.seeds;
       expect(seeds.keys, {songs.single.cover, 'gone'});
@@ -102,16 +104,14 @@ void main() {
       );
       addTearDown(player.dispose);
       await player.playSongs([song]);
-      final artwork = ArtworkController(
-        Covers(database, temp.path),
-        player,
-        settings,
-      );
+      final covers = Covers(database, temp.path);
+      final artwork = ArtworkController(covers, player, settings);
       addTearDown(artwork.dispose);
       while (artwork.current?.large == null) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(artwork.colors.seed, kept);
+      await until(() => covers.idle);
     });
   });
 }

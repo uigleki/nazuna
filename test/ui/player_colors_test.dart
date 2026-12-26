@@ -226,6 +226,7 @@ void main() {
     expect(player.song, song);
     expect(artwork.of(song)!.image, artwork.of(song)!.small);
     expect(artwork.of(next)!.image, isNot(artwork.of(next)!.small));
+    await pumpUntil(tester, () => artwork.idle && covers.idle);
     artwork.dispose();
     player.dispose();
     library.dispose();

@@ -31,6 +31,21 @@ class Covers {
     limit: 200 * 1000 * 1000,
   );
 
+  int _busy = 0;
+
+  /// Whether no cover is being read or saved, or waits for that.
+  @visibleForTesting
+  bool get idle => _busy == 0 && !_reading && !_seeding;
+
+  Future<T> _track<T>(Future<T> Function() work) async {
+    _busy++;
+    try {
+      return await work();
+    } finally {
+      _busy--;
+    }
+  }
+
   /// Bounds how many large covers are in memory at once.
   final _slots = _Semaphore(3);
 
@@ -201,13 +216,16 @@ class Covers {
 
   /// The cover of [song], whose shorter side is [size] pixels if it is that large.
   /// Unless it is read [ahead], it goes before what waited longer.
-  Future<ui.Image> load(Song song, int size, {bool ahead = false}) async {
+  Future<ui.Image> load(Song song, int size, {bool ahead = false}) =>
+      _track(() => _load(song, size, ahead: ahead));
+
+  Future<ui.Image> _load(Song song, int size, {required bool ahead}) async {
     final small = size <= thumbSize;
     final file = File(p.join(_thumbs, '${song.cover}.png'));
     if (small) {
       try {
         final image = await decode(await file.readAsBytes(), size);
-        unawaited(markUsed(file));
+        unawaited(_track(() => markUsed(file)));
         return image;
       } on Exception {
         // Not made yet, or damaged
@@ -217,7 +235,7 @@ class Covers {
       final bytes = await read(song);
       if (bytes == null) throw StateError('No cover');
       final image = await decode(bytes, size);
-      if (small) unawaited(_save(image.clone(), file));
+      if (small) unawaited(_track(() => _save(image.clone(), file)));
       return image;
     }, last: ahead);
   }
