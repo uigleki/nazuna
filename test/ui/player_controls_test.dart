@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/full_player.dart';
+import 'package:nazuna/ui/player/lyrics_motion.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/player/sleep_sheet.dart';
@@ -113,6 +115,101 @@ void main() {
     expect(flow, isNot(paints..paragraph()));
   });
 
+  group('the lyrics', () {
+    late LyricsMotion motion;
+    late Ticker ticker;
+
+    Future<void> open(WidgetTester tester) async {
+      await pumpPart(tester, () => const SizedBox());
+      final long = song('long', duration: const Duration(minutes: 5));
+      await tester.runAsync(() => database.addSongs([long]));
+      await app.player.playSongs([long]);
+      await app.player.pause();
+      motion =
+          LyricsMotion(
+            _Vsync((onTick) => ticker = tester.createTicker(onTick)),
+            lyrics: Lyrics.parse(
+              [
+                for (var i = 0; i < 100; i++)
+                  '[0${i ~/ 60}:${'${i % 60}'.padLeft(2, '0')}.00]$i',
+              ].join('\n'),
+            )!,
+            player: app.player,
+            locale: null,
+          )..layOut(
+            const Size(400, 800),
+            style: const TextStyle(fontSize: 24),
+            scaler: TextScaler.noScaling,
+            direction: TextDirection.ltr,
+            pixelRatio: 1,
+          );
+      addTearDown(motion.dispose);
+    }
+
+    /// Checks that the lines only jump unseen, and returns how often they were hidden.
+    Future<int> watch(WidgetTester tester) async {
+      var hidden = 0;
+      for (var i = 0; i < 60; i++) {
+        final before = motion.lines.first.y;
+        await tester.pump(const Duration(milliseconds: 16));
+        if ((motion.lines.first.y - before).abs() > 200) {
+          expect(motion.presence, 0);
+        }
+        if (motion.presence == 0) hidden++;
+      }
+      return hidden;
+    }
+
+    testApp('fade over a long way back to the current line', (tester) async {
+      await open(tester);
+      final rest = motion.lines.first.y;
+      motion
+        ..grab()
+        ..dragBy(-3000);
+      await settle(tester);
+      motion.follow();
+      expect(await watch(tester), 1);
+      await settle(tester);
+      expect(motion.presence, 1);
+      expect(motion.lines.first.y, closeTo(rest, 0.1));
+    });
+
+    testApp('fade over a long seek', (tester) async {
+      await open(tester);
+      await app.player.seek(const Duration(seconds: 80));
+      expect(await watch(tester), 1);
+      await settle(tester);
+      expect(motion.lines[80].y, closeTo(240, 0.1));
+    });
+
+    testApp('stay in sight while a key is held to seek', (tester) async {
+      await open(tester);
+      var hidden = 0;
+      for (var i = 0; i < 19; i++) {
+        unawaited(app.player.seek(Duration(seconds: (i + 1) * 5)));
+        await tester.pump(const Duration(milliseconds: 33));
+        if (motion.presence < 1) hidden++;
+      }
+      ticker.stop();
+      expect(hidden, 0);
+    });
+
+    testApp('are in place at once when they come back into view', (
+      tester,
+    ) async {
+      await open(tester);
+      ticker.muted = true;
+      await app.player.seek(const Duration(seconds: 80));
+      await tester.pump(const Duration(seconds: 1));
+      ticker.muted = false;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(motion.presence, 1);
+      expect(motion.lines[80].y, closeTo(240, 0.1));
+      ticker.stop();
+    });
+  });
+
   testApp('the sleep timer takes any number of minutes', (tester) async {
     await pumpPart(tester, () => const Text('page'));
     Future<void> open() async {
@@ -140,4 +237,13 @@ void main() {
     expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
     app.player.cancelSleep();
   });
+}
+
+class _Vsync implements TickerProvider {
+  _Vsync(this._create);
+
+  final Ticker Function(TickerCallback) _create;
+
+  @override
+  Ticker createTicker(TickerCallback onTick) => _create(onTick);
 }

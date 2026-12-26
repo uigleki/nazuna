@@ -21,7 +21,7 @@ class LyricsMotion extends ChangeNotifier {
     position = player.position;
     _active = lyrics.lineAt(position + _lead);
     player.addListener(start);
-    _jumps = player.jumps.listen((_) => start());
+    _jumps = player.jumps.listen((_) => _onJump());
     unawaited(_loadShader());
   }
 
@@ -41,6 +41,18 @@ class LyricsMotion extends ChangeNotifier {
   static const _lead = Duration(milliseconds: 180);
   static const _anchor = 0.3;
 
+  /// How far lines glide after a jump at most, in screens. Those further from the
+  /// current one follow more slowly, and would run into each other on a longer way.
+  static const _reach = 1.0;
+
+  /// Where lines come in after a longer way, in screens from their place.
+  static const _entry = 0.7;
+
+  /// How fast they leave and come in, in screens per second.
+  static const _leapSpeed = 3.5;
+  static const _fadeOut = 0.12;
+  static const _fadeIn = 0.18;
+
   late final Ticker _ticker;
   List<LineMotion> lines = const [];
   ui.FragmentShader? shader;
@@ -58,6 +70,15 @@ class LyricsMotion extends ChangeNotifier {
   bool calm = false;
   double _scroll = 0;
   double _fling = 0;
+
+  /// How much the lines show, which fade out and in to skip most of a long way.
+  double presence = 1;
+
+  /// Which way the lines are leaving, or zero.
+  double _leaving = 0;
+
+  /// Runs while jumps follow each other, as when a key is held.
+  Timer? _jumping;
 
   /// How much the times of the lines show, which they do while scrolled by hand.
   double times = 0;
@@ -127,6 +148,7 @@ class LyricsMotion extends ChangeNotifier {
       return;
     }
     _viewport = viewport;
+    _leaving = 0;
     var y = following.value
         ? viewport.height * _anchor - _topOf(math.max(0, _active))
         : _scroll;
@@ -198,14 +220,15 @@ class LyricsMotion extends ChangeNotifier {
     } else {
       times = shown;
     }
+    moving |= _leap(target, dt);
     for (final (i, line) in lines.indexed) {
       final distance = (i - math.max(0, _active)).abs();
       final far = (target - line.y).abs() > _viewport.height * 2;
-      if (calm || far) {
+      if (calm || far && _leaving == 0) {
         line
           ..y = target
           ..vy = 0;
-      } else {
+      } else if (_leaving == 0) {
         final k = following.value
             ? ui.lerpDouble(190, 70, (distance / 9).clamp(0, 1))!
             : 900.0;
@@ -265,6 +288,46 @@ class LyricsMotion extends ChangeNotifier {
     if (!moving) _sleep();
   }
 
+  void _onJump() {
+    // Fading for each of them would keep the lines hidden
+    if (!(_jumping?.isActive ?? false)) _leaveIfFar();
+    _jumping?.cancel();
+    _jumping = Timer(const Duration(milliseconds: 500), () {});
+    start();
+  }
+
+  /// Starts to fade the lines over the way to the current one, if it is long.
+  void _leaveIfFar() {
+    if (calm || !following.value || _ticker.muted || lines.isEmpty) return;
+    final at = math.max(0, lyrics.lineAt(player.position + _lead));
+    final way = _viewport.height * _anchor - lines[at].y;
+    if (way.abs() > _viewport.height * _reach) _leaving = way.sign;
+  }
+
+  /// Takes the lines most of a long way to [top] unseen, and returns whether it is at it.
+  bool _leap(double top, double dt) {
+    if (calm) {
+      _leaving = 0;
+      presence = 1;
+      return false;
+    }
+    if (_leaving == 0) {
+      presence = math.min(1, presence + dt / _fadeIn);
+      return presence < 1;
+    }
+    presence = math.max(0, presence - dt / _fadeOut);
+    final speed = _leaving * _leapSpeed * _viewport.height * (1 - presence);
+    var y = top - _leaving * _entry * _viewport.height;
+    for (final line in lines) {
+      line
+        ..y = presence > 0 ? line.y + speed * dt : y
+        ..vy = speed;
+      y += line.height;
+    }
+    if (presence == 0) _leaving = 0;
+    return true;
+  }
+
   /// Stops drawing until the next line is due.
   void _sleep() {
     _ticker.stop();
@@ -300,6 +363,7 @@ class LyricsMotion extends ChangeNotifier {
 
   void grab() {
     _fling = 0;
+    _leaving = 0;
     if (following.value) {
       final at = math.max(0, _active);
       _scroll = lines[at].y - _topOf(at);
@@ -338,6 +402,7 @@ class LyricsMotion extends ChangeNotifier {
   void follow() {
     _fling = 0;
     following.value = true;
+    _leaveIfFar();
     start();
   }
 
@@ -372,6 +437,7 @@ class LyricsMotion extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _wake?.cancel();
+    _jumping?.cancel();
     unawaited(_jumps?.cancel());
     player.removeListener(start);
     _ticker.dispose();

@@ -26,7 +26,10 @@ class LyricsDelegate extends FlowDelegate {
         i,
         transform: Matrix4.translationValues(0, line.y, 0),
         // Fades at the edges as the shader does
-        opacity: motion.times * math.min(y / 0.12, (1 - y) / 0.18).clamp(0, 1),
+        opacity:
+            motion.presence *
+            motion.times *
+            math.min(y / 0.12, (1 - y) / 0.18).clamp(0, 1),
       );
     }
   }
@@ -52,7 +55,7 @@ class LyricsPainter extends CustomPainter {
     for (final line in motion.lines) {
       if (line.empty) continue;
       if (line.y > size.height || line.y + line.height < 0) continue;
-      final light = line.light.clamp(0.0, 1.0);
+      final light = line.light.clamp(0.0, 1.0) * motion.presence;
       final middle = line.y + line.height / 2;
       if (line.hover > 0) {
         canvas.drawRRect(
@@ -119,7 +122,7 @@ class LyricsPainter extends CustomPainter {
     double x(double at) => origin.dx + (at + LineMotion.bleed) * line.scale;
     double y(double at) => origin.dy + (at + LineMotion.bleed) * line.scale;
     shader
-      ..setFloat(9, math.min(light, motion.unsungLight))
+      ..setFloat(9, math.min(light, motion.unsungLight * motion.presence))
       ..setFloat(10, x(row.from))
       ..setFloat(11, x(row.to))
       ..setFloat(12, row.top.isFinite ? y(row.top) : -1e6)
