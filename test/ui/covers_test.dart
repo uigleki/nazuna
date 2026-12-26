@@ -25,4 +25,21 @@ void main() {
     );
     expect(await seedOf(pixels), themeSeed.toARGB32());
   });
+
+  test('a cover colors only what stands out', () {
+    for (final brightness in Brightness.values) {
+      final cover = CoverColors(Colors.red).scheme(brightness);
+      final neutral = neutralScheme(brightness);
+      expect(cover.primary, isNot(neutral.primary));
+      expect(
+        cover,
+        neutral.copyWith(
+          primary: cover.primary,
+          primaryContainer: cover.primaryContainer,
+          secondaryContainer: cover.secondaryContainer,
+          inversePrimary: cover.inversePrimary,
+        ),
+      );
+    }
+  });
 }
