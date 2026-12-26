@@ -17,6 +17,11 @@ void main() {
     expect(decodeLyrics(Uint8List.fromList(gbk)), '[00:01.00]夜空');
   });
 
+  test('does not take Western text for Chinese', () {
+    final bytes = Uint8List.fromList('Für dich, müde Träume'.codeUnits);
+    expect(decodeLyrics(bytes), 'F\uFFFDr dich, m\uFFFDde Tr\uFFFDume');
+  });
+
   test('keeps UTF-8 with a damaged byte', () {
     final bytes = utf8.encode('第一行歌词，第二行歌词')..[4] = 0xFF;
     expect(decodeLyrics(bytes), endsWith('行歌词，第二行歌词'));

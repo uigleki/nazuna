@@ -19,13 +19,29 @@ String decodeLyrics(Uint8List bytes) {
       whole++;
     }
   }
-  // UTF-8 with a few damaged bytes often passes for GBK too.
-  if (broken <= whole) return text;
+  // UTF-8 with a few damaged bytes and Western text often pass for GBK too.
+  if (broken <= whole || !_mostlyPairs(bytes)) return text;
   try {
     return gbk.decode(bytes);
   } on FormatException {
     return text;
   }
+}
+
+/// Whether most bytes beyond ASCII come in twos, as in Chinese, and not alone between letters, as in the code pages of the West.
+bool _mostlyPairs(Uint8List bytes) {
+  var pairs = 0;
+  var alone = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    if (bytes[i] < 0x80) continue;
+    if (i + 1 < bytes.length && bytes[i + 1] >= 0x80) {
+      pairs++;
+      i++;
+    } else {
+      alone++;
+    }
+  }
+  return pairs > alone;
 }
 
 /// Everything in a line before [at] has been sung by [time].
