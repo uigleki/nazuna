@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_windows/path_provider_windows.dart';
@@ -11,9 +10,9 @@ import 'package:xdg_directories/xdg_directories.dart';
 
 import '../data/settings.dart';
 import '../library/library.dart';
+import '../library/lyrics.dart';
 import '../library/m3u.dart';
 import '../library/scanner.dart';
-import '../library/utf16.dart';
 import '../model/song.dart';
 import '../playback/lyrics_controller.dart';
 import 'floating_lyrics.dart';
@@ -392,7 +391,3 @@ class AndroidPlatform extends AppPlatform {
     return bytes == null ? null : decodeLyrics(bytes);
   }
 }
-
-@visibleForTesting
-String decodeLyrics(Uint8List bytes) =>
-    decodeUtf16(bytes) ?? utf8.decode(bytes, allowMalformed: true);

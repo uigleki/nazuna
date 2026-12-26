@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/lyrics.dart';
 
@@ -5,6 +8,19 @@ void main() {
   List<(int?, String)> read(String text) => [
     for (final l in Lyrics.parse(text)!.lines) (l.time?.inMilliseconds, l.text),
   ];
+
+  test('reads files in UTF-8, UTF-16, and GBK', () {
+    expect(decodeLyrics(utf8.encode('[00:01.00]夜空')), '[00:01.00]夜空');
+    final utf16 = [0xFF, 0xFE, 0x1C, 0x59, 0x7A, 0x7A];
+    expect(decodeLyrics(Uint8List.fromList(utf16)), '夜空');
+    final gbk = [...'[00:01.00]'.codeUnits, 0xD2, 0xB9, 0xBF, 0xD5];
+    expect(decodeLyrics(Uint8List.fromList(gbk)), '[00:01.00]夜空');
+  });
+
+  test('keeps UTF-8 with a damaged byte', () {
+    final bytes = utf8.encode('第一行歌词，第二行歌词')..[4] = 0xFF;
+    expect(decodeLyrics(bytes), endsWith('行歌词，第二行歌词'));
+  });
 
   test('reads timed lines in order, with repeats and headers', () {
     expect(
