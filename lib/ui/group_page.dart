@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/collections.dart';
 import '../data/stats.dart';
 import '../library/library.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../playback/player.dart';
 import 'accent.dart';
 import 'cover_box.dart';
@@ -107,7 +107,7 @@ class _GroupPageState extends State<GroupPage> {
       case _Kind.playlist:
         final playlist = _collections.playlist(_key! as int);
         if (playlist == null) return null;
-        final found = resolveAll(_library, playlist.songs);
+        final found = _library.resolve(playlist.songs);
         return _Content(
           title: playlist.name,
           songs: [for (final (_, song) in found) song],

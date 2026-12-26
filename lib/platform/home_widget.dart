@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../artwork/covers.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../playback/player.dart';
 
 /// The widget on Android's home screen.

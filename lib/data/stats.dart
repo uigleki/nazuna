@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
-import '../library/song.dart';
+import '../model/song.dart';
 import 'database.dart';
 
 /// How a song has been listened to.

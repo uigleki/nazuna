@@ -1,8 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
-import '../library/library.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import 'database.dart';
 
 /// A song's place in a playlist.
@@ -280,12 +279,3 @@ class Collections extends ChangeNotifier {
     );
   }
 }
-
-/// The songs a playlist holds, without the ones that are gone.
-List<(PlaylistEntry, Song)> resolveAll(
-  Library library,
-  List<PlaylistEntry> refs,
-) => [
-  for (final ref in refs)
-    if (library.byId(ref.songId) case final song?) (ref, song),
-];

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../artwork/artwork.dart';
 import '../data/settings.dart';
 import '../library/lyrics.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../playback/lyrics_controller.dart';
 import '../playback/player.dart';
 

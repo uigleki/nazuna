@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
-import 'equalizer.dart';
+import '../model/equalizer.dart';
 
 /// One file handed to the engine.
 /// [token] identifies the queue entry, so the same file can appear twice.

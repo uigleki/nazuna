@@ -1,9 +1,6 @@
 import 'package:path/path.dart' as p;
 
 import 'loudness.dart';
-import 'search.dart';
-import 'sort.dart';
-import 'tags.dart';
 
 typedef SongVersion = (String path, int size, DateTime modified);
 
@@ -36,57 +33,6 @@ class Song {
     this.albumSort,
     required this.added,
   });
-
-  factory Song.fromTags({
-    required Tags tags,
-    required String path,
-    required int size,
-    required DateTime modified,
-  }) {
-    final languages = tags.list('LANGUAGE');
-    final title = tags.first('TITLE') ?? p.basenameWithoutExtension(path);
-    final artist = tags.all('ARTIST').join(' / ');
-    final artists = tags.list('ARTISTS');
-    final album = tags.first('ALBUM') ?? '';
-    final albumArtist = tags.first('ALBUMARTIST') ?? '';
-    final genres = tags.list('GENRE');
-    return Song(
-      id: unidentified,
-      audioId: tags.audioId!,
-      path: path,
-      size: size,
-      modified: modified,
-      title: title,
-      artist: artist,
-      artists: {
-        if (artists.isNotEmpty) ...artists else if (artist.isNotEmpty) artist,
-      }.toList(),
-      album: album,
-      albumArtist: albumArtist,
-      genres: genres.toSet().toList(),
-      languages: languages,
-      track: _leading(tags.first('TRACKNUMBER')),
-      disc: _leading(tags.first('DISCNUMBER')),
-      date: tags.first('DATE') ?? '',
-      duration: Duration(milliseconds: tags.duration.inMilliseconds),
-      loudness: tags.loudness,
-      cover: tags.pictureId,
-      search: searchKey(
-        {
-          title,
-          artist,
-          ...artists,
-          album,
-          albumArtist,
-          ...genres,
-        }.where((f) => f.isNotEmpty),
-      ),
-      sortKey: sortKeyOf(tags.first('TITLESORT') ?? title),
-      artistSort: tags.first('ARTISTSORT'),
-      albumSort: tags.first('ALBUMSORT'),
-      added: 0,
-    );
-  }
 
   /// The same file as the song [id].
   Song identified({
@@ -169,9 +115,6 @@ class Song {
   /// Album identity: same name and same album artist.
   (String, String) get albumKey =>
       (album, albumArtist.isNotEmpty ? albumArtist : artist);
-
-  static int _leading(String? text) =>
-      int.tryParse(RegExp(r'^\d+').stringMatch(text ?? '') ?? '') ?? 0;
 }
 
 /// Maps a `LANGUAGE` tag value to the language code that picks CJK glyphs, or null when it says nothing about them.

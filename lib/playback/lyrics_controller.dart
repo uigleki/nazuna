@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../data/settings.dart';
 import '../library/lyrics.dart';
-import '../library/song.dart';
 import '../library/tags.dart';
+import '../model/song.dart';
 import 'player.dart';
 
 /// Where lyrics outside the music files come from on this platform.

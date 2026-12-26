@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../library/song.dart';
+import '../model/song.dart';
 
 List<String>? _fallback;
 

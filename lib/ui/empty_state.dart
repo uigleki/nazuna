@@ -1,7 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'accent.dart';
+import 'l10n.dart';
 import 'tokens.dart';
+
+/// An [EmptyState] in what the slivers above leave free.
+class EmptySliver extends StatelessWidget {
+  const EmptySliver({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => SliverFillRemaining(
+    hasScrollBody: false,
+    child: EmptyState(icon: icon, title: title, text: text),
+  );
+}
+
+/// Says that a search for [query] found nothing.
+class NoMatches extends StatelessWidget {
+  const NoMatches(this.query, {super.key});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) => EmptySliver(
+    icon: Icons.search_off_rounded,
+    title: context.l10n.noMatches,
+    text: context.l10n.noMatchesText(query),
+  );
+}
 
 class EmptyState extends StatelessWidget {
   const EmptyState({

@@ -4,7 +4,8 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
-import 'song.dart';
+import '../model/song.dart';
+import 'tagged_song.dart';
 import 'tags.dart';
 
 const audioExtensions = {
@@ -127,7 +128,7 @@ ScanResult scanSync(
       } else {
         final tags = readTags(path, withPicture: true);
         songs.add(
-          Song.fromTags(
+          songFromTags(
             tags: tags,
             path: path,
             size: stat.size,

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../artwork/covers.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import 'tokens.dart';
 
 /// A cover in a list or grid.

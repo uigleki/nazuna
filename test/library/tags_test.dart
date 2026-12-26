@@ -2,13 +2,14 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart' hide Tags;
-import 'package:nazuna/library/loudness.dart';
-import 'package:nazuna/library/song.dart';
+import 'package:nazuna/library/tagged_song.dart';
 import 'package:nazuna/library/tags.dart';
+import 'package:nazuna/model/loudness.dart';
+import 'package:nazuna/model/song.dart';
 
 Song song(String name) {
   final path = 'test/fixtures/$name';
-  return Song.fromTags(
+  return songFromTags(
     tags: readTags(path, withPicture: true),
     path: path,
     size: 0,
@@ -62,7 +63,7 @@ void main() {
     final tags = Tags()
       ..audioId = 'x'
       ..add('ARTIST', 'A & B; C');
-    final s = Song.fromTags(
+    final s = songFromTags(
       tags: tags,
       path: '/a/b.flac',
       size: 0,

@@ -1,8 +1,7 @@
 import 'dart:math';
 
-import '../library/song.dart';
-
-enum RepeatMode { off, all, one }
+import '../model/repeat_mode.dart';
+import '../model/song.dart';
 
 /// A song's place in the queue.
 /// The same song may hold several.

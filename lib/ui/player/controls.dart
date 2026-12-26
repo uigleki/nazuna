@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
 import '../../data/collections.dart';
-import '../../library/song.dart';
+import '../../model/repeat_mode.dart';
+import '../../model/song.dart';
 import '../../playback/player.dart';
-import '../../playback/queue.dart';
 import '../accent.dart';
 import '../l10n.dart';
 import '../theme.dart';

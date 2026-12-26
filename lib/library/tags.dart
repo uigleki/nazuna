@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import 'loudness.dart';
+import '../model/loudness.dart';
 import 'utf16.dart';
 
 /// What the app reads from a music file.

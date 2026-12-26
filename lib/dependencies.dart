@@ -3,12 +3,12 @@ import 'package:provider/single_child_widget.dart';
 
 import 'artwork/artwork.dart';
 import 'artwork/covers.dart';
-import 'data/backup.dart';
 import 'data/collections.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
 import 'data/stats.dart';
 import 'data/updates.dart';
+import 'library/backup.dart';
 import 'library/library.dart';
 import 'platform/platform.dart';
 import 'playback/lyrics_controller.dart';

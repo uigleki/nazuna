@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import 'song.dart';
+import '../model/song.dart';
 import 'utf16.dart';
 
 /// The text of a playlist file.

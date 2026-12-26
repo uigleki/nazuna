@@ -11,11 +11,12 @@ import '../data/settings.dart';
 import '../data/stats.dart';
 import '../library/analysis.dart';
 import '../library/library.dart';
-import '../library/loudness.dart';
-import '../library/song.dart';
+import '../model/equalizer.dart';
+import '../model/loudness.dart';
+import '../model/repeat_mode.dart';
+import '../model/song.dart';
 import 'analyzer.dart';
 import 'engine.dart';
-import 'equalizer.dart';
 import 'queue.dart';
 
 /// Joins the queue, the engine, and the saved session.

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../artwork/artwork.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../playback/player.dart';
 import 'accent.dart';
 import 'cover_box.dart';

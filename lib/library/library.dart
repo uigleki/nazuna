@@ -6,12 +6,13 @@ import 'package:drift/drift.dart' show DoUpdate, InsertMode, Value;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/collections.dart';
 import '../data/database.dart';
 import '../data/debouncer.dart';
+import '../model/song.dart';
 import 'analysis.dart';
 import 'scanner.dart';
 import 'search.dart';
-import 'song.dart';
 import 'sort.dart';
 
 /// A named set of songs: an artist, an album, or a folder.
@@ -99,6 +100,12 @@ class Library extends ChangeNotifier {
 
   /// Finds hidden songs as well, which a queue or a playlist keeps.
   Song? byId(int id) => _byId[id];
+
+  /// The songs a playlist holds, without the ones that are gone.
+  List<(PlaylistEntry, Song)> resolve(List<PlaylistEntry> refs) => [
+    for (final ref in refs)
+      if (byId(ref.songId) case final song?) (ref, song),
+  ];
 
   /// What [song] is now, from the same file if that still holds it.
   Song? latest(Song song) {

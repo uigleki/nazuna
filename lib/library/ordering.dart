@@ -1,0 +1,94 @@
+import 'package:flutter/foundation.dart';
+
+import '../data/settings.dart';
+import '../model/song.dart';
+import 'library.dart';
+import 'sort.dart';
+
+/// Albums in order, with what each was sorted by unless that was the date it was added.
+typedef SortedAlbums = ({List<SongGroup> albums, List<String>? keys});
+
+final _sortedAlbums = Expando<Map<AlbumSort, SortedAlbums>>();
+
+SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
+    (_sortedAlbums[albums] ??= {})[sort] ??= switch (sort) {
+      AlbumSort.title => (
+        albums: albums,
+        keys: [for (final g in albums) g.sortKey],
+      ),
+      AlbumSort.artist => () {
+        final keys = {
+          for (final g in albums) g: sortKeyOf(g.songs.first.albumKey.$2),
+        };
+        final out = _stable(albums, (a, b) => keys[a]!.compareTo(keys[b]!));
+        return (albums: out, keys: [for (final g in out) keys[g]!]);
+      }(),
+      AlbumSort.year => () {
+        int? year(SongGroup g) => yearOf(g.songs.first.date);
+        // The newest first, and those without a year last
+        final out = _stable(
+          albums,
+          (a, b) => (year(b) ?? -1).compareTo(year(a) ?? -1),
+        );
+        return (albums: out, keys: [for (final g in out) '${year(g) ?? '#'}']);
+      }(),
+      AlbumSort.added => () {
+        int added(SongGroup g) =>
+            g.songs.fold(0, (latest, s) => s.added > latest ? s.added : latest);
+        return (
+          albums: _stable(albums, (a, b) => added(b).compareTo(added(a))),
+          keys: null,
+        );
+      }(),
+    };
+
+final _mostSongs = Expando<List<SongGroup>>();
+
+List<SongGroup> sortGroups(List<SongGroup> groups, GroupSort sort) =>
+    switch (sort) {
+      GroupSort.name => groups,
+      GroupSort.songs => _mostSongs[groups] ??= _stable(
+        groups,
+        (a, b) => b.songs.length.compareTo(a.songs.length),
+      ),
+    };
+
+/// Songs in order, with the key each was sorted by unless that was the date.
+typedef SortedSongs = ({List<Song> songs, List<String>? keys});
+
+final _sorted = Expando<Map<SongSort, SortedSongs>>();
+
+/// Sorted copies are kept for as long as the library list itself.
+SortedSongs sortSongs(List<Song> songs, SongSort sort) =>
+    (_sorted[songs] ??= {})[sort] ??= switch (sort) {
+      SongSort.title => (
+        songs: songs,
+        keys: [for (final s in songs) s.sortKey],
+      ),
+      SongSort.artist => () {
+        final names = <String, String?>{};
+        for (final s in songs) {
+          names[s.artist] ??= s.artistSort;
+        }
+        final keys = {
+          for (final MapEntry(key: artist, value: name) in names.entries)
+            artist: sortKeyOf(name ?? artist),
+        };
+        final out = _stable(
+          songs,
+          (a, b) => keys[a.artist]!.compareTo(keys[b.artist]!),
+        );
+        return (songs: out, keys: [for (final s in out) keys[s.artist]!]);
+      }(),
+      SongSort.added => (
+        songs: _stable(songs, (a, b) => b.added.compareTo(a.added)),
+        keys: null,
+      ),
+    };
+
+/// Keeps title order among equals.
+List<T> _stable<T>(List<T> items, int Function(T, T) compare) {
+  final out = List.of(items);
+  mergeSort(out, compare: compare);
+  return out;
+}

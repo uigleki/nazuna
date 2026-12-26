@@ -5,7 +5,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/library/song.dart';
+import 'package:nazuna/model/song.dart';
 import 'package:nazuna/ui/cover_box.dart';
 import 'package:nazuna/ui/cover_grid.dart';
 import 'package:nazuna/ui/home.dart';

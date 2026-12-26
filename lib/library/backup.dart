@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show ValueSerializer;
 
-import '../library/library.dart';
-import 'collections.dart';
-import 'database.dart';
-import 'settings.dart';
-import 'stats.dart';
+import '../data/collections.dart';
+import '../data/database.dart';
+import '../data/settings.dart';
+import '../data/stats.dart';
+import 'library.dart';
 
 /// Saves what a scan of the same music on another device can't find again: favorites, playlists, plays, and settings.
 class Backup {

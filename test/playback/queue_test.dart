@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/model/repeat_mode.dart';
 import 'package:nazuna/playback/queue.dart';
 
 import '../support.dart';

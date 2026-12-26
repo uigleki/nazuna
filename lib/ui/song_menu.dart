@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/collections.dart';
 import '../data/stats.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
 import 'cover_box.dart';

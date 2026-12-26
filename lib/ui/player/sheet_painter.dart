@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../artwork/artwork.dart';
 import '../../artwork/covers.dart';
-import '../../library/song.dart';
+import '../../model/song.dart';
 import '../../playback/queue.dart';
 import '../tokens.dart';
 import 'background.dart';

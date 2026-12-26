@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nazuna/data/backup.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/library/backup.dart';
 import 'package:nazuna/library/library.dart';
-import 'package:nazuna/library/song.dart';
-import 'package:nazuna/playback/equalizer.dart';
+import 'package:nazuna/model/equalizer.dart';
+import 'package:nazuna/model/song.dart';
 import 'package:path/path.dart' as p;
 
 import '../support.dart';

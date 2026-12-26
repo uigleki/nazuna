@@ -42,7 +42,7 @@ class PlaylistMenu extends StatelessWidget {
           final platform = context.read<AppPlatform>();
           final playlist = collections.playlist(id)!;
           final songs = [
-            for (final (_, song) in resolveAll(library, playlist.songs)) song,
+            for (final (_, song) in library.resolve(playlist.songs)) song,
           ];
           final bool saved;
           try {

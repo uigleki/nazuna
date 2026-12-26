@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/library.dart';
-import 'package:nazuna/library/loudness.dart';
+import 'package:nazuna/library/ordering.dart';
 import 'package:nazuna/library/search.dart';
-import 'package:nazuna/library/song.dart';
 import 'package:nazuna/library/sort.dart';
-import 'package:nazuna/ui/sections.dart';
+import 'package:nazuna/model/loudness.dart';
+import 'package:nazuna/model/song.dart';
 
 void main() {
   group('search', () {

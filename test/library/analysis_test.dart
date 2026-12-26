@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/cache.dart';
 import 'package:nazuna/library/analysis.dart';
-import 'package:nazuna/library/song.dart';
+import 'package:nazuna/model/song.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:path/path.dart' as p;
 

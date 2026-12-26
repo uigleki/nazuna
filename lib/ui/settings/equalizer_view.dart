@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/settings.dart';
-import '../../playback/equalizer.dart';
+import '../../model/equalizer.dart';
 import '../../playback/player.dart';
 import '../l10n.dart';
 import '../tokens.dart';

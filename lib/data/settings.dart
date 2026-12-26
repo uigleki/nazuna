@@ -5,8 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../library/loudness.dart';
-import '../playback/equalizer.dart';
+import '../model/equalizer.dart';
+import '../model/loudness.dart';
 
 enum Section { songs, artists, albums, genres, playlists, folders }
 

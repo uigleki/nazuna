@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../library/lyrics.dart';
-import '../../library/song.dart';
+import '../../model/song.dart';
 import '../../playback/player.dart';
 import '../accent.dart';
 import '../l10n.dart';

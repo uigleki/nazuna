@@ -9,8 +9,8 @@ import 'package:path/path.dart' as p;
 
 import '../data/cache.dart';
 import '../data/database.dart';
-import '../library/song.dart';
 import '../library/tags.dart';
+import '../model/song.dart';
 import 'colors.dart';
 
 /// Reads covers out of music files, keeping small ones on disk.

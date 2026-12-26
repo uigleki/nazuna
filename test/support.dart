@@ -10,9 +10,9 @@ import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/analysis.dart';
 import 'package:nazuna/library/library.dart';
-import 'package:nazuna/library/loudness.dart';
 import 'package:nazuna/library/scanner.dart';
-import 'package:nazuna/library/song.dart';
+import 'package:nazuna/model/loudness.dart';
+import 'package:nazuna/model/song.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/engine.dart';
 

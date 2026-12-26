@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/settings.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'colors.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nazuna/playback/equalizer.dart';
+import 'package:nazuna/model/equalizer.dart';
 
 void main() {
   test('knows its presets, and leaves a flat sound alone', () {

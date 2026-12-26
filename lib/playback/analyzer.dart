@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/cache.dart';
 import '../library/analysis.dart';
-import '../library/song.dart';
+import '../model/song.dart';
 import 'engine.dart';
 
 /// Writes the audio of the file at the first path to the second, as raw signed 16-bit mono PCM at [Analysis.rate].
