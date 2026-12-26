@@ -115,7 +115,11 @@ class _GroupPageState extends State<GroupPage> {
         return group(_library.folder(_key! as String));
       case _Kind.genre:
         final name = _key! as String;
-        return _Content(title: name, songs: _library.genre(name));
+        return _Content(
+          title: name,
+          songs: _library.genre(name),
+          emptyText: l10n.genresEmpty,
+        );
       case _Kind.playlist:
         final playlist = _collections.playlist(_key! as int);
         if (playlist == null) return null;
