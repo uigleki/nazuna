@@ -13,7 +13,7 @@ version=$(jq -r .flutter nazuna/.fvmrc)
 flutter=$!
 
 apt-get update
-apt-get install --yes clang cmake ninja-build pkg-config libgtk-3-dev xvfb xdotool scrot
+apt-get install --yes clang cmake ninja-build pkg-config libgtk-3-dev xvfb xdotool scrot pulseaudio
 
 wait "$flutter"
 cd nazuna
