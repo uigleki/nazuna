@@ -100,7 +100,13 @@ Future<void> _run() async {
   });
   await _measure('go through the sections', () async {
     for (final section in [...Section.values.skip(1), Section.songs]) {
-      final name = find.text(section.label(l10n)).hitTestable();
+      final label = section.label(l10n);
+      final tab = find.widgetWithText(Tab, label);
+      if (tab.evaluate().isNotEmpty) {
+        // The tabs scroll, and those out of view take no press
+        await Scrollable.ensureVisible(_hands.element(tab), alignment: 0.5);
+      }
+      final name = find.text(label).hitTestable();
       if (name.evaluate().isEmpty) continue;
       await _hands.tap(name.first);
       await _wait(900);
