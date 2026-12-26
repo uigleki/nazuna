@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,7 +47,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
 
   /// The offset at the last jump, and the time since then.
   double _jumpedTo = 0;
-  final _sinceJump = Stopwatch();
+  final _sinceJump = clock.stopwatch();
 
   @override
   void dispose() {

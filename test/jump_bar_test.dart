@@ -122,9 +122,7 @@ void main() {
     final finger = await tester.startGesture(const Offset(795, 20));
     await finger.moveBy(const Offset(0, 100));
     expect(deferred(), isTrue);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 150)),
-    );
+    await tester.pump(const Duration(milliseconds: 150));
     expect(deferred(), isFalse, reason: 'the finger rests');
     await finger.moveBy(const Offset(30, 0));
     await finger.moveBy(const Offset(0, 2));
