@@ -7,19 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
-import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/library/lyrics.dart';
+import 'package:nazuna/ui/l10n.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/player_sheet.dart';
 import 'package:nazuna/ui/queue_view.dart';
+import 'package:nazuna/ui/seek_bar.dart';
 import 'package:nazuna/ui/sleep_sheet.dart';
 import 'package:nazuna/ui/song_list.dart';
-import 'package:nazuna/ui/seek_bar.dart';
+import 'package:provider/provider.dart';
 
 import '../ui_support.dart';
-
-import 'package:nazuna/ui/l10n.dart';
 
 void main() {
   testApp('the bars wait behind the player, and go on once it looks closed', (
@@ -364,8 +363,8 @@ void main() {
     await start(tester, const Size(412, 892));
     final lyrics = Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!;
     await tester.pumpWidget(
-      AppScope(
-        app: app,
+      ChangeNotifierProvider.value(
+        value: app.artwork,
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Material(

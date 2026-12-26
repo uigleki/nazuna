@@ -1,7 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/ui/covers.dart';
+import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/ui/jump_bar.dart';
 
 void main() {

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../artwork/covers.dart';
 import '../library/song.dart';
 import '../playback/player.dart';
-import '../ui/covers.dart';
 
 /// The widget on Android's home screen.
 /// It is drawn natively from what it was last told, also while the app is gone.

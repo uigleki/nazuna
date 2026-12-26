@@ -6,18 +6,19 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/covers.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/updates.dart';
+import 'package:nazuna/dependencies.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
-import 'package:nazuna/ui/app_scope.dart';
-import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/drag_handle.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:provider/provider.dart';
 
 import 'support.dart';
 
@@ -27,8 +28,8 @@ late Directory _temp;
 late Database database;
 
 /// The app of the running test, once it called [start].
-App get app => _app!;
-App? _app;
+Dependencies get app => _app!;
+Dependencies? _app;
 
 /// A widget test that may [start] the app, which is stopped again even if the test fails.
 void testApp(String description, WidgetTesterCallback body) =>
@@ -78,7 +79,7 @@ Future<SpringValue> start(
     final platform = FolderPlatform(settings, music.path);
     final library = Library(database, platform);
     await library.start();
-    _app = App(
+    _app = Dependencies(
       settings: settings,
       collections: Collections(database),
       library: library,
@@ -96,7 +97,9 @@ Future<SpringValue> start(
       database: database,
     );
   });
-  await tester.pumpWidget(NazunaApp(app: app));
+  await tester.pumpWidget(
+    MultiProvider(providers: app.providers, child: const NazunaApp()),
+  );
   await app.player.playSongs(app.library.songs);
   if (!playing) await app.player.pause();
   await tester.pump(const Duration(seconds: 1));

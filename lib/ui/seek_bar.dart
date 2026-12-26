@@ -2,16 +2,16 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
+import 'package:provider/provider.dart';
 
 import '../data/settings.dart';
 import '../library/analysis.dart';
 import '../playback/player.dart';
-import 'app_scope.dart';
+import 'accent.dart';
 import 'l10n.dart';
 import 'motion.dart';
 import 'sheet_layout.dart';
 import 'theme.dart';
-import 'accent.dart';
 import 'tokens.dart';
 
 /// The progress bar, which also seeks.
@@ -41,7 +41,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   Color _ink = const Color(0x00000000);
   _Waveform? _waveform;
   _Moodbar? _mood;
-  late final Settings _settings = context.app.settings;
+  late final Settings _settings = context.read<Settings>();
 
   PlayerController get _player => widget.player;
 

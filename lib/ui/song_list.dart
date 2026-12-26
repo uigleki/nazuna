@@ -4,11 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../artwork/artwork.dart';
+import '../artwork/covers.dart';
 import '../library/song.dart';
+import '../playback/player.dart';
 import 'accent.dart';
-import 'app_scope.dart';
-import 'covers.dart';
+import 'cover_box.dart';
 import 'frozen.dart';
 import 'menu.dart';
 import 'motion.dart';
@@ -55,8 +58,8 @@ class SongRow extends StatefulWidget {
 class _SongRowState extends State<SongRow> {
   bool _hover = false;
   bool _focus = false;
-  late final _player = context.app.player;
-  late final _artwork = context.app.artwork;
+  late final _player = context.read<PlayerController>();
+  late final _artwork = context.read<ArtworkController>();
   late var _now = _look();
   late var _cover = _artwork.colors;
 
@@ -555,8 +558,8 @@ class SongSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = context.app.player;
-    final covers = context.app.covers;
+    final player = context.read<PlayerController>();
+    final covers = context.read<Covers>();
     Widget item(BuildContext context, int i, [double? side]) {
       covers.readAround(
         context,

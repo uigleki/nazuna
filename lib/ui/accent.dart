@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import 'app_scope.dart';
+import '../artwork/artwork.dart';
 import 'frozen.dart';
 import 'tint.dart';
 
@@ -22,7 +23,7 @@ class Accent extends StatefulWidget {
 }
 
 class _AccentState extends State<Accent> with SingleTickerProviderStateMixin {
-  late final _artwork = context.app.artwork;
+  late final _artwork = context.read<ArtworkController>();
   late final _fade = AnimationController(
     vsync: this,
     duration: Tint.duration,

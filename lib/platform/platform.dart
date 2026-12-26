@@ -15,6 +15,7 @@ import '../library/m3u.dart';
 import '../library/scanner.dart';
 import '../library/song.dart';
 import '../library/utf16.dart';
+import '../playback/lyrics_controller.dart';
 import 'floating_lyrics.dart';
 import 'home_widget.dart';
 import 'tray_icon.dart';
@@ -22,7 +23,7 @@ import 'tray_icon.dart';
 const _channel = MethodChannel('nazuna/platform');
 
 /// What differs between the systems outside the interface.
-abstract class AppPlatform implements MusicSource {
+abstract class AppPlatform implements MusicSource, LyricsSource {
   AppPlatform() {
     _channel.setMethodCallHandler(_onCall);
   }
@@ -43,9 +44,6 @@ abstract class AppPlatform implements MusicSource {
   Stream<List<OpenedFile>> get opened => _opened.stream;
 
   Future<Object?> _onCall(MethodCall call);
-
-  /// Reads the `.lrc` file beside [song].
-  Future<String?> sidecarLyrics(Song song);
 
   /// Asks for a playlist file.
   /// Its folder is known where relative paths in it can be followed.

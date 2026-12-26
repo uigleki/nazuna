@@ -4,13 +4,14 @@ import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/artwork.dart';
+import 'package:nazuna/artwork/colors.dart';
+import 'package:nazuna/artwork/covers.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
-import 'package:nazuna/ui/covers.dart';
-import 'package:nazuna/ui/theme.dart';
 
 import '../support.dart';
 

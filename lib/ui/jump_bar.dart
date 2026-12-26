@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'covers.dart';
+import '../artwork/colors.dart';
 import 'tokens.dart';
 
 /// A scrollbar that shows what the list has reached while its thumb is dragged.

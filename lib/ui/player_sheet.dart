@@ -4,20 +4,26 @@ import 'dart:ui' as ui;
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
+import 'package:provider/provider.dart';
 
+import '../artwork/artwork.dart';
+import '../artwork/colors.dart';
+import '../artwork/covers.dart';
+import '../data/collections.dart';
 import '../data/settings.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
+import '../playback/lyrics_controller.dart';
 import '../playback/player.dart';
 import '../playback/queue.dart';
 import 'accent.dart';
-import 'app_scope.dart';
-import 'covers.dart';
+import 'cover_box.dart';
 import 'l10n.dart';
 import 'lyrics_view.dart';
 import 'menu.dart';
 import 'motion.dart';
 import 'queue_view.dart';
+import 'seek_bar.dart';
 import 'sheet_layout.dart';
 import 'sleep_sheet.dart';
 import 'song_actions.dart';
@@ -25,7 +31,6 @@ import 'speed_sheet.dart';
 import 'theme.dart';
 import 'tint.dart';
 import 'tokens.dart';
-import 'seek_bar.dart';
 
 /// Opens, closes, and turns the player, from wherever it is asked.
 class SheetController extends ChangeNotifier {
@@ -79,8 +84,11 @@ class PlayerSheet extends StatefulWidget {
 
 class _PlayerSheetState extends State<PlayerSheet>
     with TickerProviderStateMixin {
-  late final App _app = context.app;
-  late final LyricsController _lyrics = _app.lyrics;
+  late final _settings = context.read<Settings>();
+  late final _player = context.read<PlayerController>();
+  late final _platform = context.read<AppPlatform>();
+  late final _artwork = context.read<ArtworkController>();
+  late final _lyrics = context.read<LyricsController>();
   late final _page = SpringValue(
     this,
     value: _placeOf(_sheet.page),
@@ -122,7 +130,6 @@ class _PlayerSheetState extends State<PlayerSheet>
   ({ui.Image image, double side})? _left;
   final _leaving = _Blend();
   SheetController get _sheet => widget.controller;
-  PlayerController get _player => _app.player;
 
   @override
   void initState() {
@@ -131,13 +138,13 @@ class _PlayerSheetState extends State<PlayerSheet>
       if (!mounted) return backdrop.dispose();
       setState(() => _backdrop = backdrop);
     });
-    _to = _app.artwork.current?.blurred;
-    _app.artwork.addListener(_onArtwork);
+    _to = _artwork.current?.blurred;
+    _artwork.addListener(_onArtwork);
     _player.addListener(_onPlayer);
     _lyrics.addListener(_syncPage);
     _sheet.addListener(_syncPage);
     _sheet.open.addListener(_syncDrift);
-    _app.settings.addListener(_syncAwake);
+    _settings.addListener(_syncAwake);
   }
 
   @override
@@ -175,17 +182,16 @@ class _PlayerSheetState extends State<PlayerSheet>
   bool _awake = false;
 
   void _syncAwake() {
-    final platform = _app.platform;
-    if (platform is! AndroidPlatform) return;
+    if (_platform is! AndroidPlatform) return;
     final awake =
-        _app.settings.keepScreenOn &&
+        _settings.keepScreenOn &&
         _player.playing &&
         _sheet.isOpen &&
         _lyrics.lyrics != null &&
         (_mode == SheetMode.phone ? _sheet.page : _beside) == PlayerPage.lyrics;
     if (awake == _awake) return;
     _awake = awake;
-    platform.keepScreenOn(awake);
+    _platform.keepScreenOn(awake);
   }
 
   void _onPlayer() {
@@ -198,7 +204,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   }
 
   void _onArtwork() {
-    final next = _app.artwork.current?.blurred;
+    final next = _artwork.current?.blurred;
     if (identical(next, _to)) return;
     _from = _shown(_fading);
     _to = next;
@@ -225,7 +231,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     final neighbor = swipe == 0
         ? null
         : _left?.image ??
-              _app.artwork
+              _artwork
                   .of((swipe > 0 ? queue.preceding : queue.following)?.song)
                   ?.blurred;
     return neighbor == null
@@ -334,7 +340,7 @@ class _PlayerSheetState extends State<PlayerSheet>
           ? _player.queue.following
           : _player.queue.preceding;
       if (target != null) {
-        final blurred = _app.artwork.of(target.song)?.blurred;
+        final blurred = _artwork.of(target.song)?.blurred;
         if (blurred != null && !_sheet.calm) {
           // The swipe itself brings the new background, so nothing is left to fade
           final image = _shown(_leaving);
@@ -370,13 +376,13 @@ class _PlayerSheetState extends State<PlayerSheet>
 
   @override
   void dispose() {
-    _app.artwork.removeListener(_onArtwork);
+    _artwork.removeListener(_onArtwork);
     _player.removeListener(_onPlayer);
     _lyrics.removeListener(_syncPage);
     _sheet.removeListener(_syncPage);
     _sheet.open.removeListener(_syncDrift);
-    _app.settings.removeListener(_syncAwake);
-    if (_awake) (_app.platform as AndroidPlatform).keepScreenOn(false);
+    _settings.removeListener(_syncAwake);
+    if (_awake) (_platform as AndroidPlatform).keepScreenOn(false);
     _page.dispose();
     _swipe.dispose();
     _pulse.dispose();
@@ -641,7 +647,7 @@ class _PlayerSheetState extends State<PlayerSheet>
   };
 
   TextStyle _scaled(TextStyle style) =>
-      style.copyWith(fontSize: style.fontSize! * _app.settings.lyricsScale);
+      style.copyWith(fontSize: style.fontSize! * _settings.lyricsScale);
 
   void _openPage(PlayerPage page) {
     _sheet.page = page;
@@ -673,7 +679,7 @@ class _PlayerSheetState extends State<PlayerSheet>
           )
         : ListenableBuilder(
             key: ObjectKey(lyrics),
-            listenable: _app.settings,
+            listenable: _settings,
             builder: (context, _) => LyricsView(
               song: song,
               lyrics: lyrics,
@@ -810,7 +816,7 @@ class _SheetPainter extends CustomPainter {
           state._pulse,
           state._mix,
           state._time,
-          state._app.artwork,
+          state._artwork,
         ]),
       );
 
@@ -866,7 +872,7 @@ class _SheetPainter extends CustomPainter {
     final swipe = state._swipe.value;
     final open = l.open.clamp(0.0, 1.0);
     final pulse = 1 + (state._pulse.value - 1) * open * (1 - l.away);
-    final artwork = state._app.artwork;
+    final artwork = state._artwork;
     final queue = state._player.queue;
 
     void draw(Song? song, Artwork? art, Rect slot, double scale, double round) {
@@ -1167,7 +1173,7 @@ class FavoriteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final collections = context.app.collections;
+    final collections = context.read<Collections>();
     return ListenableBuilder(
       listenable: collections,
       builder: (context, _) {
@@ -1483,7 +1489,7 @@ class _FullTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     // The menu tells whether the floating lyrics are on
-    listenable: Listenable.merge([player, context.app.settings]),
+    listenable: Listenable.merge([player, context.read<Settings>()]),
     builder: (context, _) {
       final song = player.song;
       if (song == null) return const SizedBox.shrink();
@@ -1523,7 +1529,8 @@ class _FullTitle extends StatelessWidget {
 
 /// What the player's menu has besides the song's.
 List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
-  final app = context.app;
+  final settings = context.read<Settings>();
+  final platform = context.read<AppPlatform>();
   final l10n = context.l10n;
   return [
     MenuAction(
@@ -1536,9 +1543,9 @@ List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
       l10n.playbackSpeed,
       () => showSpeed(context, player),
     ),
-    if (app.platform case final AndroidPlatform platform)
+    if (platform case final AndroidPlatform platform)
       MenuAction(
-        app.settings.floatingLyrics
+        settings.floatingLyrics
             ? Icons.check_rounded
             : Icons.subtitles_outlined,
         l10n.floatingLyrics,
@@ -1859,7 +1866,7 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          if (context.app.platform is DesktopPlatform)
+          if (context.read<AppPlatform>() is DesktopPlatform)
             VolumeControl(
               player: player,
               folds: true,

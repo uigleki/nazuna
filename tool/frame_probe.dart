@@ -10,8 +10,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/library/library.dart';
 import 'package:nazuna/main.dart' as app;
-import 'package:nazuna/ui/app_scope.dart';
+import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/jump_bar.dart';
 import 'package:nazuna/ui/l10n.dart';
 import 'package:nazuna/ui/lyrics_view.dart';
@@ -22,6 +23,7 @@ import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
+import 'package:provider/provider.dart';
 
 /// Only the actions with this in their name are measured.
 const _only = String.fromEnvironment('only');
@@ -47,7 +49,9 @@ Future<void> main() async {
 Future<void> _run() async {
   final shell = _hands.state<ShellState>(find.byType(Shell));
   final context = shell.context;
-  final App(:player, :library, :settings) = context.app;
+  final player = context.read<PlayerController>();
+  final library = context.read<Library>();
+  final settings = context.read<Settings>();
   final sheet = shell.sheet;
   final l10n = context.l10n;
   final size = _hands.getSize(find.byType(Shell));

@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 
+import 'artwork/covers.dart';
 import 'data/collections.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
 import 'data/stats.dart';
 import 'data/updates.dart';
+import 'dependencies.dart';
 import 'library/library.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/home_widget.dart';
@@ -17,8 +20,6 @@ import 'platform/platform.dart';
 import 'playback/analyzer.dart';
 import 'playback/engine.dart';
 import 'playback/player.dart';
-import 'ui/app_scope.dart';
-import 'ui/covers.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/tray.dart';
@@ -64,7 +65,7 @@ Future<void> main(List<String> arguments) async {
     database: database,
     analyzer: analyzer,
   );
-  final app = App(
+  final dependencies = Dependencies(
     settings: settings,
     collections: collections,
     library: library,
@@ -82,15 +83,15 @@ Future<void> main(List<String> arguments) async {
       await settings.settled;
       await database.close();
     };
-    Tray(app, platform).start();
+    Tray(platform, player, library, settings).start();
   }
   SystemMediaSession(engine.player, player, collections).start();
   if (platform is AndroidPlatform) {
     platform.floatingLyrics = FloatingLyrics(
       settings,
       player,
-      app.lyrics,
-      app.artwork,
+      dependencies.lyrics,
+      dependencies.artwork,
     )..start();
     platform.homeWidget = HomeWidget(player);
   }
@@ -111,5 +112,7 @@ Future<void> main(List<String> arguments) async {
     platform.opened.listen(player.open);
   }());
 
-  runApp(NazunaApp(app: app));
+  runApp(
+    MultiProvider(providers: dependencies.providers, child: const NazunaApp()),
+  );
 }

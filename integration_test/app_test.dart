@@ -8,18 +8,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/covers.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/updates.dart';
+import 'package:nazuna/dependencies.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/engine.dart';
 import 'package:nazuna/playback/player.dart';
-import 'package:nazuna/ui/app_scope.dart';
-import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -122,8 +123,8 @@ void main() {
       database: database,
     );
     await tester.pumpWidget(
-      NazunaApp(
-        app: App(
+      MultiProvider(
+        providers: Dependencies(
           settings: settings,
           collections: Collections(database),
           library: library,
@@ -132,7 +133,8 @@ void main() {
           platform: platform,
           updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
           database: database,
-        ),
+        ).providers,
+        child: const NazunaApp(),
       ),
     );
 

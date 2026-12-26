@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../data/collections.dart';
 import '../data/settings.dart';
+import '../library/library.dart';
 import 'accent.dart';
-import 'app_scope.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'pages.dart';
@@ -58,11 +60,11 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final settings = context.read<Settings>();
     return ListenableBuilder(
-      listenable: app.settings,
+      listenable: settings,
       builder: (context, _) {
-        final sections = app.settings.visibleSections;
+        final sections = settings.visibleSections;
         return Scaffold(
           resizeToAvoidBottomInset: false,
           body: isDesktop(context) || hasRail(context)
@@ -133,7 +135,7 @@ class ViewButton extends StatelessWidget {
             showPanel<void>(context, (_) => _ViewPanel(section: section)),
       );
     }
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final l10n = context.l10n;
     return MenuButton(
       tooltip: l10n.sortAndLayout,
@@ -209,7 +211,7 @@ class _ViewPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final l10n = context.l10n;
     final inset = panelInset(context);
     Widget title(String text) => Padding(
@@ -394,7 +396,7 @@ class _WideHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final library = context.read<Library>();
     final margin = WindowClass.of(MediaQuery.sizeOf(context).width).margin;
     return ListenableBuilder(
       listenable: home.section,
@@ -417,9 +419,9 @@ class _WideHome extends StatelessWidget {
                     ),
                     if (section == Section.songs)
                       ListenableBuilder(
-                        listenable: app.library,
+                        listenable: library,
                         builder: (context, _) => Text(
-                          '${app.library.songs.length}',
+                          '${library.songs.length}',
                           style: context.text.bodyMedium!.copyWith(
                             color: Theme.of(context)
                                 .colorScheme
@@ -470,11 +472,11 @@ class SectionRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final settings = context.read<Settings>();
     return ListenableBuilder(
-      listenable: Listenable.merge([app.settings, home.section]),
+      listenable: Listenable.merge([settings, home.section]),
       builder: (context, _) {
-        final sections = app.settings.visibleSections;
+        final sections = settings.visibleSections;
         final selected = sections.indexOf(home.section.value);
         return Accent(
           child: NavigationRail(
@@ -523,19 +525,20 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final settings = context.read<Settings>();
+    final collections = context.read<Collections>();
     return SizedBox(
       width: width,
       child: ListenableBuilder(
         listenable: Listenable.merge([
-          app.settings,
-          app.collections,
+          settings,
+          collections,
           home.section,
           home.page,
         ]),
         builder: (context, _) {
-          final sections = app.settings.visibleSections;
-          final playlists = app.collections.playlists;
+          final sections = settings.visibleSections;
+          final playlists = collections.playlists;
           final page = home.page.value;
           final destinations = <(Object, IconData, String, VoidCallback)>[
             for (final section in sections)

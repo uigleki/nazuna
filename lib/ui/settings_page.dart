@@ -2,21 +2,26 @@ import 'dart:math' as math;
 
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../artwork/artwork.dart';
+import '../data/backup.dart';
 import '../data/settings.dart';
+import '../data/stats.dart';
 import '../data/updates.dart';
+import '../library/library.dart';
 import '../library/loudness.dart';
-import '../playback/equalizer.dart';
 import '../platform/platform.dart';
+import '../playback/equalizer.dart';
+import '../playback/player.dart';
 import 'accent.dart';
-import 'app_scope.dart';
 import 'drag_handle.dart';
-import 'tokens.dart';
 import 'folder_tree.dart';
 import 'l10n.dart';
 import 'pages.dart';
 import 'song_actions.dart';
+import 'tokens.dart';
 
 List<(String, String)> shortcutHelp(AppLocalizations l10n) => [
   ('Space', l10n.shortcutPlayPause),
@@ -99,7 +104,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final categories = _Category.on(context.app.platform);
+    final categories = _Category.on(context.read<AppPlatform>());
     return LayoutBuilder(
       builder: (context, constraints) {
         // Material 3's list-detail layout, in two panes from an expanded window up.
@@ -125,7 +130,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     leading: Icon(category.icon),
                     title: Text(category.title(l10n)),
                     subtitle: Text(
-                      category.summary(l10n, context.app.platform),
+                      category.summary(l10n, context.read<AppPlatform>()),
                     ),
                     selected: split && category == selected,
                     selectedColor: Theme.of(context)
@@ -142,7 +147,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
-            if (context.app.platform case final DesktopPlatform platform) ...[
+            if (context.read<AppPlatform>()
+                case final DesktopPlatform platform) ...[
               const Divider(),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: split ? Space.m : 0),
@@ -191,16 +197,14 @@ class _Page extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final settings = context.read<Settings>();
+    final library = context.read<Library>();
+    final updates = context.read<Updates>();
     return Scaffold(
       appBar: AppBar(title: Text(title), automaticallyImplyLeading: !beside),
       body: Accent(
         child: ListenableBuilder(
-          listenable: Listenable.merge([
-            app.settings,
-            app.library,
-            app.updates,
-          ]),
+          listenable: Listenable.merge([settings, library, updates]),
           builder: (context, _) => Align(
             alignment: AlignmentDirectional.topStart,
             // Material 3's widest pane of the medium window class, past which lines of settings grow too long to read.
@@ -258,7 +262,7 @@ class _CategoryPage extends StatelessWidget {
   );
 
   List<Widget> _general(BuildContext context) {
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final l10n = context.l10n;
     return [
       _Choice(
@@ -320,16 +324,14 @@ class _CategoryPage extends StatelessWidget {
   }
 
   Future<void> _saveBackup(BuildContext context) async {
-    final app = context.app;
+    final platform = context.read<AppPlatform>();
+    final backup = context.read<Backup>();
     final l10n = context.l10n;
     // The window may switch its layout while the dialog is open, and unmount [context]
     final root = Navigator.of(context, rootNavigator: true).context;
     final bool saved;
     try {
-      saved = await app.platform.saveBackup(
-        l10n.saveBackup,
-        await app.backup.write(),
-      );
+      saved = await platform.saveBackup(l10n.saveBackup, await backup.write());
     } on Exception catch (error) {
       if (root.mounted) {
         showMessage(root, l10n.saveBackupFailed(reasonOf(error)));
@@ -340,15 +342,16 @@ class _CategoryPage extends StatelessWidget {
   }
 
   Future<void> _restoreBackup(BuildContext context) async {
-    final app = context.app;
+    final platform = context.read<AppPlatform>();
+    final backup = context.read<Backup>();
     final l10n = context.l10n;
     final root = Navigator.of(context, rootNavigator: true).context;
     final String before;
     try {
-      final text = await app.platform.openBackup(l10n.restoreBackup);
+      final text = await platform.openBackup(l10n.restoreBackup);
       if (text == null) return;
-      before = await app.backup.write();
-      await app.backup.restore(text);
+      before = await backup.write();
+      await backup.restore(text);
     } on FormatException {
       if (root.mounted) showMessage(root, l10n.notBackup);
       return;
@@ -359,12 +362,12 @@ class _CategoryPage extends StatelessWidget {
       return;
     }
     if (root.mounted) {
-      showUndo(root, l10n.restoredBackup, () => app.backup.restore(before));
+      showUndo(root, l10n.restoredBackup, () => backup.restore(before));
     }
   }
 
   List<Widget> _home(BuildContext context) {
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final l10n = context.l10n;
     return [
       _Heading(l10n.sections),
@@ -390,9 +393,10 @@ class _CategoryPage extends StatelessWidget {
   }
 
   List<Widget> _library(BuildContext context) {
-    final app = context.app;
-    final settings = app.settings;
-    final platform = app.platform;
+    final settings = context.read<Settings>();
+    final library = context.read<Library>();
+    final platform = context.read<AppPlatform>();
+    final stats = context.read<PlayStats>();
     final l10n = context.l10n;
     return [
       if (platform is DesktopPlatform) ...[
@@ -411,10 +415,10 @@ class _CategoryPage extends StatelessWidget {
                     if (f != folder) f,
                 ];
                 settings.setFolders(rest.isEmpty ? null : rest);
-                app.library.rescanSoon();
+                library.rescanSoon();
                 showUndo(context, l10n.removedFolder(folder), () {
                   settings.setFolders(before);
-                  app.library.rescanSoon();
+                  library.rescanSoon();
                 });
               },
             ),
@@ -424,7 +428,7 @@ class _CategoryPage extends StatelessWidget {
           title: Text(l10n.addFolder),
           onTap: () async {
             final added = await platform.addFolder(l10n.addFolder);
-            if (added) app.library.rescanSoon();
+            if (added) library.rescanSoon();
           },
         ),
       ],
@@ -441,7 +445,7 @@ class _CategoryPage extends StatelessWidget {
                 FolderTree(
                   folders: platform.foundFolders,
                   settings: settings,
-                  onChanged: app.library.rescanSoon,
+                  onChanged: library.rescanSoon,
                 ),
               ],
             ),
@@ -462,18 +466,18 @@ class _CategoryPage extends StatelessWidget {
         leading: const Icon(Icons.refresh_rounded),
         title: Text(l10n.rescan),
         subtitle: Text(
-          app.library.scanning
+          library.scanning
               ? l10n.scanning
-              : l10n.songCount(app.library.songs.length),
+              : l10n.songCount(library.songs.length),
         ),
-        onTap: app.library.scanning ? null : app.library.scanNow,
+        onTap: library.scanning ? null : library.scanNow,
       ),
       ListTile(
         leading: const Icon(Icons.history_toggle_off_rounded),
         title: Text(l10n.forgetHistory),
         subtitle: Text(l10n.forgetHistoryHint),
         onTap: () async {
-          final undo = await app.stats.forget();
+          final undo = await stats.forget();
           if (context.mounted) showUndo(context, l10n.clearedHistory, undo);
         },
       ),
@@ -481,7 +485,7 @@ class _CategoryPage extends StatelessWidget {
   }
 
   List<Widget> _playback(BuildContext context) {
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final gain = settings.replayGain;
     final on = gain.mode != ReplayGainMode.off;
     final l10n = context.l10n;
@@ -559,10 +563,10 @@ class _CategoryPage extends StatelessWidget {
             ? (v) => settings.replayGain = gain.copyWith(preventClipping: v)
             : null,
       ),
-      if (context.app.platform is DesktopPlatform) ...[
+      if (context.read<AppPlatform>() is DesktopPlatform) ...[
         _Heading(l10n.output),
         ValueListenableBuilder(
-          valueListenable: context.app.player.outputs,
+          valueListenable: context.read<PlayerController>().outputs,
           builder: (context, outputs, _) {
             final output = settings.output;
             return _Choice(
@@ -584,8 +588,8 @@ class _CategoryPage extends StatelessWidget {
   }
 
   List<Widget> _lyrics(BuildContext context) {
-    final settings = context.app.settings;
-    final platform = context.app.platform;
+    final settings = context.read<Settings>();
+    final platform = context.read<AppPlatform>();
     final l10n = context.l10n;
     final size = _SliderTile(
       title: l10n.lyricsSize,
@@ -639,10 +643,10 @@ class _CategoryPage extends StatelessWidget {
           onChanged: (v) => settings.floatingLocked = v,
         ),
         ListenableBuilder(
-          listenable: context.app.artwork,
+          listenable: context.read<ArtworkController>(),
           builder: (context, _) => _FloatingLook(
             settings: settings,
-            cover: context.app.artwork.colors.floating,
+            cover: context.read<ArtworkController>().colors.floating,
           ),
         ),
       ],
@@ -650,7 +654,7 @@ class _CategoryPage extends StatelessWidget {
   }
 
   List<Widget> _window(BuildContext context) {
-    final settings = context.app.settings;
+    final settings = context.read<Settings>();
     final l10n = context.l10n;
     return [
       SwitchListTile(
@@ -670,7 +674,8 @@ class _CategoryPage extends StatelessWidget {
 
   List<Widget> _about(BuildContext context) {
     final l10n = context.l10n;
-    final App(:settings, :updates) = context.app;
+    final settings = context.read<Settings>();
+    final updates = context.read<Updates>();
     final version = l10n.version(updates.running);
     return [
       ListTile(
@@ -1160,9 +1165,11 @@ class _EqualizerViewState extends State<_EqualizerView> {
                                 onChanged: (v) {
                                   final next = [...gains]..[i] = v;
                                   setState(() => _dragging = next);
-                                  context.app.player.previewEqualizer(
-                                    Equalizer(on: true, gains: next),
-                                  );
+                                  context
+                                      .read<PlayerController>()
+                                      .previewEqualizer(
+                                        Equalizer(on: true, gains: next),
+                                      );
                                 },
                                 onChangeEnd: (v) => _keep(
                                   Equalizer(

@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../artwork/covers.dart';
 import '../playback/player.dart';
 import '../playback/queue.dart';
-import 'app_scope.dart';
-import 'covers.dart';
+import 'cover_box.dart';
 import 'drag_handle.dart';
 import 'l10n.dart';
 import 'song_actions.dart';
@@ -109,11 +110,12 @@ class _QueueViewState extends State<QueueView> {
                       itemBuilder: (context, i) {
                         final cover = box.maxWidth >= 240;
                         if (cover) {
-                          context.app.covers.readAround(
+                          context.read<Covers>().readAround(
                             context,
                             queue.items,
                             i,
                             (entry) => entry.song,
+                            side: Sizes.listImage,
                           );
                         }
                         return _QueueRow(

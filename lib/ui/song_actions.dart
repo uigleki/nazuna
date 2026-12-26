@@ -1,16 +1,19 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../artwork/artwork.dart';
 import '../data/collections.dart';
+import '../data/stats.dart';
 import '../data/updates.dart';
 import '../library/library.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
+import '../playback/player.dart';
 import 'accent.dart';
-import 'app_scope.dart';
-import 'covers.dart';
+import 'cover_box.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'pages.dart';
@@ -62,7 +65,9 @@ void showMessage(
             ? null
             : SnackBarAction(
                 label: action.$1,
-                textColor: context.app.artwork.colors
+                textColor: context
+                    .read<ArtworkController>()
+                    .colors
                     .scheme(Theme.of(context).brightness)
                     .inversePrimary,
                 onPressed: action.$2,
@@ -293,17 +298,19 @@ List<MenuAction> songActions(
   Song song, {
   List<MenuAction> extra = const [],
 }) {
-  final app = context.app;
+  final collections = context.read<Collections>();
+  final player = context.read<PlayerController>();
+  final platform = context.read<AppPlatform>();
   final open = PageOpener.of(context);
-  final favorite = app.collections.isFavorite(song);
+  final favorite = collections.isFavorite(song);
   final l10n = context.l10n;
   return [
     MenuAction(Icons.playlist_play_rounded, l10n.playNext, () {
-      app.player.playNext([song]);
+      player.playNext([song]);
       showMessage(context, l10n.playsNext);
     }),
     MenuAction(Icons.queue_music_rounded, l10n.addToQueue, () {
-      app.player.addToQueue([song]);
+      player.addToQueue([song]);
       showMessage(context, l10n.addedToQueue);
     }),
     MenuAction(
@@ -315,7 +322,7 @@ List<MenuAction> songActions(
       favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
       favorite ? l10n.removeFromFavorites : l10n.addToFavorites,
       () {
-        final undo = app.collections.toggleFavorite(song);
+        final undo = collections.toggleFavorite(song);
         if (favorite) showUndo(context, l10n.removedFromFavorites, undo);
       },
     ),
@@ -332,7 +339,7 @@ List<MenuAction> songActions(
         song.album,
         () => open(GroupPage.album(song.albumKey)),
       ),
-    if (app.platform case final AndroidPlatform platform)
+    if (platform case final AndroidPlatform platform)
       MenuAction(Icons.share_rounded, l10n.share, () async {
         final shared = await platform.share(song);
         if (!shared && context.mounted) {
@@ -522,7 +529,7 @@ class SongMenuButton extends StatelessWidget {
 }
 
 Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
-  final collections = context.app.collections;
+  final collections = context.read<Collections>();
   final chosen = await showPanel<Object>(
     context,
     (context) => Column(
@@ -557,7 +564,7 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
 
 Future<void> showSongInfo(BuildContext context, Song song) {
   final open = PageOpener.of(context);
-  final stats = context.app.stats.of(song);
+  final stats = context.read<PlayStats>().of(song);
   final last = stats.last;
   final dates = MaterialLocalizations.of(context);
   return showPanel(context, (context) {

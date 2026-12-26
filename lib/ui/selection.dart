@@ -3,17 +3,18 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../data/collections.dart';
 import '../library/song.dart';
+import '../playback/player.dart';
 import 'accent.dart';
-import 'app_scope.dart';
 import 'frozen.dart';
-import 'tokens.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'pages.dart';
 import 'song_actions.dart';
+import 'tokens.dart';
 
 /// The songs of one list picked to act on together, by their place in it, since a playlist may hold a song twice.
 class SongSelection extends ChangeNotifier {
@@ -252,7 +253,8 @@ class _SelectableSongsState extends State<SelectableSongs> {
   }
 
   Widget _toolbar(BuildContext context) {
-    final app = context.app;
+    final collections = context.read<Collections>();
+    final player = context.read<PlayerController>();
     final l10n = context.l10n;
     final playlist = widget.playlist;
     final refs = widget.refs;
@@ -298,7 +300,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                   IconButton(
                     tooltip: l10n.playNext,
                     onPressed: () {
-                      app.player.playNext(_picked);
+                      player.playNext(_picked);
                       _done(l10n.playsNext);
                     },
                     icon: const Icon(Icons.playlist_play_rounded),
@@ -307,7 +309,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                     tooltip: l10n.addToQueue,
                     onPressed: () {
                       final songs = _picked;
-                      app.player.addToQueue(songs);
+                      player.addToQueue(songs);
                       _done(l10n.addedSongsToQueue(songs.length));
                     },
                     icon: const Icon(Icons.queue_music_rounded),
@@ -332,7 +334,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                           pickAll,
                         ),
                       MenuAction(Icons.play_arrow_rounded, l10n.play, () {
-                        app.player.playSongs(_picked);
+                        player.playSongs(_picked);
                         _selection.clear();
                       }),
                       MenuAction(
@@ -342,7 +344,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                           final songs = _picked;
                           _done(
                             l10n.addedFavorites(songs.length),
-                            app.collections.addFavorites(songs),
+                            collections.addFavorites(songs),
                           );
                         },
                       ),
@@ -352,7 +354,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                           l10n.removeFromPlaylist,
                           () => _done(
                             l10n.removedFromPlaylist,
-                            app.collections.removeFromPlaylist(playlist, {
+                            collections.removeFromPlaylist(playlist, {
                               for (final i in _selection.indices)
                                 if (i < refs.length) refs[i],
                             }),

@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../artwork/artwork.dart';
 import '../data/settings.dart';
 import '../library/lyrics.dart';
 import '../library/song.dart';
+import '../playback/lyrics_controller.dart';
 import '../playback/player.dart';
-import '../ui/covers.dart';
-import '../ui/lyrics_view.dart';
 
 /// The lyrics window Android shows over other apps.
 /// The window itself is native and keeps time on its own, so it is told only what changes.

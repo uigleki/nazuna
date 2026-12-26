@@ -15,7 +15,7 @@ void main() {
   testApp('the tray menu follows the player and the language', (tester) async {
     await start(tester, const Size(1180, 760), playing: true);
     final platform = app.platform as FolderPlatform;
-    Tray(app, platform).start();
+    Tray(platform, app.player, app.library, app.settings).start();
     List<String> labels() => [for (final item in platform.tray) item.label];
     app.settings.language = 'en';
     expect(labels(), ['Show window', 'Pause', 'Previous', 'Next', 'Quit']);

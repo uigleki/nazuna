@@ -3,11 +3,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../artwork/colors.dart';
+import '../data/collections.dart';
 import '../data/settings.dart';
 import '../data/updates.dart';
+import '../library/library.dart';
 import '../platform/platform.dart';
-import 'app_scope.dart';
+import '../playback/player.dart';
 import 'frozen.dart';
 import 'home.dart';
 import 'l10n.dart';
@@ -21,55 +25,40 @@ import 'system_gestures.dart';
 import 'theme.dart';
 
 class NazunaApp extends StatefulWidget {
-  const NazunaApp({super.key, required this.app});
-
-  final App app;
+  const NazunaApp({super.key});
 
   @override
   State<NazunaApp> createState() => _NazunaAppState();
 }
 
 class _NazunaAppState extends State<NazunaApp> {
-  late final _home = Shell(app: widget.app);
-  late var _looks = _currentLooks;
+  late final _library = context.read<Library>();
+
   Timer? _grouping;
-
-  App get _app => widget.app;
-
-  (String?, ThemeChoice, bool) get _currentLooks =>
-      (_app.settings.language, _app.settings.theme, _app.settings.pureBlack);
 
   @override
   void initState() {
     super.initState();
-    _app.settings.addListener(_onSettings);
-    _app.library.addListener(_groupSongs);
+    _library.addListener(_groupSongs);
     _groupSongs();
   }
 
   @override
   void dispose() {
     _grouping?.cancel();
-    _app.library.removeListener(_groupSongs);
-    _app.settings.removeListener(_onSettings);
+    _library.removeListener(_groupSongs);
     super.dispose();
-  }
-
-  /// Settings change with every step of the volume, which must not rebuild the themes.
-  void _onSettings() {
-    if (_currentLooks != _looks) setState(() => _looks = _currentLooks);
   }
 
   /// Groups the songs ahead of the first visit to a section, since spelling every name takes longer than a frame.
   void _groupSongs() {
-    final library = _app.library;
     // Each part of a first scan would undo the work
-    if (library.scanning) return;
+    if (_library.scanning) return;
     final groups = [
-      () => library.artists,
-      () => library.albums,
-      () => library.genres,
-      () => library.folders,
+      () => _library.artists,
+      () => _library.albums,
+      () => _library.genres,
+      () => _library.folders,
     ].iterator;
     _grouping?.cancel();
     _grouping = Timer.periodic(const Duration(milliseconds: 300), (timer) {
@@ -78,42 +67,36 @@ class _NazunaAppState extends State<NazunaApp> {
   }
 
   @override
-  Widget build(BuildContext context) => AppScope(
-    app: _app,
-    child: Builder(
-      builder: (context) {
-        final (language, theme, pureBlack) = _looks;
-        return MaterialApp(
-          title: 'Nazuna',
-          debugShowCheckedModeBanner: false,
-          locale: language == null ? null : localeFromTag(language),
-          supportedLocales: supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          theme: appTheme(neutralScheme(Brightness.light)),
-          darkTheme: appTheme(
-            neutralScheme(Brightness.dark, pureBlack: pureBlack),
-          ),
-          themeMode: switch (theme) {
-            ThemeChoice.system => ThemeMode.system,
-            ThemeChoice.light => ThemeMode.light,
-            ThemeChoice.dark => ThemeMode.dark,
-          },
-          builder: (_, child) => SystemGestures(child: child!),
-          home: _home,
-        );
+  Widget build(BuildContext context) {
+    // Settings change with every step of the volume, which must not rebuild the themes
+    final (language, theme, pureBlack) = context.select(
+      (Settings s) => (s.language, s.theme, s.pureBlack),
+    );
+    return MaterialApp(
+      title: 'Nazuna',
+      debugShowCheckedModeBanner: false,
+      locale: language == null ? null : localeFromTag(language),
+      supportedLocales: supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      theme: appTheme(neutralScheme(Brightness.light)),
+      darkTheme: appTheme(neutralScheme(Brightness.dark, pureBlack: pureBlack)),
+      themeMode: switch (theme) {
+        ThemeChoice.system => ThemeMode.system,
+        ThemeChoice.light => ThemeMode.light,
+        ThemeChoice.dark => ThemeMode.dark,
       },
-    ),
-  );
+      builder: (_, child) => SystemGestures(child: child!),
+      home: const Shell(),
+    );
+  }
 }
 
 /// The library with the player above it.
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.app});
-
-  final App app;
+  const Shell({super.key});
 
   @override
   State<Shell> createState() => ShellState();
@@ -121,7 +104,14 @@ class Shell extends StatefulWidget {
 
 class ShellState extends State<Shell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final sheet = SheetController(this, _app.settings);
+  late final _settings = context.read<Settings>();
+  late final _collections = context.read<Collections>();
+  late final _library = context.read<Library>();
+  late final _player = context.read<PlayerController>();
+  late final _platform = context.read<AppPlatform>();
+  late final _updates = context.read<Updates>();
+
+  late final sheet = SheetController(this, _settings);
   final _home = HomeController();
   final _navigator = GlobalKey<NavigatorState>();
 
@@ -131,45 +121,43 @@ class ShellState extends State<Shell>
   StreamSubscription<void>? _opened;
   bool _peeking = false;
 
-  App get _app => widget.app;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_onFocus);
     _onFocus();
-    _app.player.addListener(_onPlayer);
-    _app.settings.addListener(_leaveHidden);
+    _player.addListener(_onPlayer);
+    _settings.addListener(_leaveHidden);
     _leaveHidden();
-    _problems = _app.player.problems.listen((title) {
+    _problems = _player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
-    unawaited(_lookForUpdate());
-    if (_app.platform case final AndroidPlatform platform) {
+    // It tells of its state at once, which is too early while widgets are built
+    WidgetsBinding.instance.addPostFrameCallback((_) => _lookForUpdate());
+    if (_platform case final AndroidPlatform platform) {
       _opened = platform.homeWidget.opened.listen((_) {
-        if (_app.player.song != null) sheet.expand();
+        if (_player.song != null) sheet.expand();
       });
     }
   }
 
   Future<void> _lookForUpdate() async {
-    if (!_app.settings.checkForUpdates) return;
-    final updates = _app.updates;
-    await updates.checkDaily();
+    if (!_settings.checkForUpdates) return;
+    await _updates.checkDaily();
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     final inFront = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     if (!mounted ||
         !inFront ||
-        updates.state != UpdateState.available ||
-        _app.settings.announcedUpdate == updates.latest) {
+        _updates.state != UpdateState.available ||
+        _settings.announcedUpdate == _updates.latest) {
       return;
     }
-    _app.settings.announcedUpdate = updates.latest;
+    _settings.announcedUpdate = _updates.latest;
     final l10n = context.l10n;
     showMessage(
       context,
-      l10n.updateAvailable(updates.latest),
+      l10n.updateAvailable(_updates.latest),
       action: (l10n.view, openLatestRelease),
     );
   }
@@ -186,8 +174,8 @@ class ShellState extends State<Shell>
     FocusManager.instance.removeListener(_onFocus);
     _problems?.cancel();
     _opened?.cancel();
-    _app.player.removeListener(_onPlayer);
-    _app.settings.removeListener(_leaveHidden);
+    _player.removeListener(_onPlayer);
+    _settings.removeListener(_leaveHidden);
     sheet.dispose();
     super.dispose();
   }
@@ -195,11 +183,11 @@ class ShellState extends State<Shell>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _app.library.rescanSoon();
+      _library.rescanSoon();
       _resendBack();
       unawaited(_lookForUpdate());
     } else {
-      _app.player.flush();
+      _player.flush();
     }
   }
 
@@ -217,14 +205,14 @@ class ShellState extends State<Shell>
 
   /// The sheet is gone once nothing is left to play, so it must not keep covering the library.
   void _onPlayer() {
-    if (_app.player.song != null || !sheet.isOpen) return;
+    if (_player.song != null || !sheet.isOpen) return;
     sheet
       ..collapse()
       ..open.jump(0);
   }
 
   void _leaveHidden() {
-    final visible = _app.settings.visibleSections;
+    final visible = _settings.visibleSections;
     if (!visible.contains(_home.section.value)) {
       _home.section.value = visible.first;
     }
@@ -323,7 +311,7 @@ class ShellState extends State<Shell>
 
   void _search() {
     _goHome();
-    if (_app.settings.visibleSections.contains(Section.songs)) {
+    if (_settings.visibleSections.contains(Section.songs)) {
       _home.section.value = Section.songs;
     }
     _home.focus.requestFocus();
@@ -356,14 +344,13 @@ class ShellState extends State<Shell>
     final on = !(_field?.readOnly ?? true);
     if (on == _inputMethod) return;
     _inputMethod = on;
-    if (_app.platform case final DesktopPlatform platform) {
+    if (_platform case final DesktopPlatform platform) {
       unawaited(platform.setInputMethod(on: on));
     }
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final player = _app.player;
     final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
     final typing = _field != null;
@@ -384,7 +371,7 @@ class ShellState extends State<Shell>
 
     VoidCallback? action;
     if (keyboard.isControlPressed) {
-      final sections = _app.settings.visibleSections;
+      final sections = _settings.visibleSections;
       final digit = const [
         LogicalKeyboardKey.digit1,
         LogicalKeyboardKey.digit2,
@@ -397,36 +384,37 @@ class ShellState extends State<Shell>
         action = () => _goTo(sections[digit]);
       } else if (key == LogicalKeyboardKey.keyF) {
         action = _search;
-      } else if (_app.platform case final DesktopPlatform platform
+      } else if (_platform case final DesktopPlatform platform
           when key == LogicalKeyboardKey.keyQ) {
         action = platform.quit;
       } else if (!typing) {
         action = switch (key) {
-          LogicalKeyboardKey.arrowRight => player.next,
-          LogicalKeyboardKey.arrowLeft => player.previous,
-          LogicalKeyboardKey.arrowUp => () => player.setVolume(
-            player.volume + 0.05,
+          LogicalKeyboardKey.arrowRight => _player.next,
+          LogicalKeyboardKey.arrowLeft => _player.previous,
+          LogicalKeyboardKey.arrowUp => () => _player.setVolume(
+            _player.volume + 0.05,
           ),
-          LogicalKeyboardKey.arrowDown => () => player.setVolume(
-            player.volume - 0.05,
+          LogicalKeyboardKey.arrowDown => () => _player.setVolume(
+            _player.volume - 0.05,
           ),
           _ => null,
         };
       }
     } else if (!typing) {
       void seek(int seconds) =>
-          player.seek(player.position + Duration(seconds: seconds));
-      final song = player.song;
+          _player.seek(_player.position + Duration(seconds: seconds));
+      final song = _player.song;
       action = switch (key) {
-        LogicalKeyboardKey.space => player.toggle,
+        LogicalKeyboardKey.space => _player.toggle,
         LogicalKeyboardKey.arrowRight => () => seek(5),
         LogicalKeyboardKey.arrowLeft => () => seek(-5),
         LogicalKeyboardKey.slash => _search,
-        LogicalKeyboardKey.keyM => player.toggleMute,
-        LogicalKeyboardKey.keyS => () => player.shuffle = !player.queue.shuffle,
-        LogicalKeyboardKey.keyR => player.cycleRepeat,
+        LogicalKeyboardKey.keyM => _player.toggleMute,
+        LogicalKeyboardKey.keyS =>
+          () => _player.shuffle = !_player.queue.shuffle,
+        LogicalKeyboardKey.keyR => _player.cycleRepeat,
         LogicalKeyboardKey.keyF when song != null =>
-          () => _app.collections.toggleFavorite(song),
+          () => _collections.toggleFavorite(song),
         LogicalKeyboardKey.keyP when song != null =>
           () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
         LogicalKeyboardKey.keyL when song != null => () => _showPage(
@@ -508,10 +496,9 @@ class ShellState extends State<Shell>
                     ),
                   ),
                   ListenableBuilder(
-                    listenable: _app.player,
-                    builder: (context, child) => _app.player.song == null
-                        ? const SizedBox.shrink()
-                        : child!,
+                    listenable: _player,
+                    builder: (context, child) =>
+                        _player.song == null ? const SizedBox.shrink() : child!,
                     child: PlayerSheet(controller: sheet),
                   ),
                 ],

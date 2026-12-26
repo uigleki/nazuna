@@ -4,19 +4,18 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/ui/tokens.dart';
-import 'package:nazuna/library/song.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/ui/app_scope.dart';
-import 'package:nazuna/ui/covers.dart';
-import 'package:nazuna/ui/settings_page.dart';
+import 'package:nazuna/library/song.dart';
+import 'package:nazuna/ui/cover_box.dart';
 import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/settings_page.dart';
+import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
+import 'package:nazuna/ui/tokens.dart';
+import 'package:provider/provider.dart';
 
 import '../ui_support.dart';
-
-import 'package:nazuna/ui/shell.dart';
 
 void main() {
   testApp('search narrows the open section', (tester) async {
@@ -250,7 +249,13 @@ void main() {
     await pumpUntil(tester, () => imageCache.containsKey(cover(songs.last)));
     await settle(tester);
     forgetCovers();
-    app.covers.readAround(context, songs, 0, (song) => song);
+    app.covers.readAround(
+      context,
+      songs,
+      0,
+      (song) => song,
+      side: Sizes.listImage,
+    );
     await pumpUntil(
       tester,
       () =>
@@ -269,8 +274,8 @@ void main() {
     expect(there.cover, gone.cover);
     await tester.runAsync(() => File(gone.path).delete());
     await tester.pumpWidget(
-      AppScope(
-        app: app,
+      Provider.value(
+        value: app.covers,
         child: MaterialApp(
           home: Column(
             children: [
@@ -334,7 +339,9 @@ void main() {
     expect(find.text('Version 0.1.1 is available'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(NazunaApp(app: app));
+    await tester.pumpWidget(
+      MultiProvider(providers: app.providers, child: const NazunaApp()),
+    );
     await settle(tester);
     expect(find.text('Version 0.1.1 is available'), findsNothing);
   });

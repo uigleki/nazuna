@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../data/collections.dart';
+import '../data/stats.dart';
 import '../library/library.dart';
 import '../library/m3u.dart';
 import '../library/song.dart';
 import '../platform/platform.dart';
+import '../playback/player.dart';
 import 'accent.dart';
-import 'app_scope.dart';
-import 'covers.dart';
+import 'cover_box.dart';
 import 'drag_handle.dart';
 import 'l10n.dart';
 import 'menu.dart';
@@ -30,14 +32,14 @@ class AbovePlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: context.app.player,
+    listenable: context.read<PlayerController>(),
     builder: (context, child) {
       final media = MediaQuery.of(context);
       final bottom = media.viewPadding.bottom;
       return MediaQuery(
         data: media.copyWith(
           viewPadding: media.viewPadding.copyWith(
-            bottom: context.app.player.song == null
+            bottom: context.read<PlayerController>().song == null
                 ? bottom + Space.s
                 : SheetLayout.inset(media.size, bottom),
           ),
@@ -95,6 +97,11 @@ class GroupPage extends StatefulWidget {
 }
 
 class _GroupPageState extends State<GroupPage> {
+  late final _collections = context.read<Collections>();
+  late final _library = context.read<Library>();
+  late final _player = context.read<PlayerController>();
+  late final _stats = context.read<PlayStats>();
+
   _Kind get _kind => widget._kind;
   Object? get _key => widget._key;
 
@@ -113,25 +120,24 @@ class _GroupPageState extends State<GroupPage> {
     _text.clear();
   });
 
-  _Content? _content(App app, AppLocalizations l10n) {
-    final library = app.library;
+  _Content? _content(AppLocalizations l10n) {
     _Content? group(SongGroup? g, {bool round = false}) => g == null
         ? null
         : _Content(title: g.name, songs: g.songs, round: round);
     switch (_kind) {
       case _Kind.artist:
-        return group(library.artist(_key! as String), round: true);
+        return group(_library.artist(_key! as String), round: true);
       case _Kind.album:
-        return group(library.album(_key! as (String, String)));
+        return group(_library.album(_key! as (String, String)));
       case _Kind.folder:
-        return group(library.folder(_key! as String));
+        return group(_library.folder(_key! as String));
       case _Kind.genre:
         final name = _key! as String;
-        return _Content(title: name, songs: library.genre(name));
+        return _Content(title: name, songs: _library.genre(name));
       case _Kind.playlist:
-        final playlist = app.collections.playlist(_key! as int);
+        final playlist = _collections.playlist(_key! as int);
         if (playlist == null) return null;
-        final found = resolveAll(library, playlist.songs);
+        final found = resolveAll(_library, playlist.songs);
         return _Content(
           title: playlist.name,
           songs: [for (final (_, song) in found) song],
@@ -140,28 +146,25 @@ class _GroupPageState extends State<GroupPage> {
       case _Kind.favorites:
         return _Content(
           title: l10n.favorites,
-          songs: [
-            for (final id in app.collections.favorites) ?library.byId(id),
-          ],
+          songs: [for (final id in _collections.favorites) ?_library.byId(id)],
           icon: Icons.favorite_rounded,
         );
       case _Kind.stats:
-        final stats = app.stats;
-        final songs = library.songs;
+        final songs = _library.songs;
         return switch (_key! as StatsList) {
           StatsList.recent => _Content(
             title: l10n.recentlyPlayed,
-            songs: stats.recent(songs).take(GroupPage.statsLength).toList(),
+            songs: _stats.recent(songs).take(GroupPage.statsLength).toList(),
             icon: Icons.history_rounded,
           ),
           StatsList.most => _Content(
             title: l10n.mostPlayed,
-            songs: stats.most(songs).take(GroupPage.statsLength).toList(),
+            songs: _stats.most(songs).take(GroupPage.statsLength).toList(),
             icon: Icons.trending_up_rounded,
           ),
           StatsList.skipped => _Content(
             title: l10n.oftenSkipped,
-            songs: stats.skippedOften(songs),
+            songs: _stats.skippedOften(songs),
             icon: Icons.redo_rounded,
           ),
         };
@@ -170,16 +173,15 @@ class _GroupPageState extends State<GroupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
     return Scaffold(
       body: ListenableBuilder(
         listenable: Listenable.merge([
-          app.library,
-          app.collections,
-          if (_kind == _Kind.stats) app.stats,
+          _library,
+          _collections,
+          if (_kind == _Kind.stats) _stats,
         ]),
         builder: (context, _) {
-          final content = _content(app, context.l10n);
+          final content = _content(context.l10n);
           if (content == null) {
             return Stack(
               children: [
@@ -194,13 +196,13 @@ class _GroupPageState extends State<GroupPage> {
               ],
             );
           }
-          return _page(context, app, content);
+          return _page(context, content);
         },
       ),
     );
   }
 
-  Widget _page(BuildContext context, App app, _Content content) {
+  Widget _page(BuildContext context, _Content content) {
     final id = _key;
     final all = content.songs;
     final query = _query ?? '';
@@ -280,7 +282,7 @@ class _GroupPageState extends State<GroupPage> {
             child: FilledButton.icon(
               onPressed: songs.isEmpty
                   ? null
-                  : () => app.player.playSongs(songs, shuffle: false),
+                  : () => _player.playSongs(songs, shuffle: false),
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(l10n.play),
             ),
@@ -289,7 +291,7 @@ class _GroupPageState extends State<GroupPage> {
             child: FilledButton.tonalIcon(
               onPressed: songs.isEmpty
                   ? null
-                  : () => app.player.shuffleSongs(songs),
+                  : () => _player.shuffleSongs(songs),
               icon: const Icon(Icons.shuffle_rounded),
               label: Text(l10n.shuffle),
             ),
@@ -299,7 +301,7 @@ class _GroupPageState extends State<GroupPage> {
             onPressed: songs.isEmpty
                 ? null
                 : () {
-                    app.player.addToQueue(songs);
+                    _player.addToQueue(songs);
                     showMessage(context, l10n.addedSongsToQueue(songs.length));
                   },
             icon: const Icon(Icons.queue_music_rounded),
@@ -418,13 +420,14 @@ class _PlaylistSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.app;
+    final collections = context.read<Collections>();
+    final player = context.read<PlayerController>();
     return SliverReorderableList(
       itemCount: songs.length,
       itemExtent: SongRow.heightOf(context),
       onReorderItem: (from, to) {
         final rest = List.of(refs)..removeAt(from);
-        app.collections.moveInPlaylist(
+        collections.moveInPlaylist(
           id,
           refs[from],
           to < rest.length ? rest[to] : null,
@@ -436,7 +439,7 @@ class _PlaylistSliver extends StatelessWidget {
         child: SongRow(
           song: songs[i],
           index: i,
-          onTap: () => app.player.playSongs(songs, start: i),
+          onTap: () => player.playSongs(songs, start: i),
           extra: [
             MenuAction(
               Icons.remove_circle_outline_rounded,
@@ -444,7 +447,7 @@ class _PlaylistSliver extends StatelessWidget {
               () => showUndo(
                 context,
                 context.l10n.removedFromPlaylist,
-                app.collections.removeFromPlaylist(id, {refs[i]}),
+                collections.removeFromPlaylist(id, {refs[i]}),
               ),
             ),
           ],
@@ -463,7 +466,7 @@ class PlaylistMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final collections = context.app.collections;
+    final collections = context.read<Collections>();
     final l10n = context.l10n;
     return MenuButton(
       tooltip: l10n.playlistOptions,
@@ -483,15 +486,15 @@ class PlaylistMenu extends StatelessWidget {
           }
         }),
         MenuAction(Icons.save_alt_rounded, l10n.exportPlaylist, () async {
-          final app = context.app;
+          final library = context.read<Library>();
+          final platform = context.read<AppPlatform>();
           final playlist = collections.playlist(id)!;
           final songs = [
-            for (final (_, song) in resolveAll(app.library, playlist.songs))
-              song,
+            for (final (_, song) in resolveAll(library, playlist.songs)) song,
           ];
           final bool saved;
           try {
-            saved = await app.platform.savePlaylist(
+            saved = await platform.savePlaylist(
               context.l10n.exportPlaylistTitle,
               playlist.name,
               writeM3u(songs),
