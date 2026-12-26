@@ -203,12 +203,7 @@ class _SelectableSongsState extends State<SelectableSongs> {
                 area.bottom +
                 bottomInset(context) +
                 Space.l,
-            child: _SelectionBar(
-              selection: _selection,
-              songs: widget.songs,
-              playlist: widget.playlist,
-              refs: widget.refs,
-            ),
+            child: _SelectionBar(selection: _selection, list: widget),
           );
         },
         child: widget.child,
@@ -219,17 +214,10 @@ class _SelectableSongsState extends State<SelectableSongs> {
 
 /// What can be done with the songs picked, while there are any.
 class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({
-    required this.selection,
-    required this.songs,
-    this.playlist,
-    this.refs,
-  });
+  const _SelectionBar({required this.selection, required this.list});
 
   final SongSelection selection;
-  final List<Song> songs;
-  final int? playlist;
-  final List<PlaylistEntry>? refs;
+  final SelectableSongs list;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -253,12 +241,7 @@ class _SelectionBar extends StatelessWidget {
                 child: Still(
                   still: !shown,
                   child: Accent(
-                    child: _SelectionTools(
-                      selection: selection,
-                      songs: songs,
-                      playlist: playlist,
-                      refs: refs,
-                    ),
+                    child: _SelectionTools(selection: selection, list: list),
                   ),
                 ),
               ),
@@ -271,21 +254,14 @@ class _SelectionBar extends StatelessWidget {
 }
 
 class _SelectionTools extends StatelessWidget {
-  const _SelectionTools({
-    required this.selection,
-    required this.songs,
-    required this.playlist,
-    required this.refs,
-  });
+  const _SelectionTools({required this.selection, required this.list});
 
   final SongSelection selection;
-  final List<Song> songs;
-  final int? playlist;
-  final List<PlaylistEntry>? refs;
+  final SelectableSongs list;
 
   List<Song> get _picked => [
     for (final i in selection.indices)
-      if (i < songs.length) songs[i],
+      if (i < list.songs.length) list.songs[i],
   ];
 
   void _done(BuildContext context, String message, [VoidCallback? undo]) {
@@ -300,8 +276,7 @@ class _SelectionTools extends StatelessWidget {
     final collections = context.read<Collections>();
     final player = context.read<PlayerController>();
     final l10n = context.l10n;
-    final playlist = this.playlist;
-    final refs = this.refs;
+    final SelectableSongs(:songs, :playlist, :refs) = list;
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.primaryContainer,
