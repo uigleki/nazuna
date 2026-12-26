@@ -102,10 +102,11 @@ Tags readTags(String path, {bool withPicture = false}) => _open(path, (reader) {
 });
 
 /// Reads only the picture of [path], without the audio that [Tags.audioId] takes.
-Uint8List? readPicture(String path) => _open(path, (reader) {
+/// Null if it is no longer the one with the [Tags.pictureId] [id], so that nothing is kept under the name of another.
+Uint8List? readPicture(String path, String id) => _open(path, (reader) {
   final tags = Tags();
   _readAny(reader, tags, true);
-  return tags.picture;
+  return tags.pictureId == id ? tags.picture : null;
 });
 
 T _open<T>(String path, T Function(_Reader) read) {

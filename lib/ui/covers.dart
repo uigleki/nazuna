@@ -43,9 +43,11 @@ class Covers {
 
   static Future<Uint8List?> read(Song song) {
     final path = song.path;
+    final cover = song.cover;
+    if (cover == null) return Future.value();
     return Isolate.run(() {
       try {
-        return readPicture(path);
+        return readPicture(path, cover);
       } on FileSystemException {
         return null;
       } on RangeError {
