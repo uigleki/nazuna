@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Runs the debug build on a virtual display and a virtual sound card, with its own home in build/verify/.
+set -euo pipefail
+
+usage() {
+  cat <<'U'
+desktop start          start the display, the sound server, and the app
+desktop stop [--wipe]  stop them; --wipe also deletes the home, music included
+desktop restart        quit the app with Ctrl+Q and open it again
+desktop music          fill ~/Music with test tones
+desktop shot NAME      save a screenshot and print its path
+desktop click X Y      click there
+desktop key KEY...     press keys, by their xdotool names
+desktop hear           print the peak and the frequency of what plays now
+U
+}
+
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+state=$root/build/verify
+app=$root/build/linux/x64/debug/bundle/nazuna
+mkdir -p "$state/home/Music" "$state/shots"
+# The path of a socket must be short, and the build directory may be deep.
+run=/tmp/nazuna-verify
+mkdir -p -m 700 "$run"
+
+export HOME=$state/home XDG_RUNTIME_DIR=$run DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 LANG=C.UTF-8
+export PULSE_SERVER=unix:$run/pulse/native DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+
+daemon() {
+  local name=$1
+  shift
+  setsid "$@" >"$state/$name.log" 2>&1 </dev/null &
+  echo "$! $(basename "$1")" >"$run/$name.pid"
+}
+
+# The files outlive the processes when the container is restored, and another process may have the number by then.
+running() {
+  local pid program
+  [[ -f $run/$1.pid ]] && read -r pid program <"$run/$1.pid" && [[ $(ps -o comm= -p "$pid") == "$program" ]]
+}
+
+wait_for() {
+  local what=$1
+  shift
+  for _ in {1..150}; do
+    if "$@" >/dev/null 2>&1; then return; fi
+    sleep 0.2
+  done
+  echo "Timed out: $what; see the logs in $state" >&2
+  exit 1
+}
+
+window() { xdotool search --onlyvisible --class nazuna; }
+stopped() { ! running "$1"; }
+
+end() {
+  if running "$1"; then
+    kill "$(cut -d' ' -f1 "$run/$1.pid")"
+    wait_for "$1 did not stop" stopped "$1"
+  fi
+  rm -f "$run/$1.pid"
+}
+
+open_app() {
+  [[ -x $app ]] || { echo "Build it first: flutter build linux --debug" >&2; exit 1; }
+  daemon app "$app"
+  wait_for "no window" window
+}
+
+tone() {
+  local frequency=$1 file=$2
+  shift 2
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i "sine=frequency=$frequency:sample_rate=44100:duration=20" "$@" "$file"
+}
+
+case ${1-} in
+start)
+  if running app; then echo "Already running" >&2; exit 1; fi
+  running display || daemon display Xvfb :97 -screen 0 1180x760x24
+  wait_for "no display" xdotool getdisplaygeometry
+  running bus || { rm -f "$run/bus"; daemon bus dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS"; }
+  wait_for "no bus" test -S "$run/bus"
+  running sound || daemon sound pulseaudio -n --exit-idle-time=-1 --daemonize=no \
+    -L "module-null-sink sink_name=null" -L "module-native-protocol-unix"
+  wait_for "no sound server" pactl info
+  open_app
+  ;;
+stop)
+  for name in app sound bus display; do end "$name"; done
+  if [[ ${2-} == --wipe ]]; then rm -rf "$state"; fi
+  ;;
+restart)
+  xdotool key ctrl+q
+  wait_for "Ctrl+Q did not quit the app" stopped app
+  open_app
+  ;;
+music)
+  cd "$HOME/Music"
+  mkdir -p 专辑
+  tone 440 a440.flac -metadata title="Alpha 440" -metadata artist=Tester -metadata album=Tones
+  tone 660 b660.mp3 -metadata title="Bravo 660" -metadata artist=Tester -metadata album=Tones
+  tone 880 专辑/夜空.m4a -metadata title="夜空 880" -metadata artist=测试歌手 -metadata album=中文专辑
+  tone 1100 d1100.opus -c:a libopus -metadata title="Delta 1100"
+  tone 1320 e1320.wav
+  printf '[00:00.00]第一行歌词\n[00:05.00]第二行歌词\n[00:10.00]第三行歌词\n' >专辑/夜空.lrc
+  head -c 5000 /dev/urandom >broken.mp3
+  ;;
+shot)
+  scrot -o "$state/shots/$2.png"
+  echo "$state/shots/$2.png"
+  ;;
+click) xdotool mousemove "$2" "$3" sleep 0.2 click 1 ;;
+key) xdotool key --delay 200 "${@:2}" ;;
+hear)
+  timeout --foreground 1.7 parec -d null.monitor --latency-msec=50 --format=s16le --rate=44100 --channels=1 >"$state/heard.raw" || true
+  python3 -I - "$state/heard.raw" <<'P'
+import array, sys
+a = array.array("h", open(sys.argv[1], "rb").read())
+if not a:
+    sys.exit("Recorded nothing")
+rises = sum(1 for x, y in zip(a, a[1:]) if x < 0 <= y)
+print(f"peak {max(map(abs, a))}, {rises * 44100 / len(a):.0f} Hz")
+P
+  ;;
+*)
+  usage
+  exit 1
+  ;;
+esac
