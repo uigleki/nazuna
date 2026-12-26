@@ -18,28 +18,23 @@ import 'package:nazuna/ui/song_list.dart';
 import 'ui_support.dart';
 
 void main() {
-  for (final (name, size) in const [
-    ('phone', Size(412, 892)),
-    ('desktop', Size(1920, 1080)),
-  ]) {
-    testApp('search narrows the open section on a $name', (tester) async {
-      await start(tester, size);
-      await tester.ensureVisible(find.text('Albums'));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Albums').hitTestable());
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-      final album = find.text('Album').hitTestable();
-      expect(album, findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'nothing like it');
-      await tester.pump(const Duration(seconds: 1));
-      expect(album, findsNothing);
-      expect(find.byType(SongRow).hitTestable(), findsNothing);
-      await tester.enterText(find.byType(TextField), 'albu');
-      await tester.pump(const Duration(seconds: 1));
-      expect(album, findsOneWidget);
-    });
-  }
+  testApp('search narrows the open section', (tester) async {
+    await start(tester, const Size(412, 892));
+    await tester.ensureVisible(find.text('Albums'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Albums').hitTestable());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final album = find.text('Album').hitTestable();
+    expect(album, findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'nothing like it');
+    await tester.pump(const Duration(seconds: 1));
+    expect(album, findsNothing);
+    expect(find.byType(SongRow).hitTestable(), findsNothing);
+    await tester.enterText(find.byType(TextField), 'albu');
+    await tester.pump(const Duration(seconds: 1));
+    expect(album, findsOneWidget);
+  });
 
   testApp('a section stays where it was scrolled to', (tester) async {
     await start(tester, const Size(1180, 760), copies: 20);

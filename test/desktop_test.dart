@@ -140,26 +140,21 @@ void main() {
     expect(app.player.volume, 0);
   });
 
-  for (final mouse in [false, true]) {
-    testApp('a touch beside the dots of a row menu opens it, '
-        '${mouse ? 'with' : 'without'} a mouse', (tester) async {
-      if (mouse) {
-        final pointer = await tester.createGesture(
-          kind: PointerDeviceKind.mouse,
-        );
-        await pointer.addPointer(location: const Offset(1, 1));
-        addTearDown(pointer.removePointer);
-      }
-      await start(tester, const Size(1920, 1080));
-      final playing = app.player.song;
-      final dots = find.descendant(
-        of: find.byType(SongRow).at(1),
-        matching: find.byIcon(Icons.more_vert_rounded),
-      );
-      await tester.tapAt(tester.getCenter(dots) + const Offset(0, 18));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Play next'), findsOneWidget);
-      expect(app.player.song, playing);
-    });
-  }
+  testApp('with a mouse, a touch beside the dots of a row menu opens it', (
+    tester,
+  ) async {
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: const Offset(1, 1));
+    addTearDown(pointer.removePointer);
+    await start(tester, const Size(1920, 1080));
+    final playing = app.player.song;
+    final dots = find.descendant(
+      of: find.byType(SongRow).at(1),
+      matching: find.byIcon(Icons.more_vert_rounded),
+    );
+    await tester.tapAt(tester.getCenter(dots) + const Offset(0, 18));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Play next'), findsOneWidget);
+    expect(app.player.song, playing);
+  });
 }

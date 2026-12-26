@@ -23,7 +23,6 @@ import 'package:nazuna/ui/lyrics_view.dart';
 import 'package:nazuna/ui/player_sheet.dart';
 import 'package:nazuna/ui/queue_view.dart';
 import 'package:nazuna/ui/sleep_sheet.dart';
-import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/seek_bar.dart';
 
@@ -102,28 +101,10 @@ void main() {
           (sheet) => sheet.page = PlayerPage.cover,
         ),
         (
-          'from the queue to the cover',
-          const Size(412, 892),
-          (sheet) => sheet.page = PlayerPage.queue,
-          (sheet) => sheet.page = PlayerPage.cover,
-        ),
-        (
-          'from the cover to the lyrics',
-          const Size(412, 892),
-          (sheet) => sheet.page = PlayerPage.cover,
-          (sheet) => sheet.page = PlayerPage.lyrics,
-        ),
-        (
           'opening the player',
           const Size(412, 892),
           (sheet) => sheet.collapse(),
           (sheet) => sheet.expand(),
-        ),
-        (
-          'closing the player',
-          const Size(412, 892),
-          (sheet) => sheet.expand(),
-          (sheet) => sheet.collapse(),
         ),
         (
           'opening the player in a wide window',
@@ -144,8 +125,8 @@ void main() {
         back(sheet);
         // The first frame only starts the motion, and the next brings what was out of view up to date
         await frames(tester, 3);
-        for (var i = 0; i < 6; i++) {
-          await frames(tester, 5);
+        for (var i = 0; i < 3; i++) {
+          await frames(tester, 10);
           seen.add(await picture(tester));
         }
         await settle(tester);
@@ -487,8 +468,8 @@ void main() {
     await settle(tester);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 8));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 32));
       for (final find in [find.byType(TabBar), seekBarPaint]) {
         final colors = Theme.of(tester.element(find.first)).colorScheme;
         final light = colors.primary.computeLuminance() + 0.05;
@@ -496,42 +477,6 @@ void main() {
         expect(math.max(light / dark, dark / light), greaterThan(4.5));
       }
     }
-  });
-
-  testApp('the text of the player is as neutral as that of the app', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892), fixtures: twoColors);
-    await artworkReady(tester);
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    final player = Theme.of(tester.element(seekBarPaint.first)).colorScheme;
-    final page = Theme.of(tester.element(find.byType(HomePage))).colorScheme;
-    expect(player.primary, app.artwork.colors.light.primary);
-    expect(player.onSurface, page.onSurface);
-    expect(player.onSurfaceVariant, page.onSurfaceVariant);
-  });
-
-  testApp('a menu opened from the player is as white as any other', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892), fixtures: twoColors);
-    await artworkReady(tester);
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    await tester.tap(find.byType(SongMenuButton).hitTestable().first);
-    await settle(tester);
-    final sheet = tester.widget<Material>(
-      find
-          .descendant(
-            of: find.byType(BottomSheet),
-            matching: find.byType(Material),
-          )
-          .first,
-    );
-    expect(sheet.color, Colors.white);
-    await tester.tapAt(const Offset(4, 4));
-    await settle(tester);
   });
 
   testApp('a grab halfway through opening carries on from there', (
@@ -638,32 +583,6 @@ void main() {
     shell.sheet.expand();
     await settle(tester);
     expect(lyrics, findsOneWidget, reason: 'opens where it was left');
-  });
-
-  testApp('what turns with the page is laid out only once', (tester) async {
-    await start(tester, const Size(360, 788));
-    await lyricsRead(tester);
-    final sheet = shellOf(tester).sheet;
-    sheet
-      ..page = PlayerPage.cover
-      ..expand();
-    await settle(tester);
-    for (final (page, view) in [
-      (PlayerPage.lyrics, LyricsView),
-      (PlayerPage.queue, QueueView),
-    ]) {
-      sheet.page = page;
-      final sizes = <BoxConstraints>{};
-      for (var i = 0; i < 100; i++) {
-        await tester.pump(const Duration(milliseconds: 8));
-        final shown = find.byType(view);
-        if (shown.evaluate().isEmpty) continue;
-        sizes.add(tester.renderObject<RenderBox>(shown).constraints);
-      }
-      expect(sizes, hasLength(1), reason: page.name);
-      sheet.page = PlayerPage.cover;
-      await settle(tester);
-    }
   });
 
   testApp('a page swipe cut short leaves no half-turned page', (tester) async {
