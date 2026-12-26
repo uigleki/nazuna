@@ -163,8 +163,10 @@ Future<void> _stop(WidgetTester tester) async {
   var saved = false;
   unawaited(database.settled.then((_) => saved = true));
   await pumpUntil(tester, () => saved);
-  // Covers still being saved are only closed while the test is pumped
-  await delete(_temp, wait: () => _pass(tester));
+  // Windows deletes no file that is still open
+  await pumpUntil(tester, () => app.covers.idle);
+  if (app.lyrics.song != null) await lyricsRead(tester);
+  _temp.deleteSync(recursive: true);
 }
 
 /// Lets both real time and the test's own time pass until [done].
