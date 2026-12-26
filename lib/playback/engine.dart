@@ -30,6 +30,9 @@ class EngineItem {
   final Duration? end;
 }
 
+/// The token of an item that could not be played, or not to its end if it had [started].
+typedef EngineFailure = ({int token, bool started});
+
 /// An audio output, by mpv's name for it and the system's description.
 typedef AudioOutput = ({String name, String description});
 
@@ -47,8 +50,8 @@ abstract interface class AudioEngine {
   /// Emits when the current item finished and nothing was queued behind it.
   Stream<void> get ended;
 
-  /// Emits when the current item could not be played.
-  Stream<String> get failed;
+  /// Emits when an item could not be played, which may be one replaced since.
+  Stream<EngineFailure> get failed;
 
   /// Whether the engine intends to play, including changes it made itself, such as pausing for a phone call.
   ValueListenable<bool> get playing;
@@ -69,7 +72,7 @@ abstract interface class AudioEngine {
 
   Future<void> play();
 
-  /// Fades out over [fade] if given, else as [fades] says.
+  /// Fades out over [fade] if given, counting as [playing] until then, else as [fades] says.
   Future<void> pause({Duration? fade});
 
   /// [gains] in dB for [equalizerBands], or null for none.
@@ -100,14 +103,12 @@ class MpvEngine implements AudioEngine {
     _subscriptions = [
       player.stream.hook.listen(_onHook),
       player.stream.playlist.listen(_onPlaylist),
-      player.stream.playWhenReady.listen((v) => _playing.value = v),
+      player.stream.playWhenReady.listen((_) => _syncPlaying()),
       player.stream.completed.listen((v) {
         if (v) _ended.add(null);
       }),
       player.stream.position.listen(_positions.add),
-      player.stream.error.listen((e) {
-        if (e is EndFileError) _failed.add(e.message);
-      }),
+      player.stream.endFile.listen(_onEndFile),
       player.stream.audioDevices.listen(_onDevices),
     ];
     _onDevices(player.state.output.audioDevices);
@@ -128,7 +129,7 @@ class MpvEngine implements AudioEngine {
   late final List<StreamSubscription<Object?>> _subscriptions;
   final _advanced = StreamController<int>.broadcast();
   final _ended = StreamController<void>.broadcast();
-  final _failed = StreamController<String>.broadcast();
+  final _failed = StreamController<EngineFailure>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final _playing = ValueNotifier(false);
   final _outputs = ValueNotifier<List<AudioOutput>>(const []);
@@ -146,6 +147,27 @@ class MpvEngine implements AudioEngine {
 
   /// How many edits wait for the one under way.
   int _waiting = 0;
+
+  /// How many of the edits still to finish play or pause.
+  int _intents = 0;
+
+  bool get _mpvPlays => player.state.playback.playWhenReady;
+
+  /// Shows what was asked for at once, as a fade or other edits may hold mpv up.
+  Future<void> _intend(bool playing, Future<void> Function() action) async {
+    _intents++;
+    _playing.value = playing;
+    try {
+      await _serial(action);
+    } finally {
+      _intents--;
+      _syncPlaying();
+    }
+  }
+
+  void _syncPlaying() {
+    if (_intents == 0) _playing.value = _mpvPlays;
+  }
 
   final _gains = <String, double>{};
   Future<void> _lastGain = Future.value();
@@ -231,13 +253,23 @@ class MpvEngine implements AudioEngine {
     }
   }
 
+  void _onEndFile(MpvFileEndedEvent event) {
+    final token = event.media?.extras?['token'] as int?;
+    if (event.error >= 0 || token == null) return;
+    // mpv reports events before the properties they changed, so the list may still be at the song before.
+    _follow(token);
+    // A file that does not open has no position.
+    _failed.add((token: token, started: event.position != null));
+  }
+
   static int? _tokenAt(Playlist playlist) =>
       playlist.index < 0 || playlist.index >= playlist.items.length
       ? null
       : playlist.items[playlist.index].extras?['token'] as int?;
 
-  void _onPlaylist(Playlist playlist) {
-    final token = _tokenAt(playlist);
+  void _onPlaylist(Playlist playlist) => _follow(_tokenAt(playlist));
+
+  void _follow(int? token) {
     // Tokens only grow, so a smaller one is a late report of a list that was since replaced.
     if (token == null || token <= (_current ?? 0)) return;
     _current = token;
@@ -249,7 +281,7 @@ class MpvEngine implements AudioEngine {
   @override
   Stream<void> get ended => _ended.stream;
   @override
-  Stream<String> get failed => _failed.stream;
+  Stream<EngineFailure> get failed => _failed.stream;
   @override
   ValueListenable<bool> get playing => _playing;
   @override
@@ -258,7 +290,7 @@ class MpvEngine implements AudioEngine {
   Stream<Duration> get positions => _positions.stream;
 
   @override
-  Future<void> load(EngineItem item, {required bool play}) => _serial(() {
+  Future<void> load(EngineItem item, {required bool play}) => _intend(play, () {
     _current = item.token;
     return player.open(_media(item), play: play);
   });
@@ -327,7 +359,7 @@ class MpvEngine implements AudioEngine {
     for (var i = 1; i <= steps; i++) {
       // A long fade holds nothing up, and the system's controls pause around the queue of edits
       if (time > _fade) {
-        if (!_playing.value) return;
+        if (!_mpvPlays) return;
         if (_waiting > 0) return _ramp(to);
       }
       _level = from + (to - from) * i / steps;
@@ -337,8 +369,8 @@ class MpvEngine implements AudioEngine {
   }
 
   @override
-  Future<void> play() => _serial(() async {
-    if (!fades || _playing.value) return player.play();
+  Future<void> play() => _intend(true, () async {
+    if (!fades || _mpvPlays) return player.play();
     _level = 0;
     await _applyVolume();
     await player.play();
@@ -346,15 +378,19 @@ class MpvEngine implements AudioEngine {
   });
 
   @override
-  Future<void> pause({Duration? fade}) => _serial(() async {
-    if ((fades || fade != null) && _playing.value) {
-      await _ramp(0, fade ?? _fade);
+  Future<void> pause({Duration? fade}) => fade == null
+      ? _intend(false, () => _pause(fades ? _fade : null))
+      : _serial(() => _pause(fade));
+
+  Future<void> _pause(Duration? fade) async {
+    if (fade != null && _mpvPlays) {
+      await _ramp(0, fade);
       await Future<void>.delayed(_latency);
     }
     await player.pause();
     _level = 1;
     await _applyVolume();
-  });
+  }
 
   @override
   Future<void> seek(Duration position) =>

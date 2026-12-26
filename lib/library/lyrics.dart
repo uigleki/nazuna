@@ -1,3 +1,49 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:enough_convert/gbk.dart';
+
+import 'utf16.dart';
+
+/// The text of a lyrics file.
+/// Older Chinese ones are often in GBK, which nothing in the file says.
+String decodeLyrics(Uint8List bytes) {
+  if (decodeUtf16(bytes) case final text?) return text;
+  final text = utf8.decode(bytes, allowMalformed: true);
+  var broken = 0;
+  var whole = 0;
+  for (final rune in text.runes) {
+    if (rune == unicodeReplacementCharacterRune) {
+      broken++;
+    } else if (rune >= 0x80) {
+      whole++;
+    }
+  }
+  // UTF-8 with a few damaged bytes and Western text often pass for GBK too.
+  if (broken <= whole || !_mostlyPairs(bytes)) return text;
+  try {
+    return gbk.decode(bytes);
+  } on FormatException {
+    return text;
+  }
+}
+
+/// Whether most bytes beyond ASCII come in twos, as in Chinese, and not alone between letters, as in the code pages of the West.
+bool _mostlyPairs(Uint8List bytes) {
+  var pairs = 0;
+  var alone = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    if (bytes[i] < 0x80) continue;
+    if (i + 1 < bytes.length && bytes[i + 1] >= 0x80) {
+      pairs++;
+      i++;
+    } else {
+      alone++;
+    }
+  }
+  return pairs > alone;
+}
+
 /// Everything in a line before [at] has been sung by [time].
 typedef LyricMark = ({Duration time, int at});
 

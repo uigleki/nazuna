@@ -108,6 +108,23 @@ void main() {
       }
     }
 
+    /// mpv answers that it takes a file before it has opened it, and cannot seek until then.
+    Future<void> untilOpen(MpvEngine engine, String name) async {
+      final clock = Stopwatch()..start();
+      while (true) {
+        final path = await engine.player.getRawProperty('path');
+        if (path != null &&
+            path.endsWith('$name.wav') &&
+            await engine.player.getRawProperty('time-pos') != null) {
+          return;
+        }
+        if (clock.elapsed > const Duration(seconds: 30)) {
+          fail('Timed out: $name opens');
+        }
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
     final temp = Directory.systemTemp.createTempSync('nazuna');
     final music = Directory('${temp.path}/music')..createSync();
     for (final name in ['First', 'Second']) {
@@ -182,6 +199,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(await mpvPosition(engine), paused);
     expect(engine.position, paused);
+
+    settings.fades = true;
+    await Future.wait([player.toggle(), player.toggle()]);
+    expect(engine.player.state.playback.playWhenReady, isFalse);
+    await Future.wait([player.toggle(), player.toggle(), player.toggle()]);
+    expect(engine.player.state.playback.playWhenReady, isTrue);
+    await Future.wait([player.toggle(), player.next()]);
+    expect(player.song?.title, 'Second');
+    expect(engine.player.state.playback.playWhenReady, isFalse);
+    await untilOpen(engine, 'Second');
+    await player.back();
+    await untilOpen(engine, 'First');
+    settings.fades = false;
 
     await player.seek(const Duration(seconds: 58));
     await until(
