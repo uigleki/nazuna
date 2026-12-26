@@ -4,6 +4,7 @@ A Flutter music player for Linux, Windows, and Android.
 
 ## Commands
 
+- Format: `dart format <file>`
 - Analyze: `flutter analyze [file]`
 - Tests: `flutter test [file]`
 
