@@ -30,6 +30,9 @@ class EngineItem {
   final Duration? end;
 }
 
+/// The token of an item that could not be played, or not to its end if it had [started].
+typedef EngineFailure = ({int token, bool started});
+
 /// An audio output, by mpv's name for it and the system's description.
 typedef AudioOutput = ({String name, String description});
 
@@ -47,8 +50,8 @@ abstract interface class AudioEngine {
   /// Emits when the current item finished and nothing was queued behind it.
   Stream<void> get ended;
 
-  /// Emits the token of an item that could not be played, which may be one replaced since.
-  Stream<int> get failed;
+  /// Emits when an item could not be played, which may be one replaced since.
+  Stream<EngineFailure> get failed;
 
   /// Whether the engine intends to play, including changes it made itself, such as pausing for a phone call.
   ValueListenable<bool> get playing;
@@ -126,7 +129,7 @@ class MpvEngine implements AudioEngine {
   late final List<StreamSubscription<Object?>> _subscriptions;
   final _advanced = StreamController<int>.broadcast();
   final _ended = StreamController<void>.broadcast();
-  final _failed = StreamController<int>.broadcast();
+  final _failed = StreamController<EngineFailure>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final _playing = ValueNotifier(false);
   final _outputs = ValueNotifier<List<AudioOutput>>(const []);
@@ -255,7 +258,8 @@ class MpvEngine implements AudioEngine {
     if (event.error >= 0 || token == null) return;
     // mpv reports events before the properties they changed, so the list may still be at the song before.
     _follow(token);
-    _failed.add(token);
+    // A file that does not open has no position.
+    _failed.add((token: token, started: event.position != null));
   }
 
   static int? _tokenAt(Playlist playlist) =>
@@ -277,7 +281,7 @@ class MpvEngine implements AudioEngine {
   @override
   Stream<void> get ended => _ended.stream;
   @override
-  Stream<int> get failed => _failed.stream;
+  Stream<EngineFailure> get failed => _failed.stream;
   @override
   ValueListenable<bool> get playing => _playing;
   @override

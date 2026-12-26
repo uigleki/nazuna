@@ -479,7 +479,7 @@ void main() {
     await player.next();
     final broken = engine.current!.token;
     await player.next();
-    engine.fail(broken);
+    engine.fail(token: broken);
     await pumpEventQueue();
     expect(player.song, library.songs[2]);
     expect(problems, isEmpty);
@@ -493,6 +493,16 @@ void main() {
     engine.fail();
     await pumpEventQueue();
     expect(player.song, library.songs[0]);
+    player.dispose();
+  });
+
+  test('a song gone back to goes on to the next when it breaks off', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs, start: 2);
+    await player.previous();
+    engine.fail(started: true);
+    await pumpEventQueue();
+    expect(player.song, library.songs[2]);
     player.dispose();
   });
 

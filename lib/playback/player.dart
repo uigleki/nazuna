@@ -510,9 +510,12 @@ class PlayerController extends ChangeNotifier {
     await _load(play: false, left: PlayEnding.finished);
   }
 
-  Future<void> _onFailed(int token) async {
+  Future<void> _onFailed(EngineFailure failure) async {
     final failed = song;
-    if (failed == null || token != _current || _loaded.isEmpty) return;
+    if (failed == null || failure.token != _current || _loaded.isEmpty) {
+      return;
+    }
+    if (failure.started) _backward = false;
     _problems.add(failed.title);
     // Give up once the whole queue failed, such as when a disk is gone.
     final gaveUp = ++_failures >= queue.items.length;

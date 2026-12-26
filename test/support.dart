@@ -53,7 +53,7 @@ class FolderPlatform extends DesktopPlatform {
 class FakeEngine implements AudioEngine {
   final _advanced = StreamController<int>.broadcast(sync: true);
   final _ended = StreamController<void>.broadcast(sync: true);
-  final _failed = StreamController<int>.broadcast(sync: true);
+  final _failed = StreamController<EngineFailure>.broadcast(sync: true);
   final _playing = ValueNotifier(false);
   final _positions = StreamController<Duration>.broadcast(sync: true);
   EngineItem? current;
@@ -83,7 +83,8 @@ class FakeEngine implements AudioEngine {
   }
 
   /// Fails to play the item [token], or else the current one.
-  void fail([int? token]) => _failed.add(token ?? current!.token);
+  void fail({int? token, bool started = false}) =>
+      _failed.add((token: token ?? current!.token, started: started));
 
   void report(Duration at) => _positions.add(at);
 
@@ -92,7 +93,7 @@ class FakeEngine implements AudioEngine {
   @override
   Stream<void> get ended => _ended.stream;
   @override
-  Stream<int> get failed => _failed.stream;
+  Stream<EngineFailure> get failed => _failed.stream;
   @override
   ValueListenable<bool> get playing => _playing;
   @override
