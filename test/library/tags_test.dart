@@ -3,7 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:nazuna/library/tagged_song.dart';
-import 'package:nazuna/library/tags.dart';
+import 'package:nazuna/library/tags/read_tags.dart';
+import 'package:nazuna/library/tags/tags.dart';
 import 'package:nazuna/model/loudness.dart';
 import 'package:nazuna/model/song.dart';
 

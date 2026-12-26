@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/settings.dart';
 import '../model/song.dart';
-import 'library.dart';
+import 'song_group.dart';
 import 'sort.dart';
 
 /// Albums in order, with what each was sorted by unless that was the date it was added.

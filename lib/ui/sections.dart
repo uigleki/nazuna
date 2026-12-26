@@ -6,6 +6,8 @@ import '../artwork/artwork.dart';
 import '../data/settings.dart';
 import '../library/library.dart';
 import '../library/ordering.dart';
+import '../library/search.dart';
+import '../library/song_group.dart';
 import '../library/sort.dart';
 import '../model/song.dart';
 import 'above_player.dart';

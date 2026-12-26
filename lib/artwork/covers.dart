@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/cache.dart';
 import '../data/database.dart';
-import '../library/tags.dart';
+import '../library/tags/read_tags.dart';
 import '../model/song.dart';
 import 'colors.dart';
 

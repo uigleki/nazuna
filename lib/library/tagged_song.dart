@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 import '../model/song.dart';
 import 'search.dart';
 import 'sort.dart';
-import 'tags.dart';
+import 'tags/tags.dart';
 
 /// The song a file holds, by its [tags].
 Song songFromTags({

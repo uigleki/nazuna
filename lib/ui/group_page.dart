@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../data/collections.dart';
 import '../data/stats.dart';
 import '../library/library.dart';
+import '../library/search.dart';
+import '../library/song_group.dart';
 import '../model/song.dart';
 import '../playback/player.dart';
 import 'accent.dart';

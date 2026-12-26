@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../model/song.dart';
 import 'tagged_song.dart';
-import 'tags.dart';
+import 'tags/read_tags.dart';
 
 const audioExtensions = {
   '.flac', '.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.alac', //

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../artwork/covers.dart';
-import '../library/library.dart';
+import '../library/song_group.dart';
 import 'cover_box.dart';
 import 'cover_grid.dart';
 import 'group_row.dart';
