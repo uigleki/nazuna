@@ -66,6 +66,15 @@ void main() {
     expect(second.songs.single.added, added);
   });
 
+  test('leaves files unchanged', () {
+    copy('song.flac', 'music/one.flac');
+    final file = File(at('music/one.flac'));
+    final before = (file.readAsBytesSync(), file.lastModifiedSync());
+    scanSync(ScanRequest(roots: [at('music')]));
+    expect(file.readAsBytesSync(), before.$1);
+    expect(file.lastModifiedSync(), before.$2);
+  });
+
   test('notices added, renamed, relinked, and removed files', () async {
     copy('song.flac', 'v1/one.flac');
     copy('song.mp3', 'v2/one.flac');

@@ -168,6 +168,32 @@ void main() {
     expect(lyrics, findsOneWidget, reason: 'opens where it was left');
   });
 
+  testApp('what turns with the page is laid out only once', (tester) async {
+    await start(tester, const Size(360, 788));
+    await lyricsRead(tester);
+    final sheet = shellOf(tester).sheet;
+    sheet
+      ..page = PlayerPage.cover
+      ..expand();
+    await settle(tester);
+    for (final (page, view) in [
+      (PlayerPage.lyrics, LyricsView),
+      (PlayerPage.queue, QueueView),
+    ]) {
+      sheet.page = page;
+      final sizes = <BoxConstraints>{};
+      for (var i = 0; i < 100; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        final shown = find.byType(view);
+        if (shown.evaluate().isEmpty) continue;
+        sizes.add(tester.renderObject<RenderBox>(shown).constraints);
+      }
+      expect(sizes, hasLength(1), reason: page.name);
+      sheet.page = PlayerPage.cover;
+      await settle(tester);
+    }
+  });
+
   testApp('a page swipe cut short leaves no half-turned page', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
