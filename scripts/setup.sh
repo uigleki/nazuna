@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The setup script of the Claude Code cloud environment: paste it into the environment's settings.
-# It starts in the directory that holds the repository.
+# Sets up the Claude Code cloud environment, whose setup script is `bash nazuna/scripts/setup.sh`.
 set -o errexit -o nounset -o pipefail
 
 version=$(jq -r .flutter nazuna/.fvmrc)
@@ -13,7 +12,7 @@ version=$(jq -r .flutter nazuna/.fvmrc)
 flutter=$!
 
 apt-get update
-apt-get install --yes clang cmake ninja-build pkg-config libgtk-3-dev xvfb xdotool scrot pulseaudio
+apt-get install --yes pkg-config libgtk-3-dev xvfb xdotool scrot pulseaudio
 
 wait "$flutter"
 cd nazuna
