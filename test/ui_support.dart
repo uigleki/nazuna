@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/artwork/covers.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
@@ -13,11 +14,13 @@ import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/updates.dart';
 import 'package:nazuna/dependencies.dart';
+import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/drag_handle.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
+import 'package:nazuna/ui/theme.dart';
 import 'package:provider/provider.dart';
 
 import 'support.dart';
@@ -74,28 +77,8 @@ Future<SpringValue> start(
     for (var i = 0; i < copies; i++) {
       File('test/fixtures/song.mp3').copySync('${music.path}/$i.mp3');
     }
-    database = memoryDatabase();
-    final settings = Settings();
-    final platform = FolderPlatform(settings, music.path);
-    final library = Library(database, platform);
-    await library.start();
-    _app = Dependencies(
-      settings: settings,
-      collections: Collections(database),
-      library: library,
-      player: PlayerController(
-        engine: FakeEngine(),
-        library: library,
-        settings: settings,
-        stats: PlayStats(database),
-        database: database,
-        stopwatch: stopwatch,
-      ),
-      covers: Covers(database, _temp.path),
-      platform: platform,
-      updates: Updates(running: '0.1.0', fetch: () async => latest),
-      database: database,
-    );
+    _app = _dependencies(music.path, stopwatch, latest: latest);
+    await app.library.start();
   });
   await tester.pumpWidget(
     MultiProvider(providers: app.providers, child: const NazunaApp()),
@@ -104,6 +87,62 @@ Future<SpringValue> start(
   if (!playing) await app.player.pause();
   await tester.pump(const Duration(seconds: 1));
   return shellOf(tester).sheet.open;
+}
+
+/// Shows only [part] of the app on a phone, with two songs that have no files, the first of them paused.
+Future<void> pumpPart(WidgetTester tester, Widget part) async {
+  tester.view
+    ..physicalSize = const Size(412, 892)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  _temp = Directory.systemTemp.createTempSync('nazuna');
+  _app = _dependencies(_temp.path, clock.stopwatch);
+  final songs = [song('a'), song('b')];
+  await tester.runAsync(() => database.addSongs(songs));
+  await app.player.playSongs(songs);
+  await app.player.pause();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: app.providers,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: appTheme(neutralScheme(Brightness.light)),
+        home: Scaffold(body: Center(child: part)),
+      ),
+    ),
+  );
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// The app over the music in [folder], which is not scanned yet.
+Dependencies _dependencies(
+  String folder,
+  Stopwatch Function() stopwatch, {
+  String latest = '0.1.0',
+}) {
+  database = memoryDatabase();
+  final settings = Settings();
+  final platform = FolderPlatform(settings, folder);
+  final library = Library(database, platform);
+  return Dependencies(
+    settings: settings,
+    collections: Collections(database),
+    library: library,
+    player: PlayerController(
+      engine: FakeEngine(),
+      library: library,
+      settings: settings,
+      stats: PlayStats(database),
+      database: database,
+      stopwatch: stopwatch,
+    ),
+    covers: Covers(database, _temp.path),
+    platform: platform,
+    updates: Updates(running: '0.1.0', fetch: () async => latest),
+    database: database,
+  );
 }
 
 ShellState shellOf(WidgetTester tester) =>

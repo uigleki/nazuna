@@ -1,22 +1,13 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/l10n/app_localizations.dart';
-import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/equalizer_bars.dart';
-import 'package:nazuna/ui/l10n.dart';
-import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/queue_view.dart';
-import 'package:nazuna/ui/player/seek_bar.dart';
-import 'package:nazuna/ui/player/sleep_sheet.dart';
-import 'package:provider/provider.dart';
 
 import '../ui_support.dart';
 
@@ -284,25 +275,6 @@ void main() {
     expect(find.byType(QueueView), findsNothing);
   });
 
-  testApp('the volume slider unfolds for the mouse', (tester) async {
-    await start(tester, const Size(1180, 760));
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    final control = find.byWidgetPredicate(
-      (w) => w is VolumeControl && w.folds,
-    );
-    final slider = find
-        .descendant(of: control, matching: find.byType(Slider))
-        .hitTestable();
-    expect(slider, findsNothing);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(control));
-    addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(control) + const Offset(1, 0));
-    await settle(tester);
-    expect(slider, findsOneWidget);
-  });
-
   testApp('a speed other than normal shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
@@ -325,98 +297,6 @@ void main() {
     await settle(tester);
     expect(app.player.speed, 1);
     expect(find.text('1×'), findsNothing);
-  });
-
-  testApp('a running sleep timer shows on the player', (tester) async {
-    await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    expect(find.text('25 min'), findsNothing);
-    app.player.sleepIn(const Duration(minutes: 25));
-    await tester.pump();
-    await tester.tap(find.text('25 min').hitTestable());
-    await settle(tester);
-    await tester.tap(find.text('Turn off'));
-    await settle(tester);
-    expect(app.player.sleepAt, isNull);
-    expect(find.text('25 min'), findsNothing);
-  });
-
-  testApp('a long press on the progress bar seeks on release', (tester) async {
-    await start(tester, const Size(412, 892));
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    final jumps = <Duration>[];
-    app.player.jumps.listen(jumps.add);
-    final bar = find.byType(SeekBar).hitTestable().first;
-    final finger = await tester.startGesture(tester.getCenter(bar));
-    await tester.pump(const Duration(milliseconds: 300));
-    await finger.up();
-    await tester.pump();
-    expect(jumps, hasLength(1));
-  });
-
-  testApp('the lines of lyrics show their times while scrolled by hand', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892));
-    final lyrics = Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!;
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: app.artwork,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Material(
-            child: LyricsView(
-              song: app.library.songs.first,
-              lyrics: lyrics,
-              player: app.player,
-              style: const TextStyle(fontSize: 24),
-              plainStyle: const TextStyle(fontSize: 16),
-            ),
-          ),
-        ),
-      ),
-    );
-    await settle(tester);
-    await tester.drag(find.byType(LyricsView), const Offset(0, -120));
-    await settle(tester);
-    final flow = find.descendant(
-      of: find.byType(LyricsView),
-      matching: find.byType(Flow),
-    );
-    expect(flow, paints..paragraph());
-    await tester.tap(find.byIcon(Icons.my_location_rounded));
-    await settle(tester);
-    expect(flow, isNot(paints..paragraph()));
-  });
-
-  testApp('the sleep timer takes any number of minutes', (tester) async {
-    await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
-    await tester.pump();
-    unawaited(showSleepTimer(tester.element(find.byType(TabBar)), app.player));
-    await settle(tester);
-    await tester.tap(find.byType(Switch));
-    expect(app.player.sleepFinishesSong, isTrue);
-    await tester.tap(find.text('Custom'));
-    await settle(tester);
-    await tester.enterText(find.byType(TextField).last, '0');
-    await tester.tap(find.text('Start'));
-    await settle(tester);
-    expect(app.player.sleepAt, isNull);
-    await tester.enterText(find.byType(TextField).last, '25');
-    await tester.tap(find.text('Start'));
-    await settle(tester);
-    final left = app.player.sleepAt!.difference(clock.now());
-    expect(left.inSeconds, closeTo(25 * 60, 1));
-    expect(find.text('Custom'), findsNothing);
-    app.player.sleepAfterCurrent();
-    unawaited(showSleepTimer(tester.element(find.byType(TabBar)), app.player));
-    await settle(tester);
-    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
-    app.player.cancelSleep();
   });
 
   testApp('reduced motion opens without a spring', (tester) async {

@@ -124,22 +124,6 @@ void main() {
     expect(platform.inputMethod, isFalse);
   });
 
-  testApp('the wheel over the volume bar changes the volume', (tester) async {
-    await start(tester, const Size(1180, 760));
-    app.player.setVolume(0.5);
-    await tester.pump();
-    final pointer = TestPointer(1, PointerDeviceKind.mouse)
-      ..hover(tester.getCenter(find.byType(Slider).first));
-    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
-    expect(app.player.volume, 0.4);
-    await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
-    expect(app.player.volume, 0.5);
-    for (var i = 0; i < 10; i++) {
-      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
-    }
-    expect(app.player.volume, 0);
-  });
-
   testApp('with a mouse, a touch beside the dots of a row menu opens it', (
     tester,
   ) async {
