@@ -164,8 +164,10 @@ Future<void> _stop(WidgetTester tester) async {
   unawaited(database.settled.then((_) => saved = true));
   await pumpUntil(tester, () => saved);
   // Windows deletes no file that is still open
-  await pumpUntil(tester, () => app.covers.idle);
-  if (app.lyrics.song != null) await lyricsRead(tester);
+  await pumpUntil(
+    tester,
+    () => app.artwork.idle && app.covers.idle && app.lyrics.idle,
+  );
   _temp.deleteSync(recursive: true);
 }
 

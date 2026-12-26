@@ -66,6 +66,10 @@ class ArtworkController extends ChangeNotifier {
   final _loading = <SongVersion>{};
   final _enlarging = <SongVersion>{};
 
+  /// Whether all artwork that is wanted is there, so that no more covers are asked for.
+  @visibleForTesting
+  bool get idle => _loading.isEmpty && _enlarging.isEmpty;
+
   /// The nearest first.
   var _wanted = <SongVersion, Song>{};
 

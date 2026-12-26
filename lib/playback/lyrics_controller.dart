@@ -32,6 +32,11 @@ class LyricsController extends ChangeNotifier {
   Lyrics? _lyrics;
   bool _read = false;
   int _loads = 0;
+  int _loading = 0;
+
+  /// Whether no lyrics are being read, not even those of a song skipped since.
+  @visibleForTesting
+  bool get idle => _loading == 0;
 
   /// The song [lyrics] belongs to.
   Song? get song => _song;
@@ -60,11 +65,14 @@ class LyricsController extends ChangeNotifier {
   Future<void> _load(Song song) async {
     final load = ++_loads;
     Lyrics? lyrics;
+    _loading++;
     try {
       lyrics = await _readEmbedded(song.path);
       lyrics ??= Lyrics.parse(await _source.sidecarLyrics(song));
     } on Object {
       // A file that went away has no lyrics to show
+    } finally {
+      _loading--;
     }
     if (load != _loads || !identical(_song, song)) return;
     _lyrics = lyrics;
