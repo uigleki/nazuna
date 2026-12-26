@@ -128,7 +128,7 @@ void main() {
           collections: Collections(database),
           library: library,
           player: player,
-          covers: Covers(temp.path),
+          covers: Covers(database, temp.path),
           platform: platform,
           updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
           database: database,

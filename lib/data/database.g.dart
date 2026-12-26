@@ -1719,6 +1719,212 @@ class FilesCompanion extends UpdateCompanion<FileRow> {
   }
 }
 
+class $CoverSeedsTable extends CoverSeeds
+    with TableInfo<$CoverSeedsTable, CoverRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CoverSeedsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seedMeta = const VerificationMeta('seed');
+  @override
+  late final GeneratedColumn<int> seed = GeneratedColumn<int>(
+    'seed',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, seed];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'covers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CoverRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('seed')) {
+      context.handle(
+        _seedMeta,
+        seed.isAcceptableOrUnknown(data['seed']!, _seedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CoverRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CoverRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      seed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seed'],
+      )!,
+    );
+  }
+
+  @override
+  $CoverSeedsTable createAlias(String alias) {
+    return $CoverSeedsTable(attachedDatabase, alias);
+  }
+}
+
+class CoverRow extends DataClass implements Insertable<CoverRow> {
+  /// The [Files.cover], which follows from the picture, so that another picture is another row.
+  final String id;
+
+  /// The color that a theme is made from.
+  final int seed;
+  const CoverRow({required this.id, required this.seed});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['seed'] = Variable<int>(seed);
+    return map;
+  }
+
+  CoverSeedsCompanion toCompanion(bool nullToAbsent) {
+    return CoverSeedsCompanion(id: Value(id), seed: Value(seed));
+  }
+
+  factory CoverRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CoverRow(
+      id: serializer.fromJson<String>(json['id']),
+      seed: serializer.fromJson<int>(json['seed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'seed': serializer.toJson<int>(seed),
+    };
+  }
+
+  CoverRow copyWith({String? id, int? seed}) =>
+      CoverRow(id: id ?? this.id, seed: seed ?? this.seed);
+  CoverRow copyWithCompanion(CoverSeedsCompanion data) {
+    return CoverRow(
+      id: data.id.present ? data.id.value : this.id,
+      seed: data.seed.present ? data.seed.value : this.seed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CoverRow(')
+          ..write('id: $id, ')
+          ..write('seed: $seed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, seed);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CoverRow && other.id == this.id && other.seed == this.seed);
+}
+
+class CoverSeedsCompanion extends UpdateCompanion<CoverRow> {
+  final Value<String> id;
+  final Value<int> seed;
+  final Value<int> rowid;
+  const CoverSeedsCompanion({
+    this.id = const Value.absent(),
+    this.seed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CoverSeedsCompanion.insert({
+    required String id,
+    required int seed,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       seed = Value(seed);
+  static Insertable<CoverRow> custom({
+    Expression<String>? id,
+    Expression<int>? seed,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (seed != null) 'seed': seed,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CoverSeedsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? seed,
+    Value<int>? rowid,
+  }) {
+    return CoverSeedsCompanion(
+      id: id ?? this.id,
+      seed: seed ?? this.seed,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (seed.present) {
+      map['seed'] = Variable<int>(seed.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CoverSeedsCompanion(')
+          ..write('id: $id, ')
+          ..write('seed: $seed, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PlaylistsTable extends Playlists
     with TableInfo<$PlaylistsTable, PlaylistRow> {
   @override
@@ -3295,6 +3501,7 @@ abstract class _$Database extends GeneratedDatabase {
   $DatabaseManager get managers => $DatabaseManager(this);
   late final $SongsTable songs = $SongsTable(this);
   late final $FilesTable files = $FilesTable(this);
+  late final $CoverSeedsTable coverSeeds = $CoverSeedsTable(this);
   late final $PlaylistsTable playlists = $PlaylistsTable(this);
   late final $PlaylistSongsTable playlistSongs = $PlaylistSongsTable(this);
   late final $PlaysTable plays = $PlaysTable(this);
@@ -3323,6 +3530,7 @@ abstract class _$Database extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     songs,
     files,
+    coverSeeds,
     playlists,
     playlistSongs,
     plays,
@@ -4625,6 +4833,140 @@ typedef $$FilesTableProcessedTableManager =
       (FileRow, $$FilesTableReferences),
       FileRow,
       PrefetchHooks Function({bool songId})
+    >;
+typedef $$CoverSeedsTableCreateCompanionBuilder = CoverSeedsCompanion Function({
+  required String id,
+  required int seed,
+  Value<int> rowid,
+});
+typedef $$CoverSeedsTableUpdateCompanionBuilder = CoverSeedsCompanion Function({
+  Value<String> id,
+  Value<int> seed,
+  Value<int> rowid,
+});
+
+class $$CoverSeedsTableFilterComposer
+    extends Composer<_$Database, $CoverSeedsTable> {
+  $$CoverSeedsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seed => $composableBuilder(
+    column: $table.seed,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CoverSeedsTableOrderingComposer
+    extends Composer<_$Database, $CoverSeedsTable> {
+  $$CoverSeedsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seed => $composableBuilder(
+    column: $table.seed,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CoverSeedsTableAnnotationComposer
+    extends Composer<_$Database, $CoverSeedsTable> {
+  $$CoverSeedsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get seed =>
+      $composableBuilder(column: $table.seed, builder: (column) => column);
+}
+
+class $$CoverSeedsTableTableManager
+    extends
+        RootTableManager<
+          _$Database,
+          $CoverSeedsTable,
+          CoverRow,
+          $$CoverSeedsTableFilterComposer,
+          $$CoverSeedsTableOrderingComposer,
+          $$CoverSeedsTableAnnotationComposer,
+          $$CoverSeedsTableCreateCompanionBuilder,
+          $$CoverSeedsTableUpdateCompanionBuilder,
+          (CoverRow, BaseReferences<_$Database, $CoverSeedsTable, CoverRow>),
+          CoverRow,
+          PrefetchHooks Function()
+        > {
+  $$CoverSeedsTableTableManager(_$Database db, $CoverSeedsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CoverSeedsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CoverSeedsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CoverSeedsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<int> seed = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => CoverSeedsCompanion(id: id, seed: seed, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required int seed,
+            Value<int> rowid = const Value.absent(),
+          }) => CoverSeedsCompanion.insert(id: id, seed: seed, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CoverSeedsTable, CoverRow>(table),
+                  BaseReferences<_$Database, $CoverSeedsTable, CoverRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CoverSeedsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$Database,
+      $CoverSeedsTable,
+      CoverRow,
+      $$CoverSeedsTableFilterComposer,
+      $$CoverSeedsTableOrderingComposer,
+      $$CoverSeedsTableAnnotationComposer,
+      $$CoverSeedsTableCreateCompanionBuilder,
+      $$CoverSeedsTableUpdateCompanionBuilder,
+      (CoverRow, BaseReferences<_$Database, $CoverSeedsTable, CoverRow>),
+      CoverRow,
+      PrefetchHooks Function()
     >;
 typedef $$PlaylistsTableCreateCompanionBuilder = PlaylistsCompanion Function({
   Value<int> id,
@@ -6058,6 +6400,8 @@ class $DatabaseManager {
       $$SongsTableTableManager(_db, _db.songs);
   $$FilesTableTableManager get files =>
       $$FilesTableTableManager(_db, _db.files);
+  $$CoverSeedsTableTableManager get coverSeeds =>
+      $$CoverSeedsTableTableManager(_db, _db.coverSeeds);
   $$PlaylistsTableTableManager get playlists =>
       $$PlaylistsTableTableManager(_db, _db.playlists);
   $$PlaylistSongsTableTableManager get playlistSongs =>

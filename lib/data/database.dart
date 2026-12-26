@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../library/loudness.dart';
 import '../library/song.dart';
 import '../playback/queue.dart';
+import 'database.steps.dart';
 
 part 'database.g.dart';
 
@@ -62,6 +63,22 @@ class Files extends Table {
 
   @override
   Set<Column> get primaryKey => {path};
+}
+
+/// The colors of the covers, which take long to find.
+@DataClassName('CoverRow')
+class CoverSeeds extends Table {
+  /// The [Files.cover], which follows from the picture, so that another picture is another row.
+  late final id = text()();
+
+  /// The color that a theme is made from.
+  late final seed = integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'covers';
 }
 
 @DataClassName('PlaylistRow')
@@ -165,6 +182,7 @@ class _Strings extends TypeConverter<List<String>, String> {
   tables: [
     Songs,
     Files,
+    CoverSeeds,
     Playlists,
     PlaylistSongs,
     Plays,
@@ -186,14 +204,18 @@ class Database extends _$Database {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: stepByStep(
+      from1To2: (m, schema) => m.createTable(schema.covers),
+    ),
     beforeOpen: (_) async {
       // SQLite leaves them off
       await customStatement('PRAGMA foreign_keys = ON');
       await _forgetSongs();
+      await _forgetCovers();
     },
   );
 
@@ -216,6 +238,22 @@ class Database extends _$Database {
         ))
         .go();
   }
+
+  /// Deletes the covers that no file has any more.
+  Future<void> _forgetCovers() {
+    final used = selectOnly(files)
+      ..addColumns([files.cover])
+      ..where(files.cover.isNotNull());
+    return (delete(coverSeeds)..where((c) => c.id.isNotInQuery(used))).go();
+  }
+
+  /// The seed of every cover it is known for, by its ID.
+  Future<Map<String, int>> get seeds async => {
+    for (final row in await select(coverSeeds).get()) row.id: row.seed,
+  };
+
+  Future<void> keepSeed(String cover, int seed) =>
+      into(coverSeeds).insertOnConflictUpdate(CoverRow(id: cover, seed: seed));
 
   /// The audio of every song.
   Future<Set<String>> get audioIds async {

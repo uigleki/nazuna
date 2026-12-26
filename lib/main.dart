@@ -51,7 +51,8 @@ Future<void> main(List<String> arguments) async {
   followShortest();
   settings.addListener(followShortest);
   final analyzer = Analyzer(p.join(cacheDir, 'analysis'));
-  final covers = Covers(cacheDir);
+  final covers = Covers(database, cacheDir);
+  library.addListener(() => covers.findSeeds(library.songs));
   unawaited(database.audioIds.then(analyzer.trim));
   unawaited(database.covers.then(covers.trim));
   final engine = await MpvEngine.create();

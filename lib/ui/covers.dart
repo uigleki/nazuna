@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/cache.dart';
+import '../data/database.dart';
 import '../data/settings.dart';
 import '../library/song.dart';
 import '../library/tags.dart';
@@ -21,8 +22,9 @@ import 'tokens.dart';
 
 /// Reads covers out of music files, keeping small ones on disk.
 class Covers {
-  Covers(String cache) : _thumbs = p.join(cache, 'thumbs');
+  Covers(this._database, String cache) : _thumbs = p.join(cache, 'thumbs');
 
+  final Database _database;
   final String _thumbs;
 
   /// Physical pixels of the covers in lists.
@@ -141,6 +143,42 @@ class Covers {
       }
     }
     _reading = false;
+  }
+
+  /// By [Song.cover].
+  late final Future<Map<String, int>> _seeds = _database.seeds;
+
+  /// The color of [image], the cover with the ID [cover], which takes long to find.
+  Future<int> _findSeed(String cover, ui.Image image) async {
+    final seed = await compute(seedOf, (await image.toByteData())!);
+    (await _seeds)[cover] = seed;
+    unawaited(_database.write(() => _database.keepSeed(cover, seed)));
+    return seed;
+  }
+
+  Iterator<Song> _unseeded = const <Song>[].iterator;
+  bool _seeding = false;
+
+  /// Finds the colors of the covers of [songs] that have none yet, one at a time, so that the player need not wait for them.
+  Future<void> findSeeds(List<Song> songs) async {
+    _unseeded = songs.iterator;
+    if (_seeding) return;
+    _seeding = true;
+    final seeds = await _seeds;
+    while (_unseeded.moveNext()) {
+      final song = _unseeded.current;
+      final cover = song.cover;
+      if (cover == null || seeds.containsKey(cover)) continue;
+      if (_failed.contains(song.version)) continue;
+      try {
+        final image = await _load(song, thumbSize, ahead: true);
+        await _findSeed(cover, image);
+        image.dispose();
+      } on Object {
+        _failed.add(song.version);
+      }
+    }
+    _seeding = false;
   }
 
   static Future<ui.Image> decode(Uint8List bytes, int size) async {
@@ -551,20 +589,23 @@ class ArtworkController extends ChangeNotifier {
     if (song.hasCover) {
       try {
         small = await _covers._small(song);
-        final pixels = await small.toByteData();
-        if (_current == null &&
-            _settings.coverSeed != null &&
-            key == _wanted.keys.firstOrNull) {
-          // With the colors of last time, as there is nothing else to show yet
-          _ready[key] = Artwork(small, await _blur(small), _colors);
-          _settle();
+        var known = (await _covers._seeds)[song.cover];
+        if (known == null) {
+          if (_current == null &&
+              _settings.coverSeed != null &&
+              key == _wanted.keys.firstOrNull) {
+            // With the colors of last time, as there is nothing else to show yet
+            _ready[key] = Artwork(small, await _blur(small), _colors);
+            _settle();
+          }
+          if (!_wanted.containsKey(key)) {
+            // Gives way to the covers the queue is near now
+            _loading.remove(key);
+            return _update();
+          }
+          known = await _covers._findSeed(song.cover!, small);
         }
-        if (!_wanted.containsKey(key)) {
-          // Gives way to the covers the queue is near now
-          _loading.remove(key);
-          return _update();
-        }
-        seed = Color(await compute(seedOf, pixels!));
+        seed = Color(known);
       } on Object {
         // Shown as a song without a cover
       }

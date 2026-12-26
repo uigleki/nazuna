@@ -90,7 +90,7 @@ Future<SpringValue> start(
         database: database,
         stopwatch: stopwatch,
       ),
-      covers: Covers(_temp.path),
+      covers: Covers(database, _temp.path),
       platform: platform,
       updates: Updates(running: '0.1.0', fetch: () async => latest),
       database: database,

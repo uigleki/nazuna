@@ -214,7 +214,7 @@ void main() {
     final covers = await tester.runAsync(() async {
       final gone = await File(song.path).delete();
       // Where there are no thumbnails yet
-      return Covers('${gone.parent.parent.path}/new');
+      return Covers(database, '${gone.parent.parent.path}/new');
     });
     forgetCovers();
     final artwork = ArtworkController(covers!, player, app.settings);

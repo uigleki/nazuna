@@ -1,9 +1,18 @@
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/data/database.dart';
+import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/library/library.dart';
+import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/theme.dart';
+
+import '../support.dart';
 
 void main() {
   test('a cover seeds the theme with its own color', () async {
@@ -41,5 +50,67 @@ void main() {
         ),
       );
     }
+  });
+
+  group('the colors of a cover', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    late Directory temp;
+    late File file;
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('nazuna');
+      file = File('${temp.path}/data');
+      final music = Directory('${temp.path}/music')..createSync();
+      File('test/fixtures/song.mp3').copySync('${music.path}/song.mp3');
+    });
+    tearDown(() => delete(temp));
+
+    Future<Library> scan(Database database) async {
+      final library = Library(database, FolderSource('${temp.path}/music'));
+      addTearDown(library.dispose);
+      await library.start();
+      return library;
+    }
+
+    test('are kept as long as a file has it', () async {
+      final first = Database(NativeDatabase(file));
+      final songs = (await scan(first)).songs;
+      await Covers(first, temp.path).findSeeds(songs);
+      await first.write(() => first.keepSeed('gone', 1));
+      final seeds = await first.seeds;
+      expect(seeds.keys, {songs.single.cover, 'gone'});
+      await first.close();
+
+      final second = Database(NativeDatabase(file));
+      addTearDown(second.close);
+      expect(await second.seeds, seeds..remove('gone'));
+    });
+
+    test('are not looked for again', () async {
+      final database = memoryDatabase();
+      final library = await scan(database);
+      final song = library.songs.single;
+      const kept = Color(0xFF123456);
+      await database.keepSeed(song.cover!, kept.toARGB32());
+      final settings = Settings();
+      final player = PlayerController(
+        engine: FakeEngine(),
+        library: library,
+        settings: settings,
+        stats: PlayStats(database),
+        database: database,
+      );
+      addTearDown(player.dispose);
+      await player.playSongs([song]);
+      final artwork = ArtworkController(
+        Covers(database, temp.path),
+        player,
+        settings,
+      );
+      addTearDown(artwork.dispose);
+      while (artwork.current?.large == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(artwork.colors.seed, kept);
+    });
   });
 }
