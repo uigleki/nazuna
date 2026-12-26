@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/settings.dart';
 import '../library/lyrics.dart';
-import '../library/tags.dart';
+import '../library/tags/read_tags.dart';
 import '../model/song.dart';
 import 'player.dart';
 

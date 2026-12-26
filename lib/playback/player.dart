@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
-import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
@@ -17,7 +16,9 @@ import '../model/repeat_mode.dart';
 import '../model/song.dart';
 import 'analyzer.dart';
 import 'engine.dart';
+import 'listening.dart';
 import 'queue.dart';
+import 'session.dart';
 
 /// Joins the queue, the engine, and the saved session.
 class PlayerController extends ChangeNotifier {
@@ -26,14 +27,15 @@ class PlayerController extends ChangeNotifier {
     required this.library,
     required this.settings,
     required this.stats,
-    required this._database,
+    required Database database,
     PlayQueue? queue,
     Analyzer? analyzer,
     Stopwatch Function() stopwatch = Stopwatch.new,
   }) : _engine = engine,
        _sinceAnchor = stopwatch(),
-       _listening = stopwatch(),
+       _listening = ListenTracker(stats, stopwatch()),
        _analyzer = analyzer,
+       _session = PlaybackSession(database),
        queue = queue ?? PlayQueue() {
     _subscriptions = [
       engine.advanced.listen(_onAdvanced),
@@ -61,18 +63,13 @@ class PlayerController extends ChangeNotifier {
   final Settings settings;
   final PlayStats stats;
   final PlayQueue queue;
-  final Database _database;
+  final PlaybackSession _session;
   late final List<StreamSubscription<Object?>> _subscriptions;
   late ReplayGain _replayGain = settings.replayGain;
   late String? _output = settings.output;
 
   late final _saveQueue = Debouncer(const Duration(milliseconds: 500), _save);
 
-  /// The songs and original positions last saved.
-  (List<int>, List<int>) _saved = (const [], const []);
-
-  /// Whether the queue may differ from [_saved].
-  bool _moved = true;
   Timer? _positionSaver;
 
   int _token = 0;
@@ -98,6 +95,7 @@ class PlayerController extends ChangeNotifier {
 
   Duration _anchor = Duration.zero;
   final Stopwatch _sinceAnchor;
+  final ListenTracker _listening;
 
   Timer? _sleep;
   DateTime? _sleepAt;
@@ -181,7 +179,7 @@ class PlayerController extends ChangeNotifier {
     _jumps.add(at);
     _queueChanged();
     final item = _item(entry, start: at);
-    _hear(item.token, entry.song, left: left);
+    _listening.hear(item.token, entry.song, left: left);
     await _engine.load(item, play: play);
     await _syncNext();
   }
@@ -214,7 +212,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _queueChanged() {
-    _moved = true;
+    _session.changed();
     notifyListeners();
     _syncAnalysis();
     if (!_restoring) _saveQueue();
@@ -263,7 +261,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Gives the song playing the end found since it opened, or takes it away.
   void _syncEnd() {
-    final token = _heardToken;
+    final token = _listening.token;
     final loaded = _loaded[token];
     if (token == null || loaded == null) return;
     final end = _soundOf(loaded.entry.song)?.end;
@@ -372,9 +370,8 @@ class PlayerController extends ChangeNotifier {
     value = (value.clamp(slowest, fastest) * 20).round() / 20;
     if (value == _speed) return;
     _setAnchor(position, running: playing);
-    _heard = _heardTime;
-    _listening.reset();
     _speed = value;
+    _listening.speed = value;
     _engine.setSpeed(value);
     notifyListeners();
   }
@@ -450,7 +447,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _stop() {
-    _hear(null, null);
+    _listening.hear(null, null);
     _loaded.clear();
     _queuedNext = null;
     _setAnchor(Duration.zero, running: false);
@@ -472,7 +469,7 @@ class PlayerController extends ChangeNotifier {
       final at = queue.items.indexOf(entry);
       if (at >= 0) queue.jump(at);
     }
-    _hear(token, entry.song, left: PlayEnding.finished);
+    _listening.hear(token, entry.song, left: PlayEnding.finished);
     _setAnchor(loaded.start, running: playing);
     _jumps.add(loaded.start);
     _queueChanged();
@@ -512,7 +509,7 @@ class PlayerController extends ChangeNotifier {
 
   void _onPlaying() {
     if (playing) _playOn = true;
-    playing ? _listening.start() : _listening.stop();
+    _listening.running = playing;
     _setAnchor(position, running: playing);
     _positionSaver?.cancel();
     _positionSaver = playing
@@ -530,37 +527,6 @@ class PlayerController extends ChangeNotifier {
     if (drift > 60) _setAnchor(at, running: playing);
   }
 
-  // --- Listening -----------------------------------------------------------
-
-  int? _heardToken;
-  Listen? _listen;
-  final Stopwatch _listening;
-
-  /// What was heard before [_listening] last started over.
-  Duration _heard = Duration.zero;
-
-  /// How much of the song was heard, however fast, as half of it counts as a play.
-  Duration get _heardTime => _heard + _listening.elapsed * _speed;
-
-  /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
-  void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
-    if (token == _heardToken) return;
-    _listen?.ending = left;
-    _saveListen();
-    _heardToken = token;
-    _listen = song == null ? null : Listen(song);
-    _heard = Duration.zero;
-    _listening.reset();
-  }
-
-  void _saveListen() {
-    final listen = _listen?..time = _heardTime;
-    if (listen == null) return;
-    // Passing through songs on the way to another is not listening.
-    if (listen.time < const Duration(seconds: 1) && !listen.played) return;
-    stats.save(listen);
-  }
-
   void _setAnchor(Duration at, {required bool running}) {
     _anchor = at;
     _sinceAnchor.reset();
@@ -575,7 +541,7 @@ class PlayerController extends ChangeNotifier {
         if (!_known.contains(s.id)) s,
     ]);
     _known = {for (final s in library.songs) s.id};
-    _moved = true;
+    _session.changed();
     if (queue.items.length != before) _queueChanged();
     if (_loaded.isNotEmpty) _syncNext();
   }
@@ -667,13 +633,9 @@ class PlayerController extends ChangeNotifier {
   // --- Session -----------------------------------------------------------
 
   Future<void> restore() async {
-    final state = await _database
-        .select(_database.playbackStates)
-        .getSingleOrNull();
-    final rows = await (_database.select(
-      _database.queueSongs,
-    )..orderBy([(s) => OrderingTerm(expression: s.playPosition)])).get();
-    if (state == null || queue.items.isNotEmpty) return;
+    final saved = await _session.read();
+    if (saved == null || queue.items.isNotEmpty) return;
+    final (state, rows) = saved;
     _restoring = true;
     _known = {for (final s in library.songs) s.id};
     final kept = [
@@ -704,54 +666,17 @@ class PlayerController extends ChangeNotifier {
 
   void _savePosition() {
     if (song == null || _restoring) return;
-    _saveListen();
+    _listening.save();
     _save();
   }
 
-  Future<void> _save() {
-    var (songs, originals) = _saved;
-    var moved = false;
-    if (_moved) {
-      _moved = false;
-      songs = [for (final e in queue.items) e.song.id];
-      originals = queue.originalPositions;
-      moved =
-          !listEquals(songs, _saved.$1) || !listEquals(originals, _saved.$2);
-      _saved = (songs, originals);
-    }
-    final state = PlaybackStateRow(
-      id: 0,
-      playPosition: queue.index,
-      elapsedMs: position.inMilliseconds,
-      shuffle: queue.shuffle,
-      repeat: queue.repeat,
-      isLibrary: queue.isLibrary,
-    );
-    return _database.write(() async {
-      if (moved) {
-        await _database.delete(_database.queueSongs).go();
-        await _database.batch(
-          (batch) => batch.insertAll(_database.queueSongs, [
-            for (final (i, id) in songs.indexed)
-              QueueSongRow(
-                playPosition: i,
-                originalPosition: originals[i],
-                songId: id,
-              ),
-          ]),
-        );
-      }
-      await _database
-          .into(_database.playbackStates)
-          .insertOnConflictUpdate(state);
-    });
-  }
+  Future<void> _save() => _session.write(queue, position);
 
   /// Saves whatever is pending, before the app may go away.
   Future<void> flush() async {
     _savePosition();
     await _saveQueue.flush();
-    await _database.settled;
+    await _session.settled;
   }
 
   @override
