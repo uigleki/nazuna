@@ -4,18 +4,19 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/collections.dart';
 import '../data/settings.dart';
 import '../library/library.dart';
 import 'accent.dart';
 import 'l10n.dart';
-import 'menu.dart';
-import 'pages.dart';
+import 'navigation.dart';
+import 'page_opener.dart';
+import 'player/sheet_layout.dart';
+import 'search_field.dart';
 import 'sections.dart';
 import 'selection.dart';
 import 'settings/settings_page.dart';
-import 'song_actions.dart';
 import 'tokens.dart';
+import 'view_button.dart';
 
 /// What the search field and the section tabs share with the shortcuts.
 class HomeController {
@@ -35,22 +36,6 @@ class HomeController {
     text.clear();
     query.value = '';
   }
-}
-
-const _sectionIcons = {
-  Section.songs: Icons.music_note_rounded,
-  Section.artists: Icons.person_rounded,
-  Section.albums: Icons.album_rounded,
-  Section.folders: Icons.folder_rounded,
-  Section.playlists: Icons.queue_music_rounded,
-  Section.genres: Icons.sell_rounded,
-};
-
-/// Whether the sections are in a [SectionRail], as Material 3 has it for a window of medium width.
-bool hasRail(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  return WindowClass.of(size.width) == WindowClass.medium &&
-      size.height >= compactHeight;
 }
 
 class HomePage extends StatelessWidget {
@@ -74,199 +59,6 @@ class HomePage extends StatelessWidget {
                   home: home,
                   sections: sections,
                 ),
-        );
-      },
-    );
-  }
-}
-
-/// Material 3's search bar, filtering the section shown.
-class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.home, this.actions = const []});
-
-  final HomeController home;
-
-  /// What follows the field inside the bar.
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([home.query, home.section]),
-    builder: (context, _) => SearchBar(
-      controller: home.text,
-      focusNode: home.focus,
-      textInputAction: TextInputAction.search,
-      onChanged: (text) => home.query.value = text,
-      hintText: home.section.value.searchHint(context.l10n),
-      elevation: const WidgetStatePropertyAll(0),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: Space.l),
-      ),
-      leading: const Icon(Icons.search_rounded),
-      trailing: [
-        if (home.query.value.isNotEmpty)
-          IconButton(
-            tooltip: context.l10n.clear,
-            onPressed: home.clear,
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ...actions,
-      ],
-    ),
-  );
-}
-
-/// How a section is sorted and laid out.
-class ViewButton extends StatelessWidget {
-  const ViewButton({super.key, required this.section});
-
-  final Section section;
-
-  /// Whether [section] can be shown in more than one way.
-  static bool applies(Section section) => section != Section.playlists;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isDesktop(context)) {
-      return IconButton(
-        tooltip: context.l10n.sortAndLayout,
-        icon: const Icon(Icons.sort_rounded),
-        onPressed: () =>
-            showPanel<void>(context, (_) => _ViewPanel(section: section)),
-      );
-    }
-    final settings = context.read<Settings>();
-    final l10n = context.l10n;
-    return MenuButton(
-      tooltip: l10n.sortAndLayout,
-      icon: Icons.sort_rounded,
-      items: [
-        for (final sort in _sorts(section, settings, l10n))
-          MenuAction.choice(
-            sort.label,
-            sort.choose,
-            group: l10n.sort,
-            checked: sort.current,
-          ),
-        for (final (grid, label) in [
-          (false, l10n.layoutList),
-          (true, l10n.layoutGrid),
-        ])
-          MenuAction.choice(
-            label,
-            () => settings.setGrid(section, grid),
-            group: l10n.layout,
-            checked: grid == settings.isGrid(section),
-          ),
-      ],
-    );
-  }
-}
-
-typedef _Sort = ({String label, bool current, VoidCallback choose});
-
-/// The ways to sort [section], none for playlists, whose order is the user's own.
-List<_Sort> _sorts(Section section, Settings settings, AppLocalizations l10n) {
-  List<_Sort> all<T>(
-    List<T> sorts,
-    T current,
-    String Function(T) label,
-    void Function(T) choose,
-  ) => [
-    for (final sort in sorts)
-      (
-        label: label(sort),
-        current: sort == current,
-        choose: () => choose(sort),
-      ),
-  ];
-  return switch (section) {
-    Section.songs => all(
-      SongSort.values,
-      settings.sort,
-      (sort) => sort.label(l10n),
-      (sort) => settings.sort = sort,
-    ),
-    Section.albums => all(
-      AlbumSort.values,
-      settings.albumSort,
-      (sort) => sort.label(l10n),
-      (sort) => settings.albumSort = sort,
-    ),
-    Section.artists || Section.genres || Section.folders => all(
-      GroupSort.values,
-      settings.groupSort(section),
-      (sort) => sort.label(l10n),
-      (sort) => settings.setGroupSort(section, sort),
-    ),
-    Section.playlists => const [],
-  };
-}
-
-/// The choices of a [ViewButton] in a sheet, which stays open so that both can be changed.
-class _ViewPanel extends StatelessWidget {
-  const _ViewPanel({required this.section});
-
-  final Section section;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = context.read<Settings>();
-    final l10n = context.l10n;
-    final inset = panelInset(context);
-    Widget title(String text) => Padding(
-      padding: EdgeInsets.fromLTRB(inset, 0, inset, Space.s),
-      child: Text(
-        text,
-        style: context.text.titleSmall!.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
-    );
-    return ListenableBuilder(
-      listenable: settings,
-      builder: (context, _) {
-        final sorts = _sorts(section, settings, l10n);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            title(l10n.sort),
-            RadioGroup<int>(
-              groupValue: sorts.indexWhere((sort) => sort.current),
-              onChanged: (i) => sorts[i!].choose(),
-              child: Column(
-                children: [
-                  for (final (i, sort) in sorts.indexed)
-                    RadioListTile<int>(value: i, title: Text(sort.label)),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.l),
-            title(l10n.layout),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    icon: const Icon(Icons.view_list_rounded),
-                    label: Text(l10n.layoutList),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    icon: const Icon(Icons.grid_view_rounded),
-                    label: Text(l10n.layoutGrid),
-                  ),
-                ],
-                selected: {settings.isGrid(section)},
-                onSelectionChanged: (grid) =>
-                    settings.setGrid(section, grid.single),
-              ),
-            ),
-          ],
         );
       },
     );
@@ -455,156 +247,6 @@ class _WideHome extends StatelessWidget {
       },
     );
   }
-}
-
-/// The navigation of a window of medium width, which stays while pages change beside it.
-class SectionRail extends StatelessWidget {
-  const SectionRail({
-    super.key,
-    required this.home,
-    required this.onSection,
-    required this.onSettings,
-  });
-
-  final HomeController home;
-  final ValueChanged<Section> onSection;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = context.read<Settings>();
-    return ListenableBuilder(
-      listenable: Listenable.merge([settings, home.section]),
-      builder: (context, _) {
-        final sections = settings.visibleSections;
-        final selected = sections.indexOf(home.section.value);
-        return Accent(
-          child: NavigationRail(
-            labelType: NavigationRailLabelType.all,
-            scrollable: true,
-            destinations: [
-              for (final section in sections)
-                NavigationRailDestination(
-                  icon: Icon(_sectionIcons[section]),
-                  label: Text(section.label(context.l10n)),
-                ),
-            ],
-            selectedIndex: selected < 0 ? null : selected,
-            onDestinationSelected: (i) => onSection(sections[i]),
-            trailingAtBottom: true,
-            trailing: Padding(
-              padding: EdgeInsets.only(bottom: bottomInset(context)),
-              child: IconButton(
-                tooltip: context.l10n.settings,
-                onPressed: onSettings,
-                icon: const Icon(Icons.settings_rounded),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The desktop's navigation, Material 3's standard navigation drawer, which stays while pages change beside it.
-class Sidebar extends StatelessWidget {
-  const Sidebar({
-    super.key,
-    required this.home,
-    required this.onSection,
-    required this.onOpen,
-  });
-
-  final HomeController home;
-  final ValueChanged<Section> onSection;
-  final void Function(Object id, Widget page) onOpen;
-
-  /// Flutter's width of a Material drawer.
-  static const width = 304.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = context.read<Settings>();
-    final collections = context.read<Collections>();
-    return SizedBox(
-      width: width,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([
-          settings,
-          collections,
-          home.section,
-          home.page,
-        ]),
-        builder: (context, _) {
-          final sections = settings.visibleSections;
-          final playlists = collections.playlists;
-          final page = home.page.value;
-          final destinations = <(Object, IconData, String, VoidCallback)>[
-            for (final section in sections)
-              (
-                section,
-                _sectionIcons[section]!,
-                section.label(context.l10n),
-                () => onSection(section),
-              ),
-            (
-              'favorites',
-              Icons.favorite_rounded,
-              context.l10n.favorites,
-              () => onOpen('favorites', const GroupPage.favorites()),
-            ),
-            for (final playlist in playlists)
-              (
-                playlist.id,
-                Icons.queue_music_rounded,
-                playlist.name,
-                () => onOpen(playlist.id, GroupPage.playlist(playlist.id)),
-              ),
-            (
-              'settings',
-              Icons.settings_rounded,
-              context.l10n.settings,
-              () => onOpen('settings', const SettingsPage()),
-            ),
-          ];
-          final selected = destinations.indexWhere(
-            (d) => page == null ? d.$1 == home.section.value : d.$1 == page,
-          );
-          NavigationDrawerDestination destination(int i) =>
-              NavigationDrawerDestination(
-                icon: Icon(destinations[i].$2),
-                label: Flexible(
-                  child: Text(
-                    destinations[i].$3,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              );
-          return Accent(
-            child: NavigationDrawer(
-              selectedIndex: selected < 0 ? null : selected,
-              onDestinationSelected: (i) => destinations[i].$4(),
-              header: const SizedBox(height: Space.l),
-              children: [
-                for (var i = 0; i < sections.length; i++) destination(i),
-                const Divider(indent: _dividerInset, endIndent: _dividerInset),
-                for (var i = sections.length; i < destinations.length - 1; i++)
-                  destination(i),
-                const Divider(indent: _dividerInset, endIndent: _dividerInset),
-                destination(destinations.length - 1),
-                SizedBox(height: bottomInset(context)),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// Where the drawer's labels start.
-  static const _dividerInset = Space.xxl - Space.xs;
 }
 
 /// Passes a search on to a tab once the tab is at least partly in view.

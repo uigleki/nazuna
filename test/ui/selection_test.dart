@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/search_field.dart';
 import 'package:nazuna/ui/selection.dart';
-import 'package:nazuna/ui/song_list.dart';
+import 'package:nazuna/ui/song_row.dart';
 
 import '../ui_support.dart';
 

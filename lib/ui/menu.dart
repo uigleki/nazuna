@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'accent.dart';
-import 'song_actions.dart';
+import 'panels.dart';
+import 'player/sheet_layout.dart';
 import 'tokens.dart';
 
 /// A button that opens a menu beside it on the desktop, and a sheet of the same on phones, as the app's other menus do.

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../above_player.dart';
 import '../accent.dart';
-import '../pages.dart';
-import '../song_actions.dart';
+import '../panels.dart';
 import '../tokens.dart';
 
 /// A page of settings.

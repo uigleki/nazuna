@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/settings.dart';
 import '../../data/updates.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../messages.dart';
 import 'settings_tiles.dart';
 
 /// The app itself.

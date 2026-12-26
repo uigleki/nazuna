@@ -6,7 +6,7 @@ import '../../library/loudness.dart';
 import '../../platform/platform.dart';
 import '../../playback/player.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../page_opener.dart';
 import 'equalizer_view.dart';
 import 'settings_tiles.dart';
 

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/player.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../panels.dart';
 import '../tokens.dart';
 
 Future<void> showSpeed(BuildContext context, PlayerController player) =>

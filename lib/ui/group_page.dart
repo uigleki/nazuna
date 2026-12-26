@@ -4,52 +4,22 @@ import 'package:provider/provider.dart';
 import '../data/collections.dart';
 import '../data/stats.dart';
 import '../library/library.dart';
-import '../library/m3u.dart';
 import '../library/song.dart';
-import '../platform/platform.dart';
 import '../playback/player.dart';
 import 'accent.dart';
 import 'cover_box.dart';
 import 'drag_handle.dart';
+import 'empty_state.dart';
 import 'l10n.dart';
 import 'menu.dart';
-import 'player/sheet_layout.dart';
+import 'messages.dart';
+import 'playlist_menu.dart';
 import 'selection.dart';
-import 'song_actions.dart';
 import 'song_list.dart';
+import 'song_menu.dart';
+import 'song_row.dart';
 import 'theme.dart';
 import 'tokens.dart';
-
-/// The space to leave free at the bottom of a page, which [AbovePlayer] gives.
-double bottomInset(BuildContext context) =>
-    MediaQuery.viewPaddingOf(context).bottom;
-
-/// Counts the mini player, while there is one, among what covers the bottom of [child].
-class AbovePlayer extends StatelessWidget {
-  const AbovePlayer({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: context.read<PlayerController>(),
-    builder: (context, child) {
-      final media = MediaQuery.of(context);
-      final bottom = media.viewPadding.bottom;
-      return MediaQuery(
-        data: media.copyWith(
-          viewPadding: media.viewPadding.copyWith(
-            bottom: context.read<PlayerController>().song == null
-                ? bottom + Space.s
-                : SheetLayout.inset(media.size, bottom),
-          ),
-        ),
-        child: child!,
-      );
-    },
-    child: child,
-  );
-}
 
 /// What an artist, album, folder, genre, or playlist page shows.
 class _Content {
@@ -452,119 +422,6 @@ class _PlaylistSliver extends StatelessWidget {
             ),
           ],
           trailing: DragHandle(index: i),
-        ),
-      ),
-    );
-  }
-}
-
-class PlaylistMenu extends StatelessWidget {
-  const PlaylistMenu({super.key, required this.id, this.onDeleted});
-
-  final int id;
-  final VoidCallback? onDeleted;
-
-  @override
-  Widget build(BuildContext context) {
-    final collections = context.read<Collections>();
-    final l10n = context.l10n;
-    return MenuButton(
-      tooltip: l10n.playlistOptions,
-      icon: Icons.more_vert_rounded,
-      items: [
-        MenuAction(Icons.edit_rounded, l10n.rename, () async {
-          final name = collections.playlist(id)!.name;
-          final next = await askName(
-            context,
-            title: l10n.renamePlaylist,
-            initial: name,
-          );
-          if (next == null || next == name) return;
-          final undo = collections.renamePlaylist(id, next);
-          if (context.mounted) {
-            showUndo(context, l10n.renamedTo(next), undo);
-          }
-        }),
-        MenuAction(Icons.save_alt_rounded, l10n.exportPlaylist, () async {
-          final library = context.read<Library>();
-          final platform = context.read<AppPlatform>();
-          final playlist = collections.playlist(id)!;
-          final songs = [
-            for (final (_, song) in resolveAll(library, playlist.songs)) song,
-          ];
-          final bool saved;
-          try {
-            saved = await platform.savePlaylist(
-              context.l10n.exportPlaylistTitle,
-              playlist.name,
-              writeM3u(songs),
-            );
-          } on Exception catch (error) {
-            if (context.mounted) {
-              showMessage(context, l10n.exportFailed(reasonOf(error)));
-            }
-            return;
-          }
-          if (saved && context.mounted) {
-            showMessage(context, l10n.exportedPlaylist(playlist.name));
-          }
-        }),
-        MenuAction(Icons.delete_outline_rounded, l10n.delete, () {
-          final name = collections.playlist(id)!.name;
-          final undo = collections.deletePlaylist(id);
-          showUndo(context, l10n.deletedPlaylist(name), undo);
-          onDeleted?.call();
-        }),
-      ],
-    );
-  }
-}
-
-class EmptyState extends StatelessWidget {
-  const EmptyState({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.text,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Accent.builder(
-              builder: (context) => Icon(
-                icon,
-                size: Space.xxxl,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: Space.l),
-            Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: Space.s),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium!.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: Space.xl),
-              Accent(child: action!),
-            ],
-          ],
         ),
       ),
     );

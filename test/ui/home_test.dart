@@ -7,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/ui/cover_box.dart';
+import 'package:nazuna/ui/cover_grid.dart';
 import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/navigation.dart';
 import 'package:nazuna/ui/settings/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
-import 'package:nazuna/ui/song_actions.dart';
-import 'package:nazuna/ui/song_list.dart';
+import 'package:nazuna/ui/song_menu.dart';
+import 'package:nazuna/ui/song_row.dart';
 import 'package:nazuna/ui/tokens.dart';
 import 'package:provider/provider.dart';
 

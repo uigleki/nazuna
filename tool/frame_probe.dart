@@ -14,16 +14,17 @@ import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/main.dart' as app;
 import 'package:nazuna/playback/player.dart';
+import 'package:nazuna/ui/group_page.dart';
 import 'package:nazuna/ui/jump_bar.dart';
 import 'package:nazuna/ui/l10n.dart';
-import 'package:nazuna/ui/pages.dart';
+import 'package:nazuna/ui/page_opener.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/queue_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/settings/settings_page.dart';
 import 'package:nazuna/ui/shell.dart';
-import 'package:nazuna/ui/song_actions.dart';
-import 'package:nazuna/ui/song_list.dart';
+import 'package:nazuna/ui/song_menu.dart';
+import 'package:nazuna/ui/song_row.dart';
 import 'package:provider/provider.dart';
 
 /// Only the actions with this in their name are measured.

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../platform/platform.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../page_opener.dart';
 import '../tokens.dart';
 import 'about_settings.dart';
 import 'general_settings.dart';

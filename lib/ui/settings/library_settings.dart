@@ -6,7 +6,8 @@ import '../../data/stats.dart';
 import '../../library/library.dart';
 import '../../platform/platform.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../messages.dart';
+import '../page_opener.dart';
 import 'folder_tree.dart';
 import 'settings_tiles.dart';
 

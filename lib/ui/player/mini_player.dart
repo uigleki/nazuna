@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../playback/player.dart';
 import '../l10n.dart';
-import '../song_actions.dart';
+import '../song_text.dart';
 import '../tokens.dart';
 import 'controls.dart';
 import 'seek_bar.dart';

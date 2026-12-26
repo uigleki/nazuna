@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/painting.dart' show TextScaler;
+import 'package:flutter/widgets.dart';
 
 import '../tokens.dart';
 
@@ -346,3 +346,6 @@ class SheetLayout {
     ),
   };
 }
+
+bool isDesktop(BuildContext context) =>
+    sheetModeFor(MediaQuery.sizeOf(context)) == SheetMode.desktop;

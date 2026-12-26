@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/ui/pages.dart';
+import 'package:nazuna/ui/group_page.dart';
 import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/settings/settings_page.dart';
-import 'package:nazuna/ui/song_list.dart';
+import 'package:nazuna/ui/song_row.dart';
 
 import '../ui_support.dart';
 

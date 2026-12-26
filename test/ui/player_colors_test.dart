@@ -13,10 +13,11 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/accent.dart';
+import 'package:nazuna/ui/equalizer_bars.dart';
 import 'package:nazuna/ui/home.dart';
+import 'package:nazuna/ui/list_row.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/player/sheet_controller.dart';
-import 'package:nazuna/ui/song_list.dart';
 
 import '../support.dart';
 import '../ui_support.dart';
@@ -256,7 +257,7 @@ void main() {
     Color row() => tester
         .widget<ListRow>(
           find.ancestor(
-            of: find.byType(Equalizer),
+            of: find.byType(EqualizerBars),
             matching: find.byType(ListRow),
           ),
         )
