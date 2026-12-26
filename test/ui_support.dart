@@ -62,10 +62,7 @@ Future<SpringValue> start(
 }) async {
   // The tests share their covers, but not the time those load in
   forgetCovers();
-  tester.view
-    ..physicalSize = size
-    ..devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  _sizeWindow(tester, size);
   // The time of the test, and not the real one
   final stopwatch = clock.stopwatch;
   await tester.runAsync(() async {
@@ -89,12 +86,16 @@ Future<SpringValue> start(
   return shellOf(tester).sheet.open;
 }
 
-/// Shows only [part] of the app on a phone, with two songs that have no files, the first of them paused.
-Future<void> pumpPart(WidgetTester tester, Widget part) async {
+void _sizeWindow(WidgetTester tester, Size size) {
   tester.view
-    ..physicalSize = const Size(412, 892)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+}
+
+/// Shows only [part] of the app on a phone, with two songs that have no files, the first of them paused.
+Future<void> pumpPart(WidgetTester tester, Widget Function() part) async {
+  _sizeWindow(tester, const Size(412, 892));
   _temp = Directory.systemTemp.createTempSync('nazuna');
   _app = _dependencies(_temp.path, clock.stopwatch);
   final songs = [song('a'), song('b')];
@@ -109,7 +110,7 @@ Future<void> pumpPart(WidgetTester tester, Widget part) async {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: appTheme(neutralScheme(Brightness.light)),
-        home: Scaffold(body: Center(child: part)),
+        home: Scaffold(body: Center(child: part())),
       ),
     ),
   );
@@ -126,8 +127,8 @@ Dependencies _dependencies(
   final settings = Settings();
   final platform = FolderPlatform(settings, folder);
   final library = Library(database, platform);
-  return Dependencies(
   final stats = PlayStats(database);
+  return Dependencies(
     settings: settings,
     collections: Collections(database),
     library: library,
@@ -139,8 +140,8 @@ Dependencies _dependencies(
       database: database,
       stopwatch: stopwatch,
     ),
-    covers: Covers(database, _temp.path),
     stats: stats,
+    covers: Covers(database, _temp.path),
     platform: platform,
     updates: Updates(running: '0.1.0', fetch: () async => latest),
     database: database,

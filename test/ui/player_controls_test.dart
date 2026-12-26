@@ -5,23 +5,18 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/library/lyrics.dart';
-import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/full_player.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/player/sleep_sheet.dart';
-import 'package:provider/provider.dart';
 
 import '../support.dart';
 import '../ui_support.dart';
 
 void main() {
   testApp('the wheel over the volume bar changes the volume', (tester) async {
-    await pumpPart(
-      tester,
-      Builder(builder: (context) => VolumeControl(player: context.read())),
-    );
+    await pumpPart(tester, () => VolumeControl(player: app.player));
     app.player.setVolume(0.5);
     await tester.pump();
     final pointer = TestPointer(1, PointerDeviceKind.mouse)
@@ -39,10 +34,7 @@ void main() {
   testApp('the volume slider unfolds for the mouse', (tester) async {
     await pumpPart(
       tester,
-      Builder(
-        builder: (context) =>
-            VolumeControl(player: context.read(), folds: true),
-      ),
+      () => VolumeControl(player: app.player, folds: true),
     );
     final slider = find.byType(Slider).hitTestable();
     expect(slider, findsNothing);
@@ -56,10 +48,7 @@ void main() {
   });
 
   testApp('a running sleep timer shows on the player', (tester) async {
-    await pumpPart(
-      tester,
-      Builder(builder: (context) => FullSeekBar(player: context.read())),
-    );
+    await pumpPart(tester, () => FullSeekBar(player: app.player));
     expect(find.text('25 min'), findsNothing);
     app.player.sleepIn(const Duration(minutes: 25));
     await tester.pump();
@@ -72,10 +61,7 @@ void main() {
   });
 
   testApp('a long press on the progress bar seeks on release', (tester) async {
-    await pumpPart(
-      tester,
-      Builder(builder: (context) => SeekBar(player: context.read())),
-    );
+    await pumpPart(tester, () => SeekBar(player: app.player));
     final jumps = <Duration>[];
     app.player.jumps.listen(jumps.add);
     final bar = find.byType(SeekBar);
@@ -91,14 +77,12 @@ void main() {
   ) async {
     await pumpPart(
       tester,
-      Builder(
-        builder: (context) => LyricsView(
-          song: song('a'),
-          lyrics: Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!,
-          player: context.read<PlayerController>(),
-          style: const TextStyle(fontSize: 24),
-          plainStyle: const TextStyle(fontSize: 16),
-        ),
+      () => LyricsView(
+        song: song('a'),
+        lyrics: Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!,
+        player: app.player,
+        style: const TextStyle(fontSize: 24),
+        plainStyle: const TextStyle(fontSize: 16),
       ),
     );
     await settle(tester);
@@ -115,7 +99,7 @@ void main() {
   });
 
   testApp('the sleep timer takes any number of minutes', (tester) async {
-    await pumpPart(tester, const Text('page'));
+    await pumpPart(tester, () => const Text('page'));
     Future<void> open() async {
       unawaited(showSleepTimer(tester.element(find.text('page')), app.player));
       await settle(tester);
