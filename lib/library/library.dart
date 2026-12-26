@@ -42,7 +42,13 @@ abstract interface class MusicSource {
 }
 
 class Library extends ChangeNotifier {
-  Library(this._database, this._source);
+  Library(
+    this._database,
+    this._source, {
+    Duration quiet = const Duration(milliseconds: 700),
+  }) {
+    _rescan = Debouncer(quiet, scanNow);
+  }
 
   final Database _database;
   final MusicSource _source;
@@ -70,7 +76,9 @@ class Library extends ChangeNotifier {
   List<SongGroup>? _genres;
   final _watches = <String, StreamSubscription<void>>{};
   StreamSubscription<void>? _changes;
-  late final _rescan = Debouncer(const Duration(milliseconds: 700), scanNow);
+
+  /// Scans once the folders have been quiet for a while.
+  late final Debouncer _rescan;
 
   /// Sorted by title.
   List<Song> get songs => _songs;

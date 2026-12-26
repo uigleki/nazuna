@@ -82,7 +82,11 @@ void main() {
     copy('song.mp3', 'v2/one.flac');
     Directory(at('music')).createSync();
     final link = Link(at('music/a'))..createSync(at('v1'));
-    final lib = library();
+    final lib = Library(
+      database,
+      FolderSource(at('music')),
+      quiet: const Duration(milliseconds: 20),
+    );
     addTearDown(lib.dispose);
     await lib.start();
     expect(lib.songs, hasLength(1));
