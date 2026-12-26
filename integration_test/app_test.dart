@@ -183,6 +183,17 @@ void main() {
     expect(await mpvPosition(engine), paused);
     expect(engine.position, paused);
 
+    settings.fades = true;
+    await Future.wait([player.toggle(), player.toggle()]);
+    expect(engine.player.state.playback.playWhenReady, isFalse);
+    await Future.wait([player.toggle(), player.toggle(), player.toggle()]);
+    expect(engine.player.state.playback.playWhenReady, isTrue);
+    await Future.wait([player.toggle(), player.next()]);
+    expect(player.song?.title, 'Second');
+    expect(engine.player.state.playback.playWhenReady, isFalse);
+    await player.back();
+    settings.fades = false;
+
     await player.seek(const Duration(seconds: 58));
     await until(
       'it seeks',

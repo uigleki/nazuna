@@ -69,7 +69,7 @@ abstract interface class AudioEngine {
 
   Future<void> play();
 
-  /// Fades out over [fade] if given, else as [fades] says.
+  /// Fades out over [fade] if given, counting as [playing] until then, else as [fades] says.
   Future<void> pause({Duration? fade});
 
   /// [gains] in dB for [equalizerBands], or null for none.
@@ -100,7 +100,7 @@ class MpvEngine implements AudioEngine {
     _subscriptions = [
       player.stream.hook.listen(_onHook),
       player.stream.playlist.listen(_onPlaylist),
-      player.stream.playWhenReady.listen((v) => _playing.value = v),
+      player.stream.playWhenReady.listen((_) => _syncPlaying()),
       player.stream.completed.listen((v) {
         if (v) _ended.add(null);
       }),
@@ -144,6 +144,27 @@ class MpvEngine implements AudioEngine {
 
   /// How many edits wait for the one under way.
   int _waiting = 0;
+
+  /// How many of the edits still to finish play or pause.
+  int _intents = 0;
+
+  bool get _mpvPlays => player.state.playback.playWhenReady;
+
+  /// Shows what was asked for at once, as a fade or other edits may hold mpv up.
+  Future<void> _intend(bool playing, Future<void> Function() action) async {
+    _intents++;
+    _playing.value = playing;
+    try {
+      await _serial(action);
+    } finally {
+      _intents--;
+      _syncPlaying();
+    }
+  }
+
+  void _syncPlaying() {
+    if (_intents == 0) _playing.value = _mpvPlays;
+  }
 
   final _gains = <String, double>{};
   Future<void> _lastGain = Future.value();
@@ -265,7 +286,7 @@ class MpvEngine implements AudioEngine {
   Stream<Duration> get positions => _positions.stream;
 
   @override
-  Future<void> load(EngineItem item, {required bool play}) => _serial(() {
+  Future<void> load(EngineItem item, {required bool play}) => _intend(play, () {
     _current = item.token;
     return player.open(_media(item), play: play);
   });
@@ -334,7 +355,7 @@ class MpvEngine implements AudioEngine {
     for (var i = 1; i <= steps; i++) {
       // A long fade holds nothing up, and the system's controls pause around the queue of edits
       if (time > _fade) {
-        if (!_playing.value) return;
+        if (!_mpvPlays) return;
         if (_waiting > 0) return _ramp(to);
       }
       _level = from + (to - from) * i / steps;
@@ -344,8 +365,8 @@ class MpvEngine implements AudioEngine {
   }
 
   @override
-  Future<void> play() => _serial(() async {
-    if (!fades || _playing.value) return player.play();
+  Future<void> play() => _intend(true, () async {
+    if (!fades || _mpvPlays) return player.play();
     _level = 0;
     await _applyVolume();
     await player.play();
@@ -353,15 +374,19 @@ class MpvEngine implements AudioEngine {
   });
 
   @override
-  Future<void> pause({Duration? fade}) => _serial(() async {
-    if ((fades || fade != null) && _playing.value) {
-      await _ramp(0, fade ?? _fade);
+  Future<void> pause({Duration? fade}) => fade == null
+      ? _intend(false, () => _pause(fades ? _fade : null))
+      : _serial(() => _pause(fade));
+
+  Future<void> _pause(Duration? fade) async {
+    if (fade != null && _mpvPlays) {
+      await _ramp(0, fade);
       await Future<void>.delayed(_latency);
     }
     await player.pause();
     _level = 1;
     await _applyVolume();
-  });
+  }
 
   @override
   Future<void> seek(Duration position) =>
