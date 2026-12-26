@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the debug build on a virtual display and a virtual sound card, with its own home in build/verify/.
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 usage() {
   cat <<'U'
@@ -18,10 +18,10 @@ U
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 state=$root/build/verify
 app=$root/build/linux/x64/debug/bundle/nazuna
-mkdir -p "$state/home/Music" "$state/shots"
+mkdir --parents "$state/home/Music" "$state/shots"
 # The path of a socket must be short, and the build directory may be deep.
 run=/tmp/nazuna-verify
-mkdir -p -m 700 "$run"
+mkdir --parents --mode 700 "$run"
 
 export HOME=$state/home XDG_RUNTIME_DIR=$run DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 LANG=C.UTF-8
 export PULSE_SERVER=unix:$run/pulse/native DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus
@@ -37,7 +37,7 @@ daemon() {
 # The files outlive the processes when the container is restored, and another process may have the number by then.
 running() {
   local pid program
-  [[ -f $run/$1.pid ]] && read -r pid program <"$run/$1.pid" && [[ $(ps -o comm= -p "$pid") == "$program" ]]
+  [[ -f $run/$1.pid ]] && read -r pid program <"$run/$1.pid" && [[ $(ps --format comm= --pid "$pid") == "$program" ]]
 }
 
 wait_for() {
@@ -59,7 +59,7 @@ end() {
     kill "$(cut -d' ' -f1 "$run/$1.pid")"
     wait_for "$1 did not stop" stopped "$1"
   fi
-  rm -f "$run/$1.pid"
+  rm --force "$run/$1.pid"
 }
 
 open_app() {
@@ -79,16 +79,16 @@ start)
   if running app; then echo "Already running" >&2; exit 1; fi
   running display || daemon display Xvfb :97 -screen 0 1180x760x24
   wait_for "no display" xdotool getdisplaygeometry
-  running bus || { rm -f "$run/bus"; daemon bus dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS"; }
+  running bus || { rm --force "$run/bus"; daemon bus dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS"; }
   wait_for "no bus" test -S "$run/bus"
   running sound || daemon sound pulseaudio -n --exit-idle-time=-1 --daemonize=no \
-    -L "module-null-sink sink_name=null" -L "module-native-protocol-unix"
+    --load="module-null-sink sink_name=null" --load="module-native-protocol-unix"
   wait_for "no sound server" pactl info
   open_app
   ;;
 stop)
   for name in app sound bus display; do end "$name"; done
-  if [[ ${2-} == --wipe ]]; then rm -rf "$state"; fi
+  if [[ ${2-} == --wipe ]]; then rm --recursive --force "$state"; fi
   ;;
 restart)
   xdotool key ctrl+q
@@ -97,23 +97,23 @@ restart)
   ;;
 music)
   cd "$HOME/Music"
-  mkdir -p 专辑
+  mkdir --parents 专辑
   tone 440 a440.flac -metadata title="Alpha 440" -metadata artist=Tester -metadata album=Tones
   tone 660 b660.mp3 -metadata title="Bravo 660" -metadata artist=Tester -metadata album=Tones
   tone 880 专辑/夜空.m4a -metadata title="夜空 880" -metadata artist=测试歌手 -metadata album=中文专辑
   tone 1100 d1100.opus -c:a libopus -metadata title="Delta 1100"
   tone 1320 e1320.wav
   printf '[00:00.00]第一行歌词\n[00:05.00]第二行歌词\n[00:10.00]第三行歌词\n' >专辑/夜空.lrc
-  head -c 5000 /dev/urandom >broken.mp3
+  head --bytes 5000 /dev/urandom >broken.mp3
   ;;
 shot)
-  scrot -o "$state/shots/$2.png"
+  scrot --overwrite "$state/shots/$2.png"
   echo "$state/shots/$2.png"
   ;;
 click) xdotool mousemove "$2" "$3" sleep 0.2 click 1 ;;
 key) xdotool key --delay 200 "${@:2}" ;;
 hear)
-  timeout --foreground 1.7 parec -d null.monitor --latency-msec=50 --format=s16le --rate=44100 --channels=1 >"$state/heard.raw" || true
+  timeout --foreground 1.7 parec --device=null.monitor --latency-msec=50 --format=s16le --rate=44100 --channels=1 >"$state/heard.raw" || true
   python3 -I - "$state/heard.raw" <<'P'
 import array, sys
 a = array.array("h", open(sys.argv[1], "rb").read())
