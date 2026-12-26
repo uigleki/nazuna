@@ -40,7 +40,7 @@ class PlayerController extends ChangeNotifier {
     _subscriptions = [
       engine.advanced.listen(_onAdvanced),
       engine.ended.listen((_) => _onEnded()),
-      engine.failed.listen((_) => _onFailed()),
+      engine.failed.listen(_onFailed),
       engine.positions.listen(_onPosition),
     ];
     engine.playing.addListener(_onPlaying);
@@ -93,7 +93,12 @@ class PlayerController extends ChangeNotifier {
 
   /// Whether to play on after a failure, which itself stops the engine.
   bool _playOn = false;
+
+  /// How many songs in a row failed since the user last chose one.
   int _failures = 0;
+
+  /// Whether the user went back to the current song, so that a broken one is skipped the same way.
+  bool _backward = false;
 
   Duration _anchor = Duration.zero;
   final Stopwatch _sinceAnchor;
@@ -167,11 +172,15 @@ class PlayerController extends ChangeNotifier {
     required bool play,
     Duration position = Duration.zero,
     PlayEnding left = PlayEnding.stopped,
+    int failures = 0,
+    bool backward = false,
   }) async {
     final entry = queue.current;
     if (entry == null) return;
     _stopAfterCurrent = false;
     _playOn = play;
+    _failures = failures;
+    _backward = backward;
     _loaded.clear();
     _queuedNext = null;
     final at = position == Duration.zero
@@ -306,13 +315,13 @@ class PlayerController extends ChangeNotifier {
         !queue.skipToPrevious()) {
       return seek(Duration.zero);
     }
-    await _load(play: _keepsPlaying, left: PlayEnding.skipped);
+    await _load(play: _keepsPlaying, left: PlayEnding.skipped, backward: true);
   }
 
   /// Goes back whatever the position, for a gesture that shows the previous cover.
   Future<void> back() async {
     if (!queue.skipToPrevious()) return;
-    await _load(play: _keepsPlaying, left: PlayEnding.skipped);
+    await _load(play: _keepsPlaying, left: PlayEnding.skipped, backward: true);
   }
 
   Future<void> jumpTo(int index) async {
@@ -470,6 +479,7 @@ class PlayerController extends ChangeNotifier {
     if (loaded == null) return;
     final entry = loaded.entry;
     _failures = 0;
+    _backward = false;
     _loaded.removeWhere((t, _) => t < token);
     _queuedNext = null;
     queue.advance();
@@ -500,12 +510,20 @@ class PlayerController extends ChangeNotifier {
     await _load(play: false, left: PlayEnding.finished);
   }
 
-  Future<void> _onFailed() async {
+  Future<void> _onFailed(int token) async {
     final failed = song;
-    if (failed == null || _loaded.isEmpty) return;
+    if (failed == null || token != _current || _loaded.isEmpty) return;
     _problems.add(failed.title);
     // Give up once the whole queue failed, such as when a disk is gone.
-    if (++_failures >= queue.items.length || !queue.skipToNext()) {
+    final gaveUp = ++_failures >= queue.items.length;
+    if (!gaveUp && _backward) {
+      if (queue.skipToPrevious()) {
+        return _load(play: _playOn, failures: _failures, backward: true);
+      }
+      // Back to the song the user came from, past the same broken ones.
+      _failures = 0;
+    }
+    if (gaveUp || !queue.skipToNext()) {
       _failures = 0;
       await _engine.pause();
       _loaded.clear();
@@ -513,7 +531,7 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _load(play: _playOn);
+    await _load(play: _playOn, failures: _failures);
   }
 
   void _onPlaying() {

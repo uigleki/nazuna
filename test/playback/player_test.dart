@@ -471,6 +471,44 @@ void main() {
     player.dispose();
   });
 
+  test('a song skipped before it failed takes no other with it', () async {
+    final (player, engine) = open();
+    final problems = <String>[];
+    player.problems.listen(problems.add);
+    await player.playSongs(library.songs);
+    await player.next();
+    final broken = engine.current!.token;
+    await player.next();
+    engine.fail(broken);
+    await pumpEventQueue();
+    expect(player.song, library.songs[2]);
+    expect(problems, isEmpty);
+    player.dispose();
+  });
+
+  test('going back skips a broken song backwards', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs, start: 2);
+    await player.previous();
+    engine.fail();
+    await pumpEventQueue();
+    expect(player.song, library.songs[0]);
+    player.dispose();
+  });
+
+  test('going back over nothing but broken songs returns', () async {
+    final (player, engine) = open();
+    await player.playSongs(library.songs, start: 2);
+    await player.previous();
+    for (var i = 0; i < 3; i++) {
+      engine.fail();
+      await pumpEventQueue();
+    }
+    expect(player.song, library.songs[2]);
+    expect(player.playing, isTrue);
+    player.dispose();
+  });
+
   test('skips broken songs but not forever', () async {
     final (player, engine) = open();
     await player.playSongs(library.songs);

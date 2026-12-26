@@ -47,8 +47,8 @@ abstract interface class AudioEngine {
   /// Emits when the current item finished and nothing was queued behind it.
   Stream<void> get ended;
 
-  /// Emits when the current item could not be played.
-  Stream<String> get failed;
+  /// Emits the token of an item that could not be played, which may be one replaced since.
+  Stream<int> get failed;
 
   /// Whether the engine intends to play, including changes it made itself, such as pausing for a phone call.
   ValueListenable<bool> get playing;
@@ -105,9 +105,7 @@ class MpvEngine implements AudioEngine {
         if (v) _ended.add(null);
       }),
       player.stream.position.listen(_positions.add),
-      player.stream.error.listen((e) {
-        if (e is EndFileError) _failed.add(e.message);
-      }),
+      player.stream.endFile.listen(_onEndFile),
       player.stream.audioDevices.listen(_onDevices),
     ];
     _onDevices(player.state.output.audioDevices);
@@ -128,7 +126,7 @@ class MpvEngine implements AudioEngine {
   late final List<StreamSubscription<Object?>> _subscriptions;
   final _advanced = StreamController<int>.broadcast();
   final _ended = StreamController<void>.broadcast();
-  final _failed = StreamController<String>.broadcast();
+  final _failed = StreamController<int>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final _playing = ValueNotifier(false);
   final _outputs = ValueNotifier<List<AudioOutput>>(const []);
@@ -231,13 +229,22 @@ class MpvEngine implements AudioEngine {
     }
   }
 
+  void _onEndFile(MpvFileEndedEvent event) {
+    final token = event.media?.extras?['token'] as int?;
+    if (event.error >= 0 || token == null) return;
+    // mpv reports events before the properties they changed, so the list may still be at the song before.
+    _follow(token);
+    _failed.add(token);
+  }
+
   static int? _tokenAt(Playlist playlist) =>
       playlist.index < 0 || playlist.index >= playlist.items.length
       ? null
       : playlist.items[playlist.index].extras?['token'] as int?;
 
-  void _onPlaylist(Playlist playlist) {
-    final token = _tokenAt(playlist);
+  void _onPlaylist(Playlist playlist) => _follow(_tokenAt(playlist));
+
+  void _follow(int? token) {
     // Tokens only grow, so a smaller one is a late report of a list that was since replaced.
     if (token == null || token <= (_current ?? 0)) return;
     _current = token;
@@ -249,7 +256,7 @@ class MpvEngine implements AudioEngine {
   @override
   Stream<void> get ended => _ended.stream;
   @override
-  Stream<String> get failed => _failed.stream;
+  Stream<int> get failed => _failed.stream;
   @override
   ValueListenable<bool> get playing => _playing;
   @override
