@@ -66,26 +66,47 @@ class _SectionViewState extends State<SectionView>
           }
           if (_library.songs.isEmpty) return const EmptyLibrary();
         }
-        final songs = widget.section == Section.songs
-            ? _songs()
-            : const <Song>[];
+        final query = widget.query.value.trim();
+        final searching = query.isNotEmpty;
+        final sort = _settings.groupSort(widget.section);
+        var songs = const <Song>[];
+        var groups = const <SongGroup>[];
+        List<String>? keys;
+        switch (widget.section) {
+          case Section.songs when searching:
+            songs = searchSongs(_library.songs, query);
+          case Section.songs:
+            (:songs, :keys) = sortSongs(_library.songs, _settings.sort);
+          case Section.albums:
+            (:groups, :keys) = sortAlbums(_library.albums, _settings.albumSort);
+          case Section.artists:
+            (:groups, :keys) = sortGroups(_library.artists, sort);
+          case Section.folders:
+            (:groups, :keys) = sortGroups(_library.folders, sort);
+          case Section.genres:
+            (:groups, :keys) = sortGroups(_library.genres, sort);
+          case Section.playlists:
+            break;
+        }
         final list = JumpBar(
           colors: () => _artwork.colors,
           controller: _scroll,
           bottom: bottomInset(context),
-          letter: _letter(),
+          letter: searching ? null : _letter(keys),
           child: CustomScrollView(
-            key: _searching ? null : PageStorageKey(widget.section),
+            key: searching ? null : PageStorageKey(widget.section),
             controller: _scroll,
             slivers: [
-              if (widget.section == Section.playlists && !_searching) ...[
+              if (widget.section == Section.playlists && !searching) ...[
                 const PlaylistShortcuts(),
                 const PlaylistsSliver(),
               ] else
                 _SectionSliver(
                   section: widget.section,
-                  query: widget.query.value.trim(),
+                  query: query,
+                  grid: _settings.isGrid(widget.section),
                   songs: songs,
+                  groups: groups,
                 ),
               const SongsEnd(),
             ],
@@ -97,16 +118,8 @@ class _SectionViewState extends State<SectionView>
     );
   }
 
-  String Function(double fraction)? _letter() {
-    if (_searching) return null;
-    final keys = switch (widget.section) {
-      Section.songs => sortSongs(_library.songs, _settings.sort).keys,
-      Section.albums => sortAlbums(_library.albums, _settings.albumSort).keys,
-      Section.artists => _keys(_library.artists),
-      Section.folders => _keys(_library.folders),
-      Section.genres => _keys(_library.genres),
-      Section.playlists => null,
-    };
+  /// What the jump bar shows for a place in the list, by the [keys] it is sorted by.
+  String Function(double fraction)? _letter(List<String>? keys) {
     if (keys == null || keys.isEmpty) return null;
     final years =
         widget.section == Section.albums &&
@@ -117,22 +130,6 @@ class _SectionViewState extends State<SectionView>
       return years ? key : letterOf(key);
     };
   }
-
-  GroupSort get _groupSort => _settings.groupSort(widget.section);
-
-  List<String>? _keys(List<SongGroup> groups) => switch (_groupSort) {
-    GroupSort.name => [for (final g in groups) g.sortKey],
-    GroupSort.songs => null,
-  };
-
-  bool get _searching => widget.query.value.trim().isNotEmpty;
-
-  List<Song> _songs() {
-    final query = widget.query.value;
-    return query.trim().isEmpty
-        ? sortSongs(_library.songs, _settings.sort).songs
-        : searchSongs(_library.songs, query);
-  }
 }
 
 /// What a section lists, narrowed to what matches [query] unless that is empty.
@@ -140,29 +137,31 @@ class _SectionSliver extends StatelessWidget {
   const _SectionSliver({
     required this.section,
     required this.query,
+    required this.grid,
     required this.songs,
+    required this.groups,
   });
 
   final Section section;
   final String query;
+  final bool grid;
 
   /// What the section of songs lists.
   final List<Song> songs;
 
+  /// What a section of groups lists, before it is narrowed.
+  final List<SongGroup> groups;
+
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<Settings>();
-    final library = context.watch<Library>();
     final l10n = context.l10n;
-    final grid = settings.isGrid(section);
-    final sort = settings.groupSort(section);
     switch (section) {
       case Section.songs:
         if (songs.isEmpty) return NoMatches(query);
         return SongSliver(songs: songs, isLibrary: query.isEmpty, grid: grid);
       case Section.artists:
         return _FoundGroups(
-          groups: sortGroups(library.artists, sort),
+          groups: groups,
           query: query,
           grid: grid,
           round: true,
@@ -171,7 +170,7 @@ class _SectionSliver extends StatelessWidget {
       case Section.albums:
         String artist(SongGroup g) => g.songs.first.albumKey.$2;
         return _FoundGroups(
-          groups: sortAlbums(library.albums, settings.albumSort).albums,
+          groups: groups,
           query: query,
           grid: grid,
           subtitle: artist,
@@ -181,7 +180,7 @@ class _SectionSliver extends StatelessWidget {
       case Section.folders:
         String parent(SongGroup g) => p.dirname(g.songs.first.folder);
         return _FoundGroups(
-          groups: sortGroups(library.folders, sort),
+          groups: groups,
           query: query,
           grid: grid,
           subtitle: (g) =>
@@ -191,7 +190,7 @@ class _SectionSliver extends StatelessWidget {
           page: (g) => GroupPage.folder(g.songs.first.folder),
         );
       case Section.genres:
-        if (library.genres.isEmpty && query.isEmpty) {
+        if (groups.isEmpty && query.isEmpty) {
           return EmptySliver(
             icon: Icons.sell_rounded,
             title: l10n.nothingHereYet,
@@ -199,7 +198,7 @@ class _SectionSliver extends StatelessWidget {
           );
         }
         return _FoundGroups(
-          groups: sortGroups(library.genres, sort),
+          groups: groups,
           query: query,
           grid: grid,
           page: (g) => GroupPage.genre(g.name),

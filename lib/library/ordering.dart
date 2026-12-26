@@ -5,15 +5,15 @@ import '../model/song.dart';
 import 'song_group.dart';
 import 'sort.dart';
 
-/// Albums in order, with what each was sorted by unless that was the date it was added.
-typedef SortedAlbums = ({List<SongGroup> albums, List<String>? keys});
+/// Groups in order, with what each was sorted by unless that was a date or a number of songs.
+typedef SortedGroups = ({List<SongGroup> groups, List<String>? keys});
 
-final _sortedAlbums = Expando<Map<AlbumSort, SortedAlbums>>();
+final _sortedAlbums = Expando<Map<AlbumSort, SortedGroups>>();
 
-SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
+SortedGroups sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
     (_sortedAlbums[albums] ??= {})[sort] ??= switch (sort) {
       AlbumSort.title => (
-        albums: albums,
+        groups: albums,
         keys: [for (final g in albums) g.sortKey],
       ),
       AlbumSort.artist => () {
@@ -21,7 +21,7 @@ SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
           for (final g in albums) g: sortKeyOf(g.songs.first.albumKey.$2),
         };
         final out = _stable(albums, (a, b) => keys[a]!.compareTo(keys[b]!));
-        return (albums: out, keys: [for (final g in out) keys[g]!]);
+        return (groups: out, keys: [for (final g in out) keys[g]!]);
       }(),
       AlbumSort.year => () {
         int? year(SongGroup g) => yearOf(g.songs.first.date);
@@ -30,28 +30,30 @@ SortedAlbums sortAlbums(List<SongGroup> albums, AlbumSort sort) =>
           albums,
           (a, b) => (year(b) ?? -1).compareTo(year(a) ?? -1),
         );
-        return (albums: out, keys: [for (final g in out) '${year(g) ?? '#'}']);
+        return (groups: out, keys: [for (final g in out) '${year(g) ?? '#'}']);
       }(),
       AlbumSort.added => () {
         int added(SongGroup g) =>
             g.songs.fold(0, (latest, s) => s.added > latest ? s.added : latest);
         return (
-          albums: _stable(albums, (a, b) => added(b).compareTo(added(a))),
+          groups: _stable(albums, (a, b) => added(b).compareTo(added(a))),
           keys: null,
         );
       }(),
     };
 
-final _mostSongs = Expando<List<SongGroup>>();
+final _sortedGroups = Expando<Map<GroupSort, SortedGroups>>();
 
-List<SongGroup> sortGroups(List<SongGroup> groups, GroupSort sort) =>
-    switch (sort) {
-      GroupSort.name => groups,
-      GroupSort.songs => _mostSongs[groups] ??= _stable(
-        groups,
-        (a, b) => b.songs.length.compareTo(a.songs.length),
-      ),
-    };
+SortedGroups sortGroups(
+  List<SongGroup> groups,
+  GroupSort sort,
+) => (_sortedGroups[groups] ??= {})[sort] ??= switch (sort) {
+  GroupSort.name => (groups: groups, keys: [for (final g in groups) g.sortKey]),
+  GroupSort.songs => (
+    groups: _stable(groups, (a, b) => b.songs.length.compareTo(a.songs.length)),
+    keys: null,
+  ),
+};
 
 /// Songs in order, with the key each was sorted by unless that was the date.
 typedef SortedSongs = ({List<Song> songs, List<String>? keys});

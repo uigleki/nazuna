@@ -59,9 +59,9 @@ void main() {
         SongGroup('B', [songs[1], songs[2]]),
         SongGroup('C', [songs[3]]),
       ];
-      expect(sortGroups(groups, GroupSort.name), groups);
+      expect(sortGroups(groups, GroupSort.name).groups, groups);
       expect(
-        [for (final g in sortGroups(groups, GroupSort.songs)) g.name],
+        [for (final g in sortGroups(groups, GroupSort.songs).groups) g.name],
         ['B', 'A', 'C'],
       );
     });
