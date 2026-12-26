@@ -412,7 +412,7 @@ void main() {
     await player.playSongs(library.songs);
     engine.faded = Completer();
     player.sleepIn(Duration.zero);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await pumpEventQueue();
     expect(player.playing, isTrue);
     await player.next();
     expect(player.playing, isFalse);
@@ -430,7 +430,7 @@ void main() {
     player
       ..sleepIn(Duration.zero)
       ..sleepFinishesSong = true;
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await pumpEventQueue();
     expect(player.playing, isTrue);
     expect(player.stopsAfterCurrent, isTrue);
     expect(engine.next, isNull);
