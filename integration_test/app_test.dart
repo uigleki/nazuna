@@ -82,6 +82,16 @@ bool hasInputMethod() {
   });
 }
 
+/// Where mpv is, which it reports to [MpvEngine.position] with a delay.
+Future<Duration> mpvPosition(MpvEngine engine) async {
+  final seconds = double.parse(
+    (await engine.player.getRawProperty('time-pos'))!,
+  );
+  return Duration(
+    microseconds: (seconds * Duration.microsecondsPerSecond).round(),
+  );
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -162,11 +172,15 @@ void main() {
     );
 
     await tester.tap(find.byTooltip('Pause').hitTestable().first);
-    await until('it pauses', () => !player.playing);
-    // The engine may still report the last moments before the pause
-    await tester.pump(const Duration(seconds: 1));
-    final paused = engine.position;
+    // The player is paused as soon as it is told to, but mpv only a moment later
+    await until(
+      'it pauses',
+      () => !player.playing && !engine.player.state.playback.playing,
+    );
+    final paused = await mpvPosition(engine);
+    await until('the pause is reported', () => engine.position == paused);
     await tester.pump(const Duration(milliseconds: 500));
+    expect(await mpvPosition(engine), paused);
     expect(engine.position, paused);
 
     await player.seek(const Duration(seconds: 58));
