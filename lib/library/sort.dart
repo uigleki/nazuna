@@ -1,5 +1,4 @@
 import 'latin.dart';
-import 'search.dart';
 
 final _digits = RegExp(r'\d+');
 final _latin = RegExp('[a-z]');

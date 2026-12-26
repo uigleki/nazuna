@@ -1,17 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
-
 import '../model/song.dart';
 import 'latin.dart';
 import 'song_group.dart';
-
-final _accents = RegExp('[̀-ͯ]');
-
-/// Folds case, width, and accents.
-/// Kana voicing marks are kept, because they tell letters apart rather than accent them.
-String fold(String text) =>
-    unorm.nfkc(unorm.nfkd(text).replaceAll(_accents, '').toLowerCase());
 
 /// The text a song is searched by: its folded fields, plus how a plain keyboard spells them.
 String searchKey(Iterable<String> fields) {
@@ -30,7 +21,7 @@ String searchKey(Iterable<String> fields) {
 }
 
 /// Splits a query into the folded terms that must all match.
-List<String> searchTerms(String query) =>
+List<String> _searchTerms(String query) =>
     fold(query).split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
 
 /// Songs matching every term of [query], best matches first.
@@ -53,7 +44,7 @@ final _groupKeys = Expando<String>();
 /// Items whose key, made by [searchKey], matches every term of [query].
 /// Those with a line starting with the query come first, above all the first line, and those with a term only matched loosely come last.
 List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
-  final terms = searchTerms(query);
+  final terms = _searchTerms(query);
   if (terms.isEmpty) return items;
   final whole = terms.join(' ');
   final first = <T>[], line = <T>[], inside = <T>[];
@@ -83,7 +74,7 @@ List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
 
 /// The places in [items] of those matching every term of [query], in order.
 List<int> filter<T>(List<T> items, String query, String Function(T) keyOf) {
-  final terms = searchTerms(query);
+  final terms = _searchTerms(query);
   return [
     for (final (i, item) in items.indexed)
       if (_looseness(keyOf(item), terms) != null) i,
