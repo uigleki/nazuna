@@ -1,19 +1,18 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../artwork/colors.dart';
-import '../data/collections.dart';
 import '../data/settings.dart';
 import '../data/updates.dart';
 import '../library/library.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
-import 'frozen.dart';
+import 'behind_player.dart';
 import 'home.dart';
+import 'keyboard_shortcuts.dart';
 import 'l10n.dart';
 import 'pages.dart';
 import 'player/player_sheet.dart';
@@ -106,7 +105,6 @@ class Shell extends StatefulWidget {
 class ShellState extends State<Shell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final _settings = context.read<Settings>();
-  late final _collections = context.read<Collections>();
   late final _library = context.read<Library>();
   late final _player = context.read<PlayerController>();
   late final _platform = context.read<AppPlatform>();
@@ -199,7 +197,7 @@ class ShellState extends State<Shell>
   void didChangeMetrics() {
     final keyboard = View.of(context).viewInsets.bottom;
     if (keyboard == 0 && _keyboard > 0) {
-      if (_field != null) FocusManager.instance.primaryFocus?.unfocus();
+      if (focusedField != null) FocusManager.instance.primaryFocus?.unfocus();
     }
     _keyboard = keyboard;
   }
@@ -219,6 +217,19 @@ class ShellState extends State<Shell>
     }
   }
 
+  // --- Input method --------------------------------------------------------
+
+  bool? _inputMethod;
+
+  void _onFocus() {
+    final on = !(focusedField?.readOnly ?? true);
+    if (on == _inputMethod) return;
+    _inputMethod = on;
+    if (_platform case final DesktopPlatform platform) {
+      unawaited(platform.setInputMethod(on: on));
+    }
+  }
+
   // --- Back ----------------------------------------------------------------
 
   /// The engine outlives Android's activity, and a new activity starts out taking back for itself.
@@ -235,6 +246,13 @@ class ShellState extends State<Shell>
     } else {
       _navigator.currentState!.maybePop();
     }
+  }
+
+  void _escape() {
+    if (focusedField == null) return _back();
+    _home.text.text.isEmpty
+        ? FocusManager.instance.primaryFocus?.unfocus()
+        : _home.clear();
   }
 
   bool get _ownsBack =>
@@ -333,110 +351,6 @@ class ShellState extends State<Shell>
       ..expand();
   }
 
-  // --- Keyboard ------------------------------------------------------------
-
-  /// The text that has the focus.
-  EditableText? get _field => FocusManager.instance.primaryFocus?.context
-      ?.findAncestorWidgetOfExactType<EditableText>();
-
-  bool? _inputMethod;
-
-  void _onFocus() {
-    final on = !(_field?.readOnly ?? true);
-    if (on == _inputMethod) return;
-    _inputMethod = on;
-    if (_platform case final DesktopPlatform platform) {
-      unawaited(platform.setInputMethod(on: on));
-    }
-  }
-
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final keyboard = HardwareKeyboard.instance;
-    final key = event.logicalKey;
-    final typing = _field != null;
-
-    if (key == LogicalKeyboardKey.escape) {
-      if (typing) {
-        _home.text.text.isEmpty
-            ? FocusManager.instance.primaryFocus?.unfocus()
-            : _home.clear();
-        return KeyEventResult.handled;
-      }
-      _back();
-      return KeyEventResult.handled;
-    }
-    if (keyboard.isAltPressed || keyboard.isMetaPressed) {
-      return KeyEventResult.ignored;
-    }
-
-    VoidCallback? action;
-    if (keyboard.isControlPressed) {
-      final sections = _settings.visibleSections;
-      final digit = const [
-        LogicalKeyboardKey.digit1,
-        LogicalKeyboardKey.digit2,
-        LogicalKeyboardKey.digit3,
-        LogicalKeyboardKey.digit4,
-        LogicalKeyboardKey.digit5,
-        LogicalKeyboardKey.digit6,
-      ].indexOf(key);
-      if (digit >= 0 && digit < sections.length) {
-        action = () => _goTo(sections[digit]);
-      } else if (key == LogicalKeyboardKey.keyF) {
-        action = _search;
-      } else if (_platform case final DesktopPlatform platform
-          when key == LogicalKeyboardKey.keyQ) {
-        action = platform.quit;
-      } else if (!typing) {
-        action = switch (key) {
-          LogicalKeyboardKey.arrowRight => _player.next,
-          LogicalKeyboardKey.arrowLeft => _player.previous,
-          LogicalKeyboardKey.arrowUp => () => _player.setVolume(
-            _player.volume + 0.05,
-          ),
-          LogicalKeyboardKey.arrowDown => () => _player.setVolume(
-            _player.volume - 0.05,
-          ),
-          _ => null,
-        };
-      }
-    } else if (!typing) {
-      void seek(int seconds) =>
-          _player.seek(_player.position + Duration(seconds: seconds));
-      final song = _player.song;
-      action = switch (key) {
-        LogicalKeyboardKey.space => _player.toggle,
-        LogicalKeyboardKey.arrowRight => () => seek(5),
-        LogicalKeyboardKey.arrowLeft => () => seek(-5),
-        LogicalKeyboardKey.slash => _search,
-        LogicalKeyboardKey.keyM => _player.toggleMute,
-        LogicalKeyboardKey.keyS =>
-          () => _player.shuffle = !_player.queue.shuffle,
-        LogicalKeyboardKey.keyR => _player.cycleRepeat,
-        LogicalKeyboardKey.keyF when song != null =>
-          () => _collections.toggleFavorite(song),
-        LogicalKeyboardKey.keyP when song != null =>
-          () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
-        LogicalKeyboardKey.keyL when song != null => () => _showPage(
-          PlayerPage.lyrics,
-        ),
-        LogicalKeyboardKey.keyQ when song != null => () => _showPage(
-          PlayerPage.queue,
-        ),
-        _ => null,
-      };
-    }
-    if (action == null) return KeyEventResult.ignored;
-    final repeats =
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.arrowUp ||
-        key == LogicalKeyboardKey.arrowDown;
-    if (event is KeyDownEvent || repeats) action();
-    return KeyEventResult.handled;
-  }
-
   @override
   Widget build(BuildContext context) {
     final desktop = isDesktop(context);
@@ -455,9 +369,12 @@ class ShellState extends State<Shell>
         listenable: sheet,
         builder: (context, child) =>
             PopScope(canPop: !sheet.isOpen, child: child!),
-        child: FocusScope(
-          autofocus: true,
-          onKeyEvent: _onKey,
+        child: KeyboardShortcuts(
+          onSection: _goTo,
+          onSearch: _search,
+          onEscape: _escape,
+          onPlayer: () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
+          onPage: _showPage,
           child: Scaffold(
             resizeToAvoidBottomInset: false,
             // Shows through as the page dims behind the player
@@ -473,7 +390,7 @@ class ShellState extends State<Shell>
                       ),
               child: Stack(
                 children: [
-                  _Behind(
+                  BehindPlayer(
                     sheet: sheet,
                     child: AbovePlayer(
                       child: Row(
@@ -508,71 +425,6 @@ class ShellState extends State<Shell>
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The library, stepping back as the player comes up over it.
-class _Behind extends StatelessWidget {
-  const _Behind({required this.sheet, required this.child});
-
-  final SheetController sheet;
-  final Widget child;
-
-  /// How far the player opens before the library steps back.
-  /// Too little to see, but its spring takes long to close the rest.
-  static const _rest = 0.03;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return AnimatedBuilder(
-      animation: sheet.open,
-      child: RepaintBoundary(child: child),
-      builder: (context, child) {
-        final open = sheet.open.value;
-        final p = open < _rest ? 0.0 : math.min(open, 1.0);
-        final covered = p >= 1;
-        final scale = sheet.calm ? 1.0 : 1 - 0.05 * p;
-        final center = Offset(media.size.width / 2, media.size.height * 0.4);
-        final layout = SheetLayout(
-          size: media.size,
-          top: media.viewPadding.top,
-          bottom: media.viewPadding.bottom,
-          open: p,
-          page: 0,
-        );
-        // Where the sheet is in this scaled page, within its round corners.
-        Offset inside(Offset at) => center + (at - center) / scale;
-        final hidden = Rect.fromPoints(
-          inside(layout.sheet.topLeft.translate(1, 32)),
-          inside(layout.sheet.bottomRight.translate(-1, -layout.radius)),
-        );
-        return Visibility.maintain(
-          visible: !covered,
-          child: ExcludeFocus(
-            excluding: sheet.isOpen,
-            child: ExcludeSemantics(
-              excluding: sheet.isOpen,
-              child: IgnorePointer(
-                ignoring: sheet.isOpen,
-                child: Transform(
-                  transform: Matrix4.identity()
-                    ..translateByDouble(center.dx, center.dy, 0, 1)
-                    ..scaleByDouble(scale, scale, 1, 1)
-                    ..translateByDouble(-center.dx, -center.dy, 0, 1),
-                  child: Frozen(
-                    frozen: p > 0 && !covered,
-                    opacity: 1 - 0.55 * p,
-                    hidden: p > 0 && !sheet.calm ? hidden : null,
-                    child: Still(still: p > 0, child: child!),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

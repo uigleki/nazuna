@@ -182,8 +182,7 @@ class _QueueRow extends StatelessWidget {
           child: Row(
             spacing: Space.l,
             children: [
-              if (cover)
-                CoverBox(song, size: Sizes.listImage, radius: Corner.small),
+              if (cover) CoverBox(song, size: Sizes.listImage),
               Expanded(
                 child: SongText(
                   song,

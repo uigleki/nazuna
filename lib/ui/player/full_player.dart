@@ -324,7 +324,7 @@ class NextSong extends StatelessWidget {
                       ),
                     )
                   else
-                    CoverBox(song, size: Sizes.target, radius: Corner.small),
+                    CoverBox(song, size: Sizes.target),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

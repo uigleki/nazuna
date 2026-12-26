@@ -50,7 +50,6 @@ class CoverBox extends StatelessWidget {
             shared: shared,
           ),
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
           excludeFromSemantics: true,
           errorBuilder: (_, _, _) => orElse,
