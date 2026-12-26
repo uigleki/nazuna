@@ -409,6 +409,9 @@ class Settings extends ChangeNotifier {
     }
   }
 
+  /// The folders the user took in or left out by hand, which a change replaces whole.
+  Map<String, bool> get folderRules => _folderRules;
+
   /// Applies to everything inside [folder] as well.
   void setFolderIncluded(String folder, bool included) {
     _folderRules = {

@@ -32,10 +32,7 @@ class EmptyLibrary extends StatelessWidget {
         title: l10n.noMusicYet,
         text: l10n.noMusicInFolders(platform.folders.join(', ')),
         action: FilledButton(
-          onPressed: () async {
-            final added = await platform.addFolder(l10n.addFolder);
-            if (added) library.rescanSoon();
-          },
+          onPressed: () => platform.addFolder(l10n.addFolder),
           child: Text(l10n.addFolder),
         ),
       );

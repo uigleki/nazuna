@@ -75,17 +75,11 @@ class _Folder {
 
 /// The folders that hold music, to choose which ones the library takes in.
 class FolderTree extends StatefulWidget {
-  const FolderTree({
-    super.key,
-    required this.folders,
-    required this.settings,
-    required this.onChanged,
-  });
+  const FolderTree({super.key, required this.folders, required this.settings});
 
   /// How many songs each folder holds directly.
   final Map<String, int> folders;
   final Settings settings;
-  final VoidCallback onChanged;
 
   @override
   State<FolderTree> createState() => _FolderTreeState();
@@ -155,7 +149,6 @@ class _FolderTreeState extends State<FolderTree> {
       for (final parent in parents.reversed) {
         parent.settle(widget.settings);
       }
-      widget.onChanged();
     }
 
     yield ListTile(

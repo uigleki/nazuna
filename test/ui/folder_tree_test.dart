@@ -50,11 +50,8 @@ void main() {
           body: SingleChildScrollView(
             child: ListenableBuilder(
               listenable: settings,
-              builder: (context, _) => FolderTree(
-                folders: folders,
-                settings: settings,
-                onChanged: () {},
-              ),
+              builder: (context, _) =>
+                  FolderTree(folders: folders, settings: settings),
             ),
           ),
         ),

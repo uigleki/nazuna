@@ -24,8 +24,20 @@ const _channel = MethodChannel('nazuna/platform');
 
 /// What differs between the systems outside the interface.
 abstract class AppPlatform implements MusicSource, LyricsSource {
-  AppPlatform() {
+  AppPlatform(this._settings) {
     _channel.setMethodCallHandler(_onCall);
+    _chosen = (_settings.folders, _settings.folderRules);
+    _settings.addListener(_onSettings);
+  }
+
+  final Settings _settings;
+  late (List<String>?, Map<String, bool>) _chosen;
+
+  void _onSettings() {
+    final chosen = (_settings.folders, _settings.folderRules);
+    if (chosen == _chosen) return;
+    _chosen = chosen;
+    _changes.add(null);
   }
 
   static Future<AppPlatform> current(Settings settings) async =>
@@ -145,9 +157,8 @@ typedef TrayItem = ({TrayCommand command, String label, bool enabled});
 
 /// What the desktop systems share: a window, and folders the user picks.
 class DesktopPlatform extends AppPlatform {
-  DesktopPlatform(this._settings, this.defaultFolder);
+  DesktopPlatform(super._settings, this.defaultFolder);
 
-  final Settings _settings;
   final String defaultFolder;
 
   /// Runs before the program exits.
@@ -227,17 +238,16 @@ class DesktopPlatform extends AppPlatform {
     }
   }
 
-  /// Asks for a folder to take music from, and returns whether it is a new one.
-  Future<bool> addFolder(String title) async {
+  /// Asks for a folder to take music from.
+  Future<void> addFolder(String title) async {
     final folder = await FilePicker.pickDirectory(
       dialogTitle: title,
       windowsOptions: const WindowsOptions(lockParentWindow: true),
     );
     // A directory URI ends with a slash, unlike the folders in the settings.
     final path = folder == null ? null : p.normalize(folder.toFilePath());
-    if (path == null || folders.contains(path)) return false;
+    if (path == null || folders.contains(path)) return;
     _settings.setFolders([...folders, path]);
-    return true;
   }
 
   List<String> get folders => _settings.folders ?? [defaultFolder];
@@ -274,9 +284,7 @@ Future<String> _musicFolder() async {
 const _musicFolderId = '{4BD8D571-6D19-48D3-BE97-422220080E43}';
 
 class AndroidPlatform extends AppPlatform {
-  AndroidPlatform(this._settings);
-
-  final Settings _settings;
+  AndroidPlatform(super._settings);
 
   /// How many songs the last query found in each folder, including excluded ones.
   Map<String, int> foundFolders = const {};

@@ -40,21 +40,18 @@ class LibrarySettings extends StatelessWidget {
                       if (f != folder) f,
                   ];
                   settings.setFolders(rest.isEmpty ? null : rest);
-                  library.rescanSoon();
-                  showUndo(context, l10n.removedFolder(folder), () {
-                    settings.setFolders(before);
-                    library.rescanSoon();
-                  });
+                  showUndo(
+                    context,
+                    l10n.removedFolder(folder),
+                    () => settings.setFolders(before),
+                  );
                 },
               ),
             ),
           ListTile(
             leading: const Icon(Icons.add_rounded),
             title: Text(l10n.addFolder),
-            onTap: () async {
-              final added = await platform.addFolder(l10n.addFolder);
-              if (added) library.rescanSoon();
-            },
+            onTap: () => platform.addFolder(l10n.addFolder),
           ),
         ],
         if (platform is AndroidPlatform)
@@ -73,7 +70,6 @@ class LibrarySettings extends StatelessWidget {
                       FolderTree(
                         folders: platform.foundFolders,
                         settings: settings,
-                        onChanged: library.rescanSoon,
                       ),
                     ],
                   ),
