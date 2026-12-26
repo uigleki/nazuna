@@ -1,0 +1,385 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../library/lyrics.dart';
+import '../../playback/player.dart';
+import 'lyrics_line.dart';
+
+/// Moves the lines of timed lyrics with the song, or by hand.
+class LyricsMotion extends ChangeNotifier {
+  LyricsMotion(
+    TickerProvider vsync, {
+    required this.lyrics,
+    required this.player,
+    required this.locale,
+  }) {
+    _ticker = vsync.createTicker(_tick);
+    position = player.position;
+    _active = lyrics.lineAt(position + _lead);
+    player.addListener(start);
+    _jumps = player.jumps.listen((_) => start());
+    unawaited(_loadShader());
+  }
+
+  final Lyrics lyrics;
+  final PlayerController player;
+  final Locale? locale;
+  bool _disposed = false;
+
+  Future<void> _loadShader() async {
+    final program = await ui.FragmentProgram.fromAsset('shaders/lyric.frag');
+    if (_disposed) return;
+    shader = program.fragmentShader();
+    notifyListeners();
+  }
+
+  /// Moves slightly ahead, so a line arrives as it is sung.
+  static const _lead = Duration(milliseconds: 180);
+  static const _anchor = 0.3;
+
+  late final Ticker _ticker;
+  List<LineMotion> lines = const [];
+  ui.FragmentShader? shader;
+  double pixelRatio = 1;
+  double _textWidth = 0;
+
+  /// How far the color of the words being sung fades out.
+  double softEdge = 0;
+  Duration position = Duration.zero;
+  int _active = -1;
+  final following = ValueNotifier(true);
+  Duration _last = Duration.zero;
+  Size _viewport = Size.zero;
+  Object? _laidOut;
+  bool calm = false;
+  double _scroll = 0;
+  double _fling = 0;
+
+  /// How much the times of the lines show, which they do while scrolled by hand.
+  double times = 0;
+  Timer? _wake;
+  StreamSubscription<Duration>? _jumps;
+
+  void start() {
+    _wake?.cancel();
+    if (_ticker.isActive) return;
+    _last = Duration.zero;
+    _ticker.start();
+  }
+
+  /// The top of line [i] with the first line at zero.
+  double _topOf(int i) {
+    var y = 0.0;
+    for (var k = 0; k < i; k++) {
+      y += lines[k].height;
+    }
+    return y;
+  }
+
+  LineMotion _lineOf(
+    LyricLine line,
+    TextStyle style,
+    TextScaler scaler,
+    TextDirection direction,
+  ) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: line.text,
+        locale: locale,
+        style: line.text.isEmpty
+            ? style.copyWith(fontSize: style.fontSize! / 2)
+            : style,
+      ),
+      textDirection: direction,
+      textScaler: scaler,
+      locale: locale,
+    )..layout(maxWidth: math.max(0, _textWidth));
+    return LineMotion(text, Sweep.of(line, text));
+  }
+
+  /// Lays the lines out for [viewport] and places them all at once, unless nothing changed.
+  void layOut(
+    Size viewport, {
+    required TextStyle style,
+    required TextScaler scaler,
+    required TextDirection direction,
+    required double pixelRatio,
+  }) {
+    final key = (viewport.width, style, scaler, direction, pixelRatio);
+    if (key != _laidOut) {
+      _laidOut = key;
+      this.pixelRatio = pixelRatio;
+      softEdge = scaler.scale(style.fontSize!) * 0.4;
+      _textWidth =
+          viewport.width - 2 * LinePadding.horizontal - LinePadding.time;
+      for (final line in lines) {
+        line.dispose();
+      }
+      lines = [
+        for (final line in lyrics.lines)
+          _lineOf(line, style, scaler, direction),
+      ];
+    } else if (viewport == _viewport) {
+      return;
+    }
+    _viewport = viewport;
+    var y = following.value
+        ? viewport.height * _anchor - _topOf(math.max(0, _active))
+        : _scroll;
+    for (final (i, line) in lines.indexed) {
+      final look = _lookFor(i);
+      line
+        ..y = y
+        ..vy = 0
+        ..scale = look.scale
+        ..vscale = 0
+        ..light = _lightFor(i)
+        ..from = look
+        ..to = look
+        ..mix = 1;
+      y += line.height;
+    }
+  }
+
+  LineLook _lookFor(int i) {
+    if (i == _active) return LineLook.active;
+    if (!following.value || _active < 0 || lines[i].hovered) {
+      return LineLook.clear;
+    }
+    return LineLook.at((i - _active).abs());
+  }
+
+  static const _restLight = 0.62;
+
+  /// The light of words not sung yet, which is that of the next line.
+  double get unsungLight => ui.lerpDouble(0.465, _restLight, times)!;
+
+  double _lightFor(int i) {
+    if (i == _active) return 1;
+    if (!following.value) return _restLight;
+    return (0.5 - (i - _active).abs() * 0.035).clamp(0.2, 0.5);
+  }
+
+  void _tick(Duration elapsed) {
+    final dt = math.min((elapsed - _last).inMicroseconds / 1e6, 0.032);
+    _last = elapsed;
+    if (lines.isEmpty) return;
+    position = player.position;
+    _active = lyrics.lineAt(position + _lead);
+    var moving =
+        player.playing &&
+        _active >= 0 &&
+        (lines[_active].sweep?.endsAfter(position) ?? false);
+    // Spread out, as a new line changes the look of every other one.
+    var drawings = 2;
+
+    if (!following.value && _fling != 0) {
+      _scroll += _fling * dt;
+      _fling *= math.exp(-dt * 3.2);
+      if (_fling.abs() < 8) {
+        _fling = 0;
+        _followIfNear();
+      }
+      _clampScroll();
+      moving = true;
+    }
+
+    var target = following.value
+        ? _viewport.height * _anchor - _topOf(math.max(0, _active))
+        : _scroll;
+    final shown = following.value ? 0.0 : 1.0;
+    times += (shown - times) * (1 - math.exp(-dt * 11));
+    if ((shown - times).abs() > 0.004) {
+      moving = true;
+    } else {
+      times = shown;
+    }
+    for (final (i, line) in lines.indexed) {
+      final distance = (i - math.max(0, _active)).abs();
+      final far = (target - line.y).abs() > _viewport.height * 2;
+      if (calm || far) {
+        line
+          ..y = target
+          ..vy = 0;
+      } else {
+        final k = following.value
+            ? ui.lerpDouble(190, 70, (distance / 9).clamp(0, 1))!
+            : 900.0;
+        final (y, vy) = _step(line.y, line.vy, target, k, 0.92, dt);
+        line
+          ..y = y
+          ..vy = vy;
+        moving |= (target - y).abs() > 0.05 || vy.abs() > 1;
+      }
+      final size = i == _active ? 1.0 : LineLook.rest;
+      final (scale, vscale) = calm
+          ? (1.0, 0.0)
+          : _step(line.scale, line.vscale, size, 200, 0.85, dt);
+      line
+        ..scale = scale
+        ..vscale = vscale;
+      final light = _lightFor(i);
+      line.light += (light - line.light) * (1 - math.exp(-dt * 11));
+      if ((light - line.light).abs() > 0.004) {
+        moving = true;
+      } else {
+        line.light = light;
+      }
+      final hover = line.hovered ? 1.0 : 0.0;
+      line.hover += (hover - line.hover) * (1 - math.exp(-dt * 20));
+      if ((hover - line.hover).abs() > 0.01) {
+        moving = true;
+      } else {
+        line.hover = hover;
+      }
+      if (line.y > _viewport.height || line.y + line.height < 0) {
+        line
+          ..forget()
+          ..from = _lookFor(i)
+          ..to = line.from
+          ..mix = 1;
+      } else {
+        final look = _lookFor(i);
+        if (look != line.to) {
+          line
+            ..from = line.mix < 0.5 ? line.from : line.to
+            ..to = look
+            ..mix = 0;
+        }
+        if (line.mix < 1) {
+          moving = true;
+          if (!line.has(line.to) && drawings > 0) {
+            drawings--;
+            line.picture(line.to, pixelRatio);
+          }
+          if (line.has(line.to)) line.mix = math.min(1, line.mix + dt / 0.28);
+        }
+      }
+      target += line.height;
+    }
+    notifyListeners();
+    if (!moving) _sleep();
+  }
+
+  /// Stops drawing until the next line is due.
+  void _sleep() {
+    _ticker.stop();
+    _wake?.cancel();
+    if (!player.playing) return;
+    final next = _active + 1;
+    if (next >= lines.length) return;
+    final wait = lyrics.lines[next].time! - _lead - player.position;
+    _wake = Timer(
+      wait.isNegative ? Duration.zero : wait * (1 / player.speed),
+      start,
+    );
+  }
+
+  static (double, double) _step(
+    double x,
+    double v,
+    double to,
+    double k,
+    double ratio,
+    double dt,
+  ) {
+    final c = 2 * ratio * math.sqrt(k);
+    final h = dt / 4;
+    for (var i = 0; i < 4; i++) {
+      v += (k * (to - x) - c * v) * h;
+      x += v * h;
+    }
+    return (x, v);
+  }
+
+  // --- Scrolling by hand ---------------------------------------------------
+
+  void grab() {
+    _fling = 0;
+    if (following.value) {
+      final at = math.max(0, _active);
+      _scroll = lines[at].y - _topOf(at);
+      following.value = false;
+    }
+    start();
+  }
+
+  void dragBy(double dy) {
+    final before = _scroll;
+    _scroll += dy;
+    _clampScroll();
+    // Straight to the finger; only what was still settling keeps its spring.
+    for (final line in lines) {
+      line.y += _scroll - before;
+    }
+    start();
+  }
+
+  void _clampScroll() {
+    final top = _viewport.height * 0.5;
+    final bottom = top - _topOf(lines.length);
+    final to = _scroll.clamp(math.min<double>(bottom, top), top);
+    if (to != _scroll) {
+      _scroll = to;
+      _fling = 0;
+    }
+  }
+
+  void _followIfNear() {
+    final at = math.max(0, _active);
+    final y = _scroll + _topOf(at);
+    if ((y - _viewport.height * _anchor).abs() < 48) follow();
+  }
+
+  void follow() {
+    _fling = 0;
+    following.value = true;
+    start();
+  }
+
+  /// Lets the lines go at [velocity], or follow the song again when near.
+  void letGo(double velocity) {
+    _fling = velocity;
+    if (_fling.abs() < 8) _followIfNear();
+    start();
+  }
+
+  /// Scrolls by a step of the wheel.
+  void scrollBy(double dy) {
+    grab();
+    _fling = 0;
+    _scroll += dy;
+    _clampScroll();
+    start();
+  }
+
+  void hover(LineMotion line, bool hovered) {
+    line.hovered = hovered;
+    start();
+  }
+
+  void seekTo(int i) {
+    player.seek(lyrics.lines[i].time!);
+    if (!player.playing) player.play();
+    follow();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _wake?.cancel();
+    unawaited(_jumps?.cancel());
+    player.removeListener(start);
+    _ticker.dispose();
+    for (final line in lines) {
+      line.dispose();
+    }
+    shader?.dispose();
+    following.dispose();
+    super.dispose();
+  }
+}
