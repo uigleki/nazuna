@@ -16,7 +16,7 @@ import '../ui_support.dart';
 
 void main() {
   testApp('the wheel over the volume bar changes the volume', (tester) async {
-    await pumpPart(tester, () => VolumeControl(player: app.player));
+    await pumpPart(tester, VolumeControl.new);
     app.player.setVolume(0.5);
     await tester.pump();
     final pointer = TestPointer(1, PointerDeviceKind.mouse)
@@ -32,10 +32,7 @@ void main() {
   });
 
   testApp('the volume slider unfolds for the mouse', (tester) async {
-    await pumpPart(
-      tester,
-      () => VolumeControl(player: app.player, folds: true),
-    );
+    await pumpPart(tester, () => const VolumeControl(folds: true));
     final slider = find.byType(Slider).hitTestable();
     expect(slider, findsNothing);
     final at = tester.getCenter(find.byType(IconButton));
@@ -48,7 +45,7 @@ void main() {
   });
 
   testApp('a running sleep timer shows on the player', (tester) async {
-    await pumpPart(tester, () => FullSeekBar(player: app.player));
+    await pumpPart(tester, FullSeekBar.new);
     expect(find.text('25 min'), findsNothing);
     app.player.sleepIn(const Duration(minutes: 25));
     await tester.pump();
@@ -60,8 +57,27 @@ void main() {
     expect(find.text('25 min'), findsNothing);
   });
 
+  testApp('the times beside the bar have room for a longer song', (
+    tester,
+  ) async {
+    await pumpPart(tester, () => const SeekBar(inlineTimes: true));
+    double room() => tester
+        .getSize(
+          find.ancestor(of: find.text('0:00'), matching: find.byType(SizedBox)),
+        )
+        .width;
+    final before = room();
+    final long = song('long', duration: const Duration(hours: 1));
+    await tester.runAsync(() => database.addSongs([long]));
+    await app.player.playSongs([long]);
+    await app.player.pause();
+    await tester.pump();
+    expect(find.text('1:00:00'), findsOneWidget);
+    expect(room(), greaterThan(before));
+  });
+
   testApp('a long press on the progress bar seeks on release', (tester) async {
-    await pumpPart(tester, () => SeekBar(player: app.player));
+    await pumpPart(tester, SeekBar.new);
     final jumps = <Duration>[];
     app.player.jumps.listen(jumps.add);
     final bar = find.byType(SeekBar);
@@ -80,7 +96,6 @@ void main() {
       () => LyricsView(
         song: song('a'),
         lyrics: Lyrics.parse('[00:01.00]One\n[01:05.00]Two')!,
-        player: app.player,
         style: const TextStyle(fontSize: 24),
         plainStyle: const TextStyle(fontSize: 16),
       ),
@@ -101,7 +116,7 @@ void main() {
   testApp('the sleep timer takes any number of minutes', (tester) async {
     await pumpPart(tester, () => const Text('page'));
     Future<void> open() async {
-      unawaited(showSleepTimer(tester.element(find.text('page')), app.player));
+      unawaited(showSleepTimer(tester.element(find.text('page'))));
       await settle(tester);
     }
 

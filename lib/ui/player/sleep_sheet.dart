@@ -3,25 +3,25 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../playback/player.dart';
 import '../l10n.dart';
 import '../panels.dart';
 import '../tokens.dart';
 
-Future<void> showSleepTimer(BuildContext context, PlayerController player) =>
-    showPanel(context, (_) => _SleepTimer(player: player));
+Future<void> showSleepTimer(BuildContext context) =>
+    showPanel(context, (_) => const _SleepTimer());
 
 class _SleepTimer extends StatefulWidget {
-  const _SleepTimer({required this.player});
-
-  final PlayerController player;
+  const _SleepTimer();
 
   @override
   State<_SleepTimer> createState() => _SleepTimerState();
 }
 
 class _SleepTimerState extends State<_SleepTimer> {
+  late final _player = context.read<PlayerController>();
   late final Timer _clock;
 
   @override
@@ -37,7 +37,7 @@ class _SleepTimerState extends State<_SleepTimer> {
   }
 
   void _set(int minutes) {
-    widget.player.sleepIn(Duration(minutes: minutes));
+    _player.sleepIn(Duration(minutes: minutes));
     Navigator.pop(context);
   }
 
@@ -63,8 +63,8 @@ class _SleepTimerState extends State<_SleepTimer> {
   }
 
   String _status(AppLocalizations l10n) {
-    if (widget.player.stopsAfterCurrent) return l10n.stopsAfterThisSong;
-    final at = widget.player.sleepAt;
+    if (_player.stopsAfterCurrent) return l10n.stopsAfterThisSong;
+    final at = _player.sleepAt;
     if (at == null) return l10n.sleepIdle;
     final minutes = at.difference(clock.now()).inMinutes;
     return minutes < 1 ? l10n.lessThanAMinuteLeft : l10n.minutesLeft(minutes);
@@ -72,10 +72,9 @@ class _SleepTimerState extends State<_SleepTimer> {
 
   @override
   Widget build(BuildContext context) {
-    final player = widget.player;
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    final on = player.sleepAt != null || player.stopsAfterCurrent;
+    final on = _player.sleepAt != null || _player.stopsAfterCurrent;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
       child: Column(
@@ -103,7 +102,7 @@ class _SleepTimerState extends State<_SleepTimer> {
               ActionChip(
                 label: Text(l10n.endOfThisSong),
                 onPressed: () {
-                  player.sleepAfterCurrent();
+                  _player.sleepAfterCurrent();
                   Navigator.pop(context);
                 },
               ),
@@ -113,15 +112,15 @@ class _SleepTimerState extends State<_SleepTimer> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.finishLastSong),
-            value: player.sleepFinishesSong,
-            onChanged: player.stopsAfterCurrent
+            value: _player.sleepFinishesSong,
+            onChanged: _player.stopsAfterCurrent
                 ? null
-                : (v) => setState(() => player.sleepFinishesSong = v),
+                : (v) => setState(() => _player.sleepFinishesSong = v),
           ),
           if (on)
             TextButton.icon(
               onPressed: () {
-                player.cancelSleep();
+                _player.cancelSleep();
                 Navigator.pop(context);
               },
               icon: const Icon(Icons.timer_off_outlined),

@@ -278,40 +278,30 @@ class _PlayerSheetState extends State<PlayerSheet>
     final mini = ClampedBar(
       child: mode == SheetMode.desktop
           ? DesktopMini(
-              player: _player,
               textStart: _layout().miniText,
               onQueue: () => _openPage(PlayerPage.queue),
               onLyrics: () => _openPage(PlayerPage.lyrics),
             )
-          : PhoneMini(player: _player, textStart: _layout().miniText),
+          : PhoneMini(textStart: _layout().miniText),
     );
-    final title = ClampedBar(child: FullTitle(player: _player));
-    final seek = ClampedBar(child: FullSeekBar(player: _player));
-    final transport = RepaintBoundary(child: FullTransport(player: _player));
+    final title = const ClampedBar(child: FullTitle());
+    final seek = const ClampedBar(child: FullSeekBar());
+    final transport = const RepaintBoundary(child: FullTransport());
     final compact = ClampedBar(
       child: PhoneMini(
-        player: _player,
         textStart: _layout().miniText,
         onTap: () => _sheet.page = PlayerPage.cover,
       ),
     );
     final next = ClampedBar(
-      child: NextSong(
-        player: _player,
-        onTap: () => _sheet.page = PlayerPage.queue,
-      ),
+      child: NextSong(onTap: () => _sheet.page = PlayerPage.queue),
     );
     final queue = RepaintBoundary(
       child: QueueView(
-        player: _player,
-        heading: phone
-            ? [ShuffleButton(player: _player), RepeatButton(player: _player)]
-            : null,
+        heading: phone ? [const ShuffleButton(), const RepeatButton()] : null,
       ),
     );
-    final lyrics = RepaintBoundary(
-      child: _LyricsPage(mode: mode, player: _player),
-    );
+    final lyrics = RepaintBoundary(child: _LyricsPage(mode: mode));
     final beside = AnimatedSwitcher(
       duration: Durations.medium1,
       child: KeyedSubtree(
@@ -320,11 +310,7 @@ class _PlayerSheetState extends State<PlayerSheet>
       ),
     );
     final header = ClampedBar(
-      child: BesideHeader(
-        page: _beside,
-        onPage: (page) => _sheet.page = page,
-        player: _player,
-      ),
+      child: BesideHeader(page: _beside, onPage: (page) => _sheet.page = page),
     );
     final top = IconButton(
       tooltip: context.l10n.closePlayer,
@@ -532,10 +518,9 @@ class _PlayerSheetState extends State<PlayerSheet>
 
 /// The lyrics of the song, once they are read, as large as the space for them allows.
 class _LyricsPage extends StatelessWidget {
-  const _LyricsPage({required this.mode, required this.player});
+  const _LyricsPage({required this.mode});
 
   final SheetMode mode;
-  final PlayerController player;
 
   @override
   Widget build(BuildContext context) {
@@ -561,7 +546,6 @@ class _LyricsPage extends StatelessWidget {
             key: ObjectKey(lyrics),
             song: song,
             lyrics: lyrics,
-            player: player,
             style: scaled(switch (mode) {
               SheetMode.desktop => context.text.headlineLarge!,
               SheetMode.phone => context.text.headlineSmall!,

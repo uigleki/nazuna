@@ -85,8 +85,7 @@ class KeyboardShortcuts extends StatelessWidget {
         };
       }
     } else if (!typing) {
-      void seek(int seconds) =>
-          player.seek(player.position + Duration(seconds: seconds));
+      void seek(int seconds) => player.seekBy(Duration(seconds: seconds));
       final song = player.song;
       action = switch (key) {
         LogicalKeyboardKey.space => player.toggle,

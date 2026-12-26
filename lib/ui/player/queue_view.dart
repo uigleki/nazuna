@@ -15,9 +15,7 @@ import '../theme.dart';
 import '../tokens.dart';
 
 class QueueView extends StatefulWidget {
-  const QueueView({super.key, required this.player, this.heading});
-
-  final PlayerController player;
+  const QueueView({super.key, this.heading});
 
   /// What follows the title, or null where something else names the queue.
   final List<Widget>? heading;
@@ -27,14 +25,12 @@ class QueueView extends StatefulWidget {
 }
 
 class _QueueViewState extends State<QueueView> {
+  late final _player = context.read<PlayerController>();
   late final _scroll = ScrollController(
     // One played song stays in sight above the current one
     initialScrollOffset:
-        (widget.player.queue.index - 1).clamp(0, 1 << 30) *
-        SongRow.heightOf(context),
+        (_player.queue.index - 1).clamp(0, 1 << 30) * SongRow.heightOf(context),
   );
-
-  PlayerController get _player => widget.player;
 
   @override
   void dispose() {

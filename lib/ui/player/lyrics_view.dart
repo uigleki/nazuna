@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../library/lyrics.dart';
 import '../../model/song.dart';
-import '../../playback/player.dart';
 import '../accent.dart';
 import '../l10n.dart';
 import '../theme.dart';
@@ -17,14 +17,12 @@ class LyricsView extends StatelessWidget {
     super.key,
     required this.song,
     required this.lyrics,
-    required this.player,
     required this.style,
     required this.plainStyle,
   });
 
   final Song song;
   final Lyrics lyrics;
-  final PlayerController player;
 
   /// The type of timed lyrics, which are sung along to.
   final TextStyle style;
@@ -40,7 +38,6 @@ class LyricsView extends StatelessWidget {
           ? _TimedLyrics(
               key: ObjectKey(lyrics),
               lyrics: lyrics,
-              player: player,
               locale: locale,
               style: style,
             )
@@ -82,13 +79,11 @@ class _TimedLyrics extends StatefulWidget {
   const _TimedLyrics({
     super.key,
     required this.lyrics,
-    required this.player,
     required this.locale,
     required this.style,
   });
 
   final Lyrics lyrics;
-  final PlayerController player;
   final Locale? locale;
   final TextStyle style;
 
@@ -101,7 +96,7 @@ class _TimedLyricsState extends State<_TimedLyrics>
   late final _motion = LyricsMotion(
     this,
     lyrics: widget.lyrics,
-    player: widget.player,
+    player: context.read(),
     locale: widget.locale,
   );
 

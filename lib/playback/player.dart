@@ -328,6 +328,8 @@ class PlayerController extends ChangeNotifier {
     await _engine.seek(to);
   }
 
+  Future<void> seekBy(Duration step) => seek(position + step);
+
   Duration _within(Duration to) {
     if (to < Duration.zero) return Duration.zero;
     final end = duration;

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../playback/player.dart';
 import '../l10n.dart';
@@ -9,14 +10,7 @@ import 'seek_bar.dart';
 
 /// The mini player, which stays as it is under the open player's queue and lyrics.
 class PhoneMini extends StatelessWidget {
-  const PhoneMini({
-    super.key,
-    required this.player,
-    required this.textStart,
-    this.onTap,
-  });
-
-  final PlayerController player;
+  const PhoneMini({super.key, required this.textStart, this.onTap});
 
   /// Where the text starts, after the cover the sheet draws.
   final double textStart;
@@ -25,53 +19,53 @@ class PhoneMini extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
-    builder: (context, _) {
-      final song = player.song;
-      return Padding(
-        padding: EdgeInsetsDirectional.only(start: textStart, end: Space.xs),
-        child: Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                behavior: onTap == null ? null : HitTestBehavior.opaque,
-                onTap: onTap,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: song == null
-                      ? Text(context.l10n.nothingPlaying)
-                      : SongText(song),
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final song = player.song;
+        return Padding(
+          padding: EdgeInsetsDirectional.only(start: textStart, end: Space.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: onTap == null ? null : HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: song == null
+                        ? Text(context.l10n.nothingPlaying)
+                        : SongText(song),
+                  ),
                 ),
               ),
-            ),
-            PlayerIcon(
-              player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              label: player.playing ? context.l10n.pause : context.l10n.play,
-              onPressed: player.toggle,
-            ),
-            PlayerIcon(
-              Icons.skip_next_rounded,
-              label: context.l10n.next,
-              onPressed: player.queue.following == null ? null : player.next,
-            ),
-          ],
-        ),
-      );
-    },
-  );
+              PlayerIcon(
+                player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                label: player.playing ? context.l10n.pause : context.l10n.play,
+                onPressed: player.toggle,
+              ),
+              PlayerIcon(
+                Icons.skip_next_rounded,
+                label: context.l10n.next,
+                onPressed: player.queue.following == null ? null : player.next,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 class DesktopMini extends StatelessWidget {
   const DesktopMini({
     super.key,
-    required this.player,
     required this.textStart,
     required this.onQueue,
     required this.onLyrics,
   });
-
-  final PlayerController player;
 
   /// Where the text starts, after the cover the sheet draws.
   final double textStart;
@@ -79,75 +73,77 @@ class DesktopMini extends StatelessWidget {
   final VoidCallback onLyrics;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
-    builder: (context, _) {
-      final song = player.song;
-      return Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: textStart,
-          end: Space.s,
-          top: Space.s,
-          bottom: Space.s,
-        ),
-        // Spotify's player bar: the controls in the middle two fifths
-        child: Row(
-          spacing: Space.l,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: song == null
-                        ? Text(context.l10n.nothingPlaying)
-                        : SongText(song),
-                  ),
-                  if (song != null) FavoriteButton(song: song),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 4,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: TransportButtons(
-                      player: player,
-                      play: ButtonSizeVariant.small,
-                      skip: ButtonSizeVariant.small,
-                      toggle: ButtonSizeVariant.small,
-                    ),
-                  ),
-                  Expanded(child: SeekBar(player: player, inlineTimes: true)),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: LayoutBuilder(
-                builder: (context, box) => Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final song = player.song;
+        return Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: textStart,
+            end: Space.s,
+            top: Space.s,
+            bottom: Space.s,
+          ),
+          // Spotify's player bar: the controls in the middle two fifths
+          child: Row(
+            spacing: Space.l,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Row(
                   children: [
-                    PlayerIcon(
-                      Icons.lyrics_outlined,
-                      label: context.l10n.lyrics,
-                      onPressed: onLyrics,
+                    Flexible(
+                      child: song == null
+                          ? Text(context.l10n.nothingPlaying)
+                          : SongText(song),
                     ),
-                    PlayerIcon(
-                      Icons.queue_music_rounded,
-                      label: context.l10n.queue,
-                      onPressed: onQueue,
-                    ),
-                    if (box.maxWidth >= volumeWidth + 3 * Sizes.target)
-                      VolumeControl(player: player),
+                    if (song != null) FavoriteButton(song: song),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+              const Expanded(
+                flex: 4,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: TransportButtons(
+                        play: ButtonSizeVariant.small,
+                        skip: ButtonSizeVariant.small,
+                        toggle: ButtonSizeVariant.small,
+                      ),
+                    ),
+                    Expanded(child: SeekBar(inlineTimes: true)),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      PlayerIcon(
+                        Icons.lyrics_outlined,
+                        label: context.l10n.lyrics,
+                        onPressed: onLyrics,
+                      ),
+                      PlayerIcon(
+                        Icons.queue_music_rounded,
+                        label: context.l10n.queue,
+                        onPressed: onQueue,
+                      ),
+                      if (box.maxWidth >= volumeWidth + 3 * Sizes.target)
+                        const VolumeControl(),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

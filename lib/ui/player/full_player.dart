@@ -24,53 +24,54 @@ import 'sleep_sheet.dart';
 import 'speed_sheet.dart';
 
 class FullTitle extends StatelessWidget {
-  const FullTitle({super.key, required this.player});
-
-  final PlayerController player;
+  const FullTitle({super.key});
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    // The menu tells whether the floating lyrics are on
-    listenable: Listenable.merge([player, context.read<Settings>()]),
-    builder: (context, _) {
-      final song = player.song;
-      if (song == null) return const SizedBox.shrink();
-      return Row(
-        children: [
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: Durations.medium1,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...previous, ?current],
-              ),
-              child: SongText(
-                song,
-                key: ValueKey(song.version),
-                // Material 3 Expressive's emphasized title
-                titleStyle: context.text.titleLarge!.copyWith(
-                  fontWeight: FontWeight.w500,
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    return ListenableBuilder(
+      // The menu tells whether the floating lyrics are on
+      listenable: Listenable.merge([player, context.read<Settings>()]),
+      builder: (context, _) {
+        final song = player.song;
+        if (song == null) return const SizedBox.shrink();
+        return Row(
+          children: [
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: Durations.medium1,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [...previous, ?current],
                 ),
-                artistStyle: context.text.bodyLarge!.copyWith(
-                  color: context.onPlayerDim,
+                child: SongText(
+                  song,
+                  key: ValueKey(song.version),
+                  // Material 3 Expressive's emphasized title
+                  titleStyle: context.text.titleLarge!.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  artistStyle: context.text.bodyLarge!.copyWith(
+                    color: context.onPlayerDim,
+                  ),
                 ),
               ),
             ),
-          ),
-          FavoriteButton(song: song),
-          SongMenuButton(
-            song: song,
-            color: context.onPlayer,
-            extra: _playerActions(context, player),
-          ),
-        ],
-      );
-    },
-  );
+            FavoriteButton(song: song),
+            SongMenuButton(
+              song: song,
+              color: context.onPlayer,
+              extra: _playerActions(context),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// What the player's menu has besides the song's.
-List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
+List<MenuAction> _playerActions(BuildContext context) {
   final settings = context.read<Settings>();
   final platform = context.read<AppPlatform>();
   final l10n = context.l10n;
@@ -78,12 +79,12 @@ List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
     MenuAction(
       Icons.bedtime_outlined,
       l10n.sleepTimer,
-      () => showSleepTimer(context, player),
+      () => showSleepTimer(context),
     ),
     MenuAction(
       Icons.speed_rounded,
       l10n.playbackSpeed,
-      () => showSpeed(context, player),
+      () => showSpeed(context),
     ),
     if (platform case final AndroidPlatform platform)
       MenuAction(
@@ -98,26 +99,24 @@ List<MenuAction> _playerActions(BuildContext context, PlayerController player) {
 
 /// The seek bar, with what is out of the ordinary between its times.
 class FullSeekBar extends StatelessWidget {
-  const FullSeekBar({super.key, required this.player});
-
-  final PlayerController player;
+  const FullSeekBar({super.key});
 
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
     children: [
-      SeekBar(player: player),
+      const SeekBar(),
       Positioned(
         left: Sizes.target,
         right: Sizes.target,
         // Higher than the line of the times it is centered on, for touches
         bottom: -Space.xs,
         height: context.lineHeight(context.text.bodySmall!) + Space.s,
-        child: Row(
+        child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _SpeedStatus(player: player),
-            Flexible(child: _SleepStatus(player: player)),
+            _SpeedStatus(),
+            Flexible(child: _SleepStatus()),
           ],
         ),
       ),
@@ -127,63 +126,62 @@ class FullSeekBar extends StatelessWidget {
 
 /// How fast the music plays, unless that is normal.
 class _SpeedStatus extends StatelessWidget {
-  const _SpeedStatus({required this.player});
-
-  final PlayerController player;
+  const _SpeedStatus();
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
-    builder: (context, _) => player.speed == 1
-        ? const SizedBox.shrink()
-        : _Status(
-            Icons.speed_rounded,
-            speedLabel(player.speed),
-            label: context.l10n.playbackSpeed,
-            onTap: () => showSpeed(context, player),
-          ),
-  );
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) => player.speed == 1
+          ? const SizedBox.shrink()
+          : _Status(
+              Icons.speed_rounded,
+              speedLabel(player.speed),
+              label: context.l10n.playbackSpeed,
+              onTap: () => showSpeed(context),
+            ),
+    );
+  }
 }
 
 /// How long until the sleep timer stops the music, while it is on.
 class _SleepStatus extends StatefulWidget {
-  const _SleepStatus({required this.player});
-
-  final PlayerController player;
+  const _SleepStatus();
 
   @override
   State<_SleepStatus> createState() => _SleepStatusState();
 }
 
 class _SleepStatusState extends State<_SleepStatus> {
+  late final _player = context.read<PlayerController>();
   late final _clock = SlowTicker(() => setState(() {}));
 
   @override
   void initState() {
     super.initState();
-    widget.player.addListener(_update);
+    _player.addListener(_update);
     _update();
   }
 
   void _update() {
-    _clock.step = widget.player.sleepAt == null
-        ? null
-        : const Duration(seconds: 1);
+    _clock.step = _player.sleepAt == null ? null : const Duration(seconds: 1);
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    widget.player.removeListener(_update);
+    _player.removeListener(_update);
     _clock.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final player = widget.player;
-    final at = player.sleepAt;
-    if (at == null && !player.stopsAfterCurrent) return const SizedBox.shrink();
+    final at = _player.sleepAt;
+    if (at == null && !_player.stopsAfterCurrent) {
+      return const SizedBox.shrink();
+    }
     return _Status(
       Icons.bedtime_rounded,
       at == null
@@ -192,7 +190,7 @@ class _SleepStatusState extends State<_SleepStatus> {
               (at.difference(clock.now()).inSeconds / 60).ceil(),
             ),
       label: context.l10n.sleepTimer,
-      onTap: () => showSleepTimer(context, player),
+      onTap: () => showSleepTimer(context),
     );
   }
 }
@@ -250,9 +248,7 @@ class _Status extends StatelessWidget {
 }
 
 class FullTransport extends StatelessWidget {
-  const FullTransport({super.key, required this.player});
-
-  final PlayerController player;
+  const FullTransport({super.key});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -264,7 +260,6 @@ class FullTransport extends StatelessWidget {
           width: math.max(box.maxWidth, PlayerButtons.leastRow),
           // A large play button between narrow large skip buttons, or all a size smaller where there is no room
           child: TransportButtons(
-            player: player,
             alignment: MainAxisAlignment.spaceBetween,
             play: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
             skip: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
@@ -281,87 +276,85 @@ class FullTransport extends StatelessWidget {
 
 /// The song after this one, which leads to the rest of the queue.
 class NextSong extends StatelessWidget {
-  const NextSong({super.key, required this.player, required this.onTap});
+  const NextSong({super.key, required this.onTap});
 
-  final PlayerController player;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: player,
-    builder: (context, _) {
-      final song = player.queue.following?.song;
-      return Tooltip(
-        message: context.l10n.queue,
-        child: Material(
-          color: context.onPlayer.withValues(alpha: 0.08),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                Space.l,
-                0,
-                Space.l,
-                MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              child: Row(
-                spacing: Space.m,
-                children: [
-                  if (song == null)
-                    SizedBox.square(
-                      dimension: Sizes.target,
-                      child: Icon(
-                        Icons.queue_music_rounded,
-                        color: context.onPlayerDim,
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final song = player.queue.following?.song;
+        return Tooltip(
+          message: context.l10n.queue,
+          child: Material(
+            color: context.onPlayer.withValues(alpha: 0.08),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  Space.l,
+                  0,
+                  Space.l,
+                  MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                child: Row(
+                  spacing: Space.m,
+                  children: [
+                    if (song == null)
+                      SizedBox.square(
+                        dimension: Sizes.target,
+                        child: Icon(
+                          Icons.queue_music_rounded,
+                          color: context.onPlayerDim,
+                        ),
+                      )
+                    else
+                      CoverBox(song, size: Sizes.target),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song == null
+                                ? context.l10n.queue
+                                : context.l10n.next,
+                            style: context.text.bodySmall!.copyWith(
+                              color: context.onPlayerDim,
+                            ),
+                          ),
+                          Text(
+                            song?.title ?? context.l10n.lastSong,
+                            locale: song == null ? null : songLocale(song),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodyLarge!.copyWith(
+                              color: context.onPlayer,
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                  else
-                    CoverBox(song, size: Sizes.target),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          song == null ? context.l10n.queue : context.l10n.next,
-                          style: context.text.bodySmall!.copyWith(
-                            color: context.onPlayerDim,
-                          ),
-                        ),
-                        Text(
-                          song?.title ?? context.l10n.lastSong,
-                          locale: song == null ? null : songLocale(song),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.bodyLarge!.copyWith(
-                            color: context.onPlayer,
-                          ),
-                        ),
-                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }
 
 /// Over what is beside the cover: the choice of it, and the volume.
 class BesideHeader extends StatelessWidget {
-  const BesideHeader({
-    super.key,
-    required this.page,
-    required this.onPage,
-    required this.player,
-  });
+  const BesideHeader({super.key, required this.page, required this.onPage});
 
   final PlayerPage page;
   final ValueChanged<PlayerPage> onPage;
-  final PlayerController player;
 
   @override
   Widget build(BuildContext context) {
@@ -401,11 +394,7 @@ class BesideHeader extends StatelessWidget {
             ),
           ),
           if (context.read<AppPlatform>() is DesktopPlatform)
-            VolumeControl(
-              player: player,
-              folds: true,
-              room: box.maxWidth >= 400,
-            ),
+            VolumeControl(folds: true, room: box.maxWidth >= 400),
         ],
       ),
     );

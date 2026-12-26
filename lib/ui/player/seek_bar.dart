@@ -13,9 +13,7 @@ import 'sheet_layout.dart';
 
 /// The progress bar, which also seeks.
 class SeekBar extends StatefulWidget {
-  const SeekBar({super.key, required this.player, this.inlineTimes = false});
-
-  final PlayerController player;
+  const SeekBar({super.key, this.inlineTimes = false});
 
   /// Puts the times at the ends instead of below.
   final bool inlineTimes;
@@ -38,7 +36,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   final _shapes = SeekBarShapes();
   late final Settings _settings = context.read<Settings>();
 
-  PlayerController get _player => widget.player;
+  late final _player = context.read<PlayerController>();
 
   double get _progress {
     final total = _player.duration.inMicroseconds;
@@ -100,8 +98,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
     _update();
   }
 
-  void _nudge(int seconds) =>
-      _player.seek(_player.position + Duration(seconds: seconds));
+  void _nudge(int seconds) => _player.seekBy(Duration(seconds: seconds));
 
   @override
   void dispose() {
@@ -122,6 +119,7 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<PlayerController>();
     final bar = Semantics(
       slider: true,
       label: context.l10n.position,
