@@ -12,8 +12,8 @@ import '../theme.dart';
 import '../tint.dart';
 import 'sheet_layout.dart';
 
-class PlayButton extends StatelessWidget {
-  const PlayButton({super.key, required this.player, required this.size});
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.player, required this.size});
 
   final PlayerController player;
   final ButtonSizeVariant size;
@@ -196,7 +196,7 @@ class TransportButtons extends StatelessWidget {
             width: IconButtonWidthVariant.narrow,
             onPressed: player.song == null ? null : player.previous,
           ),
-          PlayButton(player: player, size: play),
+          _PlayButton(player: player, size: play),
           PlayerIcon(
             Icons.skip_next_rounded,
             label: l10n.next,

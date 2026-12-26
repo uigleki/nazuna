@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide RepeatMode;
+import 'package:material_ui/material_ui.dart';
 
 import '../../playback/player.dart';
 import '../l10n.dart';

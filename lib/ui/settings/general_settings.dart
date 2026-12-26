@@ -6,6 +6,7 @@ import '../../library/backup.dart';
 import '../../platform/platform.dart';
 import '../l10n.dart';
 import '../messages.dart';
+import '../panels.dart';
 import 'settings_tiles.dart';
 
 /// The language, the look, and backups.
@@ -17,7 +18,7 @@ class GeneralSettings extends StatelessWidget {
     final backup = context.read<Backup>();
     final l10n = context.l10n;
     // The window may switch its layout while the dialog is open, and unmount [context]
-    final root = Navigator.of(context, rootNavigator: true).context;
+    final root = outsidePlayer(context);
     final bool saved;
     try {
       saved = await platform.saveBackup(l10n.saveBackup, await backup.write());
@@ -34,7 +35,7 @@ class GeneralSettings extends StatelessWidget {
     final platform = context.read<AppPlatform>();
     final backup = context.read<Backup>();
     final l10n = context.l10n;
-    final root = Navigator.of(context, rootNavigator: true).context;
+    final root = outsidePlayer(context);
     final String before;
     try {
       final text = await platform.openBackup(l10n.restoreBackup);

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'reader.dart';
 import 'tags.dart';
 
@@ -23,9 +25,7 @@ void readFlac(Reader r, int from, Tags tags, bool withPicture) {
         }
         final sum = info.sublist(18);
         if (sum.any((b) => b != 0)) {
-          tags.audioId = sum
-              .map((b) => b.toRadixString(16).padLeft(2, '0'))
-              .join();
+          tags.audioId = Digest(sum).toString();
         }
       }
     } else if (type == 4) {

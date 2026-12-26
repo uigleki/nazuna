@@ -39,41 +39,32 @@ class PlaylistShortcuts extends StatelessWidget {
     return SliverList.list(
       children: [
         GroupRow(
-          leading: const CoverIcon(
-            Icons.favorite_rounded,
-            size: Sizes.listImage,
-          ),
+          leading: const CoverIcon(Icons.favorite_rounded),
           title: l10n.favorites,
           subtitle: l10n.songCount(favorites.length),
           onTap: () => open(const GroupPage.favorites()),
         ),
         GroupRow(
-          leading: const CoverIcon(
-            Icons.history_rounded,
-            size: Sizes.listImage,
-          ),
+          leading: const CoverIcon(Icons.history_rounded),
           title: l10n.recentlyPlayed,
           subtitle: l10n.songCount(listed),
           onTap: () => open(const GroupPage.stats(StatsList.recent)),
         ),
         GroupRow(
-          leading: const CoverIcon(
-            Icons.trending_up_rounded,
-            size: Sizes.listImage,
-          ),
+          leading: const CoverIcon(Icons.trending_up_rounded),
           title: l10n.mostPlayed,
           subtitle: l10n.songCount(listed),
           onTap: () => open(const GroupPage.stats(StatsList.most)),
         ),
         if (skipped > 0)
           GroupRow(
-            leading: const CoverIcon(Icons.redo_rounded, size: Sizes.listImage),
+            leading: const CoverIcon(Icons.redo_rounded),
             title: l10n.oftenSkipped,
             subtitle: l10n.songCount(skipped),
             onTap: () => open(const GroupPage.stats(StatsList.skipped)),
           ),
         GroupRow(
-          leading: const CoverIcon(Icons.add_rounded, size: Sizes.listImage),
+          leading: const CoverIcon(Icons.add_rounded),
           title: l10n.newPlaylist,
           onTap: () async {
             final name = await askName(context, title: l10n.newPlaylist);
@@ -82,10 +73,7 @@ class PlaylistShortcuts extends StatelessWidget {
           },
         ),
         GroupRow(
-          leading: const CoverIcon(
-            Icons.file_open_rounded,
-            size: Sizes.listImage,
-          ),
+          leading: const CoverIcon(Icons.file_open_rounded),
           title: l10n.importPlaylist,
           onTap: () => _importPlaylist(context),
         ),
@@ -166,7 +154,7 @@ Future<void> _importPlaylist(BuildContext context) async {
   final library = context.read<Library>();
   final collections = context.read<Collections>();
   // A tiling desktop resizes the window for the dialog, which may switch the layout and unmount [context].
-  final root = Navigator.of(context, rootNavigator: true).context;
+  final root = outsidePlayer(context);
   final PlaylistFile? file;
   try {
     file = await context.read<AppPlatform>().openPlaylist(l10n.importPlaylist);

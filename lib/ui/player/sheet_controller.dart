@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide RepeatMode;
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/settings.dart';
 import '../motion.dart';

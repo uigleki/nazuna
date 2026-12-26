@@ -78,7 +78,8 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final categories = _Category.on(context.read<AppPlatform>());
+    final platform = context.read<AppPlatform>();
+    final categories = _Category.on(platform);
     return LayoutBuilder(
       builder: (context, constraints) {
         // Material 3's list-detail layout, in two panes from an expanded window up.
@@ -106,9 +107,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           : null,
                       leading: Icon(category.icon),
                       title: Text(category.title(l10n)),
-                      subtitle: Text(
-                        category.summary(l10n, context.read<AppPlatform>()),
-                      ),
+                      subtitle: Text(category.summary(l10n, platform)),
                       selected: split && category == selected,
                       selectedColor: Theme.of(context)
                           .colorScheme
@@ -124,8 +123,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ),
-              if (context.read<AppPlatform>()
-                  case final DesktopPlatform platform) ...[
+              if (platform is DesktopPlatform) ...[
                 const Divider(),
                 Padding(
                   padding: EdgeInsets.symmetric(

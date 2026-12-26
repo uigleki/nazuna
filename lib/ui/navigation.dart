@@ -11,7 +11,7 @@ import 'l10n.dart';
 import 'settings/settings_page.dart';
 import 'tokens.dart';
 
-const sectionIcons = {
+const _sectionIcons = {
   Section.songs: Icons.music_note_rounded,
   Section.artists: Icons.person_rounded,
   Section.albums: Icons.album_rounded,
@@ -55,7 +55,7 @@ class SectionRail extends StatelessWidget {
             destinations: [
               for (final section in sections)
                 NavigationRailDestination(
-                  icon: Icon(sectionIcons[section]),
+                  icon: Icon(_sectionIcons[section]),
                   label: Text(section.label(context.l10n)),
                 ),
             ],
@@ -114,7 +114,7 @@ class Sidebar extends StatelessWidget {
             for (final section in sections)
               (
                 section,
-                sectionIcons[section]!,
+                _sectionIcons[section]!,
                 section.label(context.l10n),
                 () => onSection(section),
               ),

@@ -85,7 +85,7 @@ class CoverIcon extends StatelessWidget {
   const CoverIcon(
     this.icon, {
     super.key,
-    required this.size,
+    this.size = Sizes.listImage,
     this.radius = Corner.small,
   });
 

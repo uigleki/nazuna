@@ -79,10 +79,7 @@ class _NazunaAppState extends State<NazunaApp> {
       debugShowCheckedModeBanner: false,
       locale: language == null ? null : localeFromTag(language),
       supportedLocales: supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: appTheme(neutralScheme(Brightness.light)),
       darkTheme: appTheme(neutralScheme(Brightness.dark, pureBlack: pureBlack)),
       themeMode: switch (theme) {
