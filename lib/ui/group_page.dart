@@ -28,18 +28,30 @@ class _Content {
   const _Content({
     required this.title,
     required this.songs,
+    this.subtitle,
+    this.playlist,
     this.refs,
     this.round = false,
     this.icon,
+    this.emptyText,
   });
 
   final String title;
   final List<Song> songs;
 
+  /// Shown before how many songs there are.
+  final String? subtitle;
+
+  /// The playlist the page is of, which can be edited.
+  final int? playlist;
+
   /// The stored entries behind [songs], on pages that can be edited.
   final List<PlaylistEntry>? refs;
   final bool round;
   final IconData? icon;
+
+  /// Shown while there are no songs, instead of how to add some to a playlist.
+  final String? emptyText;
 
   /// The face of the page, where it has no icon.
   Song? get face =>
@@ -81,14 +93,24 @@ class _GroupPageState extends State<GroupPage> {
   Object? get _key => widget._key;
 
   _Content? _content(AppLocalizations l10n) {
-    _Content? group(SongGroup? g, {bool round = false}) => g == null
+    _Content? group(SongGroup? g, {String? subtitle, bool round = false}) =>
+        g == null
         ? null
-        : _Content(title: g.name, songs: g.songs, round: round);
+        : _Content(
+            title: g.name,
+            songs: g.songs,
+            subtitle: subtitle,
+            round: round,
+          );
     switch (_kind) {
       case _Kind.artist:
         return group(_library.artist(_key! as String), round: true);
       case _Kind.album:
-        return group(_library.album(_key! as (String, String)));
+        final (_, artist) = _key! as (String, String);
+        return group(
+          _library.album(_key! as (String, String)),
+          subtitle: artist,
+        );
       case _Kind.folder:
         return group(_library.folder(_key! as String));
       case _Kind.genre:
@@ -101,6 +123,7 @@ class _GroupPageState extends State<GroupPage> {
         return _Content(
           title: playlist.name,
           songs: [for (final (_, song) in found) song],
+          playlist: playlist.id,
           refs: [for (final (ref, _) in found) ref],
         );
       case _Kind.favorites:
@@ -108,6 +131,7 @@ class _GroupPageState extends State<GroupPage> {
           title: l10n.favorites,
           songs: [for (final id in _collections.favorites) ?_library.byId(id)],
           icon: Icons.favorite_rounded,
+          emptyText: l10n.favoritesEmpty,
         );
       case _Kind.stats:
         final songs = _library.songs;
@@ -116,16 +140,19 @@ class _GroupPageState extends State<GroupPage> {
             title: l10n.recentlyPlayed,
             songs: _stats.recent(songs).take(GroupPage.statsLength).toList(),
             icon: Icons.history_rounded,
+            emptyText: l10n.recentlyPlayedEmpty,
           ),
           StatsList.most => _Content(
             title: l10n.mostPlayed,
             songs: _stats.most(songs).take(GroupPage.statsLength).toList(),
             icon: Icons.trending_up_rounded,
+            emptyText: l10n.recentlyPlayedEmpty,
           ),
           StatsList.skipped => _Content(
             title: l10n.oftenSkipped,
             songs: _stats.skippedOften(songs),
             icon: Icons.redo_rounded,
+            emptyText: l10n.oftenSkippedEmpty,
           ),
         };
     }
@@ -156,7 +183,7 @@ class _GroupPageState extends State<GroupPage> {
               ],
             );
           }
-          return _SongsPage(kind: _kind, id: _key, content: content);
+          return _SongsPage(content);
         },
       ),
     );
@@ -165,14 +192,8 @@ class _GroupPageState extends State<GroupPage> {
 
 /// The songs of a [GroupPage], which can be searched and picked.
 class _SongsPage extends StatefulWidget {
-  const _SongsPage({
-    required this.kind,
-    required this.id,
-    required this.content,
-  });
+  const _SongsPage(this.content);
 
-  final _Kind kind;
-  final Object? id;
   final _Content content;
 
   @override
@@ -197,8 +218,8 @@ class _SongsPageState extends State<_SongsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final id = widget.id;
     final content = widget.content;
+    final playlist = content.playlist;
     final all = content.songs;
     final query = _query ?? '';
     final found = query.trim().isEmpty
@@ -218,7 +239,7 @@ class _SongsPageState extends State<_SongsPage> {
       },
       child: SelectableSongs(
         songs: songs,
-        playlist: id is int ? id : null,
+        playlist: playlist,
         refs: refs,
         child: Scrollbar(
           child: CustomScrollView(
@@ -252,18 +273,16 @@ class _SongsPageState extends State<_SongsPage> {
                       onPressed: () => setState(() => _query = ''),
                       icon: const Icon(Icons.search_rounded),
                     ),
-                  if (id is int && !searching)
+                  if (playlist != null && !searching)
                     PlaylistMenu(
-                      id: id,
+                      id: playlist,
                       onDeleted: () {
                         Navigator.of(context).pop();
                       },
                     ),
                 ],
               ),
-              SliverToBoxAdapter(
-                child: _GroupHeader(kind: widget.kind, content: content),
-              ),
+              SliverToBoxAdapter(child: _GroupHeader(content)),
               SliverToBoxAdapter(child: _GroupActions(songs: songs)),
               if (found != null && songs.isEmpty)
                 NoMatches(query)
@@ -271,15 +290,10 @@ class _SongsPageState extends State<_SongsPage> {
                 EmptySliver(
                   icon: content.icon ?? Icons.queue_music_rounded,
                   title: l10n.nothingHereYet,
-                  text: switch (id) {
-                    null => l10n.favoritesEmpty,
-                    StatsList.skipped => l10n.oftenSkippedEmpty,
-                    StatsList() => l10n.recentlyPlayedEmpty,
-                    _ => l10n.playlistEmpty,
-                  },
+                  text: content.emptyText ?? l10n.playlistEmpty,
                 )
-              else if (id is int && refs != null && found == null)
-                _PlaylistSliver(id: id, songs: songs, refs: refs)
+              else if (playlist != null && refs != null && found == null)
+                _PlaylistSliver(id: playlist, songs: songs, refs: refs)
               else
                 SongSliver(songs: songs),
               const SongsEnd(),
@@ -293,9 +307,8 @@ class _SongsPageState extends State<_SongsPage> {
 
 /// What the page is about, over how much there is of it.
 class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.kind, required this.content});
+  const _GroupHeader(this.content);
 
-  final _Kind kind;
   final _Content content;
 
   @override
@@ -338,7 +351,7 @@ class _GroupHeader extends StatelessWidget {
                 const SizedBox(height: Space.xs),
                 Text(
                   [
-                    if (kind == _Kind.album) all.first.albumKey.$2,
+                    ?content.subtitle,
                     context.l10n.songCount(all.length),
                     if (all.isNotEmpty) formatDuration(total),
                   ].join(' · '),
