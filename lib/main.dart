@@ -70,6 +70,7 @@ Future<void> main(List<String> arguments) async {
     collections: collections,
     library: library,
     player: player,
+    stats: stats,
     covers: covers,
     platform: platform,
     updates: Updates(),

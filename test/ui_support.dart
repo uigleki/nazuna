@@ -127,6 +127,7 @@ Dependencies _dependencies(
   final platform = FolderPlatform(settings, folder);
   final library = Library(database, platform);
   return Dependencies(
+  final stats = PlayStats(database);
     settings: settings,
     collections: Collections(database),
     library: library,
@@ -134,11 +135,12 @@ Dependencies _dependencies(
       engine: FakeEngine(),
       library: library,
       settings: settings,
-      stats: PlayStats(database),
+      stats: stats,
       database: database,
       stopwatch: stopwatch,
     ),
     covers: Covers(database, _temp.path),
+    stats: stats,
     platform: platform,
     updates: Updates(running: '0.1.0', fetch: () async => latest),
     database: database,

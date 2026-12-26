@@ -26,7 +26,7 @@ class PlayerController extends ChangeNotifier {
     required AudioEngine engine,
     required this.library,
     required this.settings,
-    required this.stats,
+    required PlayStats stats,
     required Database database,
     PlayQueue? queue,
     Analyzer? analyzer,
@@ -61,7 +61,6 @@ class PlayerController extends ChangeNotifier {
   final Analyzer? _analyzer;
   final Library library;
   final Settings settings;
-  final PlayStats stats;
   final PlayQueue queue;
   final PlaybackSession _session;
   late final List<StreamSubscription<Object?>> _subscriptions;
@@ -73,6 +72,9 @@ class PlayerController extends ChangeNotifier {
   Timer? _positionSaver;
 
   int _token = 0;
+
+  /// The token of the item the engine is playing.
+  int? _current;
 
   /// Counts what the user chose to play, so that a file found late does not replace a newer choice.
   int _choice = 0;
@@ -179,9 +181,14 @@ class PlayerController extends ChangeNotifier {
     _jumps.add(at);
     _queueChanged();
     final item = _item(entry, start: at);
-    _listening.hear(item.token, entry.song, left: left);
+    _hear(item.token, entry.song, left: left);
     await _engine.load(item, play: play);
     await _syncNext();
+  }
+
+  void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
+    _current = token;
+    _listening.hear(token, song, left: left);
   }
 
   EngineItem _item(QueueEntry entry, {Duration? start}) {
@@ -261,7 +268,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Gives the song playing the end found since it opened, or takes it away.
   void _syncEnd() {
-    final token = _listening.token;
+    final token = _current;
     final loaded = _loaded[token];
     if (token == null || loaded == null) return;
     final end = _soundOf(loaded.entry.song)?.end;
@@ -447,7 +454,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _stop() {
-    _listening.hear(null, null);
+    _hear(null, null);
     _loaded.clear();
     _queuedNext = null;
     _setAnchor(Duration.zero, running: false);
@@ -469,7 +476,7 @@ class PlayerController extends ChangeNotifier {
       final at = queue.items.indexOf(entry);
       if (at >= 0) queue.jump(at);
     }
-    _listening.hear(token, entry.song, left: PlayEnding.finished);
+    _hear(token, entry.song, left: PlayEnding.finished);
     _setAnchor(loaded.start, running: playing);
     _jumps.add(loaded.start);
     _queueChanged();

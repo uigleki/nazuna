@@ -17,7 +17,6 @@ class ListenTracker {
   double _speed = 1;
 
   /// The item of the engine that is listened to.
-  int? get token => _token;
   int? _token;
 
   set running(bool value) => value ? _clock.start() : _clock.stop();

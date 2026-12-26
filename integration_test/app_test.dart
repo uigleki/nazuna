@@ -115,11 +115,12 @@ void main() {
     final engine = await MpvEngine.create();
     // CI has no sound card
     await engine.player.setAudioDriver('null');
+    final stats = PlayStats(database);
     final player = PlayerController(
       engine: engine,
       library: library,
       settings: settings,
-      stats: PlayStats(database),
+      stats: stats,
       database: database,
     );
     await tester.pumpWidget(
@@ -129,6 +130,7 @@ void main() {
           collections: Collections(database),
           library: library,
           player: player,
+          stats: stats,
           covers: Covers(database, temp.path),
           platform: platform,
           updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
