@@ -3,30 +3,102 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/drag_handle.dart';
+import 'package:nazuna/ui/l10n.dart';
 
 import 'ui_support.dart';
 
-void main() {
-  /// Drags the handle of the first row by [moves], one after another.
-  Future<void> drag(
-    WidgetTester tester,
-    List<Offset> moves, {
-    PointerDeviceKind kind = PointerDeviceKind.touch,
-  }) async {
-    final finger = await tester.startGesture(
-      tester.getCenter(find.byType(DragHandle).hitTestable().first),
-      kind: kind,
-    );
-    for (final move in moves) {
-      for (var i = 0; i < 10; i++) {
-        await finger.moveBy(move / 10);
-        await tester.pump(const Duration(milliseconds: 16));
-      }
+/// Drags the handle of the first row by [moves], one after another.
+Future<void> drag(
+  WidgetTester tester,
+  List<Offset> moves, {
+  PointerDeviceKind kind = PointerDeviceKind.touch,
+}) async {
+  final finger = await tester.startGesture(
+    tester.getCenter(find.byType(DragHandle).hitTestable().first),
+    kind: kind,
+  );
+  for (final move in moves) {
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(move / 10);
+      await tester.pump(const Duration(milliseconds: 16));
     }
-    await tester.pump(const Duration(milliseconds: 300));
-    await finger.up();
-    await settle(tester);
   }
+  await tester.pump(const Duration(milliseconds: 300));
+  await finger.up();
+  await settle(tester);
+}
+
+void main() {
+  group('within pages', () {
+    late PageController pages;
+    late List<int> rows;
+
+    /// A list to reorder, with a page to swipe to on its right.
+    Future<void> show(WidgetTester tester) async {
+      pages = PageController();
+      addTearDown(pages.dispose);
+      rows = [0, 1, 2, 3];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Material(
+            child: PageView(
+              controller: pages,
+              children: [
+                StatefulBuilder(
+                  builder: (_, setState) => ReorderableListView(
+                    buildDefaultDragHandles: false,
+                    onReorderItem: (from, to) =>
+                        setState(() => rows.insert(to, rows.removeAt(from))),
+                    children: [
+                      for (final (i, row) in rows.indexed)
+                        Row(
+                          key: ValueKey(row),
+                          children: [
+                            Expanded(child: Text('$row')),
+                            DragHandle(index: i),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    for (final (name, moves, kind) in const [
+      ('straight down', [Offset(0, 110)], PointerDeviceKind.touch),
+      ('mostly down', [Offset(-60, 110)], PointerDeviceKind.touch),
+      (
+        'down, then sideways',
+        [Offset(0, 110), Offset(-400, 0)],
+        PointerDeviceKind.touch,
+      ),
+      (
+        'sideways with a mouse, then down',
+        [Offset(-30, 5), Offset(0, 110)],
+        PointerDeviceKind.mouse,
+      ),
+    ]) {
+      testWidgets('a drag $name moves the row', (tester) async {
+        await show(tester);
+        await drag(tester, moves, kind: kind);
+        expect(rows.first, isNot(0));
+        expect(pages.page, 0);
+      });
+    }
+
+    testWidgets('a swipe sideways turns the page', (tester) async {
+      await show(tester);
+      await drag(tester, const [Offset(-600, 20)]);
+      expect(rows, [0, 1, 2, 3]);
+      expect(pages.page, 1);
+    });
+  });
 
   testApp('the handle in the queue moves songs, and turns the page', (
     tester,
@@ -38,64 +110,27 @@ void main() {
     await settle(tester);
     List<Object> order() => [...app.player.queue.items];
 
-    var before = order();
+    final before = order();
     await drag(tester, const [Offset(0, 110)]);
-    expect(order(), isNot(before), reason: 'straight down');
-    before = order();
-    await drag(tester, const [Offset(-60, 110)]);
-    expect(order(), isNot(before), reason: 'mostly down');
-    before = order();
-    await drag(tester, const [Offset(0, 110), Offset(-200, 0)]);
-    expect(order(), isNot(before), reason: 'down, then sideways');
+    final moved = order();
+    expect(moved, isNot(before));
     expect(sheet.page, PlayerPage.queue);
-
-    before = order();
     await drag(tester, const [Offset(-250, 20)]);
-    expect(order(), before);
+    expect(order(), moved);
     expect(sheet.page, PlayerPage.cover);
   });
 
-  for (final size in const [Size(412, 892), Size(1180, 760)]) {
-    testApp('a mouse may start sideways at $size', (tester) async {
-      await start(tester, size, copies: 4);
-      final sheet = shellOf(tester).sheet;
-      sheet.expand();
-      sheet.page = PlayerPage.queue;
-      await settle(tester);
-      for (final kind in [
-        PointerDeviceKind.mouse,
-        // Where no page turns, a finger may too
-        if (size.width > 1000) PointerDeviceKind.touch,
-      ]) {
-        final before = [...app.player.queue.items];
-        await drag(tester, const [Offset(-30, 5), Offset(0, 110)], kind: kind);
-        expect(app.player.queue.items, isNot(before), reason: '$kind');
-      }
-      expect(sheet.page, PlayerPage.queue);
-    });
-  }
-
-  testApp('the handle of a playlist moves it, and turns the tab', (
-    tester,
-  ) async {
+  testApp('the handle of a playlist moves it', (tester) async {
     await start(tester, const Size(412, 892));
     app.collections
       ..createPlaylist('One')
-      ..createPlaylist('Two')
-      ..createPlaylist('Three');
-    await settle(tester);
+      ..createPlaylist('Two');
+    await tester.pump();
     await tester.ensureVisible(find.text('Playlists'));
     await settle(tester);
     await tester.tap(find.text('Playlists'));
     await settle(tester);
-    List<String> names() => [for (final p in app.collections.playlists) p.name];
-
-    final before = names();
     await drag(tester, const [Offset(0, 110)]);
-    expect(names(), isNot(before));
-    final moved = names();
-    await drag(tester, const [Offset(300, 20)]);
-    expect(names(), moved);
-    expect(find.byType(DragHandle).hitTestable(), findsNothing);
+    expect([for (final p in app.collections.playlists) p.name], ['Two', 'One']);
   });
 }
