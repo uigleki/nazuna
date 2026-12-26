@@ -12,6 +12,7 @@ A Flutter music player for Linux, Windows, and Android.
 
 - Make atomic commits as you go, without asking.
 - After the whole task is committed, run `/code-review medium` once (never for docs or tests) and fix the real problems.
+- If a change is a two-way door, open its PR with auto-merge on.
 
 ## Conventions
 
