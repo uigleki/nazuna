@@ -38,6 +38,10 @@ class _Content {
   final List<PlaylistEntry>? refs;
   final bool round;
   final IconData? icon;
+
+  /// The face of the page, where it has no icon.
+  Song? get face =>
+      songs.where((s) => s.hasCover).firstOrNull ?? songs.firstOrNull;
 }
 
 enum StatsList { recent, most, skipped }
@@ -69,26 +73,10 @@ class GroupPage extends StatefulWidget {
 class _GroupPageState extends State<GroupPage> {
   late final _collections = context.read<Collections>();
   late final _library = context.read<Library>();
-  late final _player = context.read<PlayerController>();
   late final _stats = context.read<PlayStats>();
 
   _Kind get _kind => widget._kind;
   Object? get _key => widget._key;
-
-  /// What the songs are narrowed to, while searching.
-  String? _query;
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _closeSearch() => setState(() {
-    _query = null;
-    _text.clear();
-  });
 
   _Content? _content(AppLocalizations l10n) {
     _Content? group(SongGroup? g, {bool round = false}) => g == null
@@ -166,14 +154,49 @@ class _GroupPageState extends State<GroupPage> {
               ],
             );
           }
-          return _page(context, content);
+          return _SongsPage(kind: _kind, id: _key, content: content);
         },
       ),
     );
   }
+}
 
-  Widget _page(BuildContext context, _Content content) {
-    final id = _key;
+/// The songs of a [GroupPage], which can be searched and picked.
+class _SongsPage extends StatefulWidget {
+  const _SongsPage({
+    required this.kind,
+    required this.id,
+    required this.content,
+  });
+
+  final _Kind kind;
+  final Object? id;
+  final _Content content;
+
+  @override
+  State<_SongsPage> createState() => _SongsPageState();
+}
+
+class _SongsPageState extends State<_SongsPage> {
+  /// What the songs are narrowed to, while searching.
+  String? _query;
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _closeSearch() => setState(() {
+    _query = null;
+    _text.clear();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.id;
+    final content = widget.content;
     final all = content.songs;
     final query = _query ?? '';
     final found = query.trim().isEmpty
@@ -183,110 +206,7 @@ class _GroupPageState extends State<GroupPage> {
     final refs = found == null || content.refs == null
         ? content.refs
         : [for (final i in found) content.refs![i]];
-    final total = all.fold(Duration.zero, (sum, s) => sum + s.duration);
     final l10n = context.l10n;
-    final window = WindowClass.of(MediaQuery.sizeOf(context).width);
-    final compact = window == WindowClass.compact;
-    final margin = window.margin;
-    final size = compact ? 128.0 : 192.0;
-    final radius = compact ? Corner.large : Corner.extraLarge;
-    final colors = Theme.of(context).colorScheme;
-    final face = all.where((s) => s.hasCover).firstOrNull ?? all.firstOrNull;
-    final locale = face == null ? null : songLocale(face);
-
-    final header = Padding(
-      padding: EdgeInsets.fromLTRB(margin, Space.s, margin, Space.l),
-      child: Row(
-        spacing: margin,
-        children: [
-          if (content.icon != null)
-            CoverIcon(content.icon!, size: size, radius: radius)
-          else
-            CoverBox(
-              face,
-              size: size,
-              radius: content.round ? size / 2 : radius,
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  content.title,
-                  locale: locale,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: compact
-                      ? context.text.headlineSmall
-                      : context.text.headlineLarge,
-                ),
-                const SizedBox(height: Space.xs),
-                Text(
-                  [
-                    if (_kind == _Kind.album) all.first.albumKey.$2,
-                    l10n.songCount(all.length),
-                    if (all.isNotEmpty) formatDuration(total),
-                  ].join(' · '),
-                  locale: locale,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.bodyMedium!.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    final play = Padding(
-      padding: EdgeInsets.fromLTRB(margin, 0, margin, Space.s),
-      child: Wrap(
-        spacing: Space.s,
-        runSpacing: Space.s,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Accent(
-            child: FilledButton.icon(
-              onPressed: songs.isEmpty
-                  ? null
-                  : () => _player.playSongs(songs, shuffle: false),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(l10n.play),
-            ),
-          ),
-          Accent(
-            child: FilledButton.tonalIcon(
-              onPressed: songs.isEmpty
-                  ? null
-                  : () => _player.shuffleSongs(songs),
-              icon: const Icon(Icons.shuffle_rounded),
-              label: Text(l10n.shuffle),
-            ),
-          ),
-          IconButton(
-            tooltip: l10n.addToQueue,
-            onPressed: songs.isEmpty
-                ? null
-                : () {
-                    _player.addToQueue(songs);
-                    showMessage(context, l10n.addedSongsToQueue(songs.length));
-                  },
-            icon: const Icon(Icons.queue_music_rounded),
-          ),
-          IconButton(
-            tooltip: l10n.addToPlaylist,
-            onPressed: songs.isEmpty
-                ? null
-                : () => showAddToPlaylist(context, songs),
-            icon: const Icon(Icons.playlist_add_rounded),
-          ),
-        ],
-      ),
-    );
-
     final searching = _query != null;
     return PopScope(
       canPop: !searching,
@@ -339,30 +259,22 @@ class _GroupPageState extends State<GroupPage> {
                     ),
                 ],
               ),
-              SliverToBoxAdapter(child: header),
-              SliverToBoxAdapter(child: play),
+              SliverToBoxAdapter(
+                child: _GroupHeader(kind: widget.kind, content: content),
+              ),
+              SliverToBoxAdapter(child: _GroupActions(songs: songs)),
               if (found != null && songs.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: l10n.noMatches,
-                    text: l10n.noMatchesText(query),
-                  ),
-                )
+                NoMatches(query)
               else if (songs.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: content.icon ?? Icons.queue_music_rounded,
-                    title: l10n.nothingHereYet,
-                    text: switch (_key) {
-                      null => l10n.favoritesEmpty,
-                      StatsList.skipped => l10n.oftenSkippedEmpty,
-                      StatsList() => l10n.recentlyPlayedEmpty,
-                      _ => l10n.playlistEmpty,
-                    },
-                  ),
+                EmptySliver(
+                  icon: content.icon ?? Icons.queue_music_rounded,
+                  title: l10n.nothingHereYet,
+                  text: switch (id) {
+                    null => l10n.favoritesEmpty,
+                    StatsList.skipped => l10n.oftenSkippedEmpty,
+                    StatsList() => l10n.recentlyPlayedEmpty,
+                    _ => l10n.playlistEmpty,
+                  },
                 )
               else if (id is int && refs != null && found == null)
                 _PlaylistSliver(id: id, songs: songs, refs: refs)
@@ -372,6 +284,132 @@ class _GroupPageState extends State<GroupPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the page is about, over how much there is of it.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.kind, required this.content});
+
+  final _Kind kind;
+  final _Content content;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = content.songs;
+    final total = all.fold(Duration.zero, (sum, s) => sum + s.duration);
+    final window = WindowClass.of(MediaQuery.sizeOf(context).width);
+    final compact = window == WindowClass.compact;
+    final margin = window.margin;
+    final size = compact ? 128.0 : 192.0;
+    final radius = compact ? Corner.large : Corner.extraLarge;
+    final face = content.face;
+    final locale = face == null ? null : songLocale(face);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(margin, Space.s, margin, Space.l),
+      child: Row(
+        spacing: margin,
+        children: [
+          if (content.icon != null)
+            CoverIcon(content.icon!, size: size, radius: radius)
+          else
+            CoverBox(
+              face,
+              size: size,
+              radius: content.round ? size / 2 : radius,
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  content.title,
+                  locale: locale,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: compact
+                      ? context.text.headlineSmall
+                      : context.text.headlineLarge,
+                ),
+                const SizedBox(height: Space.xs),
+                Text(
+                  [
+                    if (kind == _Kind.album) all.first.albumKey.$2,
+                    context.l10n.songCount(all.length),
+                    if (all.isNotEmpty) formatDuration(total),
+                  ].join(' · '),
+                  locale: locale,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodyMedium!.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Plays all of [songs], or puts them somewhere.
+class _GroupActions extends StatelessWidget {
+  const _GroupActions({required this.songs});
+
+  final List<Song> songs;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.read<PlayerController>();
+    final l10n = context.l10n;
+    final margin = WindowClass.of(MediaQuery.sizeOf(context).width).margin;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(margin, 0, margin, Space.s),
+      child: Wrap(
+        spacing: Space.s,
+        runSpacing: Space.s,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Accent(
+            child: FilledButton.icon(
+              onPressed: songs.isEmpty
+                  ? null
+                  : () => player.playSongs(songs, shuffle: false),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(l10n.play),
+            ),
+          ),
+          Accent(
+            child: FilledButton.tonalIcon(
+              onPressed: songs.isEmpty
+                  ? null
+                  : () => player.shuffleSongs(songs),
+              icon: const Icon(Icons.shuffle_rounded),
+              label: Text(l10n.shuffle),
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.addToQueue,
+            onPressed: songs.isEmpty
+                ? null
+                : () {
+                    player.addToQueue(songs);
+                    showMessage(context, l10n.addedSongsToQueue(songs.length));
+                  },
+            icon: const Icon(Icons.queue_music_rounded),
+          ),
+          IconButton(
+            tooltip: l10n.addToPlaylist,
+            onPressed: songs.isEmpty
+                ? null
+                : () => showAddToPlaylist(context, songs),
+            icon: const Icon(Icons.playlist_add_rounded),
+          ),
+        ],
       ),
     );
   }

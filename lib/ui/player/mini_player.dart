@@ -112,15 +112,11 @@ class DesktopMini extends StatelessWidget {
               child: Column(
                 children: [
                   Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: transportButtons(
-                        player,
-                        context.l10n,
-                        play: ButtonSizeVariant.small,
-                        skip: ButtonSizeVariant.small,
-                        toggle: ButtonSizeVariant.small,
-                      ),
+                    child: TransportButtons(
+                      player: player,
+                      play: ButtonSizeVariant.small,
+                      skip: ButtonSizeVariant.small,
+                      toggle: ButtonSizeVariant.small,
                     ),
                   ),
                   Expanded(child: SeekBar(player: player, inlineTimes: true)),

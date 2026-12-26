@@ -170,18 +170,6 @@ class _SelectableSongsState extends State<SelectableSongs> {
     super.dispose();
   }
 
-  List<Song> get _picked => [
-    for (final i in _selection.indices)
-      if (i < widget.songs.length) widget.songs[i],
-  ];
-
-  void _done(String message, [VoidCallback? undo]) {
-    _selection.clear();
-    undo == null
-        ? showMessage(context, message)
-        : showUndo(context, message, undo);
-  }
-
   @override
   Widget build(BuildContext context) => _Scope(
     selection: _selection,
@@ -215,9 +203,11 @@ class _SelectableSongsState extends State<SelectableSongs> {
                 area.bottom +
                 bottomInset(context) +
                 Space.l,
-            child: ListenableBuilder(
-              listenable: _selection,
-              builder: (context, _) => _bar(context),
+            child: _SelectionBar(
+              selection: _selection,
+              songs: widget.songs,
+              playlist: widget.playlist,
+              refs: widget.refs,
             ),
           );
         },
@@ -225,40 +215,93 @@ class _SelectableSongsState extends State<SelectableSongs> {
       ),
     ),
   );
+}
 
-  Widget _bar(BuildContext context) {
-    final shown = _selection.active;
-    const motion = Durations.short4;
-    return IgnorePointer(
-      ignoring: !shown,
-      child: AnimatedSlide(
-        duration: motion,
-        curve: Curves.easeOutCubic,
-        offset: shown ? Offset.zero : const Offset(0, 0.5),
-        child: AnimatedOpacity(
+/// What can be done with the songs picked, while there are any.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.selection,
+    required this.songs,
+    this.playlist,
+    this.refs,
+  });
+
+  final SongSelection selection;
+  final List<Song> songs;
+  final int? playlist;
+  final List<PlaylistEntry>? refs;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: selection,
+    builder: (context, _) {
+      final shown = selection.active;
+      const motion = Durations.short4;
+      return IgnorePointer(
+        ignoring: !shown,
+        child: AnimatedSlide(
           duration: motion,
-          opacity: shown ? 1 : 0,
-          // Material 3 Expressive's vibrant floating toolbar, no wider than a compact window.
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Still(
-                still: !shown,
-                child: Accent.builder(builder: _toolbar),
+          curve: Curves.easeOutCubic,
+          offset: shown ? Offset.zero : const Offset(0, 0.5),
+          child: AnimatedOpacity(
+            duration: motion,
+            opacity: shown ? 1 : 0,
+            // Material 3 Expressive's vibrant floating toolbar, no wider than a compact window.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Still(
+                  still: !shown,
+                  child: Accent(
+                    child: _SelectionTools(
+                      selection: selection,
+                      songs: songs,
+                      playlist: playlist,
+                      refs: refs,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    },
+  );
+}
+
+class _SelectionTools extends StatelessWidget {
+  const _SelectionTools({
+    required this.selection,
+    required this.songs,
+    required this.playlist,
+    required this.refs,
+  });
+
+  final SongSelection selection;
+  final List<Song> songs;
+  final int? playlist;
+  final List<PlaylistEntry>? refs;
+
+  List<Song> get _picked => [
+    for (final i in selection.indices)
+      if (i < songs.length) songs[i],
+  ];
+
+  void _done(BuildContext context, String message, [VoidCallback? undo]) {
+    selection.clear();
+    undo == null
+        ? showMessage(context, message)
+        : showUndo(context, message, undo);
   }
 
-  Widget _toolbar(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final collections = context.read<Collections>();
     final player = context.read<PlayerController>();
     final l10n = context.l10n;
-    final playlist = widget.playlist;
-    final refs = widget.refs;
+    final playlist = this.playlist;
+    final refs = this.refs;
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.primaryContainer,
@@ -273,18 +316,18 @@ class _SelectableSongsState extends State<SelectableSongs> {
             builder: (context, constraints) {
               // Room for the count beside six buttons
               final roomy = constraints.maxWidth >= 7 * Sizes.target;
-              void pickAll() => _selection.pickAll(widget.songs.length);
+              void pickAll() => selection.pickAll(songs.length);
               return Row(
                 children: [
                   IconButton(
                     tooltip: MaterialLocalizations.of(context)
                         .closeButtonTooltip,
-                    onPressed: _selection.clear,
+                    onPressed: selection.clear,
                     icon: const Icon(Icons.close_rounded),
                   ),
                   Expanded(
                     child: Text(
-                      l10n.selectedCount(_selection.length),
+                      l10n.selectedCount(selection.length),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.text.titleMedium!.copyWith(
@@ -302,25 +345,25 @@ class _SelectableSongsState extends State<SelectableSongs> {
                     tooltip: l10n.playNext,
                     onPressed: () {
                       player.playNext(_picked);
-                      _done(l10n.playsNext);
+                      _done(context, l10n.playsNext);
                     },
                     icon: const Icon(Icons.playlist_play_rounded),
                   ),
                   IconButton(
                     tooltip: l10n.addToQueue,
                     onPressed: () {
-                      final songs = _picked;
-                      player.addToQueue(songs);
-                      _done(l10n.addedSongsToQueue(songs.length));
+                      final picked = _picked;
+                      player.addToQueue(picked);
+                      _done(context, l10n.addedSongsToQueue(picked.length));
                     },
                     icon: const Icon(Icons.queue_music_rounded),
                   ),
                   IconButton(
                     tooltip: l10n.addToPlaylist,
                     onPressed: () {
-                      final songs = _picked;
-                      _selection.clear();
-                      showAddToPlaylist(context, songs);
+                      final picked = _picked;
+                      selection.clear();
+                      showAddToPlaylist(context, picked);
                     },
                     icon: const Icon(Icons.playlist_add_rounded),
                   ),
@@ -336,16 +379,17 @@ class _SelectableSongsState extends State<SelectableSongs> {
                         ),
                       MenuAction(Icons.play_arrow_rounded, l10n.play, () {
                         player.playSongs(_picked);
-                        _selection.clear();
+                        selection.clear();
                       }),
                       MenuAction(
                         Icons.favorite_border_rounded,
                         l10n.addToFavorites,
                         () {
-                          final songs = _picked;
+                          final picked = _picked;
                           _done(
-                            l10n.addedFavorites(songs.length),
-                            collections.addFavorites(songs),
+                            context,
+                            l10n.addedFavorites(picked.length),
+                            collections.addFavorites(picked),
                           );
                         },
                       ),
@@ -354,9 +398,10 @@ class _SelectableSongsState extends State<SelectableSongs> {
                           Icons.remove_circle_outline_rounded,
                           l10n.removeFromPlaylist,
                           () => _done(
+                            context,
                             l10n.removedFromPlaylist,
                             collections.removeFromPlaylist(playlist, {
-                              for (final i in _selection.indices)
+                              for (final i in selection.indices)
                                 if (i < refs.length) refs[i],
                             }),
                           ),

@@ -21,7 +21,7 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
           constraints: const BoxConstraints(maxWidth: 560),
           child: Padding(
             padding: const EdgeInsets.only(top: Space.xl),
-            child: _panelBody(context, builder),
+            child: _PanelBody(builder: builder),
           ),
         ),
       ),
@@ -37,7 +37,7 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
             MediaQuery.viewInsetsOf(context).bottom +
             MediaQuery.viewPaddingOf(context).bottom,
       ),
-      child: _panelBody(context, builder),
+      child: _PanelBody(builder: builder),
     ),
   );
 }
@@ -46,15 +46,22 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) {
 double panelInset(BuildContext context) =>
     isDesktop(context) ? Space.xl : WindowClass.compact.margin;
 
-Widget _panelBody(BuildContext context, WidgetBuilder builder) {
-  final inset = panelInset(context);
-  return ListTileTheme.merge(
-    contentPadding: EdgeInsets.symmetric(horizontal: inset),
-    child: SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: inset),
-      child: Accent.builder(builder: builder),
-    ),
-  );
+class _PanelBody extends StatelessWidget {
+  const _PanelBody({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = panelInset(context);
+    return ListTileTheme.merge(
+      contentPadding: EdgeInsets.symmetric(horizontal: inset),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: inset),
+        child: Accent.builder(builder: builder),
+      ),
+    );
+  }
 }
 
 /// A panel's headline: a dialog's, or a sheet's title.

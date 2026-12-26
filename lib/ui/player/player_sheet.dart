@@ -301,8 +301,17 @@ class _PlayerSheetState extends State<PlayerSheet>
         onTap: () => _sheet.page = PlayerPage.queue,
       ),
     );
-    final queue = RepaintBoundary(child: _buildPage(theme, PlayerPage.queue));
-    final lyrics = RepaintBoundary(child: _buildPage(theme, PlayerPage.lyrics));
+    final queue = RepaintBoundary(
+      child: QueueView(
+        player: _player,
+        heading: phone
+            ? [ShuffleButton(player: _player), RepeatButton(player: _player)]
+            : null,
+      ),
+    );
+    final lyrics = RepaintBoundary(
+      child: _LyricsPage(mode: mode, player: _player),
+    );
     final beside = AnimatedSwitcher(
       duration: Durations.medium1,
       child: KeyedSubtree(
@@ -515,57 +524,53 @@ class _PlayerSheetState extends State<PlayerSheet>
     );
   }
 
-  /// Lines of lyrics, as large as the space for them allows.
-  TextStyle _lyricsStyle(BuildContext context) => switch (_mode) {
-    SheetMode.desktop => context.text.headlineLarge!,
-    SheetMode.phone => context.text.headlineSmall!,
-    SheetMode.landscape => context.text.titleLarge!,
-  };
-
-  TextStyle _scaled(TextStyle style) =>
-      style.copyWith(fontSize: style.fontSize! * _settings.lyricsScale);
-
   void _openPage(PlayerPage page) {
     _sheet.page = page;
     _sheet.expand();
   }
+}
 
-  Widget _buildPage(ThemeData theme, PlayerPage page) {
-    if (page == PlayerPage.queue) {
-      return QueueView(
-        player: _player,
-        heading: _mode == SheetMode.phone
-            ? [ShuffleButton(player: _player), RepeatButton(player: _player)]
-            : null,
-      );
-    }
-    final lyrics = _lyrics.lyrics;
-    final song = _lyrics.song;
+/// The lyrics of the song, once they are read, as large as the space for them allows.
+class _LyricsPage extends StatelessWidget {
+  const _LyricsPage({required this.mode, required this.player});
+
+  final SheetMode mode;
+  final PlayerController player;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<LyricsController>();
+    final scale = context.select((Settings s) => s.lyricsScale);
+    TextStyle scaled(TextStyle style) =>
+        style.copyWith(fontSize: style.fontSize! * scale);
+    final lyrics = controller.lyrics;
+    final song = controller.song;
     final child = lyrics == null || song == null
         ? Center(
-            key: ValueKey(_lyrics.missing),
-            child: _lyrics.missing
+            key: ValueKey(controller.missing),
+            child: controller.missing
                 ? Text(
                     context.l10n.noLyrics,
                     style: context.text.titleMedium!.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   )
                 : null,
           )
-        : ListenableBuilder(
+        : LyricsView(
             key: ObjectKey(lyrics),
-            listenable: _settings,
-            builder: (context, _) => LyricsView(
-              song: song,
-              lyrics: lyrics,
-              player: _player,
-              style: _scaled(_lyricsStyle(context)),
-              plainStyle: _scaled(
-                _mode == SheetMode.landscape
-                    ? context.text.titleMedium!
-                    : context.text.titleLarge!,
-              ),
+            song: song,
+            lyrics: lyrics,
+            player: player,
+            style: scaled(switch (mode) {
+              SheetMode.desktop => context.text.headlineLarge!,
+              SheetMode.phone => context.text.headlineSmall!,
+              SheetMode.landscape => context.text.titleLarge!,
+            }),
+            plainStyle: scaled(
+              mode == SheetMode.landscape
+                  ? context.text.titleMedium!
+                  : context.text.titleLarge!,
             ),
           );
     return AnimatedSwitcher(duration: Durations.medium1, child: child);

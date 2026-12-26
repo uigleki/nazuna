@@ -159,35 +159,56 @@ class RepeatButton extends StatelessWidget {
   );
 }
 
-/// Shuffle, previous, play, next and repeat: a large play button between narrow large skip buttons, or all a size smaller where there is no room.
-List<Widget> transportButtons(
-  PlayerController player,
-  AppLocalizations l10n, {
-  required ButtonSizeVariant play,
-  required ButtonSizeVariant skip,
-  required ButtonSizeVariant toggle,
-  IconButtonWidthVariant toggleWidth = IconButtonWidthVariant.standard,
-}) {
-  final queue = player.queue;
-  return [
-    ShuffleButton(player: player, size: toggle, width: toggleWidth),
-    PlayerIcon(
-      Icons.skip_previous_rounded,
-      label: l10n.previous,
-      size: skip,
-      width: IconButtonWidthVariant.narrow,
-      onPressed: player.song == null ? null : player.previous,
-    ),
-    PlayButton(player: player, size: play),
-    PlayerIcon(
-      Icons.skip_next_rounded,
-      label: l10n.next,
-      size: skip,
-      width: IconButtonWidthVariant.narrow,
-      onPressed: queue.following == null ? null : player.next,
-    ),
-    RepeatButton(player: player, size: toggle, width: toggleWidth),
-  ];
+/// Shuffle, previous, play, next and repeat in a row.
+class TransportButtons extends StatelessWidget {
+  const TransportButtons({
+    super.key,
+    required this.player,
+    required this.play,
+    required this.skip,
+    required this.toggle,
+    this.toggleWidth = IconButtonWidthVariant.standard,
+    this.alignment = MainAxisAlignment.center,
+  });
+
+  final PlayerController player;
+  final ButtonSizeVariant play;
+  final ButtonSizeVariant skip;
+
+  /// The size of shuffle and repeat.
+  final ButtonSizeVariant toggle;
+  final IconButtonWidthVariant toggleWidth;
+  final MainAxisAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) => Row(
+        mainAxisAlignment: alignment,
+        children: [
+          ShuffleButton(player: player, size: toggle, width: toggleWidth),
+          PlayerIcon(
+            Icons.skip_previous_rounded,
+            label: l10n.previous,
+            size: skip,
+            width: IconButtonWidthVariant.narrow,
+            onPressed: player.song == null ? null : player.previous,
+          ),
+          PlayButton(player: player, size: play),
+          PlayerIcon(
+            Icons.skip_next_rounded,
+            label: l10n.next,
+            size: skip,
+            width: IconButtonWidthVariant.narrow,
+            onPressed: player.queue.following == null ? null : player.next,
+          ),
+          RepeatButton(player: player, size: toggle, width: toggleWidth),
+        ],
+      ),
+    );
+  }
 }
 
 class FavoriteButton extends StatelessWidget {
@@ -266,29 +287,6 @@ class _VolumeControlState extends State<VolumeControl> {
 
   PlayerController get _player => widget.player;
 
-  Widget _slider(BuildContext context) => SizedBox(
-    width: volumeWidth,
-    child: Accent(
-      child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
-          trackHeight: 8,
-          thumbSize: WidgetStateProperty.resolveWith(
-            (states) => Size(states.contains(WidgetState.pressed) ? 2 : 4, 24),
-          ),
-        ),
-        child: Slider(
-          value: _player.volume,
-          onChanged: _player.setVolume,
-          onChangeStart: (_) => setState(() => _held = true),
-          onChangeEnd: (_) => setState(() => _held = false),
-          semanticFormatterCallback: (v) =>
-              context.l10n.volumePercent((v * 100).round()),
-        ),
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _player,
@@ -303,7 +301,10 @@ class _VolumeControlState extends State<VolumeControl> {
         label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
         onPressed: _player.toggleMute,
       );
-      final slider = _slider(context);
+      final slider = _VolumeSlider(
+        player: _player,
+        onHeld: (held) => setState(() => _held = held),
+      );
       return Listener(
         onPointerSignal: (event) {
           if (event is! PointerScrollEvent) return;
@@ -344,6 +345,37 @@ class _VolumeControlState extends State<VolumeControl> {
               ),
       );
     },
+  );
+}
+
+class _VolumeSlider extends StatelessWidget {
+  const _VolumeSlider({required this.player, required this.onHeld});
+
+  final PlayerController player;
+  final ValueChanged<bool> onHeld;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: volumeWidth,
+    child: Accent(
+      child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          inactiveTrackColor: context.onPlayer.withValues(alpha: 0.24),
+          trackHeight: 8,
+          thumbSize: WidgetStateProperty.resolveWith(
+            (states) => Size(states.contains(WidgetState.pressed) ? 2 : 4, 24),
+          ),
+        ),
+        child: Slider(
+          value: player.volume,
+          onChanged: player.setVolume,
+          onChangeStart: (_) => onHeld(true),
+          onChangeEnd: (_) => onHeld(false),
+          semanticFormatterCallback: (v) =>
+              context.l10n.volumePercent((v * 100).round()),
+        ),
+      ),
+    ),
   );
 }
 

@@ -31,8 +31,21 @@ class MenuButton extends StatelessWidget {
         },
       );
     }
-    return _menu();
+    return _AnchoredMenu(tooltip: tooltip, icon: icon, items: items);
   }
+}
+
+/// Opens [items] in a menu below the button.
+class _AnchoredMenu extends StatelessWidget {
+  const _AnchoredMenu({
+    required this.tooltip,
+    required this.icon,
+    required this.items,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final List<MenuAction> items;
 
   /// The title of the group that starts with item [i], if one does.
   String? _groupAt(int i) {
@@ -45,12 +58,8 @@ class MenuButton extends StatelessWidget {
     visualDensity: VisualDensity.standard,
   );
 
-  static Widget _label(MenuAction item) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 280),
-    child: Text(item.label),
-  );
-
-  Widget _menu() => Accent(
+  @override
+  Widget build(BuildContext context) => Accent(
     child: MenuAnchor(
       useRootOverlay: true,
       menuChildren: [
@@ -77,7 +86,7 @@ class MenuButton extends StatelessWidget {
               style: _itemStyle,
               leadingIcon: Icon(item.icon),
               onPressed: item.run,
-              child: _label(item),
+              child: _ItemLabel(item.label),
             )
           else
             RadioMenuButton<bool>(
@@ -85,7 +94,7 @@ class MenuButton extends StatelessWidget {
               value: true,
               groupValue: item.checked,
               onChanged: (_) => item.run(),
-              child: _label(item),
+              child: _ItemLabel(item.label),
             ),
         ],
       ],
@@ -96,6 +105,18 @@ class MenuButton extends StatelessWidget {
             controller.isOpen ? controller.close() : controller.open(),
       ),
     ),
+  );
+}
+
+class _ItemLabel extends StatelessWidget {
+  const _ItemLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 280),
+    child: Text(text),
   );
 }
 

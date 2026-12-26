@@ -258,29 +258,20 @@ class FullTransport extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final large = box.maxWidth >= PlayerButtons.snugRow;
-      return ListenableBuilder(
-        listenable: player,
-        builder: (context, _) => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            width: math.max(box.maxWidth, PlayerButtons.leastRow),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: transportButtons(
-                player,
-                context.l10n,
-                play: large
-                    ? ButtonSizeVariant.large
-                    : ButtonSizeVariant.medium,
-                skip: large
-                    ? ButtonSizeVariant.large
-                    : ButtonSizeVariant.medium,
-                toggle: ButtonSizeVariant.medium,
-                toggleWidth: box.maxWidth >= PlayerButtons.row
-                    ? IconButtonWidthVariant.standard
-                    : IconButtonWidthVariant.narrow,
-              ),
-            ),
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: math.max(box.maxWidth, PlayerButtons.leastRow),
+          // A large play button between narrow large skip buttons, or all a size smaller where there is no room
+          child: TransportButtons(
+            player: player,
+            alignment: MainAxisAlignment.spaceBetween,
+            play: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
+            skip: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
+            toggle: ButtonSizeVariant.medium,
+            toggleWidth: box.maxWidth >= PlayerButtons.row
+                ? IconButtonWidthVariant.standard
+                : IconButtonWidthVariant.narrow,
           ),
         ),
       );
