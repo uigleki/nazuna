@@ -76,8 +76,10 @@
               jdk17
               ninja
               nixd
+              pulseaudio
               scrot
               xdotool
+              xvfb
               xvfb-run
               # keep-sorted end
             ];
