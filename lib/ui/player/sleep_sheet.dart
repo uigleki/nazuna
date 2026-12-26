@@ -4,10 +4,10 @@ import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../playback/player.dart';
-import 'l10n.dart';
-import 'song_actions.dart';
-import 'tokens.dart';
+import '../../playback/player.dart';
+import '../l10n.dart';
+import '../song_actions.dart';
+import '../tokens.dart';
 
 Future<void> showSleepTimer(BuildContext context, PlayerController player) =>
     showPanel(context, (_) => _SleepTimer(player: player));

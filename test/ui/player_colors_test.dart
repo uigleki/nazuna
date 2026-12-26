@@ -15,8 +15,8 @@ import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/accent.dart';
 import 'package:nazuna/ui/home.dart';
-import 'package:nazuna/ui/player_sheet.dart';
-import 'package:nazuna/ui/seek_bar.dart';
+import 'package:nazuna/ui/player/seek_bar.dart';
+import 'package:nazuna/ui/player/sheet_controller.dart';
 import 'package:nazuna/ui/song_list.dart';
 
 import '../support.dart';

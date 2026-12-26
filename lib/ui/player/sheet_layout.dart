@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart' show TextScaler;
 
-import 'tokens.dart';
+import '../tokens.dart';
 
 enum SheetMode { phone, landscape, desktop }
 

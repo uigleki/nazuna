@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../artwork/covers.dart';
-import '../playback/player.dart';
-import '../playback/queue.dart';
-import 'cover_box.dart';
-import 'drag_handle.dart';
-import 'l10n.dart';
-import 'song_actions.dart';
-import 'song_list.dart';
-import 'theme.dart';
-import 'tokens.dart';
+import '../../artwork/covers.dart';
+import '../../playback/player.dart';
+import '../../playback/queue.dart';
+import '../cover_box.dart';
+import '../drag_handle.dart';
+import '../l10n.dart';
+import '../song_actions.dart';
+import '../song_list.dart';
+import '../theme.dart';
+import '../tokens.dart';
 
 class QueueView extends StatefulWidget {
   const QueueView({super.key, required this.player, this.heading});

@@ -6,13 +6,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../library/lyrics.dart';
-import '../library/song.dart';
-import '../playback/player.dart';
-import 'accent.dart';
-import 'l10n.dart';
-import 'theme.dart';
-import 'tokens.dart';
+import '../../library/lyrics.dart';
+import '../../library/song.dart';
+import '../../playback/player.dart';
+import '../accent.dart';
+import '../l10n.dart';
+import '../theme.dart';
+import '../tokens.dart';
 
 class LyricsView extends StatelessWidget {
   const LyricsView({

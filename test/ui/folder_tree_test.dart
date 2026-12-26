@@ -8,8 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/ui/folder_tree.dart';
 import 'package:nazuna/ui/l10n.dart';
+import 'package:nazuna/ui/settings/folder_tree.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

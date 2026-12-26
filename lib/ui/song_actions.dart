@@ -17,8 +17,8 @@ import 'cover_box.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'pages.dart';
+import 'player/sheet_layout.dart';
 import 'selection.dart';
-import 'sheet_layout.dart';
 import 'theme.dart';
 import 'tokens.dart';
 

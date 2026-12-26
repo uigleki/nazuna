@@ -10,11 +10,11 @@ import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/l10n.dart';
-import 'package:nazuna/ui/lyrics_view.dart';
-import 'package:nazuna/ui/player_sheet.dart';
-import 'package:nazuna/ui/queue_view.dart';
-import 'package:nazuna/ui/seek_bar.dart';
-import 'package:nazuna/ui/sleep_sheet.dart';
+import 'package:nazuna/ui/player/controls.dart';
+import 'package:nazuna/ui/player/lyrics_view.dart';
+import 'package:nazuna/ui/player/queue_view.dart';
+import 'package:nazuna/ui/player/seek_bar.dart';
+import 'package:nazuna/ui/player/sleep_sheet.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:provider/provider.dart';
 

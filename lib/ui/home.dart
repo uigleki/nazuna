@@ -13,7 +13,7 @@ import 'menu.dart';
 import 'pages.dart';
 import 'sections.dart';
 import 'selection.dart';
-import 'settings_page.dart';
+import 'settings/settings_page.dart';
 import 'song_actions.dart';
 import 'tokens.dart';
 

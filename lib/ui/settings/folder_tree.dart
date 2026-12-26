@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import '../data/settings.dart';
-import 'l10n.dart';
-import 'tokens.dart';
+import '../../data/settings.dart';
+import '../l10n.dart';
+import '../tokens.dart';
 
 /// Where Android mounts its storage volumes.
 final _volume = RegExp(r'^/storage/(emulated/\d+|(?!emulated\b)[^/]+)');
