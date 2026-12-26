@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +13,7 @@ class JumpBar extends RawScrollbar {
     required this.bottom,
     required this.colors,
     this.letter,
+    this.stopwatch = Stopwatch.new,
   }) : super(
          // Material's scrollbar
          interactive: true,
@@ -34,6 +34,8 @@ class JumpBar extends RawScrollbar {
   /// Null for an unsorted list.
   final String Function(double fraction)? letter;
 
+  final Stopwatch Function() stopwatch;
+
   @override
   RawScrollbarState<JumpBar> createState() => _JumpBarState();
 }
@@ -47,7 +49,7 @@ class _JumpBarState extends RawScrollbarState<JumpBar> {
 
   /// The offset at the last jump, and the time since then.
   double _jumpedTo = 0;
-  final _sinceJump = clock.stopwatch();
+  late final _sinceJump = widget.stopwatch();
 
   @override
   void dispose() {

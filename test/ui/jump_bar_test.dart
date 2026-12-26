@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/ui/covers.dart';
@@ -100,6 +101,7 @@ void main() {
             colors: () => CoverColors(Colors.purple),
             controller: scroll,
             bottom: 0,
+            stopwatch: clock.stopwatch,
             letter: (_) => '',
             child: ListView.builder(
               controller: scroll,
