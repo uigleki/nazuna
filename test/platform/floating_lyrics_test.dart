@@ -1,0 +1,23 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazuna/library/lyrics.dart';
+import 'package:nazuna/platform/floating_lyrics.dart';
+
+import '../support.dart';
+
+void main() {
+  test('the window gets timed lines, or else the song', () {
+    expect(floatingLyricsMessage(null, null), isNull);
+    final timed = Lyrics.parse('[00:01.00]a\n[00:01.00]A\n[00:02.50]b');
+    expect(floatingLyricsMessage(song('x'), timed)!['lines'], [
+      [1000, 'a\nA'],
+      [2500, 'b'],
+    ]);
+    final words = Lyrics.parse('[00:01.00]a<00:01.50>b<00:02.00>');
+    expect(floatingLyricsMessage(song('x'), words)!['lines'], [
+      [1000, 'ab', 1000, 0, 1500, 1, 2000, 2],
+    ]);
+    final untimed = floatingLyricsMessage(song('x'), Lyrics.parse('a\nb'))!;
+    expect(untimed['lines'], isEmpty);
+    expect(untimed['title'], 'x');
+  });
+}

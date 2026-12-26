@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
+import 'package:nazuna/ui/drag_handle.dart';
 import 'package:nazuna/ui/motion.dart';
 import 'package:nazuna/ui/shell.dart';
 
@@ -136,6 +138,10 @@ Future<void> _pass(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// The lyrics are read in an isolate, in real time.
+Future<void> lyricsRead(WidgetTester tester) =>
+    pumpUntil(tester, () => app.lyrics.lyrics != null || app.lyrics.missing);
+
 Future<void> frames(WidgetTester tester, int count) async {
   for (var i = 0; i < count; i++) {
     await tester.pump(const Duration(milliseconds: 8));
@@ -169,3 +175,24 @@ backGesture(WidgetTester tester) =>
           ),
           (_) {},
         );
+
+/// Drags the handle of the first row by [moves], one after another.
+Future<void> dragHandle(
+  WidgetTester tester,
+  List<Offset> moves, {
+  PointerDeviceKind kind = PointerDeviceKind.touch,
+}) async {
+  final finger = await tester.startGesture(
+    tester.getCenter(find.byType(DragHandle).hitTestable().first),
+    kind: kind,
+  );
+  for (final move in moves) {
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(move / 10);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+  await tester.pump(const Duration(milliseconds: 300));
+  await finger.up();
+  await settle(tester);
+}

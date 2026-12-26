@@ -1,11 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/library/lyrics.dart';
-import 'package:nazuna/platform/floating_lyrics.dart';
-
-import 'support.dart';
 
 void main() {
+  test('a folder follows the nearest one that was set', () async {
+    final settings = Settings();
+    settings.setFolderIncluded('/s/anime', false);
+    expect(settings.includesFolder('/s/anime/new/CDs'), isFalse);
+    expect(settings.includesFolder('/s/anime2'), isTrue);
+    settings.setFolderIncluded('/s/anime/ost', true);
+    expect(settings.includesFolder('/s/anime/ost/1'), isTrue);
+    expect(settings.includesFolder('/s/anime'), isFalse);
+    await settings.settled;
+    final again = Settings();
+    await again.load();
+    expect(again.includesFolder('/s/anime/ost'), isTrue);
+    expect(again.includesFolder('/s/anime/other'), isFalse);
+    again.setFolderIncluded('/s', true);
+    expect(again.includesFolder('/s/anime/other'), isTrue);
+  });
+
   test('the floating lyrics settings survive a restart', () async {
     final settings = Settings()
       ..floatingLyrics = true
@@ -26,21 +39,5 @@ void main() {
     final following = Settings();
     await following.load();
     expect(following.floatingColor, isNull);
-  });
-
-  test('the window gets timed lines, or else the song', () {
-    expect(floatingLyricsMessage(null, null), isNull);
-    final timed = Lyrics.parse('[00:01.00]a\n[00:01.00]A\n[00:02.50]b');
-    expect(floatingLyricsMessage(song('x'), timed)!['lines'], [
-      [1000, 'a\nA'],
-      [2500, 'b'],
-    ]);
-    final words = Lyrics.parse('[00:01.00]a<00:01.50>b<00:02.00>');
-    expect(floatingLyricsMessage(song('x'), words)!['lines'], [
-      [1000, 'ab', 1000, 0, 1500, 1, 2000, 2],
-    ]);
-    final untimed = floatingLyricsMessage(song('x'), Lyrics.parse('a\nb'))!;
-    expect(untimed['lines'], isEmpty);
-    expect(untimed['title'], 'x');
   });
 }

@@ -1,12 +1,8 @@
 import 'dart:io';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/updates.dart';
-import 'package:nazuna/ui/shell.dart';
-
-import 'ui_support.dart';
 
 void main() {
   for (final (latest, running, state) in [
@@ -55,35 +51,5 @@ void main() {
       );
       expect(checks, expected);
     }
-  });
-
-  testApp('tells of a new version once the app is back in front', (
-    tester,
-  ) async {
-    final message = find.text('Version 0.1.1 is available');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await start(tester, const Size(412, 892), latest: '0.1.1');
-    await settle(tester);
-    expect(message, findsNothing);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await settle(tester);
-    expect(message, findsOneWidget);
-  });
-
-  testApp('tells of a new version once', (tester) async {
-    await start(tester, const Size(412, 892), latest: '0.1.1');
-    await settle(tester);
-    expect(find.text('Version 0.1.1 is available'), findsOneWidget);
-    await tester.drag(
-      find.text('Version 0.1.1 is available'),
-      const Offset(0, 200),
-    );
-    await settle(tester);
-    expect(find.text('Version 0.1.1 is available'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(NazunaApp(app: app));
-    await settle(tester);
-    expect(find.text('Version 0.1.1 is available'), findsNothing);
   });
 }

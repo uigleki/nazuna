@@ -11,7 +11,7 @@ import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/equalizer.dart';
 import 'package:path/path.dart' as p;
 
-import 'support.dart';
+import '../support.dart';
 
 /// The data of one device, with the music in a folder of its own.
 class _Device {

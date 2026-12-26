@@ -9,7 +9,7 @@ import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:path/path.dart' as p;
 
-import 'support.dart';
+import '../support.dart';
 
 void main() {
   test('finds the sound at the outer edges only, keeping a gap', () {

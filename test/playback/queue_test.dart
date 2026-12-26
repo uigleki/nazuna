@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:nazuna/playback/queue.dart';
 
-import 'support.dart';
+import '../support.dart';
 
 void main() {
   final songs = [for (var i = 0; i < 20; i++) song('$i')];

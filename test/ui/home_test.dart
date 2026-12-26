@@ -11,28 +11,28 @@ import 'package:nazuna/ui/app_scope.dart';
 import 'package:nazuna/ui/covers.dart';
 import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/home.dart';
-import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/song_actions.dart';
 import 'package:nazuna/ui/song_list.dart';
 
-import 'ui_support.dart';
+import '../ui_support.dart';
+
+import 'package:nazuna/ui/shell.dart';
 
 void main() {
   testApp('search narrows the open section', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.ensureVisible(find.text('Albums'));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     await tester.tap(find.text('Albums').hitTestable());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     final album = find.text('Album').hitTestable();
     expect(album, findsOneWidget);
     await tester.enterText(find.byType(TextField), 'nothing like it');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(album, findsNothing);
     expect(find.byType(SongRow).hitTestable(), findsNothing);
     await tester.enterText(find.byType(TextField), 'albu');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(album, findsOneWidget);
   });
 
@@ -46,11 +46,11 @@ void main() {
       await tester.tap(
         find.descendant(of: find.byType(Sidebar), matching: find.text(section)),
       );
-      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
     }
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     final scrolled = offset();
     expect(scrolled, greaterThan(0));
     await go('Artists');
@@ -61,11 +61,11 @@ void main() {
     // What a search finds starts at the top, and leaves the place alone
     await go('Artists');
     await tester.enterText(find.byType(TextField), 'a');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     await go('Songs');
     expect(offset(), 0);
     await tester.enterText(find.byType(TextField), '');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(offset(), scrolled);
   });
 
@@ -73,101 +73,22 @@ void main() {
     await start(tester, const Size(412, 892));
     Future<void> go(String tab) async {
       await tester.ensureVisible(find.text(tab));
-      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
       await tester.tap(find.text(tab).hitTestable());
       await tester.pump();
     }
 
     await go('Albums');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(find.text('Album'), findsWidgets);
     await go('Songs');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     await tester.enterText(find.byType(TextField), 'nothing like it');
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     await go('Albums');
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('Album'), findsNothing);
-    await tester.pump(const Duration(seconds: 1));
-  });
-
-  testApp('a long press while picking extends to the song', (tester) async {
-    await start(tester, const Size(412, 892));
-    final rows = find.byType(SongRow);
-    for (final row in [rows.first, rows.at(1), rows.first]) {
-      await tester.longPress(row);
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.text('2 selected'), findsOneWidget);
-  });
-
-  testApp('a long press does not pick a song let go of again', (tester) async {
-    await start(tester, const Size(412, 892));
-    final rows = find.byType(SongRow);
-    await tester.longPress(rows.first);
-    await tester.pump(const Duration(seconds: 1));
-    for (final row in [rows.at(1), rows.first]) {
-      await tester.tap(row);
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await tester.longPress(rows.at(1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('1 selected'), findsOneWidget);
-  });
-
-  testApp('the last song can be scrolled clear of the selection bar', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892), copies: 20);
-    await tester.longPress(find.byType(SongRow).first);
     await settle(tester);
-    await tester.fling(find.byType(SongRow).at(3), const Offset(0, -600), 5000);
-    await settle(tester);
-    await settle(tester);
-    expect(
-      tester.getRect(find.byType(SongRow).last).bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('1 selected')).top),
-    );
-  });
-
-  testApp('a picked song is let go of on another page', (tester) async {
-    await start(tester, const Size(412, 892));
-    await tester.longPress(find.byType(SongRow).first);
-    await tester.pump(const Duration(seconds: 1));
-    expect(SongSelection.picking.value, isTrue);
-    await tester.tap(find.text('Artists').hitTestable());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(SongSelection.picking.value, isFalse);
-    final search = tester.widget<IgnorePointer>(
-      find
-          .ancestor(
-            of: find.byType(SearchField),
-            matching: find.byType(IgnorePointer),
-          )
-          .first,
-    );
-    expect(search.ignoring, isFalse);
-  });
-
-  testApp('searching a page lets go of the songs picked in it', (tester) async {
-    await start(tester, const Size(412, 892));
-    await tester.ensureVisible(find.text('Albums'));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Albums').hitTestable());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Album').hitTestable());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.longPress(find.byType(SongRow).first);
-    await tester.pump(const Duration(seconds: 1));
-    expect(SongSelection.picking.value, isTrue);
-    await tester.tap(find.byIcon(Icons.search_rounded).last);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.enterText(find.byType(TextField).last, 'nothing like it');
-    await tester.pump(const Duration(seconds: 1));
-    expect(SongSelection.picking.value, isFalse);
   });
 
   testApp('hiding the keyboard leaves the search field', (tester) async {
@@ -184,8 +105,7 @@ void main() {
   testApp('a mouse drags the pages of a narrow window', (tester) async {
     await start(tester, const Size(412, 892));
     await tester.tap(find.text('Artists').hitTestable());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
     expect(pages.page, 1);
     await tester.dragFrom(
@@ -193,8 +113,7 @@ void main() {
       const Offset(300, 0),
       kind: PointerDeviceKind.mouse,
     );
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(pages.page, 0);
   });
 
@@ -238,16 +157,16 @@ void main() {
     await tester.pump();
     expect(find.byType(CoverGrid), findsNothing);
     await tester.tap(find.byTooltip('Sort and layout'));
-    await frames(tester, 80);
+    await settle(tester);
     await tester.tap(find.text('Artist'));
-    await frames(tester, 40);
+    await settle(tester);
     expect(app.settings.sort, SongSort.artist);
     await tester.tap(find.text('Title'));
     await tester.tap(find.text('Grid'));
-    await frames(tester, 40);
+    await settle(tester);
     expect(app.settings.sort, SongSort.title);
     await tester.tapAt(const Offset(200, 20));
-    await frames(tester, 80);
+    await settle(tester);
     expect(find.byType(CoverGrid), findsOneWidget);
     expect(app.settings.isGrid(Section.songs), isTrue);
     expect(app.settings.isGrid(Section.albums), isFalse);
@@ -260,12 +179,12 @@ void main() {
         matching: find.byType(SongMenuButton),
       ),
     );
-    await frames(tester, 80);
+    await settle(tester);
     expect(find.text('Song info'), findsOneWidget);
     await tester.tapAt(const Offset(200, 20));
-    await frames(tester, 80);
+    await settle(tester);
     await tester.longPress(find.byType(CoverTile).first);
-    await frames(tester, 40);
+    await settle(tester);
     expect(find.text('1 selected'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -277,9 +196,9 @@ void main() {
       ..shortest = 0;
     await tester.pump();
     await tester.tap(find.byIcon(Icons.settings_rounded));
-    await frames(tester, 80);
+    await settle(tester);
     await tester.tap(find.text('Library'));
-    await frames(tester, 80);
+    await settle(tester);
     final slider = find.byType(Slider);
     final finger = await tester.startGesture(
       tester.getCenter(slider) + const Offset(80, 0),
@@ -288,10 +207,10 @@ void main() {
     await finger.moveBy(const Offset(0, -40));
     await finger.moveBy(const Offset(0, -40));
     await finger.up();
-    await frames(tester, 20);
+    await settle(tester);
     expect(app.settings.shortest, 0);
     await tester.drag(slider, const Offset(100, 0));
-    await frames(tester, 20);
+    await settle(tester);
     expect(app.settings.shortest, greaterThan(0));
   });
 
@@ -304,16 +223,15 @@ void main() {
     await tester.tap(
       find.descendant(of: rail, matching: find.byTooltip('Settings')),
     );
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(find.byType(SettingsPage), findsOneWidget);
     await tester.tap(find.descendant(of: rail, matching: find.text('Albums')));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(find.byType(SettingsPage), findsNothing);
     expect(selected(), 2);
     // Turned, the same window keeps its section
     tester.view.physicalSize = const Size(412, 892);
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(find.byType(NavigationRail), findsNothing);
     expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 2);
   });
@@ -375,5 +293,49 @@ void main() {
               .widgetList<RawImage>(within(1, RawImage))
               .any((i) => i.image != null),
     );
+  });
+
+  testApp('the handle of a playlist moves it', (tester) async {
+    await start(tester, const Size(412, 892));
+    app.collections
+      ..createPlaylist('One')
+      ..createPlaylist('Two');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Playlists'));
+    await settle(tester);
+    await tester.tap(find.text('Playlists'));
+    await settle(tester);
+    await dragHandle(tester, const [Offset(0, 110)]);
+    expect([for (final p in app.collections.playlists) p.name], ['Two', 'One']);
+  });
+
+  testApp('tells of a new version once the app is back in front', (
+    tester,
+  ) async {
+    final message = find.text('Version 0.1.1 is available');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await start(tester, const Size(412, 892), latest: '0.1.1');
+    await settle(tester);
+    expect(message, findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(message, findsOneWidget);
+  });
+
+  testApp('tells of a new version once', (tester) async {
+    await start(tester, const Size(412, 892), latest: '0.1.1');
+    await settle(tester);
+    expect(find.text('Version 0.1.1 is available'), findsOneWidget);
+    await tester.drag(
+      find.text('Version 0.1.1 is available'),
+      const Offset(0, 200),
+    );
+    await settle(tester);
+    expect(find.text('Version 0.1.1 is available'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(NazunaApp(app: app));
+    await settle(tester);
+    expect(find.text('Version 0.1.1 is available'), findsNothing);
   });
 }

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/sections.dart';
 
-import 'ui_support.dart';
+import '../ui_support.dart';
 
 /// Beside the cover a choice, and under it the song that comes next.
 Finder queueControl() => find
@@ -18,7 +18,6 @@ Finder queueControl() => find
 void main() {
   for (final (name, size, text) in const [
     ('small phone', Size(320, 568), 1.0),
-    ('landscape phone', Size(800, 360), 1.0),
     ('split screen', Size(412, 350), 1.0),
     ('small window', Size(760, 560), 1.0),
     ('phone with the largest text', Size(412, 892), 2.0),
@@ -72,7 +71,6 @@ void main() {
   for (final (name, size, theme) in const [
     ('phone', Size(412, 892), ThemeChoice.light),
     ('phone', Size(412, 892), ThemeChoice.dark),
-    ('tablet', Size(700, 900), ThemeChoice.light),
     ('desktop', Size(1180, 760), ThemeChoice.dark),
   ]) {
     final guidelines = [

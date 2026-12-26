@@ -15,7 +15,7 @@ import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/playback/queue.dart';
 import 'package:path/path.dart' as p;
 
-import 'support.dart';
+import '../support.dart';
 
 void main() {
   late Directory temp;

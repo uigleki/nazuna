@@ -6,7 +6,7 @@ import 'package:nazuna/ui/settings_page.dart';
 import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/song_list.dart';
 
-import 'ui_support.dart';
+import '../ui_support.dart';
 
 void main() {
   // As some Android skins send it: a back press of its own ends the swipe, and then the swipe is cancelled.

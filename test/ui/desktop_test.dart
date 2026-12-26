@@ -8,8 +8,8 @@ import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/ui/song_list.dart';
 import 'package:nazuna/ui/tray.dart';
 
-import 'support.dart';
-import 'ui_support.dart';
+import '../support.dart';
+import '../ui_support.dart';
 
 void main() {
   testApp('the tray menu follows the player and the language', (tester) async {

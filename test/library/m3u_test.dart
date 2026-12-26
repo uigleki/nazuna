@@ -6,7 +6,7 @@ import 'package:nazuna/library/m3u.dart';
 import 'package:nazuna/library/song.dart';
 import 'package:path/path.dart' as p;
 
-import 'support.dart';
+import '../support.dart';
 
 void main() {
   Song at(String path) => song(path, path: path);

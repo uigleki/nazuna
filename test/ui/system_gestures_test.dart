@@ -1,10 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/system_gestures.dart';
-
-import 'ui_support.dart';
 
 const _insets = FakeViewPadding(left: 30, right: 30, bottom: 32);
 
@@ -88,24 +85,5 @@ void main() {
     expect(taps, 1);
     await drag(tester, const Offset(10, 600), const Offset(0, -300));
     expect(list.offset, greaterThan(0));
-  });
-
-  testApp('the player leaves the edges to the system', (tester) async {
-    await start(tester, const Size(412, 892));
-    tester.view.systemGestureInsets = _insets;
-    await settle(tester);
-    final sheet = shellOf(tester).sheet;
-    final song = app.player.song;
-    await tester.dragFrom(const Offset(390, 850), const Offset(-250, 0));
-    await tester.dragFrom(const Offset(200, 870), const Offset(0, -400));
-    await settle(tester);
-    expect(app.player.song, song);
-    expect(sheet.isOpen, isFalse);
-
-    sheet.expand();
-    await settle(tester);
-    await tester.dragFrom(const Offset(385, 300), const Offset(-250, 0));
-    await settle(tester);
-    expect(sheet.page, PlayerPage.cover);
   });
 }

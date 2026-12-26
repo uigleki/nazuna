@@ -6,7 +6,7 @@ import 'package:nazuna/library/library.dart';
 import 'package:nazuna/platform/home_widget.dart';
 import 'package:nazuna/playback/player.dart';
 
-import 'support.dart';
+import '../support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
