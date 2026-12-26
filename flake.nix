@@ -72,15 +72,13 @@
               clang
               cmake
               fvm
-              grim
               hookPkgConfig
               jdk17
               ninja
               nixd
-              playerctl
-              pulseaudio
-              sway
-              wtype
+              scrot
+              xdotool
+              xvfb-run
               # keep-sorted end
             ];
           };

@@ -1,5 +1,5 @@
 // Goes through what people do in the app, and prints each frame that took too long.
-// Run it with `tool/headless probe` or `tool/phone probe`.
+// Run it with `flutter run --profile -d linux -t tool/frame_probe.dart`.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
