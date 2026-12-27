@@ -374,51 +374,61 @@ class ShellState extends State<Shell>
           onEscape: _escape,
           onPlayer: () => sheet.isOpen ? sheet.collapse() : sheet.expand(),
           onPage: _showPage,
-          child: Scaffold(
-            resizeToAvoidBottomInset: false,
-            // Shows through as the page dims behind the player
-            backgroundColor: Theme.of(context).colorScheme.scrim,
-            body: AnnotatedRegion(
-              value:
-                  (dark
-                          ? SystemUiOverlayStyle.light
-                          : SystemUiOverlayStyle.dark)
-                      .copyWith(
-                        statusBarColor: Colors.transparent,
-                        systemNavigationBarColor: Colors.transparent,
+          child: MessagePlace(
+            sheet: sheet,
+            child: Scaffold(
+              resizeToAvoidBottomInset: false,
+              // Shows through as the page dims behind the player
+              backgroundColor: Theme.of(context).colorScheme.scrim,
+              // The place of messages must not rebuild what uses the theme
+              body: Theme(
+                data: Theme.of(context),
+                child: AnnotatedRegion(
+                  value:
+                      (dark
+                              ? SystemUiOverlayStyle.light
+                              : SystemUiOverlayStyle.dark)
+                          .copyWith(
+                            statusBarColor: Colors.transparent,
+                            systemNavigationBarColor: Colors.transparent,
+                          ),
+                  child: Stack(
+                    children: [
+                      BehindPlayer(
+                        sheet: sheet,
+                        child: AbovePlayer(
+                          child: Row(
+                            children: [
+                              if (desktop)
+                                Sidebar(
+                                  home: _home,
+                                  onSection: _goTo,
+                                  onOpen: _openBeside,
+                                )
+                              else if (hasRail(context))
+                                SectionRail(
+                                  home: _home,
+                                  onSection: _goTo,
+                                  onSettings: () => _openBeside(
+                                    'settings',
+                                    const SettingsPage(),
+                                  ),
+                                ),
+                              Expanded(child: navigator),
+                            ],
+                          ),
+                        ),
                       ),
-              child: Stack(
-                children: [
-                  BehindPlayer(
-                    sheet: sheet,
-                    child: AbovePlayer(
-                      child: Row(
-                        children: [
-                          if (desktop)
-                            Sidebar(
-                              home: _home,
-                              onSection: _goTo,
-                              onOpen: _openBeside,
-                            )
-                          else if (hasRail(context))
-                            SectionRail(
-                              home: _home,
-                              onSection: _goTo,
-                              onSettings: () =>
-                                  _openBeside('settings', const SettingsPage()),
-                            ),
-                          Expanded(child: navigator),
-                        ],
+                      ListenableBuilder(
+                        listenable: _player,
+                        builder: (context, child) => _player.song == null
+                            ? const SizedBox.shrink()
+                            : child!,
+                        child: PlayerSheet(controller: sheet),
                       ),
-                    ),
+                    ],
                   ),
-                  ListenableBuilder(
-                    listenable: _player,
-                    builder: (context, child) =>
-                        _player.song == null ? const SizedBox.shrink() : child!,
-                    child: PlayerSheet(controller: sheet),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
