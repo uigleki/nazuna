@@ -87,7 +87,7 @@ class Lyrics {
     r'[<\[](\d+):(\d{1,2})(?:[.:](\d{1,3}))?[>\]]',
   );
   static final _offset = RegExp(
-    r'^\[offset:\s*([+-]?\d+)\s*\]',
+    r'^\[offset:\s*([+-]?\d{1,9})\s*\]',
     multiLine: true,
   );
   static final _header = RegExp(r'^\[[a-zA-Z#]+:.*\]$');
@@ -99,7 +99,9 @@ class Lyrics {
     final rows = text.replaceAll('﻿', '').split(RegExp(r'\r\n|\r|\n'));
     // A positive offset makes the lyrics appear sooner
     final offset = int.tryParse(_offset.firstMatch(text)?[1] ?? '') ?? 0;
-    int msOf(Match match) {
+    // Null for a time no song has, which may not even fit a number
+    int? msOf(Match match) {
+      if (match[1]!.length > 5) return null;
       final ms =
           int.parse(match[1]!) * 60000 +
           int.parse(match[2]!) * 1000 +
@@ -117,7 +119,7 @@ class Lyrics {
         match != null;
         match = _stamp.matchAsPrefix(trimmed, at)
       ) {
-        times.add(msOf(match));
+        if (msOf(match) case final ms?) times.add(ms);
         at = match.end;
       }
       if (times.isEmpty) continue;
@@ -183,14 +185,14 @@ class Lyrics {
   /// Takes the times of the words out of [row], and says where in the line each was.
   static (String, List<(int, int)>) _words(
     String row,
-    int Function(Match) msOf,
+    int? Function(Match) msOf,
   ) {
     final text = StringBuffer();
     final marks = <(int, int)>[];
     var from = 0;
     for (final match in _wordStamp.allMatches(row)) {
       text.write(row.substring(from, match.start));
-      marks.add((msOf(match), text.length));
+      if (msOf(match) case final ms?) marks.add((ms, text.length));
       from = match.end;
     }
     text.write(row.substring(from));

@@ -40,6 +40,14 @@ void main() {
     ]);
   });
 
+  test('leaves out only the line with an impossible time', () {
+    const huge = '99999999999999999999:00.00';
+    expect(read('[$huge]x\n[00:01.00][$huge]a\n[00:02.00]<$huge>b'), [
+      (1000, 'a'),
+      (2000, 'b'),
+    ]);
+  });
+
   group('times the words', () {
     List<(int, int)> marks(String text, [int line = 0]) => [
       for (final m in Lyrics.parse(text)!.lines[line].marks)
