@@ -150,6 +150,33 @@ ScanResult scanSync(
   return ScanResult(songs, directories, done: true);
 }
 
+/// The song in the file at [path], which is [known] if that is still the same.
+/// Null if the file can't be read.
+Song? readSong(String path, {Song? known}) {
+  try {
+    final stat = File(path).statSync();
+    final modified = stat.modified.toUtc();
+    if (known != null && known.version == (path, stat.size, modified)) {
+      return known;
+    }
+    return songFromTags(
+      tags: readTags(path, withPicture: true),
+      path: path,
+      size: stat.size,
+      modified: modified,
+    );
+  } on Exception {
+    // Gone since it was listed, or not to be read
+    return null;
+  } on RangeError {
+    // Truncated or damaged beyond reading
+    return null;
+  }
+}
+
+/// The trash, old versions, and caches of other programs, but not albums and bands such as `...And Justice for All` and `.38 Special`.
+final _hiddenFolder = RegExp(r'^\.[^.\d]');
+
 void _walk(
   String directory,
   Set<String> ancestors,
@@ -177,9 +204,12 @@ void _walk(
     directories.add(directory);
   }
   for (final path in names) {
-    if (p.basename(path).startsWith('.')) continue;
+    final name = p.basename(path);
+    // What macOS keeps beside each file on disks of other systems
+    if (name.startsWith('._')) continue;
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
+      if (_hiddenFolder.hasMatch(name)) continue;
       _walk(path, {...ancestors, real}, directories, files, unreadable);
     } else if (type == FileSystemEntityType.file &&
         audioExtensions.contains(p.extension(path).toLowerCase())) {

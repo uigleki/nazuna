@@ -50,6 +50,25 @@ void main() {
     ]);
   });
 
+  test('lists names that start with a dot, but no trash', () {
+    for (final (fixture, to) in [
+      ('song.flac', '...And Justice for All/One.flac'),
+      ('song.mp3', '.38 Special/Hold On Loosely.mp3'),
+      ('song.ogg', '...Ready for It.ogg'),
+      ('song.wav', '.Trash-1000/files/gone.wav'),
+      ('song.opus', '.stversions/old.opus'),
+      ('song.aac', '._song.aac'),
+    ]) {
+      copy(fixture, 'music/$to');
+    }
+    final result = scanSync(ScanRequest(roots: [at('music')]));
+    expect(result.songs.map((s) => s.path), {
+      at('music/...And Justice for All/One.flac'),
+      at('music/...Ready for It.ogg'),
+      at('music/.38 Special/Hold On Loosely.mp3'),
+    });
+  });
+
   test('a song that comes back keeps the time it was added', () async {
     copy('song.flac', 'music/one.flac');
     final first = library();
