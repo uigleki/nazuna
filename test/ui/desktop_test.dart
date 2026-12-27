@@ -11,7 +11,6 @@ import 'package:nazuna/ui/song_row.dart';
 import 'package:nazuna/ui/tray.dart';
 
 import '../support.dart';
-
 import '../ui_support.dart';
 
 void main() {
