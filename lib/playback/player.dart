@@ -162,7 +162,7 @@ class PlayerController extends ChangeNotifier {
     final choice = ++_choice;
     final songs = <Song>[];
     for (final file in files) {
-      final song = await library.find(file.matches);
+      final song = await library.find(file);
       song == null ? _problems.add(file.name) : songs.add(song);
     }
     if (choice == _choice) await playSongs(songs);

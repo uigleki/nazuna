@@ -118,33 +118,14 @@ ScanResult scanSync(
   final seen = <String>{};
   for (final path in paths) {
     try {
-      final real = File(path).resolveSymbolicLinksSync();
-      if (!seen.add(real)) continue;
-      final stat = File(real).statSync();
-      final modified = stat.modified.toUtc();
-      final known = request.known[path];
-      if (known != null && known.version == (path, stat.size, modified)) {
-        songs.add(known);
-      } else {
-        final tags = readTags(path, withPicture: true);
-        songs.add(
-          songFromTags(
-            tags: tags,
-            path: path,
-            size: stat.size,
-            modified: modified,
-          ),
-        );
-      }
+      if (!seen.add(File(path).resolveSymbolicLinksSync())) continue;
     } on FileSystemException {
-      // Gone or unreadable since it was listed
-      continue;
-    } on Exception {
-      continue;
-    } on RangeError {
-      // Truncated or damaged beyond reading
+      // Gone since it was listed
       continue;
     }
+    final song = readSong(path, known: request.known[path]);
+    if (song == null) continue;
+    songs.add(song);
     onProgress?.call(songs);
   }
   return ScanResult(songs, directories, done: true);

@@ -87,6 +87,48 @@ void main() {
     expect(problems, ['elsewhere.mp3']);
   });
 
+  test('plays an opened file outside the folders without listing it', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final platform = DesktopPlatform(settings, p.join(temp.path, 'music'));
+    final (player, engine) = open();
+    final problems = <String>[];
+    player.problems.listen(problems.add);
+    String outside(String from, String to) =>
+        File('test/fixtures/$from').copySync(p.join(temp.path, to)).path;
+    final before = [...library.songs];
+
+    final song = outside('song.ogg', 'elsewhere.ogg');
+    platform.open([song, outside('cover.png', 'cover.png')]);
+    final opened = StreamIterator(platform.opened);
+    await opened.moveNext();
+    await player.open(opened.current);
+    expect(player.song!.title, '夜明けの歌');
+    expect(engine.current!.path, song);
+    expect(problems, ['cover.png']);
+    expect(library.songs, before);
+
+    // The queue and the history hold it like any other
+    await library.scanNow();
+    expect(player.queue.items, hasLength(1));
+    now = now.add(const Duration(seconds: 1));
+    await player.playSongs([before.first]);
+    await database.settled;
+    final plays = await database.select(database.plays).get();
+    expect(library.byId(plays.single.songId)?.path, song);
+
+    // A copy of one in the library counts as that song
+    final copy = File(before.first.path)
+        .copySync(p.join(temp.path, 'copy${p.extension(before.first.path)}'));
+    platform.open([copy.path]);
+    await opened.moveNext();
+    await player.open(opened.current);
+    expect(player.song!.path, copy.path);
+    expect(player.song!.id, before.first.id);
+    await library.scanNow();
+    expect(player.song!.path, copy.path);
+    await opened.cancel();
+  });
+
   group('the volume comes back', () {
     test('after a mute that outlasts the app', () async {
       final (player, _) = open();
@@ -145,7 +187,7 @@ void main() {
         .copySync(p.join(temp.path, 'music', 'late.flac'))
         .path;
     final opening = player.open([
-      (name: 'late', matches: (song) => song.path == late),
+      (name: 'late', path: null, matches: (song) => song.path == late),
     ]);
     final chosen = library.songs.last;
     await player.playSongs([chosen]);

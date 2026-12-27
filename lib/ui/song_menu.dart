@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/collections.dart';
 import '../data/stats.dart';
+import '../library/library.dart';
 import '../model/song.dart';
 import '../platform/platform.dart';
 import '../playback/player.dart';
@@ -25,6 +26,7 @@ List<MenuAction> songActions(
   List<MenuAction> extra = const [],
 }) {
   final collections = context.read<Collections>();
+  final library = context.read<Library>();
   final player = context.read<PlayerController>();
   final platform = context.read<AppPlatform>();
   final open = PageOpener.of(context);
@@ -53,13 +55,15 @@ List<MenuAction> songActions(
       },
     ),
     ...extra,
+    // One played from outside the library has no pages there
     for (final artist in song.artists)
-      MenuAction(
-        Icons.person_rounded,
-        artist,
-        () => open(GroupPage.artist(artist)),
-      ),
-    if (song.album.isNotEmpty)
+      if (library.artist(artist) != null)
+        MenuAction(
+          Icons.person_rounded,
+          artist,
+          () => open(GroupPage.artist(artist)),
+        ),
+    if (library.album(song.albumKey) != null)
       MenuAction(
         Icons.album_rounded,
         song.album,

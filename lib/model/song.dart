@@ -4,8 +4,13 @@ import 'loudness.dart';
 
 typedef SongVersion = (String path, int size, DateTime modified);
 
-/// A file to look for in the library.
-typedef OpenedFile = ({String name, bool Function(Song song) matches});
+/// A file another app opens, to look for in the library.
+/// Its [path] is null where the system gives none.
+typedef OpenedFile = ({
+  String name,
+  String? path,
+  bool Function(Song song) matches,
+});
 
 class Song {
   Song({

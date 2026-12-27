@@ -157,7 +157,11 @@ void main() {
     final lib = Library(database, source);
     addTearDown(lib.dispose);
     await lib.start();
-    final found = lib.find((song) => song.path == at('music/song.mp3'));
+    final found = lib.find((
+      name: 'song.mp3',
+      path: null,
+      matches: (song) => song.path == at('music/song.mp3'),
+    ));
     await pumpEventQueue();
     source.locked = false;
     await lib.scanNow();

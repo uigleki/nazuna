@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show DoUpdate, InsertMode, Value;
@@ -49,6 +50,9 @@ class Library extends ChangeNotifier {
   final _identities = <String, _Identity>{};
   int _lastId = Song.unidentified;
 
+  /// The songs opened from outside the folders, which play without being listed.
+  final _opened = <int, Song>{};
+
   /// By song, for those analyzed.
   final _sounds = <int, Sound>{};
   bool _ready = false;
@@ -84,7 +88,7 @@ class Library extends ChangeNotifier {
   }
 
   /// Finds hidden songs as well, which a queue or a playlist keeps.
-  Song? byId(int id) => _byId[id];
+  Song? byId(int id) => _byId[id] ?? _opened[id];
 
   /// The songs a playlist holds, without the ones that are gone.
   List<(PlaylistEntry, Song)> resolve(List<PlaylistEntry> refs) => [
@@ -94,14 +98,17 @@ class Library extends ChangeNotifier {
 
   /// What [song] is now, from the same file if that still holds it.
   Song? latest(Song song) {
-    final there = _scanned[song.path];
-    return there?.id == song.id ? there : _byId[song.id];
+    for (final there in [_scanned[song.path], _opened[song.id]]) {
+      if (there?.id == song.id && there?.path == song.path) return there;
+    }
+    return byId(song.id);
   }
 
-  /// The song of the first file that [matches], hidden ones included, which may be too new to be known yet.
-  /// Waits for the permission to see any.
-  Future<Song?> find(bool Function(Song song) matches) async {
-    Song? known() => _scanned.values.where(matches).firstOrNull;
+  /// The song in [file], hidden ones included, or null if there is none.
+  /// Without its path, only a scan can find one that is too new to be known yet, once there is the permission to see any.
+  Future<Song?> find(OpenedFile file) async {
+    Song? known() => _scanned.values.where(file.matches).firstOrNull;
+    if (file.path case final path?) return known() ?? await _open(path);
     if (_scanning && known() == null) await _scans.stream.first;
     // The scan that ran may have passed the folder before the file was there
     if (known() == null) await scanNow();
@@ -110,6 +117,41 @@ class Library extends ChangeNotifier {
     }
     return known();
   }
+
+  Future<Song?> _open(String path) async {
+    if (!audioExtensions.contains(p.extension(path).toLowerCase())) return null;
+    final song = await _read(path);
+    if (song == null) return null;
+    final now = DateTime.now().toUtc();
+    var identity = _identities[song.audioId];
+    if (identity == null) {
+      identity = _identities[song.audioId] = _Identity(
+        ++_lastId,
+        now.millisecondsSinceEpoch,
+        song.duration,
+      );
+      final row = _newRow(song, identity.id, now);
+      unawaited(
+        _database.write(() => _database.into(_database.songs).insert(row)),
+      );
+    }
+    final id = identity.id;
+    return _opened[id] = song.identified(
+      id: id,
+      added: identity.added,
+      duration: identity.duration,
+    );
+  }
+
+  static Future<Song?> _read(String path) => Isolate.run(() => readSong(path));
+
+  static SongsCompanion _newRow(Song song, int id, DateTime added) =>
+      SongsCompanion.insert(
+        id: Value(id),
+        audioId: song.audioId,
+        durationMs: song.duration.inMilliseconds,
+        addedAt: added,
+      );
 
   /// Where the sound of [song] is, or null until it is analyzed.
   Sound? soundOf(Song song) => _sounds[song.id];
@@ -130,6 +172,13 @@ class Library extends ChangeNotifier {
               ? s.identified(id: s.id, added: s.added, duration: length)
               : s,
       ]);
+      if (_opened[song.id] case final opened?) {
+        _opened[song.id] = opened.identified(
+          id: opened.id,
+          added: opened.added,
+          duration: length,
+        );
+      }
       notifyListeners();
     }
     _database.write(
@@ -325,11 +374,10 @@ class Library extends ChangeNotifier {
         } else {
           identity = _Identity(++_lastId, now, song.duration);
           added.add(
-            SongsCompanion.insert(
-              id: Value(identity.id),
-              audioId: song.audioId,
-              durationMs: song.duration.inMilliseconds,
-              addedAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
+            _newRow(
+              song,
+              identity.id,
+              DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
             ),
           );
         }

@@ -275,6 +275,41 @@ void main() {
     expect(find.byType(QueueView), findsNothing);
   });
 
+  testApp('the menu leads only to artists and albums the library has', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    shellOf(tester).sheet.expand();
+    Future<void> openMenu() async {
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.more_vert_rounded).hitTestable());
+      await settle(tester);
+    }
+
+    final people = find.byIcon(Icons.person_rounded).hitTestable();
+    final albums = find.byIcon(Icons.album_rounded).hitTestable();
+    await openMenu();
+    expect(people, findsNWidgets(2));
+    expect(albums, findsOneWidget);
+    await tester.tapAt(const Offset(200, 100));
+    await settle(tester);
+
+    await tester.runAsync(() async {
+      final file = File('test/fixtures/song.wav').absolute;
+      final song = await app.library.find((
+        name: 'song.wav',
+        path: file.path,
+        matches: (song) => song.path == file.path,
+      ));
+      await app.player.playSongs([song!]);
+      await app.player.pause();
+    });
+    expect(app.player.song!.artists, ['Someone']);
+    await openMenu();
+    expect(people, findsNothing);
+    expect(albums, findsNothing);
+  });
+
   testApp('a speed other than normal shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
     app.settings.language = 'en';
