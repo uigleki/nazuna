@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:enough_convert/big5.dart';
+import 'package:enough_convert/gbk.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:nazuna/library/tagged_song.dart';
 import 'package:nazuna/library/tags/read_tags.dart';
@@ -191,6 +194,93 @@ void main() {
       plain.all('DATE').isEmpty ? ['1999'] : plain.all('DATE'),
     );
     expect(tags.audioId, plain.audioId);
+  });
+
+  group('reads text that declares no encoding', () {
+    /// An MP3 file with [texts] in ID3v2 frames that say Latin-1, or with [behind] in ID3v1.
+    Tags read(Map<String, List<int>> texts, {List<List<int>>? behind}) {
+      final frames = [
+        for (final MapEntry(key: id, value: text) in texts.entries) ...[
+          ...id.codeUnits, 0, 0, 0, text.length + 1, 0, 0, 0, ...text, //
+        ],
+      ];
+      List<int> field(List<int> text) => [
+        ...text.take(30),
+        for (var i = text.length; i < 30; i++) 0,
+      ];
+      return readTags(
+        withPicture: true,
+        altered(
+          'song.mp3',
+          (bytes) => [
+            ...'ID3'.codeUnits, 3, 0, 0, 0, 0, //
+            frames.length >> 7, frames.length & 127, ...frames,
+            // A frame of its own, without the tags of the fixture
+            0xFF, 0xFB, 0x90, 0x00, ...List.filled(1000, 0),
+            if (behind != null) ...[
+              ...'TAG'.codeUnits, for (final text in behind) ...field(text), //
+              ...List.filled(125 - 30 * behind.length, 0),
+            ],
+          ],
+        ),
+      );
+    }
+
+    test('in GBK and Big5, by all of a file together', () {
+      final mainland = read({
+        'TIT2': gbk.encode('晴天'),
+        'TPE1': gbk.encode('周杰伦'),
+        'TALB': gbk.encode('叶惠美'),
+      });
+      expect(mainland.first('TITLE'), '晴天');
+      expect(mainland.first('ARTIST'), '周杰伦');
+      expect(mainland.first('ALBUM'), '叶惠美');
+      final taiwan = read({
+        'TIT2': big5.encode('愛在西元前'),
+        'TPE1': big5.encode('周杰倫'),
+        'TALB': big5.encode('范特西'),
+      });
+      expect(taiwan.first('TITLE'), '愛在西元前');
+      expect(taiwan.first('ARTIST'), '周杰倫');
+      expect(taiwan.first('ALBUM'), '范特西');
+    });
+
+    test('in the fields of ID3v1, cut within a character', () {
+      final tags = read(
+        const {},
+        behind: [
+          gbk.encode('a${'我' * 20}'),
+          gbk.encode('五月天'),
+          gbk.encode('自传'),
+        ],
+      );
+      expect(tags.first('TITLE'), 'a${'我' * 14}');
+      expect(tags.first('ARTIST'), '五月天');
+      expect(tags.first('ALBUM'), '自传');
+    });
+
+    test('but not Western text as Chinese', () {
+      for (final text in [
+        'Björk', 'Sigur Rós', 'Ágætis byrjun', 'Motörhead', 'Für Elise', //
+        'Édith Piaf', 'Los Ángeles Azules', 'Mötley Crüe', 'Åse', 'Ænima',
+      ]) {
+        final tags = read({'TIT2': latin1.encode(text)});
+        expect(tags.first('TITLE'), text);
+      }
+    });
+
+    test('of a picture too, though its name differs from the rest', () {
+      final tags = read({
+        'TIT2': latin1.encode('Plain'),
+        'APIC': [...'image/png'.codeUnits, 0, 3, 0xE9, 0, 1, 2, 3],
+      });
+      expect(tags.first('TITLE'), 'Plain');
+    });
+
+    test('in UTF-8, though it says Latin-1', () {
+      final tags = read({'TIT2': utf8.encode('晴天 Björk')});
+      expect(tags.first('TITLE'), '晴天 Björk');
+    });
   });
 
   test('names the genres ID3 writes as numbers', () {

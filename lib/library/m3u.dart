@@ -4,15 +4,19 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 import '../model/song.dart';
+import 'chinese.dart';
 import 'utf16.dart';
 
 /// The text of a playlist file.
-/// Plain .m3u files from Windows are often in its code page, Windows-1252 in the West, and some in UTF-16.
+/// Plain .m3u files from Windows are often in its code page, GBK or Big5 in Chinese and Windows-1252 in the West, and some in UTF-16.
 String decodeM3u(Uint8List bytes) {
   if (decodeUtf16(bytes) case final text?) return text;
   try {
     return utf8.decode(bytes);
   } on FormatException {
+    if (chineseEncodingOf(bytes) case final chinese?) {
+      return chinese.decode(bytes);
+    }
     return String.fromCharCodes([
       for (final b in bytes) b >= 0x80 && b < 0xA0 ? _cp1252[b - 0x80] : b,
     ]);

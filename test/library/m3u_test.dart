@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:enough_convert/big5.dart';
+import 'package:enough_convert/gbk.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/m3u.dart';
 import 'package:nazuna/model/song.dart';
@@ -78,6 +80,13 @@ void main() {
     }
     final gone = readM3u(r'E:\Other\D\01.flac', library, paths: p.windows);
     expect(gone.missing, 1);
+  });
+
+  test('reads files in GBK and Big5', () {
+    const text = 'D:\\音樂\\周杰倫\\七里香.mp3';
+    expect(decodeM3u(Uint8List.fromList(big5.encode(text))), text);
+    const simplified = 'D:\\音乐\\周杰伦\\晴天.mp3';
+    expect(decodeM3u(Uint8List.fromList(gbk.encode(simplified))), simplified);
   });
 
   test('reads files in UTF-8, UTF-16, and Windows code pages', () {

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'id3.dart';
 import 'reader.dart';
@@ -67,9 +68,16 @@ void readMpeg(Reader r, int start, Tags tags) {
   final tail = r.at(r.length - 128, 128);
   if (asciiAt(tail, 0, 3) == 'TAG') {
     end -= 128;
-    void fill(String key, int at, int count) {
-      if (tags.fields.containsKey(key)) return;
-      tags.add(key, decode(tail.sublist(at, at + count), 0).trim());
+    final fields = {
+      for (final (i, key) in const ['TITLE', 'ARTIST', 'ALBUM'].indexed)
+        key: Uint8List.sublistView(tail, 3 + 30 * i, 33 + 30 * i),
+    };
+    final legacy = legacyEncodingOf([...fields.values]);
+    for (final MapEntry(:key, :value) in fields.entries) {
+      if (tags.fields.containsKey(key)) continue;
+      final text = decodeLegacy(value, legacy).trim();
+      // Cut off at 30 bytes, perhaps within a character
+      tags.add(key, text.replaceFirst(RegExp('\uFFFD\$'), ''));
     }
 
     fill('TITLE', 3, 30);
