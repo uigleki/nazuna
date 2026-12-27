@@ -5,9 +5,50 @@ import 'package:url_launcher/url_launcher.dart';
 import '../artwork/artwork.dart';
 import '../data/updates.dart';
 import 'l10n.dart';
+import 'player/sheet_controller.dart';
 import 'player/sheet_layout.dart';
 import 'selection.dart';
-import 'tokens.dart';
+
+/// Keeps the messages of the [Scaffold] in [child] off the controls of the player, even as it opens and turns under them.
+class MessagePlace extends StatelessWidget {
+  const MessagePlace({super.key, required this.sheet, required this.child});
+
+  final SheetController sheet;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([sheet, SongSelection.picking]),
+      child: child,
+      builder: (context, child) {
+        final layout = SheetLayout(
+          size: media.size,
+          top: media.viewPadding.top,
+          bottom: media.viewPadding.bottom,
+          open: sheet.isOpen ? 1 : 0,
+          page: sheet.page.place,
+          textScaler: media.textScaler.clamp(
+            maxScaleFactor: SheetLayout.largestText(media.size),
+          ),
+        );
+        final picking = SongSelection.picking.value && !sheet.isOpen;
+        return Theme(
+          data: theme.copyWith(
+            snackBarTheme: theme.snackBarTheme.copyWith(
+              insetPadding:
+                  layout.message +
+                  EdgeInsets.only(bottom: picking ? selectionInset : 0),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+  }
+}
 
 void showMessage(
   BuildContext context,
@@ -19,18 +60,6 @@ void showMessage(
     ..showSnackBar(
       SnackBar(
         content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
-        // Material 3's narrowest snack bar on the desktop.
-        width: isDesktop(context) ? 344 : null,
-        margin: isDesktop(context)
-            ? null
-            : EdgeInsets.fromLTRB(
-                WindowClass.compact.margin,
-                0,
-                WindowClass.compact.margin,
-                SheetLayout.inset(MediaQuery.sizeOf(context), 0) +
-                    (SongSelection.picking.value ? selectionInset : 0) +
-                    Space.s,
-              ),
         persist: false,
         action: action == null
             ? null

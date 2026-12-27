@@ -320,6 +320,37 @@ class SheetLayout {
     _ => Rect.fromLTWH(_columnLeft, _sideControlsTop, _column, _seekHeight),
   };
 
+  /// The margins of a message, above the system bars, that keep it off the controls.
+  EdgeInsets get message {
+    final closed = _t < 0.5;
+    if (mode == SheetMode.phone || closed && mode == SheetMode.landscape) {
+      final under = closed
+          ? travel
+          : away < 0.5
+          ? size.height - bottom
+          : _compactTop;
+      return EdgeInsets.fromLTRB(
+        Space.l,
+        0,
+        Space.l,
+        size.height - bottom - under + Space.s,
+      );
+    }
+    final beside = closed ? 0.0 : header.left;
+    final room = size.width - beside - (closed ? 0 : _edge);
+    final width = math.min(_messageWidth, room);
+    final left = beside + (room - width) / 2;
+    return EdgeInsets.fromLTRB(
+      left,
+      0,
+      size.width - left - width,
+      (closed ? size.height - bottom - travel : 0) + Space.s,
+    );
+  }
+
+  /// Material 3's narrowest snack bar on the desktop.
+  static const _messageWidth = 344.0;
+
   Rect get transport {
     final phone = mode == SheetMode.phone;
     return Rect.fromLTWH(
