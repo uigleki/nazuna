@@ -46,7 +46,8 @@ class KeyboardShortcuts extends StatelessWidget {
     final typing = focusedField != null;
 
     if (key == LogicalKeyboardKey.escape) {
-      onEscape();
+      // Held down, it would leave one page after another
+      if (event is KeyDownEvent) onEscape();
       return KeyEventResult.handled;
     }
     if (keyboard.isAltPressed || keyboard.isMetaPressed) {

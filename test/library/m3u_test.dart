@@ -82,6 +82,14 @@ void main() {
     expect(gone.missing, 1);
   });
 
+  test('reads files in Shift JIS', () {
+    final bytes = [
+      ...'D:\\'.codeUnits, 0x89, 0xB9, 0x8A, 0x79, ...'\\'.codeUnits, //
+      0x89, 0x8A, ...'.mp3'.codeUnits,
+    ];
+    expect(decodeM3u(Uint8List.fromList(bytes)), 'D:\\音楽\\炎.mp3');
+  });
+
   test('reads files in GBK and Big5', () {
     const text = 'D:\\音樂\\周杰倫\\七里香.mp3';
     expect(decodeM3u(Uint8List.fromList(big5.encode(text))), text);

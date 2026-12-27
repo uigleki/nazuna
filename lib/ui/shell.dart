@@ -248,7 +248,7 @@ class ShellState extends State<Shell>
   }
 
   void _escape() {
-    if (focusedField == null) return _back();
+    if (focusedField?.controller != _home.text) return _back();
     _home.text.text.isEmpty
         ? FocusManager.instance.primaryFocus?.unfocus()
         : _home.clear();

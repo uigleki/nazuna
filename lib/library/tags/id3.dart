@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../chinese.dart';
+import '../east_asian.dart';
 import '../utf16.dart';
 import 'reader.dart';
 import 'tags.dart';
@@ -97,7 +97,7 @@ void readId3(Uint8List tag, Tags tags, bool withPicture) {
 
 bool _isText(String id) => id.startsWith('T') || id == 'USLT' || id == 'ULT';
 
-/// The Chinese encoding of the [texts] of one file, which many taggers wrote while declaring Latin-1.
+/// The Chinese or Japanese encoding of the [texts] of one file, which many taggers wrote while declaring Latin-1.
 /// Found from all of them together, as one alone may pass for several.
 /// Null for UTF-8 and Western text, which each text tells by itself.
 Encoding? legacyEncodingOf(List<Uint8List> texts) {
@@ -110,7 +110,7 @@ Encoding? legacyEncodingOf(List<Uint8List> texts) {
       ..addByte(0);
   }
   final bytes = all.takeBytes();
-  return _tryUtf8(bytes) == null ? chineseEncodingOf(bytes) : null;
+  return _tryUtf8(bytes) == null ? eastAsianEncodingOf(bytes) : null;
 }
 
 void _readFrame(
@@ -213,10 +213,10 @@ String _decode(Uint8List b, int encoding, Encoding? legacy) =>
       _ => decodeLegacy(b, legacy),
     };
 
-/// Decodes text without an encoding of its own, as [chinese] if [legacyEncodingOf] found that for the whole file.
-String decodeLegacy(Uint8List b, Encoding? chinese) {
+/// Decodes text without an encoding of its own, as [legacy] if [legacyEncodingOf] found that for the whole file.
+String decodeLegacy(Uint8List b, Encoding? legacy) {
   final text =
-      _surelyUtf8(b) ?? chinese?.decode(b) ?? _tryUtf8(b) ?? latin1.decode(b);
+      _surelyUtf8(b) ?? legacy?.decode(b) ?? _tryUtf8(b) ?? latin1.decode(b);
   return text.replaceAll('\u0000', '');
 }
 
