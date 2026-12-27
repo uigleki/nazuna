@@ -5,10 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/platform/platform.dart';
+import 'package:nazuna/ui/group_page.dart';
+import 'package:nazuna/ui/page_opener.dart';
 import 'package:nazuna/ui/song_row.dart';
 import 'package:nazuna/ui/tray.dart';
 
 import '../support.dart';
+
 import '../ui_support.dart';
 
 void main() {
@@ -108,6 +111,30 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await mutes('after leaving the search');
+  });
+
+  testApp('Escape leaves the search of a page and not that of the home', (
+    tester,
+  ) async {
+    await start(tester, const Size(1180, 760));
+    app.settings.language = 'en';
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'song');
+    await settle(tester);
+    final home = tester.widget<TextField>(find.byType(TextField).first);
+    PageOpener.of(tester.element(find.byType(TextField).first))(
+      const GroupPage.artist('甲'),
+    );
+    await settle(tester);
+    await tester.tap(find.byTooltip('Search').hitTestable());
+    await settle(tester);
+    final page = find.byType(TextField).hitTestable();
+    await tester.enterText(page, 'x');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(page, findsNothing);
+    expect(find.byTooltip('Search').hitTestable(), findsOneWidget);
+    expect(home.controller!.text, 'song');
   });
 
   testApp('the input method is on only while a text field has the focus', (
