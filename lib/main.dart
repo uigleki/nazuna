@@ -13,6 +13,7 @@ import 'data/stats.dart';
 import 'data/updates.dart';
 import 'dependencies.dart';
 import 'library/library.dart';
+import 'library/tagged_song.dart';
 import 'platform/floating_lyrics.dart';
 import 'platform/home_widget.dart';
 import 'platform/media_session.dart';
@@ -45,6 +46,10 @@ Future<void> main(List<String> arguments) async {
       unawaited(platform.takeOpened());
     case DesktopPlatform():
       if (arguments.isNotEmpty) platform.open(arguments);
+  }
+  if (settings.tagsRead != tagsVersion) {
+    await database.forgetTags();
+    settings.tagsRead = tagsVersion;
   }
   final library = Library(database, platform);
   void followShortest() =>

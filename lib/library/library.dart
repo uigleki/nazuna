@@ -346,6 +346,7 @@ class Library extends ChangeNotifier {
     final heard = {for (final s in found) s.audioId};
     final added = <SongsCompanion>[];
     final replaced = <int, Song>{};
+    final corrected = <int, Duration>{};
     final songs = <Song>[];
     for (final song in found) {
       if (song.id != Song.unidentified) {
@@ -382,6 +383,12 @@ class Library extends ChangeNotifier {
           );
         }
         _identities[song.audioId] = identity;
+      } else if (song.duration > Duration.zero &&
+          song.duration != identity.duration &&
+          !_sounds.containsKey(identity.id)) {
+        // Read again, by a version that may know better
+        identity.duration = song.duration;
+        corrected[identity.id] = song.duration;
       }
       songs.add(
         song.identified(
@@ -414,6 +421,13 @@ class Library extends ChangeNotifier {
               soundStartMs: const Value(null),
               soundEndMs: const Value(null),
             ),
+            where: (s) => s.id.equals(id),
+          );
+        }
+        for (final MapEntry(key: id, value: length) in corrected.entries) {
+          batch.update(
+            _database.songs,
+            SongsCompanion(durationMs: Value(length.inMilliseconds)),
             where: (s) => s.id.equals(id),
           );
         }

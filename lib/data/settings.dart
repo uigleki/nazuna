@@ -65,6 +65,7 @@ class Settings extends ChangeNotifier {
   Set<Section> _grids = {};
   double _volume = 1;
   double _unmuted = _defaultUnmuted;
+  int _tagsRead = 0;
   String? _lyricsTree;
   String? _language;
   ThemeChoice _theme = ThemeChoice.system;
@@ -112,6 +113,9 @@ class Settings extends ChangeNotifier {
 
   /// The volume to come back to after a mute, never 0.
   double get unmuted => _unmuted;
+
+  /// The [tagsVersion] that the library was last read with.
+  int get tagsRead => _tagsRead;
 
   /// The folder Android lets the app read `.lrc` files from.
   String? get lyricsTree => _lyricsTree;
@@ -194,6 +198,7 @@ class Settings extends ChangeNotifier {
     'shortest',
     'volume',
     'unmuted',
+    'tagsRead',
     'lyricsTree',
     'floatingLyrics.on',
     'floatingLyrics.x',
@@ -262,6 +267,7 @@ class Settings extends ChangeNotifier {
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
     final unmuted = (json['unmuted'] as num?)?.toDouble() ?? 0;
     _unmuted = unmuted > 0 && unmuted <= 1 ? unmuted : _defaultUnmuted;
+    _tagsRead = json['tagsRead'] as int? ?? 0;
     _lyricsTree = json['lyricsTree'] as String?;
     _language = json['language'] as String?;
     _theme =
@@ -363,6 +369,7 @@ class Settings extends ChangeNotifier {
       'grids': [for (final s in _grids) s.name],
       'volume': _volume,
       'unmuted': _unmuted,
+      'tagsRead': _tagsRead,
       'lyricsTree': _lyricsTree,
       'language': _language,
       'theme': _theme.name,
@@ -474,6 +481,11 @@ class Settings extends ChangeNotifier {
 
   set unmuted(double value) {
     _unmuted = value;
+    _store();
+  }
+
+  set tagsRead(int value) {
+    _tagsRead = value;
     _store();
   }
 
