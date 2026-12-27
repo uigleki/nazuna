@@ -206,13 +206,19 @@ class MpvEngine implements AudioEngine {
     return path.startsWith('file:') ? Uri.parse(path).toFilePath() : path;
   }
 
+  /// The rates the equalizer runs at, to which a song at any other is resampled.
+  /// A band at half the rate is unstable, which plays as noise at full volume, or not at all.
+  static const _equalizedRates =
+      '44100|48000|64000|88200|96000|128000|176400|192000|352800|384000|705600|768000';
+
   Future<void> _applyGain(String path) {
     final gain = _gains[path] ?? 1.0;
     final equalizer = _equalizer;
     return player.setAudioEffects([
       if (gain != 1.0)
         AevalEffect(exprs: 'val(ch)*$gain', channelLayout: 'same'),
-      if (equalizer != null)
+      if (equalizer != null) ...[
+        const AformatEffect(sampleRates: _equalizedRates),
         for (final (i, band) in equalizerBands.indexed)
           EqualizerEffect(
             frequency: band.toDouble(),
@@ -220,6 +226,7 @@ class MpvEngine implements AudioEngine {
             width: 1,
             widthType: EqualizerWidthType.o,
           ),
+      ],
     ]);
   }
 

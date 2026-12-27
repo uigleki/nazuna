@@ -162,7 +162,7 @@ class PlayerController extends ChangeNotifier {
     final choice = ++_choice;
     final songs = <Song>[];
     for (final file in files) {
-      final song = await library.find(file.matches);
+      final song = await library.find(file);
       song == null ? _problems.add(file.name) : songs.add(song);
     }
     if (choice == _choice) await playSongs(songs);
@@ -370,6 +370,12 @@ class PlayerController extends ChangeNotifier {
   }
 
   void setVolume(double volume) {
+    // One only passed through on the way down is not what the user listened at.
+    final now = clock.now();
+    if (this.volume > 0 && now.difference(_volumeSet) >= _settled) {
+      settings.unmuted = this.volume;
+    }
+    _volumeSet = now;
     // Repeated steps would otherwise end just short of silence.
     settings.volume = (volume.clamp(0, 1) * 1000).round() / 1000;
     _engine.setVolume(settings.volume);
@@ -394,14 +400,18 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  double _unmuted = 1;
+  /// How long a volume stays before it counts as the one to come back to.
+  static const _settled = Duration(seconds: 1);
+
+  /// When the volume was last changed, long ago at the start.
+  DateTime _volumeSet = DateTime.fromMillisecondsSinceEpoch(0);
 
   void toggleMute() {
     if (volume > 0) {
-      _unmuted = volume;
+      settings.unmuted = volume;
       setVolume(0);
     } else {
-      setVolume(_unmuted);
+      setVolume(settings.unmuted);
     }
   }
 

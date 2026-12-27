@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../chinese.dart';
 import '../utf16.dart';
 import 'reader.dart';
 import 'tags.dart';
@@ -59,6 +60,7 @@ void readId3(Uint8List tag, Tags tags, bool withPicture) {
   if (tag[5] & 0x40 != 0 && version > 2 && body.length > 4) {
     at = version == 4 ? syncsafe(body, 0) : bigEndian(body, 0, 4) + 4;
   }
+  final frames = <(String, Uint8List)>[];
   final idSize = version == 2 ? 3 : 4;
   final headSize = version == 2 ? 6 : 10;
   while (at + headSize <= body.length && body[at] != 0) {
@@ -82,50 +84,80 @@ void readId3(Uint8List tag, Tags tags, bool withPicture) {
     } else if (version == 3 && flags & 0xC0 != 0) {
       continue;
     }
-    _readFrame(id, data, tags, withPicture);
+    if (data.isNotEmpty) frames.add((id, data));
+  }
+  final legacy = legacyEncodingOf([
+    for (final (id, data) in frames)
+      if (data[0] == 0 && _isText(id)) data,
+  ]);
+  for (final (id, data) in frames) {
+    _readFrame(id, data, tags, withPicture, legacy);
   }
 }
 
-void _readFrame(String id, Uint8List data, Tags tags, bool withPicture) {
-  if (data.isEmpty) return;
+bool _isText(String id) => id.startsWith('T') || id == 'USLT' || id == 'ULT';
+
+/// The Chinese encoding of the [texts] of one file, which many taggers wrote while declaring Latin-1.
+/// Found from all of them together, as one alone may pass for several.
+/// Null for UTF-8 and Western text, which each text tells by itself.
+Encoding? legacyEncodingOf(List<Uint8List> texts) {
+  final all = BytesBuilder(copy: false);
+  for (final text in texts) {
+    if (_surelyUtf8(text) != null) continue;
+    all
+      ..add(text)
+      // Keeps the end of one from joining the start of the next
+      ..addByte(0);
+  }
+  final bytes = all.takeBytes();
+  return _tryUtf8(bytes) == null ? chineseEncodingOf(bytes) : null;
+}
+
+void _readFrame(
+  String id,
+  Uint8List data,
+  Tags tags,
+  bool withPicture,
+  Encoding? legacy,
+) {
   final encoding = data[0];
   if (id == 'TXXX' || id == 'TXX') {
-    final (key, rest) = _cut(data, 1, encoding);
-    for (final value in _id3Text(data, rest, encoding)) {
+    final (key, rest) = _cut(data, 1, encoding, legacy);
+    for (final value in _id3Text(data, rest, encoding, legacy)) {
       tags.add(key, value);
     }
   } else if (id.startsWith('T')) {
     final name = _id3Names[id];
     if (name == null) return;
-    for (final value in _id3Text(data, 1, encoding)) {
+    for (final value in _id3Text(data, 1, encoding, legacy)) {
       for (final v in name == 'GENRE' ? _genresIn(value) : {value}) {
         tags.add(name, v);
       }
     }
   } else if (id == 'USLT' || id == 'ULT') {
     if (data.length < 5) return;
-    final (_, rest) = _cut(data, 4, encoding);
-    tags.add('LYRICS', decode(data.sublist(rest), encoding));
+    final (_, rest) = _cut(data, 4, encoding, legacy);
+    tags.add('LYRICS', _decode(data.sublist(rest), encoding, legacy));
   } else if (id == 'SYLT' || id == 'SLT') {
-    _readSylt(data, encoding, tags);
+    _readSylt(data, encoding, tags, legacy);
   } else if (withPicture && id == 'APIC') {
     final mimeEnd = data.indexOf(0, 1);
     if (mimeEnd < 0 || mimeEnd + 2 > data.length) return;
-    final (_, rest) = _cut(data, mimeEnd + 2, encoding);
+    final (_, rest) = _cut(data, mimeEnd + 2, encoding, legacy);
     tags.addPicture(data[mimeEnd + 1], data.sublist(rest));
   } else if (withPicture && id == 'PIC' && data.length > 6) {
-    final (_, rest) = _cut(data, 5, encoding);
+    final (_, rest) = _cut(data, 5, encoding, legacy);
     tags.addPicture(data[4], data.sublist(rest));
   }
 }
 
-void _readSylt(Uint8List data, int encoding, Tags tags) {
+void _readSylt(Uint8List data, int encoding, Tags tags, Encoding? legacy) {
   // Timestamp format 2 is milliseconds; content type 1 is lyrics
   if (data.length < 7 || data[4] != 2 || data[5] != 1) return;
-  var (_, at) = _cut(data, 6, encoding);
+  var (_, at) = _cut(data, 6, encoding, legacy);
   final out = StringBuffer();
   while (at < data.length) {
-    final (text, next) = _cut(data, at, encoding);
+    final (text, next) = _cut(data, at, encoding, legacy);
     if (next + 4 > data.length) break;
     final ms = bigEndian(data, next, 4);
     final clean = text.replaceAll('\n', '');
@@ -138,7 +170,7 @@ void _readSylt(Uint8List data, int encoding, Tags tags) {
 }
 
 /// Decodes a terminated string at [from]; returns it and the index after it.
-(String, int) _cut(Uint8List data, int from, int encoding) {
+(String, int) _cut(Uint8List data, int from, int encoding, Encoding? legacy) {
   final wide = encoding == 1 || encoding == 2;
   var end = from;
   if (wide) {
@@ -152,37 +184,54 @@ void _readSylt(Uint8List data, int encoding, Tags tags) {
   }
   final next = math.min(data.length, end + (wide ? 2 : 1));
   return (
-    decode(data.sublist(from, math.min(end, data.length)), encoding),
+    _decode(data.sublist(from, math.min(end, data.length)), encoding, legacy),
     next,
   );
 }
 
-List<String> _id3Text(Uint8List data, int from, int encoding) {
+List<String> _id3Text(
+  Uint8List data,
+  int from,
+  int encoding,
+  Encoding? legacy,
+) {
   final out = <String>[];
   var at = from;
   while (at < data.length) {
-    final (text, next) = _cut(data, at, encoding);
+    final (text, next) = _cut(data, at, encoding, legacy);
     if (text.isNotEmpty) out.add(text);
     at = next;
   }
   return out;
 }
 
-String decode(Uint8List b, int encoding) {
-  switch (encoding) {
-    case 1:
-      return decodeUtf16(b, Endian.little)!.replaceAll('\u0000', '');
-    case 2:
-      return decodeUtf16(b, Endian.big)!.replaceAll('\u0000', '');
-    case 3:
-      return utf8.decode(b, allowMalformed: true).replaceAll('\u0000', '');
-    default:
-      // Many taggers wrote UTF-8 while declaring Latin-1
-      try {
-        return utf8.decode(b).replaceAll('\u0000', '');
-      } on FormatException {
-        return latin1.decode(b).replaceAll('\u0000', '');
-      }
+String _decode(Uint8List b, int encoding, Encoding? legacy) =>
+    switch (encoding) {
+      1 => decodeUtf16(b, Endian.little)!.replaceAll('\u0000', ''),
+      2 => decodeUtf16(b, Endian.big)!.replaceAll('\u0000', ''),
+      3 => utf8.decode(b, allowMalformed: true).replaceAll('\u0000', ''),
+      _ => decodeLegacy(b, legacy),
+    };
+
+/// Decodes text without an encoding of its own, as [chinese] if [legacyEncodingOf] found that for the whole file.
+String decodeLegacy(Uint8List b, Encoding? chinese) {
+  final text =
+      _surelyUtf8(b) ?? chinese?.decode(b) ?? _tryUtf8(b) ?? latin1.decode(b);
+  return text.replaceAll('\u0000', '');
+}
+
+/// [b] if it is UTF-8 with characters of three bytes, which no other encoding gives by chance.
+/// One text of a file may be, where another program changed it.
+String? _surelyUtf8(Uint8List b) => switch (_tryUtf8(b)) {
+  final text? when text.codeUnits.any((c) => c >= 0x800) => text,
+  _ => null,
+};
+
+String? _tryUtf8(Uint8List b) {
+  try {
+    return utf8.decode(b);
+  } on FormatException {
+    return null;
   }
 }
 

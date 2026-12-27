@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
@@ -48,6 +49,67 @@ void main() {
       at('music/a/deep/two.mp3'),
       at('music/a/one.flac'),
     ]);
+  });
+
+  test('lists names that start with a dot, but no trash', () {
+    for (final (fixture, to) in [
+      ('song.flac', '...And Justice for All/One.flac'),
+      ('song.mp3', '.38 Special/Hold On Loosely.mp3'),
+      ('song.ogg', '...Ready for It.ogg'),
+      ('song.wav', '.Trash-1000/files/gone.wav'),
+      ('aac.m4a', '.trashed-1735000000-gone.m4a'),
+      ('song.opus', '.stversions/old.opus'),
+      ('song.aac', '._song.aac'),
+    ]) {
+      copy(fixture, 'music/$to');
+    }
+    final result = scanSync(ScanRequest(roots: [at('music')]));
+    expect(result.songs.map((s) => s.path), {
+      at('music/...And Justice for All/One.flac'),
+      at('music/...Ready for It.ogg'),
+      at('music/.38 Special/Hold On Loosely.mp3'),
+    });
+  });
+
+  test('reads files again when their tags may read better', () async {
+    copy('song.flac', 'music/one.flac');
+    copy('song.mp3', 'music/two.mp3');
+    final first = library();
+    await first.start();
+    final [one, two] = first.songs;
+    // As a worse version left them, one of them analyzed since
+    const wrong = Duration(seconds: 9);
+    const heard = Duration(seconds: 7);
+    await database.settled;
+    await database
+        .update(database.files)
+        .write(const FilesCompanion(title: Value('garbled')));
+    await database
+        .update(database.songs)
+        .write(SongsCompanion(durationMs: Value(wrong.inMilliseconds)));
+    first.dispose();
+
+    final before = library();
+    await before.start();
+    expect({for (final s in before.songs) s.title}, {'garbled'});
+    before.setAnalyzed(before.byId(two.id)!, (
+      start: Duration.zero,
+      end: null,
+    ), heard);
+    await database.settled;
+    before.dispose();
+
+    await database.forgetTags();
+    for (var run = 0; run < 2; run++) {
+      final after = library();
+      await after.start();
+      expect({for (final s in after.songs) s.title}, {'夜明けの歌'});
+      expect(after.byId(one.id)!.duration, one.duration);
+      expect(after.byId(one.id)!.added, one.added);
+      expect(after.byId(two.id)!.duration, heard);
+      await database.settled;
+      after.dispose();
+    }
   });
 
   test('a song that comes back keeps the time it was added', () async {
@@ -138,7 +200,11 @@ void main() {
     final lib = Library(database, source);
     addTearDown(lib.dispose);
     await lib.start();
-    final found = lib.find((song) => song.path == at('music/song.mp3'));
+    final found = lib.find((
+      name: 'song.mp3',
+      path: null,
+      matches: (song) => song.path == at('music/song.mp3'),
+    ));
     await pumpEventQueue();
     source.locked = false;
     await lib.scanNow();

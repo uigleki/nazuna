@@ -257,6 +257,13 @@ class Database extends _$Database {
   Future<void> keepSeed(String cover, int seed) =>
       into(coverSeeds).insertOnConflictUpdate(CoverRow(id: cover, seed: seed));
 
+  /// Has the next scan read every file again.
+  Future<void> forgetTags() => update(files).write(
+    FilesCompanion(
+      modifiedAt: Value(DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)),
+    ),
+  );
+
   /// The audio of every song.
   Future<Set<String>> get audioIds async {
     final query = selectOnly(songs)..addColumns([songs.audioId]);

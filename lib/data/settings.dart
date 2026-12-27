@@ -30,6 +30,9 @@ const longestShortest = 60;
 /// Android's library takes in every folder, with the voice messages and sound clips of other apps, while the desktop's are picked.
 final _defaultShortest = Platform.isAndroid ? 30 : 0;
 
+/// Where the volume goes when it was muted before the app knew what it had been, so that it is never suddenly loud.
+const _defaultUnmuted = 0.5;
+
 /// The range of the player's lyrics size, relative to the size the layout picks.
 const lyricsScales = (min: 0.8, max: 1.5);
 
@@ -61,6 +64,8 @@ class Settings extends ChangeNotifier {
   Map<Section, GroupSort> _groupSorts = {};
   Set<Section> _grids = {};
   double _volume = 1;
+  double _unmuted = _defaultUnmuted;
+  int _tagsRead = 0;
   String? _lyricsTree;
   String? _language;
   ThemeChoice _theme = ThemeChoice.system;
@@ -105,6 +110,12 @@ class Settings extends ChangeNotifier {
   /// Whether [section] shows large covers instead of a list.
   bool isGrid(Section section) => _grids.contains(section);
   double get volume => _volume;
+
+  /// The volume to come back to after a mute, never 0.
+  double get unmuted => _unmuted;
+
+  /// The [tagsVersion] that the library was last read with.
+  int get tagsRead => _tagsRead;
 
   /// The folder Android lets the app read `.lrc` files from.
   String? get lyricsTree => _lyricsTree;
@@ -186,6 +197,8 @@ class Settings extends ChangeNotifier {
     'included',
     'shortest',
     'volume',
+    'unmuted',
+    'tagsRead',
     'lyricsTree',
     'floatingLyrics.on',
     'floatingLyrics.x',
@@ -252,6 +265,9 @@ class Settings extends ChangeNotifier {
       for (final name in strings('grids') ?? const <String>[]) ?byName[name],
     };
     _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
+    final unmuted = (json['unmuted'] as num?)?.toDouble() ?? 0;
+    _unmuted = unmuted > 0 && unmuted <= 1 ? unmuted : _defaultUnmuted;
+    _tagsRead = json['tagsRead'] as int? ?? 0;
     _lyricsTree = json['lyricsTree'] as String?;
     _language = json['language'] as String?;
     _theme =
@@ -352,6 +368,8 @@ class Settings extends ChangeNotifier {
         '${section.name}Sort': groupSort(section).name,
       'grids': [for (final s in _grids) s.name],
       'volume': _volume,
+      'unmuted': _unmuted,
+      'tagsRead': _tagsRead,
       'lyricsTree': _lyricsTree,
       'language': _language,
       'theme': _theme.name,
@@ -458,6 +476,16 @@ class Settings extends ChangeNotifier {
 
   set volume(double value) {
     _volume = value;
+    _store();
+  }
+
+  set unmuted(double value) {
+    _unmuted = value;
+    _store();
+  }
+
+  set tagsRead(int value) {
+    _tagsRead = value;
     _store();
   }
 

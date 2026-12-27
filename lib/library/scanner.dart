@@ -118,37 +118,45 @@ ScanResult scanSync(
   final seen = <String>{};
   for (final path in paths) {
     try {
-      final real = File(path).resolveSymbolicLinksSync();
-      if (!seen.add(real)) continue;
-      final stat = File(real).statSync();
-      final modified = stat.modified.toUtc();
-      final known = request.known[path];
-      if (known != null && known.version == (path, stat.size, modified)) {
-        songs.add(known);
-      } else {
-        final tags = readTags(path, withPicture: true);
-        songs.add(
-          songFromTags(
-            tags: tags,
-            path: path,
-            size: stat.size,
-            modified: modified,
-          ),
-        );
-      }
+      if (!seen.add(File(path).resolveSymbolicLinksSync())) continue;
     } on FileSystemException {
-      // Gone or unreadable since it was listed
-      continue;
-    } on Exception {
-      continue;
-    } on RangeError {
-      // Truncated or damaged beyond reading
+      // Gone since it was listed
       continue;
     }
+    final song = readSong(path, known: request.known[path]);
+    if (song == null) continue;
+    songs.add(song);
     onProgress?.call(songs);
   }
   return ScanResult(songs, directories, done: true);
 }
+
+/// The song in the file at [path], which is [known] if that is still the same.
+/// Null if the file can't be read.
+Song? readSong(String path, {Song? known}) {
+  try {
+    final stat = File(path).statSync();
+    final modified = stat.modified.toUtc();
+    if (known != null && known.version == (path, stat.size, modified)) {
+      return known;
+    }
+    return songFromTags(
+      tags: readTags(path, withPicture: true),
+      path: path,
+      size: stat.size,
+      modified: modified,
+    );
+  } on Exception {
+    // Gone since it was listed, or not to be read
+    return null;
+  } on RangeError {
+    // Truncated or damaged beyond reading
+    return null;
+  }
+}
+
+/// The trash, old versions, and caches of other programs, but not songs, albums, and bands such as `...And Justice for All` and `.38 Special`.
+final _hidden = RegExp(r'^\.[a-zA-Z_]');
 
 void _walk(
   String directory,
@@ -177,7 +185,7 @@ void _walk(
     directories.add(directory);
   }
   for (final path in names) {
-    if (p.basename(path).startsWith('.')) continue;
+    if (_hidden.hasMatch(p.basename(path))) continue;
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
       _walk(path, {...ancestors, real}, directories, files, unreadable);

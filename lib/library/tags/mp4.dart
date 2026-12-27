@@ -18,6 +18,9 @@ const _mp4Names = {
 };
 
 void readMp4(Reader r, Tags tags, bool withPicture) {
+  _Track? track;
+  final samples = <int, int>{};
+  var fragments = 0;
   for (final (type, start, end) in _atoms(r, 0, r.length)) {
     if (type == 'mdat') {
       tags
@@ -26,13 +29,17 @@ void readMp4(Reader r, Tags tags, bool withPicture) {
     } else if (type == 'moov') {
       for (final (type, start, end) in _atoms(r, start, end)) {
         if (type == 'mvhd') {
-          final b = r.at(start, 32);
-          if (b.length < 32) continue;
-          final wide = b[0] == 1;
-          final scale = bigEndian(b, wide ? 20 : 12, 4);
-          final length = wide ? bigEndian(b, 24, 8) : bigEndian(b, 16, 4);
-          if (scale > 0) {
+          if (_time(r, start) case (:final length, :final scale)?) {
             tags.duration = Duration(microseconds: length * 1000000 ~/ scale);
+          }
+        } else if (type == 'trak') {
+          track ??= _audioTrack(r, start, end);
+        } else if (type == 'mvex') {
+          for (final (type, start, _) in _atoms(r, start, end)) {
+            if (type != 'trex') continue;
+            final b = r.at(start, 24);
+            if (b.length < 24) continue;
+            samples[bigEndian(b, 4, 4)] = bigEndian(b, 12, 4);
           }
         } else if (type == 'udta') {
           for (final (type, start, end) in _atoms(r, start, end)) {
@@ -43,8 +50,99 @@ void readMp4(Reader r, Tags tags, bool withPicture) {
           }
         }
       }
+    } else if (type == 'moof' && track != null) {
+      fragments += _fragmentLength(
+        r,
+        start,
+        end,
+        track,
+        samples[track.id] ?? 0,
+      );
     }
   }
+  // Written as it was streamed, before its length was known
+  if (tags.duration == Duration.zero && track != null) {
+    tags.duration = Duration(microseconds: fragments * 1000000 ~/ track.scale);
+  }
+}
+
+/// The audio of a file in fragments.
+class _Track {
+  const _Track(this.id, this.scale);
+
+  final int id;
+
+  /// How many units of its time make a second.
+  final int scale;
+}
+
+/// The length and time scale that a `mvhd` or `mdhd` atom gives.
+({int length, int scale})? _time(Reader r, int start) {
+  final b = r.at(start, 32);
+  if (b.length < 24 || b[0] == 1 && b.length < 32) return null;
+  final wide = b[0] == 1;
+  final scale = bigEndian(b, wide ? 20 : 12, 4);
+  final length = wide ? bigEndian(b, 24, 8) : bigEndian(b, 16, 4);
+  if (scale == 0) return null;
+  // All ones for a length that isn't known
+  final unknown = length == (wide ? -1 : 0xFFFFFFFF);
+  return (length: unknown ? 0 : length, scale: scale);
+}
+
+_Track? _audioTrack(Reader r, int start, int end) {
+  int? id;
+  int? scale;
+  var audio = false;
+  for (final (type, start, end) in _atoms(r, start, end)) {
+    if (type == 'tkhd') {
+      final b = r.at(start, 24);
+      if (b.length == 24) id = bigEndian(b, b[0] == 1 ? 20 : 12, 4);
+    } else if (type == 'mdia') {
+      for (final (type, start, _) in _atoms(r, start, end)) {
+        if (type == 'mdhd') scale = _time(r, start)?.scale;
+        if (type == 'hdlr') audio = asciiAt(r.at(start, 12), 8, 4) == 'soun';
+      }
+    }
+  }
+  return audio && id != null && scale != null ? _Track(id, scale) : null;
+}
+
+/// How long the samples of [track] in the `moof` atom between [start] and [end] last, in its time.
+/// Each lasts [usual], unless its fragment says otherwise.
+int _fragmentLength(Reader r, int start, int end, _Track track, int usual) {
+  var length = 0;
+  for (final (type, start, end) in _atoms(r, start, end)) {
+    if (type != 'traf') continue;
+    var sample = usual;
+    for (final (type, start, end) in _atoms(r, start, end)) {
+      if (type != 'tfhd' && type != 'trun') continue;
+      final b = r.at(start, end - start);
+      if (b.length < 8) break;
+      final flags = bigEndian(b, 1, 3);
+      if (type == 'tfhd') {
+        if (bigEndian(b, 4, 4) != track.id) break;
+        // A default length comes after the fields that these flags announce
+        final at = 8 + (flags & 1 != 0 ? 8 : 0) + (flags & 2 != 0 ? 4 : 0);
+        if (flags & 8 != 0 && at + 4 <= b.length) sample = bigEndian(b, at, 4);
+        continue;
+      }
+      final count = bigEndian(b, 4, 4);
+      if (flags & 0x100 == 0) {
+        length += count * sample;
+        continue;
+      }
+      final from = 8 + (flags & 1 != 0 ? 4 : 0) + (flags & 4 != 0 ? 4 : 0);
+      // The length comes first of the fields each sample has
+      var size = 4;
+      for (final flag in const [0x200, 0x400, 0x800]) {
+        if (flags & flag != 0) size += 4;
+      }
+      for (var i = 0; i < count && from + i * size + 4 <= b.length; i++) {
+        length += bigEndian(b, from + i * size, 4);
+      }
+    }
+  }
+  return length;
 }
 
 Iterable<(String, int, int)> _atoms(Reader r, int start, int end) sync* {

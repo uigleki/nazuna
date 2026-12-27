@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:enough_convert/big5.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/library/lyrics.dart';
 
@@ -9,12 +10,14 @@ void main() {
     for (final l in Lyrics.parse(text)!.lines) (l.time?.inMilliseconds, l.text),
   ];
 
-  test('reads files in UTF-8, UTF-16, and GBK', () {
+  test('reads files in UTF-8, UTF-16, GBK, and Big5', () {
     expect(decodeLyrics(utf8.encode('[00:01.00]夜空')), '[00:01.00]夜空');
     final utf16 = [0xFF, 0xFE, 0x1C, 0x59, 0x7A, 0x7A];
     expect(decodeLyrics(Uint8List.fromList(utf16)), '夜空');
     final gbk = [...'[00:01.00]'.codeUnits, 0xD2, 0xB9, 0xBF, 0xD5];
     expect(decodeLyrics(Uint8List.fromList(gbk)), '[00:01.00]夜空');
+    const old = '[00:01.00]故事的小黃花\n[00:05.00]從出生那年就飄著';
+    expect(decodeLyrics(Uint8List.fromList(big5.encode(old))), old);
   });
 
   test('does not take Western text for Chinese', () {

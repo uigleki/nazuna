@@ -87,6 +87,96 @@ void main() {
     expect(problems, ['elsewhere.mp3']);
   });
 
+  test('plays an opened file outside the folders without listing it', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final platform = DesktopPlatform(settings, p.join(temp.path, 'music'));
+    final (player, engine) = open();
+    final problems = <String>[];
+    player.problems.listen(problems.add);
+    String outside(String from, String to) =>
+        File('test/fixtures/$from').copySync(p.join(temp.path, to)).path;
+    final before = [...library.songs];
+
+    final song = outside('song.ogg', 'elsewhere.ogg');
+    platform.open([song, outside('cover.png', 'cover.png')]);
+    final opened = StreamIterator(platform.opened);
+    await opened.moveNext();
+    await player.open(opened.current);
+    expect(player.song!.title, '夜明けの歌');
+    expect(engine.current!.path, song);
+    expect(problems, ['cover.png']);
+    expect(library.songs, before);
+
+    // The queue and the history hold it like any other
+    await library.scanNow();
+    expect(player.queue.items, hasLength(1));
+    now = now.add(const Duration(seconds: 1));
+    await player.playSongs([before.first]);
+    await database.settled;
+    final plays = await database.select(database.plays).get();
+    expect(library.byId(plays.single.songId)?.path, song);
+
+    // A copy of one in the library counts as that song
+    final copy = File(before.first.path)
+        .copySync(p.join(temp.path, 'copy${p.extension(before.first.path)}'));
+    platform.open([copy.path]);
+    await opened.moveNext();
+    await player.open(opened.current);
+    expect(player.song!.path, copy.path);
+    expect(player.song!.id, before.first.id);
+
+    // Moved into the folders, it plays on from there
+    platform.open([song]);
+    await opened.moveNext();
+    await player.open(opened.current);
+    final moved = p.join(temp.path, 'music', 'moved.ogg');
+    File(song).renameSync(moved);
+    await library.scanNow();
+    expect(player.song!.path, moved);
+    await opened.cancel();
+  });
+
+  group('the volume comes back', () {
+    test('after a mute that outlasts the app', () async {
+      final (player, _) = open();
+      player
+        ..setVolume(0.3)
+        ..toggleMute();
+      await settings.settled;
+      final (again, engine) = await () async {
+        settings = Settings();
+        await settings.load();
+        return open();
+      }();
+      expect(again.volume, 0);
+      again.toggleMute();
+      expect(again.volume, 0.3);
+      expect(engine.volume, 0.3);
+    });
+
+    test('after it was dragged down to nothing', () {
+      var time = DateTime(2026);
+      withClock(Clock(() => time), () {
+        final (player, _) = open();
+        player.setVolume(0.6);
+        time = time.add(const Duration(minutes: 1));
+        for (final step in [0.5, 0.3, 0.1, 0.0]) {
+          time = time.add(const Duration(milliseconds: 50));
+          player.setVolume(step);
+        }
+        player.toggleMute();
+        expect(player.volume, 0.6);
+      });
+    });
+
+    test('quietly when nothing tells what it was', () {
+      settings.volume = 0;
+      final (player, _) = open();
+      player.toggleMute();
+      expect(player.volume, 0.5);
+    });
+  });
+
   test('finds an opened file behind a link', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final music = p.join(temp.path, 'music');
@@ -104,7 +194,7 @@ void main() {
         .copySync(p.join(temp.path, 'music', 'late.flac'))
         .path;
     final opening = player.open([
-      (name: 'late', matches: (song) => song.path == late),
+      (name: 'late', path: null, matches: (song) => song.path == late),
     ]);
     final chosen = library.songs.last;
     await player.playSongs([chosen]);

@@ -108,6 +108,39 @@ void main() {
       expect(find('yeni'), ['夜に駆ける']);
     });
 
+    test('finds characters by each of their readings', () {
+      for (final (title, queries) in const [
+        ('长大', ['zhangda', 'changda', 'zd', 'cd']),
+        ('单依纯', ['shanyichun', 'syc']),
+        ('曾轶可', ['zengyike', 'zyk']),
+        ('还珠格格', ['huanzhu', 'hzgg']),
+        ('還珠格格', ['huanzhu', 'hzgg']),
+        ('音乐', ['yinyue']),
+      ]) {
+        for (final query in queries) {
+          expect(
+            searchSongs([tagged(title)], query),
+            hasLength(1),
+            reason: '$title by $query',
+          );
+        }
+      }
+      // Every combination of them would be thousands
+      final long = searchKey(['重' * 100]);
+      expect(long.split('\n').length, lessThan(300));
+    });
+
+    test('finds curly quotes and long dashes by those of a keyboard', () {
+      final odd = [tagged('Don’t Stop'), tagged('“Heroes”'), tagged('A–B')];
+      List<String> found(String q) =>
+          searchSongs(odd, q).map((s) => s.title).toList();
+      expect(found("don't"), ['Don’t Stop']);
+      expect(found('don’t'), ['Don’t Stop']);
+      expect(found('"heroes"'), ['“Heroes”']);
+      expect(found('a-b'), ['A–B']);
+      expect(searchSongs([tagged("Don't")], 'don’t'), hasLength(1));
+    });
+
     test('spells other scripts with plain letters', () {
       for (final (text, latin) in const [
         ('ツギハギスタッカート', 'tsugihagisutakkato'),

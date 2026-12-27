@@ -62,10 +62,24 @@ const _finals = [
   'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't',
 ];
 
-/// Folds case, width, and accents.
+/// Punctuation that a plain keyboard has only one of.
+final _punctuation = {
+  "'": RegExp('[\u2018\u2019\u201A\u201B\u02B9\u02BC\u2032\u00B4`]'),
+  '"': RegExp('[\u201C-\u201F\u2033]'),
+  '-': RegExp('[\u2010-\u2015\u2212]'),
+  '~': RegExp('[\u301C\u223C]'),
+};
+
+/// Folds case, width, accents, and the ways to write quotes and dashes.
 /// Kana voicing marks are kept, because they tell letters apart rather than accent them.
-String fold(String text) =>
-    unorm.nfkc(unorm.nfkd(text).replaceAll(_accents, '').toLowerCase());
+String fold(String text) {
+  // First, as an acute accent by itself would become one over a space
+  var folded = text;
+  for (final MapEntry(key: plain, value: others) in _punctuation.entries) {
+    folded = folded.replaceAll(others, plain);
+  }
+  return unorm.nfkc(unorm.nfkd(folded).replaceAll(_accents, '').toLowerCase());
+}
 
 /// Spells [folded] text with the letters a plain keyboard has.
 /// Kanji are always spelled as pinyin, because their Japanese reading cannot be told from the characters alone.
@@ -75,11 +89,60 @@ String toLatin(String folded) => _spell(
       : folded,
 );
 
-/// Like [toLatin], with only the first letter of each kanji.
-/// Null without any.
-String? toInitials(String folded) => _han.hasMatch(folded)
-    ? _spell(PinyinHelper.getShortPinyin(_repeat(folded)).toLowerCase())
-    : null;
+/// The ways to spell [folded] text with kanji as [toLatin] does, the likeliest first, each also with only the first letter of each kanji.
+/// A dictionary of a few words can't tell every reading from its context, and none tells it in names.
+/// Empty without any kanji.
+List<({String latin, String initials})> readings(String folded) {
+  if (!_han.hasMatch(folded)) return const [];
+  final text = _repeat(folded);
+  const between = '\u0000';
+  // One for each code unit
+  final likely = PinyinHelper.getPinyinE(
+    text,
+    separator: between,
+  ).toLowerCase().split(between);
+  if (likely.length != text.length) {
+    return [
+      (
+        latin: _spell(likely.join()),
+        initials: _spell(PinyinHelper.getShortPinyin(text).toLowerCase()),
+      ),
+    ];
+  }
+  final others = [
+    for (final (i, sound) in likely.indexed)
+      if (_han.hasMatch(text[i]))
+        for (final other in PinyinHelper.convertToPinyinArray(
+          ChineseHelper.convertToSimplifiedChinese(text[i]),
+          PinyinFormat.WITHOUT_TONE,
+        ))
+          if (other != sound) (i, other),
+  ];
+  final spellings = [likely];
+  for (final (i, sound) in others) {
+    spellings.addAll([
+      // Several in the same text only while they are few, as they multiply
+      for (final sounds
+          in spellings.length < _mostReadings ? List.of(spellings) : [likely])
+        if (sounds[i] == likely[i]) List.of(sounds)..[i] = sound,
+    ]);
+  }
+  return [
+    for (final sounds in spellings)
+      (
+        latin: _spell(sounds.join()),
+        initials: _spell(
+          [
+            for (final (i, sound) in sounds.indexed)
+              _han.hasMatch(text[i]) && sound.isNotEmpty ? sound[0] : sound,
+          ].join(),
+        ),
+      ),
+  ];
+}
+
+/// Beyond this many, only one kanji at a time is read another way.
+const _mostReadings = 16;
 
 String _repeat(String text) =>
     text.replaceAllMapped(_repeated, (m) => '${m[1]}${m[1]}');

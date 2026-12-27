@@ -200,7 +200,11 @@ class DesktopPlatform extends AppPlatform {
 
   void open(List<String> paths) => _opened.add([
     for (final path in paths)
-      (name: p.basename(path), matches: _sameFile(p.absolute(path))),
+      (
+        name: p.basename(path),
+        path: p.absolute(path),
+        matches: _sameFile(p.absolute(path)),
+      ),
   ]);
 
   /// The library may reach the file at [path] through a link.
@@ -318,6 +322,7 @@ class AndroidPlatform extends AppPlatform {
     _opened.add([
       (
         name: name,
+        path: null,
         matches: (song) =>
             p.basename(song.path) == name &&
             (size == null || song.size == size),

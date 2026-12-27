@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'id3.dart';
 import 'reader.dart';
@@ -17,7 +18,7 @@ const _infoNames = {
 void readWav(Reader r, Tags tags, bool withPicture) {
   var at = 12;
   var byteRate = 0;
-  final info = Tags();
+  final info = <(String, Uint8List)>[];
   while (at + 8 <= r.length) {
     final head = r.at(at, 8);
     if (head.length < 8) break;
@@ -44,11 +45,16 @@ void readWav(Reader r, Tags tags, bool withPicture) {
         final length = littleEndian(b, i + 4, 4);
         final name = _infoNames[asciiAt(b, i, 4)];
         final end = math.min(b.length, i + 8 + length);
-        if (name != null) info.add(name, decode(b.sublist(i + 8, end), 0));
+        if (name != null) info.add((name, b.sublist(i + 8, end)));
         i += 8 + length + length % 2;
       }
     }
     at += size + size % 2;
   }
-  tags.fill(info);
+  final legacy = legacyEncodingOf([for (final (_, text) in info) text]);
+  final read = Tags();
+  for (final (name, text) in info) {
+    read.add(name, decodeLegacy(text, legacy));
+  }
+  tags.fill(read);
 }

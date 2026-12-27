@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -16,6 +17,7 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/data/updates.dart';
 import 'package:nazuna/dependencies.dart';
 import 'package:nazuna/library/library.dart';
+import 'package:nazuna/model/equalizer.dart';
 import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/engine.dart';
 import 'package:nazuna/playback/player.dart';
@@ -25,9 +27,21 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 /// A silent mono WAV file.
-Uint8List silence(Duration length) {
-  const rate = 8000;
-  final size = rate * 2 * length.inSeconds;
+Uint8List silence(Duration length) =>
+    wav(Int16List(8000 * length.inSeconds), rate: 8000);
+
+/// A mono WAV file of a quiet tone.
+Uint8List tone(Duration length, {required int rate}) => wav(
+  Int16List.fromList([
+    for (var i = 0; i < rate * length.inSeconds; i++)
+      (3277 * math.sin(2 * math.pi * 440 * i / rate)).round(),
+  ]),
+  rate: rate,
+);
+
+/// A mono WAV file.
+Uint8List wav(Int16List samples, {required int rate}) {
+  final size = samples.lengthInBytes;
   final out = BytesBuilder();
   void text(String s) => out.add(s.codeUnits);
   void int32(int n) =>
@@ -46,7 +60,7 @@ Uint8List silence(Duration length) {
   int16(16);
   text('data');
   int32(size);
-  out.add(Uint8List(size));
+  out.add(Uint8List.sublistView(samples));
   return out.takeBytes();
 }
 
@@ -233,5 +247,29 @@ void main() {
     await player.flush();
     final queue = await database.select(database.queueSongs).get();
     expect(queue, hasLength(2));
+  });
+
+  testWidgets('the equalizer keeps songs of every rate as loud as they are', (
+    tester,
+  ) async {
+    final temp = Directory.systemTemp.createTempSync('nazuna');
+    for (final rate in [8000, 16000, 32000, 44100, 48000, 96000]) {
+      final song = File('${temp.path}/$rate.wav')
+        ..writeAsBytesSync(tone(const Duration(seconds: 2), rate: rate));
+      final heard = File('${temp.path}/heard-$rate.wav');
+      final engine = await MpvEngine.create();
+      // Writes what would be heard, faster than it plays
+      await engine.player.setRawProperty('ao-pcm-file', heard.path);
+      await engine.player.setAudioDriver('pcm');
+      await engine.setEqualizer(List.filled(equalizerBands.length, 0.1));
+      final ended = engine.ended.first;
+      await engine.load(EngineItem(token: 1, path: song.path), play: true);
+      await ended.timeout(const Duration(seconds: 30));
+      await engine.dispose();
+      // Past the header, which is longer than that of the plainest files
+      final samples = Int16List.sublistView(heard.readAsBytesSync(), 1024);
+      final loudest = samples.map((s) => s.abs()).reduce(math.max);
+      expect(loudest, inInclusiveRange(2500, 4500), reason: '$rate Hz');
+    }
   });
 }
