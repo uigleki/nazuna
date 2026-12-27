@@ -80,6 +80,8 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
   static const _longestStep = 100000;
 
   void _scrubTo(double x, double width) {
+    // Without a length, there is no telling where to go
+    if (_player.duration == Duration.zero) return;
     setState(() => _scrub = (x / width).clamp(0.0, 1.0));
     _grip.to(1);
     _update();

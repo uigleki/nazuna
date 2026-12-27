@@ -79,10 +79,6 @@ void readMpeg(Reader r, int start, Tags tags) {
       // Cut off at 30 bytes, perhaps within a character
       tags.add(key, text.replaceFirst(RegExp('\uFFFD\$'), ''));
     }
-
-    fill('TITLE', 3, 30);
-    fill('ARTIST', 33, 30);
-    fill('ALBUM', 63, 30);
   }
   final ape = r.at(end - 32, 32);
   if (asciiAt(ape, 0, 8) == 'APETAGEX') {
@@ -97,39 +93,115 @@ void readMpeg(Reader r, int start, Tags tags) {
       _readAdts(r, start + i, end, tags);
       return;
     }
-    final versionBits = b[i + 1] >> 3 & 3;
-    final layer = 4 - (b[i + 1] >> 1 & 3);
-    final rateIndex = b[i + 2] >> 2 & 3;
-    final bitIndex = b[i + 2] >> 4;
-    if (versionBits == 1 || layer == 4 || rateIndex == 3) continue;
-    if (bitIndex == 0 || bitIndex == 15) continue;
-    final v1 = versionBits == 3;
-    final rate =
-        const [44100, 48000, 32000][rateIndex] ~/
-        (v1
-            ? 1
-            : versionBits == 2
-            ? 2
-            : 4);
-    final perFrame = layer == 1 ? 384 : (layer == 3 && !v1 ? 576 : 1152);
-    final kbps = _bitrates[(v1, layer)]![bitIndex];
-    final mono = b[i + 3] >> 6 == 3;
+    final frame = _frameAt(b, i);
+    if (frame == null) continue;
     tags.audioStart = start + i;
     int? frames;
-    final xing = i + 4 + (v1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
+    final side = frame.v1 ? (frame.mono ? 17 : 32) : (frame.mono ? 9 : 17);
+    final xing = i + 4 + side;
     final mark = asciiAt(b, xing, 4);
     if ((mark == 'Xing' || mark == 'Info') && b[xing + 7] & 1 != 0) {
       frames = bigEndian(b, xing + 8, 4);
     } else if (asciiAt(b, i + 36, 4) == 'VBRI') {
       frames = bigEndian(b, i + 50, 4);
     }
+    // Without a count, the first bitrate tells the length only if it stays
+    if ((frames == null || frames == 0) && _varies(r, start + i, end, frame)) {
+      frames = _countFrames(r, start + i, end, frame);
+    }
     tags.duration = Duration(
-      microseconds: frames != null
-          ? frames * perFrame * 1000000 ~/ rate
-          : (end - start - i) * 8000 ~/ kbps,
+      microseconds: frames != null && frames > 0
+          ? frames * frame.samples * 1000000 ~/ frame.rate
+          : (end - start - i) * 8000 ~/ frame.kbps,
     );
     return;
   }
+}
+
+/// What the header of an MPEG audio frame says, with the frame's [size] in bytes and its length in [samples].
+typedef _Frame = ({
+  bool v1,
+  int layer,
+  int rate,
+  int kbps,
+  bool mono,
+  int samples,
+  int size,
+});
+
+/// The frame whose header is at [i] in [b], or null if there is none.
+_Frame? _frameAt(Uint8List b, int i) {
+  if (i + 4 > b.length || b[i] != 0xFF || b[i + 1] & 0xE0 != 0xE0) return null;
+  final versionBits = b[i + 1] >> 3 & 3;
+  final layer = 4 - (b[i + 1] >> 1 & 3);
+  final rateIndex = b[i + 2] >> 2 & 3;
+  final bitIndex = b[i + 2] >> 4;
+  if (versionBits == 1 || layer == 4 || rateIndex == 3) return null;
+  if (bitIndex == 0 || bitIndex == 15) return null;
+  final v1 = versionBits == 3;
+  final rate =
+      const [44100, 48000, 32000][rateIndex] ~/
+      (v1
+          ? 1
+          : versionBits == 2
+          ? 2
+          : 4);
+  final samples = layer == 1 ? 384 : (layer == 3 && !v1 ? 576 : 1152);
+  final kbps = _bitrates[(v1, layer)]![bitIndex];
+  final padding = b[i + 2] >> 1 & 1;
+  // Layer 1 counts in slots of 4 bytes
+  final slot = layer == 1 ? 4 : 1;
+  return (
+    v1: v1,
+    layer: layer,
+    rate: rate,
+    kbps: kbps,
+    mono: b[i + 3] >> 6 == 3,
+    samples: samples,
+    size: (samples * 125 * kbps ~/ rate ~/ slot + padding) * slot,
+  );
+}
+
+bool _sameStream(_Frame a, _Frame b) =>
+    a.v1 == b.v1 && a.layer == b.layer && a.rate == b.rate;
+
+/// Whether the bitrate changes between a few places in the audio from [start] to [end], which starts with [first].
+bool _varies(Reader r, int start, int end, _Frame first) {
+  const places = 16;
+  for (var place = 0; place < places; place++) {
+    final b = r.at(start + (end - start) * place ~/ places, 8192);
+    for (var i = 0; i < b.length; i++) {
+      final frame = _frameAt(b, i);
+      if (frame == null || !_sameStream(frame, first)) continue;
+      // The audio itself may look like a header, but not twice in a row
+      final next = _frameAt(b, i + frame.size);
+      if (next == null || !_sameStream(next, first)) continue;
+      if (frame.kbps != first.kbps || next.kbps != first.kbps) return true;
+      break;
+    }
+  }
+  return false;
+}
+
+int _countFrames(Reader r, int start, int end, _Frame first) {
+  var frames = 0;
+  var base = start;
+  while (base < end) {
+    final b = r.at(base, math.min(1 << 20, end - base));
+    if (b.length < 4) break;
+    var i = 0;
+    while (i + 4 <= b.length) {
+      final frame = _frameAt(b, i);
+      if (frame == null || !_sameStream(frame, first)) {
+        i++;
+        continue;
+      }
+      frames++;
+      i += frame.size;
+    }
+    base += i;
+  }
+  return frames;
 }
 
 void _readAdts(Reader r, int start, int end, Tags tags) {

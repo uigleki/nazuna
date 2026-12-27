@@ -21,6 +21,9 @@ Song song(String name) {
   );
 }
 
+/// By the number a frame header gives.
+const _kbps = {1: 32, 9: 128, 10: 160, 11: 192};
+
 void main() {
   final cover = File('test/fixtures/cover.png').readAsBytesSync();
 
@@ -281,6 +284,84 @@ void main() {
       final tags = read({'TIT2': utf8.encode('晴天 Björk')});
       expect(tags.first('TITLE'), '晴天 Björk');
     });
+  });
+
+  test('counts the frames of an MP3 file whose bitrate varies', () {
+    List<int> frames(int count, int Function(int i) bitrate) => [
+      for (var i = 0; i < count; i++) ...[
+        0xFF, 0xFB, bitrate(i) << 4, 0x00, //
+        ...List.filled(144000 * _kbps[bitrate(i)]! ~/ 44100 - 4, 0),
+      ],
+    ];
+    Duration length(List<int> audio) =>
+        readTags(altered('song.mp3', (_) => audio)).duration;
+    const seconds = 400 * 1152 / 44100;
+    // Quiet at the start, as songs often are
+    final varied = length(frames(400, (i) => i < 40 ? 1 : 9 + i % 3));
+    expect(varied.inMilliseconds, closeTo(seconds * 1000, 30));
+    final constant = length(frames(400, (_) => 9));
+    expect(constant.inMilliseconds, closeTo(seconds * 1000, 100));
+  });
+
+  test('adds up the fragments of an MP4 file without a length', () {
+    List<int> be(int v) => [
+      for (final s in const [24, 16, 8, 0]) v >> s & 255,
+    ];
+    List<int> atom(String type, List<int> body) => [
+      ...be(body.length + 8), ...type.codeUnits, ...body, //
+    ];
+    final header = [...be(0), ...be(0), ...be(0), ...be(44100), ...be(0)];
+    final moov = atom('moov', [
+      ...atom('mvhd', [...header, ...be(0)]),
+      ...atom('trak', [
+        ...atom('tkhd', [
+          ...be(0),
+          ...be(0),
+          ...be(0),
+          ...be(1),
+          ...be(0),
+          ...be(0),
+        ]),
+        ...atom('mdia', [
+          ...atom('mdhd', [...header, ...be(0)]),
+          ...atom('hdlr', [...be(0), ...be(0), ...'soun'.codeUnits]),
+        ]),
+      ]),
+      ...atom(
+        'mvex',
+        atom('trex', [
+          ...be(0),
+          ...be(1),
+          ...be(1),
+          ...be(1024),
+          ...be(0),
+          ...be(0),
+        ]),
+      ),
+    ]);
+    List<int> fragment(List<int> run) => [
+      ...atom(
+        'moof',
+        atom('traf', [
+          ...atom('tfhd', [...be(0), ...be(1)]),
+          ...atom('trun', run),
+        ]),
+      ),
+      ...atom('mdat', List.filled(100, 1)),
+    ];
+    final path = altered(
+      'aac.m4a',
+      (_) => [
+        ...atom('ftyp', 'isom    '.codeUnits), ...moov,
+        // 1000 samples as long as all, then two that give their own
+        ...fragment([...be(0), ...be(1000)]),
+        ...fragment([...be(0x100), ...be(2), ...be(44100), ...be(22050)]),
+      ],
+    );
+    expect(
+      readTags(path).duration.inMilliseconds,
+      closeTo(1000 * 1024 / 44.1 + 1500, 2),
+    );
   });
 
   test('names the genres ID3 writes as numbers', () {

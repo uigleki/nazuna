@@ -90,6 +90,19 @@ void main() {
     expect(jumps, hasLength(1));
   });
 
+  testApp('a song of unknown length stays where it is', (tester) async {
+    await pumpPart(tester, SeekBar.new);
+    final endless = song('endless', duration: Duration.zero);
+    await tester.runAsync(() => database.addSongs([endless]));
+    await app.player.playSongs([endless]);
+    final jumps = <Duration>[];
+    app.player.jumps.listen(jumps.add);
+    await tester.pump();
+    await tester.tap(find.byType(SeekBar));
+    await tester.pump();
+    expect(jumps, isEmpty);
+  });
+
   testApp('the lines of lyrics show their times while scrolled by hand', (
     tester,
   ) async {
