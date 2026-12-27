@@ -103,9 +103,12 @@ double _scoreShiftJis(Uint8List bytes) {
     i++;
     end = i + 1;
     if (lead == 0x81) continue; // Punctuation
+    // Two bytes of a Western word, or a curly quote of Windows before an accented letter
     if (trail >= 0x80 &&
         !joined &&
-        (_isLetter(bytes, i - 2) || _isLetter(bytes, end))) {
+        (_isLetter(bytes, i - 2) ||
+            _isLetter(bytes, end) ||
+            lead >= 0x91 && lead <= 0x94 && trail >= 0xC0)) {
       continue;
     }
     final kana = lead == 0x82 || lead == 0x83;

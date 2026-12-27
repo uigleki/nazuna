@@ -29,6 +29,8 @@ class _Decoder extends Converter<List<int>, String> {
       } else if (byte >= 0xA1 && byte <= 0xDF) {
         // Katakana of half width
         out.add(0xFF61 + byte - 0xA1);
+      } else if (byte == 0x80 || byte == 0xA0 || byte > 0xFC) {
+        out.add(unicodeReplacementCharacterRune);
       } else {
         final trail = i + 1 < input.length ? input[i + 1] : 0;
         final char = _character(byte, trail);

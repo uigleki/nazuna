@@ -151,7 +151,13 @@ int _readApe(Reader r, int start, int end, Tags tags) {
   }
   final legacy = legacyEncodingOf([for (final (_, text) in items) text]);
   final ape = Tags();
+  // Another program may have changed the ID3 tag alone since, and these go together
+  final known = [
+    for (final group in ['ARTIST', 'REPLAYGAIN_TRACK', 'REPLAYGAIN_ALBUM'])
+      if (tags.fields.keys.any((key) => key.startsWith(group))) group,
+  ];
   for (final (key, text) in items) {
+    if (known.any(key.startsWith)) continue;
     // Several values are parted by zeros
     var from = 0;
     while (from < text.length) {

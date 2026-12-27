@@ -17,7 +17,8 @@ Song songFromTags({
 }) {
   final languages = tags.list('LANGUAGE');
   final title = tags.first('TITLE') ?? p.basenameWithoutExtension(path);
-  final artist = tags.all('ARTIST').join(' / ');
+  final names = tags.all('ARTIST').where((name) => name.trim().isNotEmpty);
+  final artist = names.join(' / ');
   final artists = tags.list('ARTISTS');
   final album = tags.first('ALBUM') ?? '';
   final albumArtist = tags.first('ALBUMARTIST') ?? '';
@@ -30,8 +31,12 @@ Song songFromTags({
     modified: modified,
     title: title,
     artist: artist,
-    artists: {if (artists.isNotEmpty) ...artists else ...tags.all('ARTIST')}
-        .toList(),
+    artists: {
+      if (artists.isNotEmpty)
+        ...artists
+      else
+        for (final name in names) name.trim(),
+    }.toList(),
     album: album,
     albumArtist: albumArtist,
     genres: genres.toSet().toList(),

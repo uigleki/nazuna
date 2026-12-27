@@ -84,7 +84,8 @@ void main() {
     final tags = Tags()
       ..audioId = 'x'
       ..add('ARTIST', 'Alice')
-      ..add('ARTIST', 'Bob & Co');
+      ..add('ARTIST', 'Bob & Co')
+      ..add('ARTIST', ' ');
     final s = songFromTags(
       tags: tags,
       path: '/a/b.flac',
@@ -323,6 +324,7 @@ void main() {
         [...'Don'.codeUnits, 0x92, ...'t Stop'.codeUnits],
         [0x93, ...'Heroes'.codeUnits, 0x94],
         [...'l'.codeUnits, 0x92, 0xE9, ...'t'.codeUnits, 0xE9],
+        [0x93, 0xC0, ...' la carte'.codeUnits, 0x94],
       ]) {
         final tags = read({'TIT2': bytes});
         expect(tags.first('TITLE'), latin1.decode(bytes));
@@ -496,6 +498,12 @@ void main() {
     final tagged = read([...items, ...edge(0)], tagged: true);
     expect(tagged.first('TITLE'), '夜明けの歌');
     expect(tagged.loudness.trackGain, isNot(-6.5));
+    final gain = item('REPLAYGAIN_TRACK_GAIN', '-6.5 dB'.codeUnits);
+    final old = item('Artists', 'Old'.codeUnits);
+    final stale = [...gain, ...old, ...edge(0)]
+      ..[gain.length + old.length + 12] = gain.length + old.length + 32;
+    expect(read(stale).first('ARTISTS'), 'Old');
+    expect(read(stale, tagged: true).all('ARTISTS'), isNot(contains('Old')));
     // One that claims to be larger than the file holds nothing
     final broken = read(edge(0));
     expect(broken.loudness.trackGain, isNull);
