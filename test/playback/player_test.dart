@@ -87,6 +87,47 @@ void main() {
     expect(problems, ['elsewhere.mp3']);
   });
 
+  group('the volume comes back', () {
+    test('after a mute that outlasts the app', () async {
+      final (player, _) = open();
+      player
+        ..setVolume(0.3)
+        ..toggleMute();
+      await settings.settled;
+      final (again, engine) = await () async {
+        settings = Settings();
+        await settings.load();
+        return open();
+      }();
+      expect(again.volume, 0);
+      again.toggleMute();
+      expect(again.volume, 0.3);
+      expect(engine.volume, 0.3);
+    });
+
+    test('after it was dragged down to nothing', () {
+      var time = DateTime(2026);
+      withClock(Clock(() => time), () {
+        final (player, _) = open();
+        player.setVolume(0.6);
+        time = time.add(const Duration(minutes: 1));
+        for (final step in [0.5, 0.3, 0.1, 0.0]) {
+          time = time.add(const Duration(milliseconds: 50));
+          player.setVolume(step);
+        }
+        player.toggleMute();
+        expect(player.volume, 0.6);
+      });
+    });
+
+    test('quietly when nothing tells what it was', () {
+      settings.volume = 0;
+      final (player, _) = open();
+      player.toggleMute();
+      expect(player.volume, 0.5);
+    });
+  });
+
   test('finds an opened file behind a link', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final music = p.join(temp.path, 'music');

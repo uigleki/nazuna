@@ -19,6 +19,17 @@ void main() {
     expect(again.includesFolder('/s/anime/other'), isTrue);
   });
 
+  test('what belongs to this device is not taken to another', () async {
+    final settings = Settings()
+      ..volume = 0
+      ..unmuted = 0.25;
+    await settings.settled;
+    final again = Settings();
+    await again.load();
+    expect(again.unmuted, 0.25);
+    expect(again.portable.keys, isNot(contains('unmuted')));
+  });
+
   test('the floating lyrics settings survive a restart', () async {
     final settings = Settings()
       ..floatingLyrics = true
