@@ -57,6 +57,7 @@ void main() {
       ('song.mp3', '.38 Special/Hold On Loosely.mp3'),
       ('song.ogg', '...Ready for It.ogg'),
       ('song.wav', '.Trash-1000/files/gone.wav'),
+      ('aac.m4a', '.trashed-1735000000-gone.m4a'),
       ('song.opus', '.stversions/old.opus'),
       ('song.aac', '._song.aac'),
     ]) {

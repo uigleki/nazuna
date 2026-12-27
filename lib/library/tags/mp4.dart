@@ -19,6 +19,7 @@ const _mp4Names = {
 
 void readMp4(Reader r, Tags tags, bool withPicture) {
   _Track? track;
+  final samples = <int, int>{};
   var fragments = 0;
   for (final (type, start, end) in _atoms(r, 0, r.length)) {
     if (type == 'mdat') {
@@ -37,9 +38,8 @@ void readMp4(Reader r, Tags tags, bool withPicture) {
           for (final (type, start, _) in _atoms(r, start, end)) {
             if (type != 'trex') continue;
             final b = r.at(start, 24);
-            if (b.length == 24 && bigEndian(b, 4, 4) == track?.id) {
-              track!.sample = bigEndian(b, 12, 4);
-            }
+            if (b.length < 24) continue;
+            samples[bigEndian(b, 4, 4)] = bigEndian(b, 12, 4);
           }
         } else if (type == 'udta') {
           for (final (type, start, end) in _atoms(r, start, end)) {
@@ -51,7 +51,13 @@ void readMp4(Reader r, Tags tags, bool withPicture) {
         }
       }
     } else if (type == 'moof' && track != null) {
-      fragments += _fragmentLength(r, start, end, track);
+      fragments += _fragmentLength(
+        r,
+        start,
+        end,
+        track,
+        samples[track.id] ?? 0,
+      );
     }
   }
   // Written as it was streamed, before its length was known
@@ -62,15 +68,12 @@ void readMp4(Reader r, Tags tags, bool withPicture) {
 
 /// The audio of a file in fragments.
 class _Track {
-  _Track(this.id, this.scale);
+  const _Track(this.id, this.scale);
 
   final int id;
 
   /// How many units of its time make a second.
   final int scale;
-
-  /// How long a sample is, unless its fragment says otherwise.
-  int sample = 0;
 }
 
 /// The length and time scale that a `mvhd` or `mdhd` atom gives.
@@ -105,11 +108,12 @@ _Track? _audioTrack(Reader r, int start, int end) {
 }
 
 /// How long the samples of [track] in the `moof` atom between [start] and [end] last, in its time.
-int _fragmentLength(Reader r, int start, int end, _Track track) {
+/// Each lasts [usual], unless its fragment says otherwise.
+int _fragmentLength(Reader r, int start, int end, _Track track, int usual) {
   var length = 0;
   for (final (type, start, end) in _atoms(r, start, end)) {
     if (type != 'traf') continue;
-    var sample = track.sample;
+    var sample = usual;
     for (final (type, start, end) in _atoms(r, start, end)) {
       if (type != 'tfhd' && type != 'trun') continue;
       final b = r.at(start, end - start);

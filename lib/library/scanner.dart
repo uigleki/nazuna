@@ -155,8 +155,8 @@ Song? readSong(String path, {Song? known}) {
   }
 }
 
-/// The trash, old versions, and caches of other programs, but not albums and bands such as `...And Justice for All` and `.38 Special`.
-final _hiddenFolder = RegExp(r'^\.[^.\d]');
+/// The trash, old versions, and caches of other programs, but not songs, albums, and bands such as `...And Justice for All` and `.38 Special`.
+final _hidden = RegExp(r'^\.[a-zA-Z_]');
 
 void _walk(
   String directory,
@@ -185,12 +185,9 @@ void _walk(
     directories.add(directory);
   }
   for (final path in names) {
-    final name = p.basename(path);
-    // What macOS keeps beside each file on disks of other systems
-    if (name.startsWith('._')) continue;
+    if (_hidden.hasMatch(p.basename(path))) continue;
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
-      if (_hiddenFolder.hasMatch(name)) continue;
       _walk(path, {...ancestors, real}, directories, files, unreadable);
     } else if (type == FileSystemEntityType.file &&
         audioExtensions.contains(p.extension(path).toLowerCase())) {

@@ -124,8 +124,15 @@ void main() {
     await player.open(opened.current);
     expect(player.song!.path, copy.path);
     expect(player.song!.id, before.first.id);
+
+    // Moved into the folders, it plays on from there
+    platform.open([song]);
+    await opened.moveNext();
+    await player.open(opened.current);
+    final moved = p.join(temp.path, 'music', 'moved.ogg');
+    File(song).renameSync(moved);
     await library.scanNow();
-    expect(player.song!.path, copy.path);
+    expect(player.song!.path, moved);
     await opened.cancel();
   });
 

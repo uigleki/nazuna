@@ -103,18 +103,14 @@ bool _isText(String id) => id.startsWith('T') || id == 'USLT' || id == 'ULT';
 Encoding? legacyEncodingOf(List<Uint8List> texts) {
   final all = BytesBuilder(copy: false);
   for (final text in texts) {
+    if (_surelyUtf8(text) != null) continue;
     all
       ..add(text)
       // Keeps the end of one from joining the start of the next
       ..addByte(0);
   }
   final bytes = all.takeBytes();
-  try {
-    utf8.decode(bytes);
-    return null;
-  } on FormatException {
-    return chineseEncodingOf(bytes);
-  }
+  return _tryUtf8(bytes) == null ? chineseEncodingOf(bytes) : null;
 }
 
 void _readFrame(
@@ -219,13 +215,24 @@ String _decode(Uint8List b, int encoding, Encoding? legacy) =>
 
 /// Decodes text without an encoding of its own, as [chinese] if [legacyEncodingOf] found that for the whole file.
 String decodeLegacy(Uint8List b, Encoding? chinese) {
-  String text;
-  try {
-    text = (chinese ?? utf8).decode(b);
-  } on FormatException {
-    text = latin1.decode(b);
-  }
+  final text =
+      _surelyUtf8(b) ?? chinese?.decode(b) ?? _tryUtf8(b) ?? latin1.decode(b);
   return text.replaceAll('\u0000', '');
+}
+
+/// [b] if it is UTF-8 with characters of three bytes, which no other encoding gives by chance.
+/// One text of a file may be, where another program changed it.
+String? _surelyUtf8(Uint8List b) => switch (_tryUtf8(b)) {
+  final text? when text.codeUnits.any((c) => c >= 0x800) => text,
+  _ => null,
+};
+
+String? _tryUtf8(Uint8List b) {
+  try {
+    return utf8.decode(b);
+  } on FormatException {
+    return null;
+  }
 }
 
 const id3Genres = [

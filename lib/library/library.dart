@@ -98,10 +98,8 @@ class Library extends ChangeNotifier {
 
   /// What [song] is now, from the same file if that still holds it.
   Song? latest(Song song) {
-    for (final there in [_scanned[song.path], _opened[song.id]]) {
-      if (there?.id == song.id && there?.path == song.path) return there;
-    }
-    return byId(song.id);
+    final there = _scanned[song.path];
+    return there?.id == song.id ? there : byId(song.id);
   }
 
   /// The song in [file], hidden ones included, or null if there is none.
@@ -134,6 +132,16 @@ class Library extends ChangeNotifier {
       unawaited(
         _database.write(() => _database.into(_database.songs).insert(row)),
       );
+    } else if (_correct(identity, song)) {
+      final length = Value(song.duration.inMilliseconds);
+      unawaited(
+        _database.write(
+          () =>
+              (_database.update(_database.songs)
+                    ..where((s) => s.audioId.equals(song.audioId)))
+                  .write(SongsCompanion(durationMs: length)),
+        ),
+      );
     }
     final id = identity.id;
     return _opened[id] = song.identified(
@@ -144,6 +152,18 @@ class Library extends ChangeNotifier {
   }
 
   static Future<Song?> _read(String path) => Isolate.run(() => readSong(path));
+
+  /// Takes over the length of [song], read again by a version that may know better, unless the analysis found the true one.
+  /// Returns whether it changed.
+  bool _correct(_Identity identity, Song song) {
+    if (song.duration == Duration.zero ||
+        song.duration == identity.duration ||
+        _sounds.containsKey(identity.id)) {
+      return false;
+    }
+    identity.duration = song.duration;
+    return true;
+  }
 
   static SongsCompanion _newRow(Song song, int id, DateTime added) =>
       SongsCompanion.insert(
@@ -383,11 +403,7 @@ class Library extends ChangeNotifier {
           );
         }
         _identities[song.audioId] = identity;
-      } else if (song.duration > Duration.zero &&
-          song.duration != identity.duration &&
-          !_sounds.containsKey(identity.id)) {
-        // Read again, by a version that may know better
-        identity.duration = song.duration;
+      } else if (_correct(identity, song)) {
         corrected[identity.id] = song.duration;
       }
       songs.add(

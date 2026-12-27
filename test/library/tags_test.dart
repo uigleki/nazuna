@@ -266,6 +266,7 @@ void main() {
       for (final text in [
         'Björk', 'Sigur Rós', 'Ágætis byrjun', 'Motörhead', 'Für Elise', //
         'Édith Piaf', 'Los Ángeles Azules', 'Mötley Crüe', 'Åse', 'Ænima',
+        'CORAÇÃO', 'CANÇÕES DE AMOR', 'MAÇÃ', 'GRÖßE',
       ]) {
         final tags = read({'TIT2': latin1.encode(text)});
         expect(tags.first('TITLE'), text);
@@ -278,6 +279,22 @@ void main() {
         'APIC': [...'image/png'.codeUnits, 0, 3, 0xE9, 0, 1, 2, 3],
       });
       expect(tags.first('TITLE'), 'Plain');
+    });
+
+    test('in GBK where the song is Japanese', () {
+      for (final text in ['君の知らない物語', 'さよなら', '残酷な天使のテーゼ']) {
+        final tags = read({'TIT2': gbk.encode(text)});
+        expect(tags.first('TITLE'), text);
+      }
+    });
+
+    test('in two encodings, after two programs wrote to it', () {
+      final tags = read({
+        'TIT2': gbk.encode('月亮代表我的心'),
+        'TPE1': utf8.encode('邓丽君'),
+      });
+      expect(tags.first('TITLE'), '月亮代表我的心');
+      expect(tags.first('ARTIST'), '邓丽君');
     });
 
     test('in UTF-8, though it says Latin-1', () {
@@ -313,6 +330,17 @@ void main() {
     final header = [...be(0), ...be(0), ...be(0), ...be(44100), ...be(0)];
     final moov = atom('moov', [
       ...atom('mvhd', [...header, ...be(0)]),
+      ...atom(
+        'mvex',
+        atom('trex', [
+          ...be(0),
+          ...be(1),
+          ...be(1),
+          ...be(1024),
+          ...be(0),
+          ...be(0),
+        ]),
+      ),
       ...atom('trak', [
         ...atom('tkhd', [
           ...be(0),
@@ -327,17 +355,6 @@ void main() {
           ...atom('hdlr', [...be(0), ...be(0), ...'soun'.codeUnits]),
         ]),
       ]),
-      ...atom(
-        'mvex',
-        atom('trex', [
-          ...be(0),
-          ...be(1),
-          ...be(1),
-          ...be(1024),
-          ...be(0),
-          ...be(0),
-        ]),
-      ),
     ]);
     List<int> fragment(List<int> run) => [
       ...atom(

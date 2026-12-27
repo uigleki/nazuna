@@ -9,8 +9,20 @@ import 'package:enough_convert/gbk.dart';
 ///
 /// The more text the better, as a few characters may pass for both.
 Encoding? chineseEncodingOf(Uint8List bytes) {
-  final gbk = _score(bytes, first: 0xB0, last: 0xD7, lowTrails: false);
-  final big5 = _score(bytes, first: 0xA4, last: 0xC6, lowTrails: true);
+  final gbk = _score(
+    bytes,
+    first: 0xB0,
+    last: 0xD7,
+    lowTrails: false,
+    kana: true,
+  );
+  final big5 = _score(
+    bytes,
+    first: 0xA4,
+    last: 0xC6,
+    lowTrails: true,
+    kana: false,
+  );
   if (gbk <= 0.5 && big5 <= 0.5) return null;
   return gbk >= big5
       ? const GbkCodec(allowInvalid: true)
@@ -19,14 +31,15 @@ Encoding? chineseEncodingOf(Uint8List bytes) {
 
 /// How much of the text beyond ASCII reads as common characters, from 0 to 1.
 /// Both encodings keep those together, with lead bytes from [first] to [last].
-/// Only Big5 has [lowTrails] in them, which are ASCII by themselves.
+/// Only Big5 has [lowTrails] in them, which are ASCII by themselves, and only GBK the [kana] of Japanese songs beside them.
 double _score(
   Uint8List bytes, {
   required int first,
   required int last,
   required bool lowTrails,
+  required bool kana,
 }) {
-  var common = 0;
+  var common = 0.0;
   var others = 0;
   var end = -1;
   // A character cut in two at the end, as in the short fields of ID3v1, says nothing.
@@ -43,11 +56,34 @@ double _score(
     i++;
     end = i + 1;
     if (lead >= 0xA1 && lead <= 0xA3 && trail >= 0xA1) continue; // Punctuation
-    lead >= first &&
-            lead <= last &&
-            (trail >= 0xA1 || lowTrails && trail < 0x7F && joined)
-        ? common++
-        : others++;
+    // Two accented letters in a word, as in CANÇÃO
+    if (trail >= 0xA1 &&
+        !joined &&
+        (_isLetter(bytes, i - 2) || _isLetter(bytes, end))) {
+      continue;
+    }
+    if (kana && _isKana(lead, trail)) {
+      // Less telling than Chinese, as Big5 has common characters there
+      common += 0.5;
+      continue;
+    }
+    if (lead >= first &&
+        lead <= last &&
+        (trail >= 0xA1 || lowTrails && trail < 0x7F && joined)) {
+      common++;
+    } else {
+      others++;
+    }
   }
   return common == 0 ? 0 : common / (common + others);
 }
+
+bool _isLetter(Uint8List bytes, int i) =>
+    i >= 0 &&
+    i < bytes.length &&
+    (bytes[i] | 0x20) >= 0x61 &&
+    (bytes[i] | 0x20) <= 0x7A;
+
+bool _isKana(int lead, int trail) =>
+    lead == 0xA4 && trail >= 0xA1 && trail <= 0xF3 ||
+    lead == 0xA5 && trail >= 0xA1 && trail <= 0xF6;
