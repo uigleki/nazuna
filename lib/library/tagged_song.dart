@@ -6,7 +6,7 @@ import 'sort.dart';
 import 'tags/tags.dart';
 
 /// Grows whenever the same file gives another song than before, so that those already in the library are read again.
-const tagsVersion = 1;
+const tagsVersion = 2;
 
 /// The song a file holds, by its [tags].
 Song songFromTags({
@@ -30,9 +30,8 @@ Song songFromTags({
     modified: modified,
     title: title,
     artist: artist,
-    artists: {
-      if (artists.isNotEmpty) ...artists else if (artist.isNotEmpty) artist,
-    }.toList(),
+    artists: {if (artists.isNotEmpty) ...artists else ...tags.all('ARTIST')}
+        .toList(),
     album: album,
     albumArtist: albumArtist,
     genres: genres.toSet().toList(),

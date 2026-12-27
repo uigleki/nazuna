@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'chinese.dart';
+import 'east_asian.dart';
 import 'utf16.dart';
 
 /// The text of a lyrics file.
@@ -19,7 +19,7 @@ String decodeLyrics(Uint8List bytes) {
   }
   // UTF-8 with a few damaged bytes is still UTF-8.
   if (broken <= whole) return text;
-  return chineseEncodingOf(bytes)?.decode(bytes) ?? text;
+  return eastAsianEncodingOf(bytes)?.decode(bytes) ?? text;
 }
 
 /// Everything in a line before [at] has been sung by [time].

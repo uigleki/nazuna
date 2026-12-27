@@ -80,6 +80,21 @@ void main() {
     expect(s.title, 'b');
   });
 
+  test('takes each ARTIST of several as one', () {
+    final tags = Tags()
+      ..audioId = 'x'
+      ..add('ARTIST', 'Alice')
+      ..add('ARTIST', 'Bob & Co');
+    final s = songFromTags(
+      tags: tags,
+      path: '/a/b.flac',
+      size: 0,
+      modified: DateTime.utc(2026),
+    );
+    expect(s.artists, ['Alice', 'Bob & Co']);
+    expect(s.artist, 'Alice / Bob & Co');
+  });
+
   test('limits gain by the peak', () {
     double gain(String gain, [String? peak]) =>
         (Tags()
@@ -288,6 +303,32 @@ void main() {
       }
     });
 
+    test('in Shift JIS', () {
+      final tags = read({
+        'TIT2': [0x96, 0xE9, 0x82, 0xC9, 0x8B, 0xEC, 0x82, 0xAF, 0x82, 0xE9],
+        'TPE1': [0x95, 0xC4, 0x92, 0xC3, 0x8C, 0xBA, 0x8E, 0x74],
+        'TALB': [0x83, 0x58, 0x83, 0x5E, 0x81, 0x5B],
+      });
+      expect(tags.first('TITLE'), '夜に駆ける');
+      expect(tags.first('ARTIST'), '米津玄師');
+      expect(tags.first('ALBUM'), 'スター');
+      final short = read({
+        'TIT2': [0x97, 0xF6],
+      });
+      expect(short.first('TITLE'), '恋');
+    });
+
+    test('but not the quotes of Windows as Japanese', () {
+      for (final bytes in [
+        [...'Don'.codeUnits, 0x92, ...'t Stop'.codeUnits],
+        [0x93, ...'Heroes'.codeUnits, 0x94],
+        [...'l'.codeUnits, 0x92, 0xE9, ...'t'.codeUnits, 0xE9],
+      ]) {
+        final tags = read({'TIT2': bytes});
+        expect(tags.first('TITLE'), latin1.decode(bytes));
+      }
+    });
+
     test('in two encodings, after two programs wrote to it', () {
       final tags = read({
         'TIT2': gbk.encode('月亮代表我的心'),
@@ -402,6 +443,62 @@ void main() {
     expect(genres('(191)'), ['Psybient']);
     expect(genres('(999)'), ['(999)']);
     expect(genres('(Neo) Soul'), ['(Neo) Soul']);
+  });
+
+  test('reads what is missing from the APE tag of an MP3 file', () {
+    List<int> le(int v) => [for (var i = 0; i < 4; i++) v >> 8 * i & 255];
+    List<int> item(String key, List<int> value, {int flags = 0}) => [
+      ...le(value.length), ...le(flags), ...key.codeUnits, 0, ...value, //
+    ];
+    final items = [
+      ...item('REPLAYGAIN_TRACK_GAIN', '-6.500000 dB'.codeUnits),
+      ...item('REPLAYGAIN_TRACK_PEAK', '0.900000'.codeUnits),
+      ...item('Cover Art (Front)', [1, 2, 3], flags: 2),
+      ...item('Artist', utf8.encode('Alice\u0000Bob')),
+      ...item('Title', 'Ape'.codeUnits),
+      ...item('Year', '1999'.codeUnits),
+    ];
+    List<int> edge(int flag) => [
+      ...'APETAGEX'.codeUnits, ...le(2000), ...le(items.length + 32), //
+      ...le(6), 0, 0, 0, flag, ...List.filled(8, 0),
+    ];
+    Tags read(List<int> behind, {bool tagged = false}) => readTags(
+      altered(
+        'song.mp3',
+        (bytes) => [
+          if (tagged)
+            ...bytes
+          else ...[
+            0xFF, 0xFB, 0x90, 0x00, ...List.filled(1000, 0), //
+          ],
+          ...behind,
+        ],
+      ),
+    );
+    final id3v1 = [
+      ...'TAGCut'.codeUnits, ...List.filled(122, 0), //
+    ];
+    final plain = read(const []);
+    for (final behind in [
+      [...edge(0xA0), ...items, ...edge(0x80)],
+      [...items, ...edge(0)],
+      [...items, ...edge(0), ...id3v1],
+    ]) {
+      final tags = read(behind);
+      expect(tags.loudness.trackGain, -6.5);
+      expect(tags.loudness.trackPeak, 0.9);
+      expect(tags.all('ARTIST'), ['Alice', 'Bob']);
+      expect(tags.first('TITLE'), 'Ape');
+      expect(tags.first('DATE'), '1999');
+      expect(tags.audioId, plain.audioId);
+    }
+    // What ID3v2 says stays
+    final tagged = read([...items, ...edge(0)], tagged: true);
+    expect(tagged.first('TITLE'), '夜明けの歌');
+    expect(tagged.loudness.trackGain, isNot(-6.5));
+    // One that claims to be larger than the file holds nothing
+    final broken = read(edge(0));
+    expect(broken.loudness.trackGain, isNull);
   });
 
   test('tags behind MP3 audio do not change its identity', () {

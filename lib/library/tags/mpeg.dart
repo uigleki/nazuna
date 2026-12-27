@@ -66,25 +66,10 @@ const _bitrates = {
 void readMpeg(Reader r, int start, Tags tags) {
   var end = r.length;
   final tail = r.at(r.length - 128, 128);
-  if (asciiAt(tail, 0, 3) == 'TAG') {
-    end -= 128;
-    final fields = {
-      for (final (i, key) in const ['TITLE', 'ARTIST', 'ALBUM'].indexed)
-        key: Uint8List.sublistView(tail, 3 + 30 * i, 33 + 30 * i),
-    };
-    final legacy = legacyEncodingOf([...fields.values]);
-    for (final MapEntry(:key, :value) in fields.entries) {
-      if (tags.fields.containsKey(key)) continue;
-      final text = decodeLegacy(value, legacy).trim();
-      // Cut off at 30 bytes, perhaps within a character
-      tags.add(key, text.replaceFirst(RegExp('\uFFFD\$'), ''));
-    }
-  }
-  final ape = r.at(end - 32, 32);
-  if (asciiAt(ape, 0, 8) == 'APETAGEX') {
-    final header = ape[23] & 0x80 != 0 ? 32 : 0;
-    end = math.max(start, end - littleEndian(ape, 12, 4) - header);
-  }
+  final hasId3v1 = asciiAt(tail, 0, 3) == 'TAG';
+  if (hasId3v1) end -= 128;
+  end = _readApe(r, start, end, tags);
+  if (hasId3v1) _readId3v1(tail, tags);
   tags.audioEnd = end;
   final b = r.at(start, 65536);
   for (var i = 0; i + 200 < b.length; i++) {
@@ -116,6 +101,68 @@ void readMpeg(Reader r, int start, Tags tags) {
     );
     return;
   }
+}
+
+void _readId3v1(Uint8List tag, Tags tags) {
+  final fields = {
+    for (final (i, key) in const ['TITLE', 'ARTIST', 'ALBUM'].indexed)
+      key: Uint8List.sublistView(tag, 3 + 30 * i, 33 + 30 * i),
+  };
+  final legacy = legacyEncodingOf([...fields.values]);
+  for (final MapEntry(:key, :value) in fields.entries) {
+    if (tags.fields.containsKey(key)) continue;
+    final text = decodeLegacy(value, legacy).trim();
+    // Cut off at 30 bytes, perhaps within a character
+    tags.add(key, text.replaceFirst(RegExp('\uFFFD\$'), ''));
+  }
+}
+
+const _apeNames = {
+  'ALBUM ARTIST': 'ALBUMARTIST',
+  'TRACK': 'TRACKNUMBER',
+  'DISC': 'DISCNUMBER',
+  'YEAR': 'DATE',
+};
+
+/// Reads what is missing in [tags] from the APE tag that ends at [end], where MP3Gain keeps its ReplayGain.
+/// Returns where the audio before it ends.
+int _readApe(Reader r, int start, int end, Tags tags) {
+  final footer = r.at(end - 32, 32);
+  if (asciiAt(footer, 0, 8) != 'APETAGEX') return end;
+  final size = littleEndian(footer, 12, 4);
+  final header = footer[23] & 0x80 != 0 ? 32 : 0;
+  final from = end - size;
+  if (size < 32 || from - header < start) return math.max(start, from - header);
+  final b = r.at(from, size - 32);
+  final items = <(String, Uint8List)>[];
+  var at = 0;
+  while (at + 8 < b.length) {
+    final length = littleEndian(b, at, 4);
+    final binary = b[at + 4] & 6 != 0;
+    final keyEnd = b.indexOf(0, at + 8);
+    if (keyEnd < 0 || keyEnd + 1 + length > b.length) break;
+    final key = asciiAt(b, at + 8, keyEnd - at - 8).toUpperCase();
+    at = keyEnd + 1 + length;
+    if (binary) continue;
+    items.add((
+      _apeNames[key] ?? key,
+      Uint8List.sublistView(b, keyEnd + 1, at),
+    ));
+  }
+  final legacy = legacyEncodingOf([for (final (_, text) in items) text]);
+  final ape = Tags();
+  for (final (key, text) in items) {
+    // Several values are parted by zeros
+    var from = 0;
+    while (from < text.length) {
+      final zero = text.indexOf(0, from);
+      final to = zero < 0 ? text.length : zero;
+      ape.add(key, decodeLegacy(Uint8List.sublistView(text, from, to), legacy));
+      from = to + 1;
+    }
+  }
+  tags.fill(ape);
+  return from - header;
 }
 
 /// What the header of an MPEG audio frame says, with the frame's [size] in bytes and its length in [samples].

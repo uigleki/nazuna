@@ -20,6 +20,14 @@ void main() {
     expect(decodeLyrics(Uint8List.fromList(big5.encode(old))), old);
   });
 
+  test('reads files in Shift JIS', () {
+    final bytes = [
+      ...'[00:01.00]'.codeUnits, 0x82, 0xB3, 0x82, 0xAD, 0x82, 0xE7, //
+      0x20, 0x8D, 0xF7,
+    ];
+    expect(decodeLyrics(Uint8List.fromList(bytes)), '[00:01.00]さくら 桜');
+  });
+
   test('does not take Western text for Chinese', () {
     final bytes = Uint8List.fromList('Für dich, müde Träume'.codeUnits);
     expect(decodeLyrics(bytes), 'F\uFFFDr dich, m\uFFFDde Tr\uFFFDume');
