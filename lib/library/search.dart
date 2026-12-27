@@ -13,8 +13,10 @@ String searchKey(Iterable<String> fields) {
     final latin = toLatin(folded);
     if (latin == folded) continue;
     out.add(latin.replaceAll(' ', ''));
-    if (toInitials(folded) case final initials?) {
-      out.add(initials.replaceAll(' ', ''));
+    for (final (:latin, :initials) in readings(folded)) {
+      out
+        ..add(latin.replaceAll(' ', ''))
+        ..add(initials.replaceAll(' ', ''));
     }
   }
   return out.join('\n');
