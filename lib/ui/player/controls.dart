@@ -70,10 +70,8 @@ class PlayerIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Told apart by how dark they are, which needs no eye for color
-    final color = on == false
-        ? context.onPlayer.withValues(alpha: 0.5)
-        : context.onPlayer;
+    final on = this.on;
+    final ink = context.onPlayer;
     return IconButton(
       tooltip: label,
       onPressed: onPressed,
@@ -81,15 +79,67 @@ class PlayerIcon extends StatelessWidget {
       style: IconButton.styleFrom(
         sizeVariant: size,
         iconButtonWidth: width,
-        foregroundColor: color,
+        foregroundColor: ink,
       ),
-      icon: Tint(
-        scheme: Theme.of(context).colorScheme,
-        color: onPressed == null
-            ? context.onPlayer.withValues(alpha: 0.38)
-            : color,
-        builder: (_, color) => Icon(icon, color: color),
-      ),
+      icon: on != null
+          ? _ToggleIcon(icon, on: on, ink: ink)
+          : Tint(
+              scheme: Theme.of(context).colorScheme,
+              color: onPressed == null ? ink.withValues(alpha: 0.38) : ink,
+              builder: (_, color) => Icon(icon, color: color),
+            ),
+    );
+  }
+}
+
+/// Takes the color of the cover while on, over a dot that tells so without an eye for color.
+class _ToggleIcon extends StatelessWidget {
+  const _ToggleIcon(this.icon, {required this.on, required this.ink});
+
+  final IconData icon;
+  final bool on;
+
+  /// The color of plain buttons.
+  final Color ink;
+
+  static const _dot = 5.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final off = ink.withValues(alpha: 0.5);
+    return Accent.builder(
+      builder: (context) {
+        final accent = Theme.of(context).colorScheme.primary;
+        return TweenAnimationBuilder(
+          tween: Tween<double>(end: on ? 1 : 0),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : Durations.short4,
+          curve: Curves.easeOut,
+          builder: (context, lit, _) => Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, color: Color.lerp(off, accent, lit)),
+              Positioned(
+                bottom: -_dot - 2,
+                child: Transform.scale(
+                  scale: lit,
+                  child: SizedBox.square(
+                    dimension: _dot,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: const CircleBorder(),
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

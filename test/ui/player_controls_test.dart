@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/full_player.dart';
@@ -13,6 +14,7 @@ import 'package:nazuna/ui/player/lyrics_motion.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/player/sleep_sheet.dart';
+import 'package:nazuna/ui/theme.dart';
 
 import '../support.dart';
 import '../ui_support.dart';
@@ -102,6 +104,60 @@ void main() {
     await tester.tap(find.byType(SeekBar));
     await tester.pump();
     expect(jumps, isEmpty);
+  });
+
+  testApp('shuffle and repeat show and tell whether they are on', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final brightness in Brightness.values) {
+      await pumpPart(
+        tester,
+        () => Theme(
+          data: appTheme(neutralScheme(brightness)),
+          child: const Row(children: [ShuffleButton(), RepeatButton()]),
+        ),
+      );
+      app.player.shuffle = false;
+      await settle(tester);
+      for (final (button, icons) in [
+        (ShuffleButton, [Icons.shuffle_rounded, Icons.shuffle_rounded]),
+        (
+          RepeatButton,
+          [
+            Icons.repeat_rounded,
+            Icons.repeat_rounded,
+            Icons.repeat_one_rounded,
+          ],
+        ),
+      ]) {
+        final dot = find.descendant(
+          of: find.byType(button),
+          matching: find.byType(Transform),
+        );
+        final colors = <Color?>[];
+        for (final (i, icon) in icons.indexed) {
+          final shown = find.descendant(
+            of: find.byType(button),
+            matching: find.byIcon(icon),
+          );
+          colors.add(tester.widget<Icon>(shown).color);
+          expect(
+            tester.widget<Transform>(dot).transform.storage[0],
+            closeTo(i == 0 ? 0 : 1, 0.01),
+          );
+          expect(
+            tester.getSemantics(find.byType(button)),
+            isSemantics(isSelected: i > 0),
+          );
+          await tester.tap(find.byType(button));
+          await settle(tester);
+        }
+        expect(colors[1], isNot(colors[0]));
+        expect(colors.last, colors[1]);
+      }
+    }
+    semantics.dispose();
   });
 
   testApp('the lines of lyrics show their times while scrolled by hand', (
