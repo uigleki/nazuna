@@ -105,6 +105,25 @@ void main() {
   testApp('emptying the queue brings the library back', (tester) async {
     final open = await start(tester, const Size(412, 892));
     final shell = shellOf(tester);
+  testApp(
+    'a short flick opens and closes the player, and a slow nudge does not',
+    (tester) async {
+      final open = await start(tester, const Size(412, 892));
+      Future<double> flick(Offset from, double by, double speed) async {
+        await tester.flingFrom(from, Offset(0, by), speed);
+        final target = open.target;
+        await settle(tester);
+        return target;
+      }
+
+      const mini = Offset(150, 850), cover = Offset(200, 300);
+      expect(await flick(mini, -80, 300), 0);
+      expect(await flick(mini, -80, 1000), 1);
+      expect(await flick(cover, 80, 300), 1);
+      expect(await flick(cover, 80, 1000), 0);
+    },
+  );
+
     shell.sheet.expand();
     await settle(tester);
     expect(find.text('Artists').hitTestable(), findsNothing);

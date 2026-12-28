@@ -136,6 +136,9 @@ class _PlayerSheetState extends State<PlayerSheet>
 
   double get _travel => _layout().travel;
 
+  /// How long a surface let go of would go on at its speed until it stood still, in seconds, were it a list on iOS.
+  static const _glide = 0.5;
+
   void _onDown(DragDownDetails _) {
     if (_sheet.open.isMoving) _sheet.open.hold();
   }
@@ -155,7 +158,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     _dragging = false;
     final speed = -d.velocity.pixelsPerSecond.dy / _travel;
     // Where the surface would glide to on its own decides the side.
-    _sheet.open.value + speed * 0.18 > 0.5
+    _sheet.open.value + speed * _glide > 0.5
         ? _sheet.expand(velocity: speed)
         : _sheet.collapse(velocity: speed);
   }
