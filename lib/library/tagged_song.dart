@@ -6,7 +6,7 @@ import 'sort.dart';
 import 'tags/tags.dart';
 
 /// Grows whenever the same file gives another song than before, so that those already in the library are read again.
-const tagsVersion = 2;
+const tagsVersion = 3;
 
 /// The song a file holds, by its [tags].
 Song songFromTags({

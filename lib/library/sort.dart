@@ -15,7 +15,8 @@ String sortKeyOf(String text) {
       : latin.startsWith(_letter)
       ? 2
       : 0;
-  final key = '$latin $folded'.replaceAllMapped(_digits, (m) {
+  // A tab sorts before all that a longer name goes on with
+  final key = '$latin\t$folded'.replaceAllMapped(_digits, (m) {
     // Led by its length, a longer number sorts after a shorter one.
     final number = m[0]!.replaceFirst(RegExp(r'^0+(?=\d)'), '');
     return '${String.fromCharCode(0x30 + number.length.clamp(0, 40))}$number';
