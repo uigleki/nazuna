@@ -32,6 +32,21 @@ void main() {
     expect(open.value, 0);
   });
 
+  testApp('a back swipe takes the player from where it is', (tester) async {
+    final open = await start(tester, const Size(412, 892));
+    shellOf(tester).sheet.expand();
+    await frames(tester, 14);
+    final caught = open.value;
+    expect(caught, inExclusiveRange(0.2, 0.9));
+    final back = backGesture(tester);
+    await back('startBackGesture', 0);
+    await back('updateBackGestureProgress', 0.01);
+    expect(open.value, closeTo(caught, 0.02));
+    await back('cancelBackGesture');
+    await settle(tester);
+    expect(open.value, 1);
+  });
+
   testApp('a back press in the middle of a swipe leaves a page usable', (
     tester,
   ) async {

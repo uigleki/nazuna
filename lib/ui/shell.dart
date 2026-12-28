@@ -269,6 +269,7 @@ class ShellState extends State<Shell>
     }
     if (!_ownsBack) return false;
     _peeking = !backEvent.isButtonEvent;
+    if (_peeking && !sheet.calm) sheet.startPeek();
     return true;
   }
 

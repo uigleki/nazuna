@@ -37,9 +37,17 @@ class SheetController extends ChangeNotifier {
     if (was != isOpen) notifyListeners();
   }
 
+  /// How far the sheet was open as the back gesture began, which may have caught it on its way.
+  double _peekFrom = 1;
+
+  void startPeek() {
+    open.hold();
+    _peekFrom = open.value;
+  }
+
   /// Follows Android's back gesture, which runs from 0 to 1.
   void peekBack(double progress) =>
-      open.value = 1 - 0.42 * Curves.easeOut.transform(progress);
+      open.value = _peekFrom * (1 - 0.42 * Curves.easeOut.transform(progress));
 
   @override
   void dispose() {
