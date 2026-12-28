@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/ui/drag_handle.dart';
 import 'package:nazuna/ui/equalizer_bars.dart';
 import 'package:nazuna/ui/player/full_player.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
@@ -430,6 +431,19 @@ void main() {
     await tester.dragFrom(const Offset(385, 300), const Offset(-250, 0));
     await settle(tester);
     expect(sheet.page, PlayerPage.cover);
+  });
+
+  testApp('a tap on the handle in the queue leaves the song playing', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892), copies: 4);
+    final sheet = shellOf(tester).sheet..expand();
+    sheet.page = PlayerPage.queue;
+    await settle(tester);
+    expect(app.player.queue.index, 0);
+    await tester.tap(find.byType(DragHandle).hitTestable().at(2));
+    await settle(tester);
+    expect(app.player.queue.index, 0);
   });
 
   testApp('the handle in the queue moves songs, and turns the page', (
