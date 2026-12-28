@@ -7,12 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/playback/analyzer.dart';
 import 'package:path/path.dart' as p;
 
+import '../support.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('plays from a drive and from a network share', () async {
-    final temp = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => temp.deleteSync(recursive: true));
+    final temp = temporaryFolder();
     final song = p.join(temp.path, '100% #試聴.flac');
     File('test/fixtures/song.flac').copySync(song);
     final share = '\\\\localhost\\${song[0]}\$${song.substring(2)}';

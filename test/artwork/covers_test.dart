@@ -65,12 +65,11 @@ void main() {
     late Directory temp;
     late File file;
     setUp(() {
-      temp = Directory.systemTemp.createTempSync('nazuna');
+      temp = temporaryFolder();
       file = File('${temp.path}/data');
       final music = Directory('${temp.path}/music')..createSync();
       File('test/fixtures/song.mp3').copySync('${music.path}/song.mp3');
     });
-    tearDown(() => delete(temp));
 
     Future<Library> scan(Database database) async {
       final library = Library(database, FolderSource('${temp.path}/music'));
