@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/equalizer_bars.dart';
+import 'package:nazuna/ui/player/full_player.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/queue_view.dart';
+import 'package:nazuna/ui/player/sheet_controller.dart';
 
 import '../ui_support.dart';
 
@@ -102,9 +104,6 @@ void main() {
     await settle(tester);
   });
 
-  testApp('emptying the queue brings the library back', (tester) async {
-    final open = await start(tester, const Size(412, 892));
-    final shell = shellOf(tester);
   testApp(
     'a short flick opens and closes the player, and a slow nudge does not',
     (tester) async {
@@ -124,6 +123,9 @@ void main() {
     },
   );
 
+  testApp('emptying the queue brings the library back', (tester) async {
+    final open = await start(tester, const Size(412, 892));
+    final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
     expect(find.text('Artists').hitTestable(), findsNothing);
@@ -175,6 +177,49 @@ void main() {
     shell.sheet.expand();
     await settle(tester);
     expect(lyrics, findsOneWidget, reason: 'opens where it was left');
+  });
+
+  testApp('two flicks turn two pages, however soon the second follows', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final sheet = shellOf(tester).sheet..expand();
+    Future<void> flick(double by) =>
+        tester.flingFrom(const Offset(200, 300), Offset(by, 0), 1500);
+    for (final pause in [2, 10, 20]) {
+      sheet.page = PlayerPage.queue;
+      await settle(tester);
+      await flick(-80);
+      await frames(tester, pause);
+      await flick(-80);
+      expect(sheet.page, PlayerPage.lyrics, reason: '$pause frames apart');
+      await settle(tester);
+    }
+    sheet.page = PlayerPage.cover;
+    await settle(tester);
+    await flick(-80);
+    await frames(tester, 10);
+    await flick(80);
+    expect(sheet.page, PlayerPage.cover, reason: 'changed its mind');
+    await settle(tester);
+  });
+
+  testApp('a press holds a turning page until it is lifted', (tester) async {
+    await start(tester, const Size(412, 892));
+    final sheet = shellOf(tester).sheet..expand();
+    sheet.page = PlayerPage.cover;
+    await settle(tester);
+    double place() => tester.widget<PageDots>(find.byType(PageDots)).page.value;
+    sheet.page = PlayerPage.lyrics;
+    await frames(tester, 12);
+    final caught = place();
+    expect(caught, inExclusiveRange(0.1, 0.9));
+    final finger = await tester.startGesture(const Offset(200, 300));
+    await frames(tester, 10);
+    expect(place(), closeTo(caught, 0.02));
+    await finger.up();
+    await settle(tester);
+    expect(place(), PlayerPage.lyrics.place);
   });
 
   testApp('what turns with the page is laid out only once', (tester) async {

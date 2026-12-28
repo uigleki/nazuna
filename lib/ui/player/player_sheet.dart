@@ -173,7 +173,22 @@ class _PlayerSheetState extends State<PlayerSheet>
   /// Closing the player or turning the phone takes it away without an end to the drag.
   bool _turning = false;
 
-  void _onPageDragStart(DragStartDetails _) => _turning = true;
+  /// Where the page was as the finger took it.
+  double _turnedFrom = 0;
+
+  void _onPageDown(DragDownDetails _) {
+    if (_page.isMoving) _page.hold();
+  }
+
+  void _onPageDragStart(DragStartDetails _) {
+    _turning = true;
+    _turnedFrom = _page.value;
+  }
+
+  /// A press that held the turning page but never dragged it lets it go on.
+  void _onPageCancel() {
+    if (!_turning && _page.value != _page.target) _page.to(_page.target);
+  }
 
   void _onPageDrag(DragUpdateDetails d) {
     if (!_turning) return;
@@ -190,9 +205,12 @@ class _PlayerSheetState extends State<PlayerSheet>
     final speed =
         -d.velocity.pixelsPerSecond.dx / MediaQuery.sizeOf(context).width;
     final at = _page.value;
+    final way = speed.sign;
     // A flick turns the page however short it is
     final near = speed.abs() < 0.7
         ? at.roundToDouble()
+        : (at - _turnedFrom) * way > 0 && (from - at) * way >= 0
+        ? from + way
         : speed > 0
         ? at.ceilToDouble()
         : at.floorToDouble();
@@ -480,8 +498,14 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
+                      onHorizontalDragDown: l.open >= 0.5 && phone
+                          ? _onPageDown
+                          : null,
                       onHorizontalDragStart: l.open >= 0.5 && phone
                           ? _onPageDragStart
+                          : null,
+                      onHorizontalDragCancel: l.open >= 0.5 && phone
+                          ? _onPageCancel
                           : null,
                       onHorizontalDragUpdate: l.open < 0.5
                           ? _onSwipe
