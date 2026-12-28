@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
@@ -128,6 +129,31 @@ void main() {
     expect(flow, isNot(paints..paragraph()));
   });
 
+  testApp('a tap that stops gliding lyrics does not seek', (tester) async {
+    await pumpPart(
+      tester,
+      () => LyricsView(
+        song: song('a'),
+        lyrics: Lyrics.parse(
+          [for (var i = 0; i < 60; i++) '[00:$i.00]$i'].join('\n'),
+        )!,
+        style: const TextStyle(fontSize: 24),
+        plainStyle: const TextStyle(fontSize: 16),
+      ),
+    );
+    await settle(tester);
+    final lyrics = find.byType(LyricsView);
+    await tester.fling(lyrics, const Offset(0, -200), 2000);
+    await frames(tester, 10);
+    await tester.tap(lyrics);
+    await settle(tester);
+    expect(app.player.position, Duration.zero);
+    await tester.tap(lyrics);
+    await settle(tester);
+    expect(app.player.position, greaterThan(Duration.zero));
+    await app.player.pause();
+  });
+
   group('the lyrics', () {
     late LyricsMotion motion;
     late Ticker ticker;
@@ -185,6 +211,78 @@ void main() {
       await settle(tester);
       expect(motion.presence, 1);
       expect(motion.lines.first.y, closeTo(rest, 0.1));
+    });
+
+    testApp('give way past their end, and spring back', (tester) async {
+      await open(tester);
+      motion.grab();
+      double pull(double by) {
+        final before = motion.lines.first.y;
+        motion.dragBy(by);
+        return motion.lines.first.y - before;
+      }
+
+      while (pull(20) > 19) {}
+      final slow = pull(20);
+      expect(slow, inExclusiveRange(0, 19));
+      expect(pull(200), lessThan(200 * 0.55));
+      final stretched = motion.lines.first.y;
+      motion.letGo(0);
+      await settle(tester);
+      expect(motion.lines.first.y, closeTo(400, 0.5));
+      expect(stretched, greaterThan(420));
+      expect(motion.following.value, isFalse);
+
+      motion
+        ..grab()
+        ..letGo(3000);
+      var furthest = 0.0;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        furthest = math.max(furthest, motion.lines.first.y);
+      }
+      expect(furthest, inExclusiveRange(410, 600));
+      expect(motion.lines.first.y, closeTo(400, 0.5));
+      ticker.stop();
+    });
+
+    testApp('follow the finger from wherever they are caught past their end', (
+      tester,
+    ) async {
+      await open(tester);
+      motion
+        ..layOut(
+          const Size(400, 260),
+          style: const TextStyle(fontSize: 24),
+          scaler: TextScaler.noScaling,
+          direction: TextDirection.ltr,
+          pixelRatio: 1,
+        )
+        ..grab()
+        ..letGo(8000);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        motion.touch();
+        final before = motion.lines.first.y;
+        motion.dragBy(-10);
+        expect(before - motion.lines.first.y, inInclusiveRange(1, 10.01));
+        motion.letGo(8000);
+      }
+      ticker.stop();
+    });
+
+    testApp('follow the song again once back at its last line', (tester) async {
+      await open(tester);
+      await app.player.seek(const Duration(seconds: 99));
+      await settle(tester);
+      motion
+        ..grab()
+        ..dragBy(-150);
+      expect(motion.following.value, isFalse);
+      motion.letGo(-200);
+      await frames(tester, 200);
+      expect(motion.following.value, isTrue);
+      expect(motion.lines.last.y, closeTo(240, 0.5));
     });
 
     testApp('fade over a long seek', (tester) async {
