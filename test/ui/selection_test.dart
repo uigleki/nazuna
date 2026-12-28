@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/ui/search_field.dart';
@@ -7,6 +8,21 @@ import 'package:nazuna/ui/song_row.dart';
 import '../ui_support.dart';
 
 void main() {
+  testApp('a long press that picks a song is felt', (tester) async {
+    await start(tester, const Size(412, 892));
+    final felt = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        felt.add(call.method);
+        return null;
+      },
+    );
+    await tester.longPress(find.byType(SongRow).first);
+    await settle(tester);
+    expect(felt.where((m) => m == 'HapticFeedback.vibrate'), hasLength(1));
+  });
+
   testApp('a long press while picking extends to the song', (tester) async {
     await start(tester, const Size(412, 892));
     final rows = find.byType(SongRow);

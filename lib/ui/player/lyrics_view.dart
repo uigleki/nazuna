@@ -125,6 +125,8 @@ class _TimedLyricsState extends State<_TimedLyrics>
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onVerticalDragDown: (_) => _motion.touch(),
+        onVerticalDragCancel: _motion.release,
         onVerticalDragStart: (_) => _motion.grab(),
         onVerticalDragUpdate: (d) => _motion.dragBy(d.delta.dy),
         onVerticalDragEnd: (d) => _motion.letGo(d.velocity.pixelsPerSecond.dy),
@@ -220,7 +222,9 @@ class _LineTarget extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTap: () => motion.seekTo(index),
+          onTap: () {
+            if (!motion.caught) motion.seekTo(index);
+          },
           child: ExcludeSemantics(
             child: Container(
               alignment: AlignmentDirectional.centerEnd,

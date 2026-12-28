@@ -182,6 +182,12 @@ void main() {
       );
     });
 
+    test('puts a name before the longer ones that start with it', () {
+      final names = ['Hello Again', 'Hello 2', 'Hello!', '你好吗', '你好', 'Hello']
+        ..sort((a, b) => sortKeyOf(a).compareTo(sortKeyOf(b)));
+      expect(names, ['Hello', 'Hello 2', 'Hello Again', 'Hello!', '你好', '你好吗']);
+    });
+
     test('copes with empty, symbol, and multi-line names', () {
       expect(letterOf(sortKeyOf('')), '#');
       expect(letterOf(sortKeyOf('「打上花火」')), '#');

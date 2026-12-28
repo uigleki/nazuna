@@ -43,10 +43,10 @@ class Artwork {
 /// Keeps the artwork of the current song and its neighbors ready.
 class ArtworkController extends ChangeNotifier {
   ArtworkController(this._covers, this._player, this._settings)
-    : _colors = CoverColors(switch (_settings.coverSeed) {
-        final seed? => Color(seed),
-        null => themeSeed,
-      }) {
+    : _colors = switch (_settings.coverSeed) {
+        final seed? => CoverColors.found(seed),
+        null => CoverColors(themeSeed),
+      } {
     _player.addListener(_update);
     _update();
   }
@@ -133,7 +133,7 @@ class ArtworkController extends ChangeNotifier {
     final key = song.version;
     final (a, b) = placeholderColors(song);
     ui.Image? small;
-    var seed = a;
+    var colors = CoverColors(a);
     if (song.hasCover) {
       try {
         small = await _covers.small(song);
@@ -153,7 +153,7 @@ class ArtworkController extends ChangeNotifier {
           }
           known = await _covers.findSeed(song.cover!, small);
         }
-        seed = Color(known);
+        colors = CoverColors.found(known);
       } on Object {
         // Shown as a song without a cover
       }
@@ -164,7 +164,7 @@ class ArtworkController extends ChangeNotifier {
     _ready[key] = Artwork(
       small,
       before?.blurred ?? await _blur(small),
-      CoverColors(seed),
+      colors,
       cover: cover,
       large: _ready[key]?.large,
     );

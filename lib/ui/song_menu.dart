@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -182,7 +184,10 @@ class SongMenuRegion extends StatelessWidget {
       child: GestureDetector(
         excludeFromSemantics: true,
         onSecondaryTapUp: (d) => open(d.globalPosition),
-        onLongPressStart: (d) => press(d.globalPosition),
+        onLongPressStart: (d) {
+          unawaited(Feedback.forLongPress(context));
+          press(d.globalPosition);
+        },
         supportedDevices: const {
           PointerDeviceKind.touch,
           PointerDeviceKind.mouse,

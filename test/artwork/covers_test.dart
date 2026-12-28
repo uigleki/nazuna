@@ -27,13 +27,20 @@ void main() {
     expect(Color(await seedOf(pixels)), teal);
   });
 
-  test('a cover without color takes the color of the app', () async {
+  test('a cover without color stays without', () async {
     final pixels = ByteData.sublistView(
       Uint8List.fromList([
         for (var i = 0; i < 256; i++) ...[i, i, i, 255],
       ]),
     );
-    expect(await seedOf(pixels), themeSeed.toARGB32());
+    final colors = CoverColors.found(await seedOf(pixels));
+    for (final brightness in Brightness.values) {
+      final scheme = colors.scheme(brightness);
+      expect(scheme.primary, neutralScheme(brightness).primary);
+      for (final color in [scheme.primary, scheme.secondaryContainer]) {
+        expect(HSLColor.fromColor(color).saturation, closeTo(0, 0.01));
+      }
+    }
   });
 
   test('a cover colors only what stands out', () {

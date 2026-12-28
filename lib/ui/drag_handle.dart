@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import 'l10n.dart';
 import 'tokens.dart';
 
 /// Moves a row of a reorderable list up and down, and leaves sideways swipes to the pages around it.
+/// A tap does nothing, instead of what a tap on the row does.
 class DragHandle extends StatefulWidget {
   const DragHandle({super.key, required this.index, this.color});
 
@@ -27,12 +30,17 @@ class _DragHandleState extends State<DragHandle> {
       onPointerDown: (event) => _pointer = event.kind,
       child: MouseRegion(
         cursor: SystemMouseCursors.grab,
-        child: SizedBox.square(
-          dimension: Sizes.target,
-          child: Icon(
-            Icons.drag_handle_rounded,
-            color: widget.color,
-            semanticLabel: context.l10n.reorder,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: SizedBox.square(
+            dimension: Sizes.target,
+            child: Icon(
+              Icons.drag_handle_rounded,
+              color: widget.color,
+              semanticLabel: context.l10n.reorder,
+            ),
           ),
         ),
       ),
@@ -54,5 +62,53 @@ class _DragStartListener extends ReorderableDragStartListener {
   MultiDragGestureRecognizer createRecognizer() =>
       pointer() == PointerDeviceKind.mouse
       ? ImmediateMultiDragGestureRecognizer(debugOwner: this)
-      : VerticalMultiDragGestureRecognizer(debugOwner: this);
+      : _LiftRecognizer(debugOwner: this);
+}
+
+/// Starts a drag once a finger moves up or down, or has rested long enough to mean it.
+class _LiftRecognizer extends MultiDragGestureRecognizer {
+  _LiftRecognizer({super.debugOwner});
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      _LiftState(event.position, event.kind, gestureSettings);
+
+  @override
+  String get debugDescription => 'lift';
+}
+
+class _LiftState extends MultiDragPointerState {
+  _LiftState(super.initialPosition, super.kind, super.gestureSettings) {
+    _timer = Timer(_rest, () => resolve(GestureDisposition.accepted));
+  }
+
+  /// Longer than most taps, and shorter than the long press of the row.
+  static const _rest = Duration(milliseconds: 250);
+
+  late final Timer _timer;
+
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.dy.abs() > computeHitSlop(kind, gestureSettings)) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) {
+    _timer.cancel();
+    starter(initialPosition);
+  }
+
+  @override
+  void rejected() {
+    _timer.cancel();
+    super.rejected();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
 }

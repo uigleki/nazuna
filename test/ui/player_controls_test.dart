@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/full_player.dart';
@@ -12,6 +14,7 @@ import 'package:nazuna/ui/player/lyrics_motion.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
 import 'package:nazuna/ui/player/sleep_sheet.dart';
+import 'package:nazuna/ui/theme.dart';
 
 import '../support.dart';
 import '../ui_support.dart';
@@ -103,6 +106,60 @@ void main() {
     expect(jumps, isEmpty);
   });
 
+  testApp('shuffle and repeat show and tell whether they are on', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final brightness in Brightness.values) {
+      await pumpPart(
+        tester,
+        () => Theme(
+          data: appTheme(neutralScheme(brightness)),
+          child: const Row(children: [ShuffleButton(), RepeatButton()]),
+        ),
+      );
+      app.player.shuffle = false;
+      await settle(tester);
+      for (final (button, icons) in [
+        (ShuffleButton, [Icons.shuffle_rounded, Icons.shuffle_rounded]),
+        (
+          RepeatButton,
+          [
+            Icons.repeat_rounded,
+            Icons.repeat_rounded,
+            Icons.repeat_one_rounded,
+          ],
+        ),
+      ]) {
+        final dot = find.descendant(
+          of: find.byType(button),
+          matching: find.byType(Transform),
+        );
+        final colors = <Color?>[];
+        for (final (i, icon) in icons.indexed) {
+          final shown = find.descendant(
+            of: find.byType(button),
+            matching: find.byIcon(icon),
+          );
+          colors.add(tester.widget<Icon>(shown).color);
+          expect(
+            tester.widget<Transform>(dot).transform.storage[0],
+            closeTo(i == 0 ? 0 : 1, 0.01),
+          );
+          expect(
+            tester.getSemantics(find.byType(button)),
+            isSemantics(isSelected: i > 0),
+          );
+          await tester.tap(find.byType(button));
+          await settle(tester);
+        }
+        expect(colors[1], isNot(colors[0]));
+        expect(colors.last, colors[1]);
+      }
+    }
+    semantics.dispose();
+  });
+
   testApp('the lines of lyrics show their times while scrolled by hand', (
     tester,
   ) async {
@@ -126,6 +183,31 @@ void main() {
     await tester.tap(find.byIcon(Icons.my_location_rounded));
     await settle(tester);
     expect(flow, isNot(paints..paragraph()));
+  });
+
+  testApp('a tap that stops gliding lyrics does not seek', (tester) async {
+    await pumpPart(
+      tester,
+      () => LyricsView(
+        song: song('a'),
+        lyrics: Lyrics.parse(
+          [for (var i = 0; i < 60; i++) '[00:$i.00]$i'].join('\n'),
+        )!,
+        style: const TextStyle(fontSize: 24),
+        plainStyle: const TextStyle(fontSize: 16),
+      ),
+    );
+    await settle(tester);
+    final lyrics = find.byType(LyricsView);
+    await tester.fling(lyrics, const Offset(0, -200), 2000);
+    await frames(tester, 10);
+    await tester.tap(lyrics);
+    await settle(tester);
+    expect(app.player.position, Duration.zero);
+    await tester.tap(lyrics);
+    await settle(tester);
+    expect(app.player.position, greaterThan(Duration.zero));
+    await app.player.pause();
   });
 
   group('the lyrics', () {
@@ -185,6 +267,78 @@ void main() {
       await settle(tester);
       expect(motion.presence, 1);
       expect(motion.lines.first.y, closeTo(rest, 0.1));
+    });
+
+    testApp('give way past their end, and spring back', (tester) async {
+      await open(tester);
+      motion.grab();
+      double pull(double by) {
+        final before = motion.lines.first.y;
+        motion.dragBy(by);
+        return motion.lines.first.y - before;
+      }
+
+      while (pull(20) > 19) {}
+      final slow = pull(20);
+      expect(slow, inExclusiveRange(0, 19));
+      expect(pull(200), lessThan(200 * 0.55));
+      final stretched = motion.lines.first.y;
+      motion.letGo(0);
+      await settle(tester);
+      expect(motion.lines.first.y, closeTo(400, 0.5));
+      expect(stretched, greaterThan(420));
+      expect(motion.following.value, isFalse);
+
+      motion
+        ..grab()
+        ..letGo(3000);
+      var furthest = 0.0;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        furthest = math.max(furthest, motion.lines.first.y);
+      }
+      expect(furthest, inExclusiveRange(410, 600));
+      expect(motion.lines.first.y, closeTo(400, 0.5));
+      ticker.stop();
+    });
+
+    testApp('follow the finger from wherever they are caught past their end', (
+      tester,
+    ) async {
+      await open(tester);
+      motion
+        ..layOut(
+          const Size(400, 260),
+          style: const TextStyle(fontSize: 24),
+          scaler: TextScaler.noScaling,
+          direction: TextDirection.ltr,
+          pixelRatio: 1,
+        )
+        ..grab()
+        ..letGo(8000);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        motion.touch();
+        final before = motion.lines.first.y;
+        motion.dragBy(-10);
+        expect(before - motion.lines.first.y, inInclusiveRange(1, 10.01));
+        motion.letGo(8000);
+      }
+      ticker.stop();
+    });
+
+    testApp('follow the song again once back at its last line', (tester) async {
+      await open(tester);
+      await app.player.seek(const Duration(seconds: 99));
+      await settle(tester);
+      motion
+        ..grab()
+        ..dragBy(-150);
+      expect(motion.following.value, isFalse);
+      motion.letGo(-200);
+      await frames(tester, 200);
+      expect(motion.following.value, isTrue);
+      expect(motion.lines.last.y, closeTo(240, 0.5));
     });
 
     testApp('fade over a long seek', (tester) async {

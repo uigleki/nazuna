@@ -3,7 +3,7 @@ import 'package:material_color_utilities/material_color_utilities.dart'
     show QuantizerCelebi, Score;
 import 'package:material_ui/material_ui.dart';
 
-/// Seeds the colors of what plays when its cover has none of its own.
+/// Seeds the colors until something has played, and stands for those of a cover that has none of its own.
 const Color themeSeed = Colors.purple;
 
 final _neutral = {for (final b in Brightness.values) b: _neutralFrom(b)};
@@ -49,6 +49,21 @@ class CoverColors {
   CoverColors(this.seed)
     : light = _from(seed, Brightness.light),
       dark = _from(seed, Brightness.dark);
+
+  CoverColors._gray()
+    : seed = themeSeed,
+      // As light as that of a color, where Material's gray is darker
+      light = neutralScheme(Brightness.light).copyWith(
+        secondaryContainer: neutralScheme(Brightness.light)
+            .surfaceContainerHighest,
+      ),
+      dark = neutralScheme(Brightness.dark);
+
+  /// From what [seedOf] found, which for a cover in black, white, and gray leaves the colors of the app.
+  factory CoverColors.found(int seed) =>
+      seed == themeSeed.toARGB32() ? _colorless : CoverColors(Color(seed));
+
+  static final _colorless = CoverColors._gray();
 
   /// The neutral colors, with those of the cover for what is to stand out.
   static ColorScheme _from(Color seed, Brightness brightness) {

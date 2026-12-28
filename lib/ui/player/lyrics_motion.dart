@@ -71,6 +71,12 @@ class LyricsMotion extends ChangeNotifier {
   double _scroll = 0;
   double _fling = 0;
 
+  /// Where the finger would have the lines, which resist past their ends, or null while none holds them.
+  double? _hand;
+
+  /// Whether the last press stopped lines that were gliding by for all to see.
+  bool caught = false;
+
   /// How much the lines show, which fade out and in to skip most of a long way.
   double presence = 1;
 
@@ -148,6 +154,7 @@ class LyricsMotion extends ChangeNotifier {
       return;
     }
     _viewport = viewport;
+    _scroll = _within(_scroll);
     _leaving = 0;
     var y = following.value
         ? viewport.height * _anchor - _topOf(math.max(0, _active))
@@ -199,14 +206,22 @@ class LyricsMotion extends ChangeNotifier {
     // Spread out, as a new line changes the look of every other one.
     var drawings = 2;
 
-    if (!following.value && _fling != 0) {
+    final end = _within(_scroll);
+    if (!following.value && _hand == null && end != _scroll) {
+      final (scroll, speed) = _step(_scroll, _fling, end, 200, 1, dt);
+      final settled = (scroll - end).abs() < 0.5 && speed.abs() < 8;
+      final furthest = _viewport.height / 2;
+      _scroll = settled ? end : scroll.clamp(end - furthest, end + furthest);
+      _fling = settled ? 0 : speed;
+      if (settled) _followIfNear();
+      moving = true;
+    } else if (!following.value && _fling != 0) {
       _scroll += _fling * dt;
       _fling *= math.exp(-dt * 3.2);
       if (_fling.abs() < 8) {
         _fling = 0;
         _followIfNear();
       }
-      _clampScroll();
       moving = true;
     }
 
@@ -361,6 +376,19 @@ class LyricsMotion extends ChangeNotifier {
 
   // --- Scrolling by hand ---------------------------------------------------
 
+  /// Stops lines that glide, as when touched.
+  void touch() {
+    final gliding = !following.value && _fling != 0;
+    if (gliding) _hand = _reached(_scroll);
+    caught = gliding && _fling.abs() > 50;
+    _fling = 0;
+  }
+
+  /// Ends a press that never dragged the lines.
+  void release() {
+    if (_hand != null) letGo(0);
+  }
+
   void grab() {
     _fling = 0;
     _leaving = 0;
@@ -369,13 +397,15 @@ class LyricsMotion extends ChangeNotifier {
       _scroll = lines[at].y - _topOf(at);
       following.value = false;
     }
+    _hand ??= _reached(_scroll);
     start();
   }
 
   void dragBy(double dy) {
     final before = _scroll;
-    _scroll += dy;
-    _clampScroll();
+    final hand = _hand = (_hand ?? _reached(_scroll)) + dy;
+    final end = _within(hand);
+    _scroll = end + _stretch(hand - end);
     // Straight to the finger; only what was still settling keeps its spring.
     for (final line in lines) {
       line.y += _scroll - before;
@@ -383,14 +413,32 @@ class LyricsMotion extends ChangeNotifier {
     start();
   }
 
-  void _clampScroll() {
+  /// The nearest place to [scroll] that has lines to show.
+  double _within(double scroll) {
     final top = _viewport.height * 0.5;
-    final bottom = top - _topOf(lines.length);
-    final to = _scroll.clamp(math.min<double>(bottom, top), top);
-    if (to != _scroll) {
-      _scroll = to;
-      _fling = 0;
-    }
+    // The last line may be further up while it is followed than its place at the end
+    final bottom = math.min(
+      top - _topOf(lines.length),
+      _viewport.height * _anchor - _topOf(math.max(0, lines.length - 1)),
+    );
+    return scroll.clamp(math.min<double>(bottom, top), top);
+  }
+
+  /// How far lines pulled past their end by [pull] give way, ever less and at most a screen, as lists on iOS do.
+  double _stretch(double pull) {
+    final screen = _viewport.height;
+    return screen == 0
+        ? 0
+        : pull * 0.55 * screen / (screen + pull.abs() * 0.55);
+  }
+
+  /// Where a finger would be that holds the lines at [scroll], the inverse of [_stretch].
+  double _reached(double scroll) {
+    final end = _within(scroll);
+    final over = scroll - end;
+    return over == 0
+        ? scroll
+        : end + over / (0.55 * (1 - over.abs() / _viewport.height));
   }
 
   void _followIfNear() {
@@ -400,6 +448,7 @@ class LyricsMotion extends ChangeNotifier {
   }
 
   void follow() {
+    _hand = null;
     _fling = 0;
     following.value = true;
     _leaveIfFar();
@@ -408,6 +457,7 @@ class LyricsMotion extends ChangeNotifier {
 
   /// Lets the lines go at [velocity], or follow the song again when near.
   void letGo(double velocity) {
+    _hand = null;
     _fling = velocity;
     if (_fling.abs() < 8) _followIfNear();
     start();
@@ -416,9 +466,8 @@ class LyricsMotion extends ChangeNotifier {
   /// Scrolls by a step of the wheel.
   void scrollBy(double dy) {
     grab();
-    _fling = 0;
-    _scroll += dy;
-    _clampScroll();
+    _hand = null;
+    _scroll = _within(_scroll + dy);
     start();
   }
 
