@@ -27,7 +27,7 @@ void main() {
   var now = DateTime(2026);
 
   setUp(() async {
-    temp = Directory.systemTemp.createTempSync('nazuna');
+    temp = temporaryFolder();
     final music = Directory(p.join(temp.path, 'music'))..createSync();
     for (final name in ['song.flac', 'song.mp3']) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
@@ -35,12 +35,9 @@ void main() {
     File('${music.path}/plain.wav').writeAsBytesSync(_wav());
     database = memoryDatabase();
     library = Library(database, FolderSource(music.path));
+    addTearDown(library.dispose);
     settings = Settings();
     await library.start();
-  });
-  tearDown(() {
-    library.dispose();
-    return delete(temp);
   });
 
   (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {

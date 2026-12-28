@@ -66,7 +66,7 @@ Future<SpringValue> start(
   // The time of the test, and not the real one
   final stopwatch = clock.stopwatch;
   await tester.runAsync(() async {
-    _temp = Directory.systemTemp.createTempSync('nazuna');
+    _temp = temporaryFolder();
     final music = Directory('${_temp.path}/music')..createSync();
     for (final name in fixtures) {
       File('test/fixtures/$name').copySync('${music.path}/$name');
@@ -96,7 +96,7 @@ void _sizeWindow(WidgetTester tester, Size size) {
 /// Shows only [part] of the app on a phone, with two songs that have no files, the first of them paused.
 Future<void> pumpPart(WidgetTester tester, Widget Function() part) async {
   _sizeWindow(tester, const Size(412, 892));
-  _temp = Directory.systemTemp.createTempSync('nazuna');
+  _temp = temporaryFolder();
   _app = _dependencies(_temp.path, clock.stopwatch);
   final songs = [song('a'), song('b')];
   await tester.runAsync(() => database.addSongs(songs));
@@ -163,12 +163,11 @@ Future<void> _stop(WidgetTester tester) async {
   var saved = false;
   unawaited(database.settled.then((_) => saved = true));
   await pumpUntil(tester, () => saved);
-  // Windows deletes no file that is still open
+  // What is still open now would never be closed, as nothing pumps the test anymore, and Windows deletes no open file
   await pumpUntil(
     tester,
     () => app.artwork.idle && app.covers.idle && app.lyrics.idle,
   );
-  _temp.deleteSync(recursive: true);
 }
 
 /// Lets both real time and the test's own time pass until [done].

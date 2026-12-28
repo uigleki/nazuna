@@ -230,8 +230,15 @@ Int16List pcm(List<(num, double)> parts) {
   return Int16List.fromList(out);
 }
 
+/// A temporary folder of its own for the test, deleted after everything that was set up in it later.
+Directory temporaryFolder() {
+  final folder = Directory.systemTemp.createTempSync('nazuna');
+  addTearDown(() => _delete(folder));
+  return folder;
+}
+
 /// Deletes [directory], which Windows refuses until every file in it is closed.
-Future<void> delete(Directory directory) async {
+Future<void> _delete(Directory directory) async {
   final clock = Stopwatch()..start();
   while (true) {
     try {

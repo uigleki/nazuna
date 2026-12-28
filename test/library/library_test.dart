@@ -21,10 +21,9 @@ void main() {
   late Directory temp;
   late Database database;
   setUp(() {
-    temp = Directory.systemTemp.createTempSync('nazuna');
+    temp = temporaryFolder();
     database = memoryDatabase();
   });
-  tearDown(() => delete(temp));
 
   String at(String path) => p.joinAll([temp.path, ...path.split('/')]);
 

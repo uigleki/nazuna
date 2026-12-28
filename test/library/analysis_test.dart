@@ -83,8 +83,7 @@ void main() {
   });
 
   test('a full cache loses what was used longest ago', () async {
-    final temp = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => temp.deleteSync(recursive: true));
+    final temp = temporaryFolder();
     File file(String name) => File('${temp.path}/$name');
     for (final (i, name) in ['a.png', 'b.png', 'c.png', 'half.part'].indexed) {
       file(name)
@@ -111,8 +110,7 @@ void main() {
   });
 
   test('a cache loses at once what no song needs', () async {
-    final temp = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => temp.deleteSync(recursive: true));
+    final temp = temporaryFolder();
     for (final name in ['kept', 'orphan', 'new']) {
       File('${temp.path}/$name.png')
         ..writeAsBytesSync(Uint8List(10))
@@ -144,12 +142,11 @@ void main() {
     }
 
     setUp(() {
-      temp = Directory.systemTemp.createTempSync('nazuna');
+      temp = temporaryFolder();
       file = File('${temp.path}/a.flac')..writeAsStringSync('a');
       one = track('a', file.path);
       decodes = 0;
     });
-    tearDown(() => temp.deleteSync(recursive: true));
 
     Future<Analysis?> wait(Analyzer analyzer, Song song) async {
       analyzer.want([song]);

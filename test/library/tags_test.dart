@@ -11,6 +11,8 @@ import 'package:nazuna/library/tags/tags.dart';
 import 'package:nazuna/model/loudness.dart';
 import 'package:nazuna/model/song.dart';
 
+import '../support.dart';
+
 Song song(String name) {
   final path = 'test/fixtures/$name';
   return songFromTags(
@@ -170,8 +172,7 @@ void main() {
 
   /// Rewrites a fixture's bytes into a file of its own.
   String altered(String name, List<int> Function(List<int>) change) {
-    final directory = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => directory.deleteSync(recursive: true));
+    final directory = temporaryFolder();
     final file = File('${directory.path}/$name')
       ..writeAsBytesSync(
         change(File('test/fixtures/$name').readAsBytesSync().toList()),
@@ -561,8 +562,7 @@ void main() {
   }
 
   test('survives truncated files', () {
-    final directory = Directory.systemTemp.createTempSync('nazuna');
-    addTearDown(() => directory.deleteSync(recursive: true));
+    final directory = temporaryFolder();
     for (final file in Directory('test/fixtures').listSync().cast<File>()) {
       final bytes = file.readAsBytesSync();
       for (final size in [0, 3, 11, 40, 100, 300, bytes.length ~/ 2]) {

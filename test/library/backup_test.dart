@@ -48,8 +48,7 @@ class _Device {
 void main() {
   late Directory temp;
 
-  setUp(() => temp = Directory.systemTemp.createTempSync('nazuna'));
-  tearDown(() => delete(temp));
+  setUp(() => temp = temporaryFolder());
 
   Future<_Device> device(String name, List<String> files) async {
     final music = Directory('${temp.path}/$name')..createSync();
