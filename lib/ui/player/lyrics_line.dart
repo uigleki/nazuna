@@ -125,14 +125,13 @@ class Sweep {
 
 /// One line's motion and pictures.
 /// Each has its own spring, so the lines follow one another instead of moving as a block.
-class LineMotion {
-  LineMotion(this.text, this.sweep);
-
+/// Notifies once it is laid out, and is empty and has no height until then.
+class LineMotion extends ChangeNotifier {
   /// Room for the blur to spread.
   static const bleed = 8.0;
 
-  final TextPainter text;
-  final Sweep? sweep;
+  TextPainter? _text;
+  Sweep? _sweep;
   final _pictures = <LineLook, ui.Image>{};
 
   double y = 0;
@@ -147,8 +146,19 @@ class LineMotion {
   LineLook to = LineLook.clear;
   double mix = 1;
 
-  bool get empty => text.plainText.isEmpty;
-  double get height => text.height + 2 * LinePadding.vertical;
+  TextPainter? get text => _text;
+  Sweep? get sweep => _sweep;
+  bool get empty => _text?.plainText.isEmpty ?? true;
+  double get height => switch (_text) {
+    null => 0,
+    final text => text.height + 2 * LinePadding.vertical,
+  };
+
+  void layOut(TextPainter text, Sweep? sweep) {
+    _text = text;
+    _sweep = sweep;
+    notifyListeners();
+  }
 
   ui.Image picture(LineLook look, double pixelRatio) =>
       _pictures[look] ??= _draw(look, pixelRatio);
@@ -156,6 +166,7 @@ class LineMotion {
   bool has(LineLook look) => empty || _pictures.containsKey(look);
 
   ui.Image _draw(LineLook look, double pixelRatio) {
+    final text = _text!;
     final scale = look.scale * pixelRatio;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(scale);
@@ -188,9 +199,11 @@ class LineMotion {
     _pictures.clear();
   }
 
+  @override
   void dispose() {
     forget();
-    text.dispose();
+    _text?.dispose();
+    super.dispose();
   }
 }
 

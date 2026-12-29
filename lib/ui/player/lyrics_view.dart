@@ -154,11 +154,14 @@ class _TimedLyricsState extends State<_TimedLyrics>
                     delegate: LyricsDelegate(_motion),
                     children: [
                       for (final (i, line) in _motion.lines.indexed)
-                        SizedBox(
-                          height: line.height,
-                          child: line.empty
-                              ? null
-                              : _LineTarget(motion: _motion, index: i),
+                        ListenableBuilder(
+                          listenable: line,
+                          builder: (_, _) => SizedBox(
+                            height: line.height,
+                            child: line.empty
+                                ? null
+                                : _LineTarget(motion: _motion, index: i),
+                          ),
                         ),
                     ],
                   ),
@@ -213,7 +216,7 @@ class _LineTarget extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = motion.lines[index];
     return Semantics(
-      label: line.text.plainText,
+      label: line.text!.plainText,
       onTap: () => motion.seekTo(index),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
