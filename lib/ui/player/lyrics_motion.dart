@@ -55,6 +55,12 @@ class LyricsMotion extends ChangeNotifier {
 
   late final Ticker _ticker;
   List<LineMotion> lines = const [];
+
+  /// The lines laid out so far are those from [_first] up to [_end].
+  /// A whole song takes longer than a frame, so the ones out of view follow a few at a time.
+  int _first = 0;
+  int _end = 0;
+  late void Function(int i) _layOutLine;
   ui.FragmentShader? shader;
   double pixelRatio = 1;
   double _textWidth = 0;
@@ -107,7 +113,7 @@ class LyricsMotion extends ChangeNotifier {
     return y;
   }
 
-  LineMotion _lineOf(
+  (TextPainter, Sweep?) _textOf(
     LyricLine line,
     TextStyle style,
     TextScaler scaler,
@@ -125,10 +131,52 @@ class LyricsMotion extends ChangeNotifier {
       textScaler: scaler,
       locale: locale,
     )..layout(maxWidth: math.max(0, _textWidth));
-    return LineMotion(text, Sweep.of(line, text));
+    return (text, Sweep.of(line, text));
   }
 
-  /// Lays the lines out for [viewport] and places them all at once, unless nothing changed.
+  bool get _laidOutAll => _first == 0 && _end == lines.length;
+  bool _isLaidOut(int i) => i >= _first && i < _end;
+
+  void _layOutAbove() {
+    final below = lines[_first];
+    _layOutLine(--_first);
+    final line = lines[_first];
+    line
+      ..y = below.y - line.height
+      ..vy = below.vy;
+  }
+
+  void _layOutBelow() {
+    final above = lines[_end - 1];
+    _layOutLine(_end);
+    lines[_end++]
+      ..y = above.y + above.height
+      ..vy = above.vy;
+  }
+
+  /// Lays out the lines in view while they follow the song.
+  void _layOutInView() {
+    final at = math.max(0, _active);
+    final above = _viewport.height * _anchor;
+    while (_end < lines.length &&
+        _topOf(_end) - _topOf(at) < _viewport.height - above) {
+      _layOutBelow();
+    }
+    while (_first > 0 && _topOf(at) < above) {
+      _layOutAbove();
+    }
+  }
+
+  void _layOutRest() {
+    while (_end < lines.length) {
+      _layOutBelow();
+    }
+    while (_first > 0) {
+      _layOutAbove();
+    }
+  }
+
+  /// Lays the lines in view out for [viewport] and places them all at once, unless nothing changed.
   void layOut(
     Size viewport, {
     required TextStyle style,
@@ -146,14 +194,25 @@ class LyricsMotion extends ChangeNotifier {
       for (final line in lines) {
         line.dispose();
       }
-      lines = [
-        for (final line in lyrics.lines)
-          _lineOf(line, style, scaler, direction),
-      ];
+      lines = [for (final _ in lyrics.lines) LineMotion()];
+      _layOutLine = (i) {
+        final (text, sweep) = _textOf(
+          lyrics.lines[i],
+          style,
+          scaler,
+          direction,
+        );
+        lines[i].layOut(text, sweep);
+      };
+      _first = math.max(0, _active);
+      _layOutLine(_first);
+      _end = _first + 1;
     } else if (viewport == _viewport) {
       return;
     }
     _viewport = viewport;
+    following.value ? _layOutInView() : _layOutRest();
+    if (!_laidOutAll) start();
     _scroll = _within(_scroll);
     _leaving = 0;
     var y = following.value
@@ -205,6 +264,18 @@ class LyricsMotion extends ChangeNotifier {
         (lines[_active].sweep?.endsAfter(position) ?? false);
     // Spread out, as a new line changes the look of every other one.
     var drawings = 2;
+    if (!_laidOutAll) {
+      moving = true;
+      if (!_isLaidOut(math.max(0, _active))) {
+        _layOutRest();
+      } else {
+        _layOutInView();
+        for (var i = 0; i < 2; i++) {
+          if (_end < lines.length) _layOutBelow();
+          if (_first > 0) _layOutAbove();
+        }
+      }
+    }
 
     final end = _within(_scroll);
     if (!following.value && _hand == null && end != _scroll) {
@@ -315,6 +386,7 @@ class LyricsMotion extends ChangeNotifier {
   void _leaveIfFar() {
     if (calm || !following.value || _ticker.muted || lines.isEmpty) return;
     final at = math.max(0, lyrics.lineAt(player.position + _lead));
+    if (!_isLaidOut(at)) _layOutRest();
     final way = _viewport.height * _anchor - lines[at].y;
     if (way.abs() > _viewport.height * _reach) _leaving = way.sign;
   }
@@ -390,6 +462,7 @@ class LyricsMotion extends ChangeNotifier {
   }
 
   void grab() {
+    _layOutRest();
     _fling = 0;
     _leaving = 0;
     if (following.value) {

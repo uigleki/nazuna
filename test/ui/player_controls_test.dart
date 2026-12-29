@@ -10,6 +10,7 @@ import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/library/lyrics.dart';
 import 'package:nazuna/ui/player/controls.dart';
 import 'package:nazuna/ui/player/full_player.dart';
+import 'package:nazuna/ui/player/lyrics_line.dart';
 import 'package:nazuna/ui/player/lyrics_motion.dart';
 import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
@@ -185,6 +186,43 @@ void main() {
     expect(flow, isNot(paints..paragraph()));
   });
 
+  testApp('lyrics fill a view that grows before they are all laid out', (
+    tester,
+  ) async {
+    final height = ValueNotifier(200.0);
+    addTearDown(height.dispose);
+    final lyrics = Lyrics.parse(
+      [for (var i = 0; i < 60; i++) '[00:$i.00]Line $i'].join('\n'),
+    )!;
+    final semantics = tester.ensureSemantics();
+    await pumpPart(
+      tester,
+      () => ValueListenableBuilder(
+        valueListenable: height,
+        builder: (_, height, _) => SizedBox(
+          height: height,
+          child: LyricsView(
+            // Starts over, as the part has been shown for a while
+            key: ValueKey(height == 200),
+            song: song('a'),
+            lyrics: lyrics,
+            style: const TextStyle(fontSize: 24),
+            plainStyle: const TextStyle(fontSize: 16),
+          ),
+        ),
+      ),
+    );
+    height.value = 100;
+    await tester.pump();
+    expect(find.text('0:09'), findsNothing);
+    height.value = 700;
+    await tester.pump();
+    expect(find.text('0:09'), findsOneWidget);
+    await frames(tester, 60);
+    expect(find.bySemanticsLabel('Line 59'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testApp('a tap that stops gliding lyrics does not seek', (tester) async {
     await pumpPart(
       tester,
@@ -214,12 +252,16 @@ void main() {
     late LyricsMotion motion;
     late Ticker ticker;
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(
+      WidgetTester tester, {
+      Duration at = Duration.zero,
+    }) async {
       await pumpPart(tester, () => const SizedBox());
       final long = song('long', duration: const Duration(minutes: 5));
       await tester.runAsync(() => database.addSongs([long]));
       await app.player.playSongs([long]);
       await app.player.pause();
+      await app.player.seek(at);
       motion =
           LyricsMotion(
             _Vsync((onTick) => ticker = tester.createTicker(onTick)),
@@ -254,6 +296,69 @@ void main() {
       }
       return hidden;
     }
+
+    /// Checks that each line follows right below the one before it.
+    void expectInOrder(Iterable<LineMotion> lines) {
+      var y = lines.first.y;
+      for (final line in lines) {
+        expect(line.y, closeTo(y, 0.1));
+        y += line.height;
+      }
+    }
+
+    testApp('are laid out from those in view, which stay where they are', (
+      tester,
+    ) async {
+      await open(tester, at: const Duration(seconds: 50));
+      final shown = motion.lines.where((line) => !line.empty).toList();
+      expect(shown.length, lessThan(30));
+      expect(shown.first.y, lessThanOrEqualTo(0));
+      expect(shown.last.y + shown.last.height, greaterThanOrEqualTo(800));
+      expectInOrder(shown);
+
+      final places = [for (final line in shown) line.y];
+      for (var i = 0; motion.lines.any((line) => line.empty); i++) {
+        expect(i, lessThan(30));
+        await tester.pump(const Duration(milliseconds: 8));
+        expect([for (final line in shown) line.y], places);
+      }
+      expectInOrder(motion.lines);
+      await settle(tester);
+    });
+
+    testApp('are all there for a hand that takes them at once', (tester) async {
+      await open(tester, at: const Duration(seconds: 50));
+      motion
+        ..grab()
+        ..dragBy(-1000);
+      expect(motion.lines.where((line) => line.empty), isEmpty);
+      expectInOrder(motion.lines);
+      motion.letGo(0);
+      await settle(tester);
+    });
+
+    testApp('fill the view at once after a jump with reduced motion', (
+      tester,
+    ) async {
+      await open(tester, at: const Duration(seconds: 30));
+      motion.calm = true;
+      final last = motion.lines.lastIndexWhere((line) => !line.empty);
+      await app.player.seek(Duration(seconds: last));
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(motion.lines[last].y, closeTo(800 * 0.3, 0.1));
+      final end = motion.lines.lastWhere((line) => !line.empty);
+      expect(end.y + end.height, greaterThanOrEqualTo(800));
+      await settle(tester);
+    });
+
+    testApp('are laid out as far as the song jumps', (tester) async {
+      await open(tester, at: const Duration(seconds: 10));
+      await app.player.seek(const Duration(seconds: 90));
+      await frames(tester, 250);
+      expectInOrder(motion.lines);
+      expect(motion.lines[90].y, closeTo(800 * 0.3, 0.1));
+    });
 
     testApp('fade over a long way back to the current line', (tester) async {
       await open(tester);
