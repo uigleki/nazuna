@@ -184,25 +184,23 @@ class PlayQueue {
     _nextRound = null;
   }
 
-  /// Removes an entry.
+  /// Removes an entry, and returns a function that puts it back.
   /// Removing the current one leaves [index] on what followed it.
-  void removeAt(int at) {
+  void Function() removeAt(int at) {
     final entry = items.removeAt(at);
-    _natural.remove(entry);
+    final original = _natural.indexOf(entry);
+    _natural.removeAt(original);
     if (at < index) index--;
     if (index >= items.length) index = items.length - 1;
     _nextRound = null;
+    return () => _putBack(entry, at, original);
   }
 
-  /// Puts a removed [entry] back at [at].
-  void putBack(QueueEntry entry, int at) {
-    at = at.clamp(0, items.length);
-    final before = at > 0 ? items[at - 1] : null;
+  void _putBack(QueueEntry entry, int at, int original) {
+    original = original.clamp(0, _natural.length);
+    at = _shuffle ? at.clamp(0, items.length) : original;
+    _natural.insert(original, entry);
     items.insert(at, entry);
-    _natural.insert(
-      !_shuffle || before == null ? at : _natural.indexOf(before) + 1,
-      entry,
-    );
     if (index < 0) {
       index = 0;
     } else if (at <= index) {

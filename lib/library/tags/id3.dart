@@ -144,10 +144,10 @@ void _readFrame(
     final mimeEnd = data.indexOf(0, 1);
     if (mimeEnd < 0 || mimeEnd + 2 > data.length) return;
     final (_, rest) = _cut(data, mimeEnd + 2, encoding, legacy);
-    tags.addPicture(data[mimeEnd + 1], data.sublist(rest));
+    tags.addPicture(data[mimeEnd + 1], Uint8List.sublistView(data, rest));
   } else if (withPicture && id == 'PIC' && data.length > 6) {
     final (_, rest) = _cut(data, 5, encoding, legacy);
-    tags.addPicture(data[4], data.sublist(rest));
+    tags.addPicture(data[4], Uint8List.sublistView(data, rest));
   }
 }
 

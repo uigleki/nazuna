@@ -1,9 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-
-import 'package:crypto/crypto.dart';
 
 import 'id3.dart';
 import 'mp4.dart';
@@ -73,13 +70,11 @@ void _readAny(Reader r, Tags tags, bool withPicture) {
 String _audioId(Reader r, Tags tags) {
   final end = tags.audioEnd ?? r.length;
   final size = math.max(0, end - tags.audioStart);
-  final digest = md5.convert([
-    ...utf8.encode('$size:'),
-    ...r.at(tags.audioStart, math.min(sampleSize, size)),
-    ...r.at(
+  return identify(size, [
+    r.at(tags.audioStart, math.min(sampleSize, size)),
+    r.at(
       math.max(tags.audioStart, end - sampleSize),
       math.min(sampleSize, size),
     ),
   ]);
-  return digest.toString();
 }

@@ -451,10 +451,9 @@ class PlayerController extends ChangeNotifier {
 
   /// Returns a function that undoes the removal.
   VoidCallback removeFromQueue(int index) {
-    final entry = queue.items[index];
     final wasCurrent = index == queue.index;
     final wasPlaying = playing;
-    queue.removeAt(index);
+    final putBack = queue.removeAt(index);
     _queueChanged();
     if (queue.items.isEmpty) {
       _stop();
@@ -463,7 +462,7 @@ class PlayerController extends ChangeNotifier {
     }
     return () {
       final wasEmpty = queue.items.isEmpty;
-      queue.putBack(entry, index);
+      putBack();
       _edited(wasEmpty);
     };
   }

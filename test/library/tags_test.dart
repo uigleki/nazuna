@@ -510,6 +510,26 @@ void main() {
     expect(broken.loudness.trackGain, isNull);
   });
 
+  test('songs and covers keep the identity that saved data knows them by', () {
+    const songs = {
+      'aac.m4a': '6371871341ffa996ea8c638a53b2287f',
+      'alac.m4a': '4ca517c2133681de381b0ec42edc22a9',
+      'song.aac': '578b2c2b0db4a234d000bb846c5f9751',
+      'song.flac': 'f92951abe8308de3f54a91cda07e7faa',
+      'song.mp3': 'd577d017459cf11e0577f5598d051dc7',
+      'song.ogg': '62e85dcbd4ef49d4dab6af14751fd570',
+      'song.opus': 'eb0dbdf8cb5f9bdfa231fd4cb7a9cb6a',
+      'song.wav': '0e418a253d541bab57b6faa6867aa1f5',
+    };
+    for (final MapEntry(key: name, value: id) in songs.entries) {
+      expect(readTags('test/fixtures/$name').audioId, id, reason: name);
+    }
+    expect(
+      readTags('test/fixtures/song.mp3', withPicture: true).pictureId,
+      'b24433831446c7737758f841e123b801',
+    );
+  });
+
   test('tags behind MP3 audio do not change its identity', () {
     final plain = readTags('test/fixtures/song.mp3').audioId;
     const value = 'REPLAYGAIN_TRACK_GAIN';
