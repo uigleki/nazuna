@@ -263,5 +263,10 @@
   "restoredBackup": "バックアップを復元しました",
   "notBackup": "このファイルは Nazuna のバックアップではありません",
   "saveBackupFailed": "バックアップを保存できませんでした: {reason}",
-  "restoreBackupFailed": "バックアップを復元できませんでした: {reason}"
+  "restoreBackupFailed": "バックアップを復元できませんでした: {reason}",
+  "unreadableTitle": "データを開けません",
+  "unreadableDamaged": "ファイルが破損している可能性があります: {reason}",
+  "unreadableNewer": "このデータは新しいバージョンの Nazuna で作られました。Nazuna をアップデートすると、続けて使えます。",
+  "startOverText": "最初からやり直すと、お気に入り、プレイリスト、再生履歴は空になります。古いデータは名前を変えて {folder} に残ります。",
+  "startOver": "最初からやり直す"
 }

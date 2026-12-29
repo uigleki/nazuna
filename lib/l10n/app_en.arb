@@ -493,5 +493,24 @@
         "type": "String"
       }
     }
-  }
+  },
+  "unreadableTitle": "Your data can't be opened",
+  "unreadableDamaged": "The file may be damaged: {reason}",
+  "@unreadableDamaged": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadableNewer": "A newer version of Nazuna wrote it. Update Nazuna to go on using it.",
+  "startOverText": "If you start over, your favorites, playlists, and play history will be empty. The old data stays in {folder} under another name.",
+  "@startOverText": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "startOver": "Start over"
 }

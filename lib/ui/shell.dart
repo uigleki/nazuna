@@ -69,6 +69,16 @@ class _NazunaAppState extends State<NazunaApp> {
   }
 
   @override
+  Widget build(BuildContext context) => const AppFrame(home: Shell());
+}
+
+/// The language and the themes from the settings, around [home].
+class AppFrame extends StatelessWidget {
+  const AppFrame({super.key, required this.home});
+
+  final Widget home;
+
+  @override
   Widget build(BuildContext context) {
     // Settings change with every step of the volume, which must not rebuild the themes
     final (language, theme, pureBlack) = context.select(
@@ -88,7 +98,7 @@ class _NazunaAppState extends State<NazunaApp> {
         ThemeChoice.dark => ThemeMode.dark,
       },
       builder: (_, child) => SystemGestures(child: child!),
-      home: const Shell(),
+      home: home,
     );
   }
 }
@@ -124,15 +134,18 @@ class ShellState extends State<Shell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_onFocus);
-    _onFocus();
     _player.addListener(_onPlayer);
     _settings.addListener(_leaveHidden);
     _leaveHidden();
     _problems = _player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
     });
-    // It tells of its state at once, which is too early while widgets are built
-    WidgetsBinding.instance.addPostFrameCallback((_) => _lookForUpdate());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Until now, the focus is with the widgets this one took the place of
+      _onFocus();
+      // It tells of its state at once, which is too early while widgets are built
+      _lookForUpdate();
+    });
     if (_platform case final AndroidPlatform platform) {
       _opened = platform.homeWidget.opened.listen((_) {
         if (_player.song != null) sheet.expand();
