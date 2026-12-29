@@ -108,11 +108,24 @@ void main() {
     queue.move(4, 0);
     expect(names(), ['last', '0', '1', 'next', '2']);
     expect(queue.current!.song.audioId, '1');
-    final removed = queue.items[2];
-    queue.removeAt(2);
+    final putBack = queue.removeAt(2);
     expect(queue.current!.song.audioId, 'next');
-    queue.putBack(removed, 2);
+    putBack();
     expect(names(), ['last', '0', '1', 'next', '2']);
+  });
+
+  test('a song put back into a shuffled queue keeps its original place', () {
+    queue.setAll(songs, start: 4, shuffle: true);
+    final shuffled = names();
+    for (var i = 0; i < songs.length; i++) {
+      queue.removeAt(i)();
+    }
+    expect(names(), shuffled);
+    final original = [for (final s in songs) s.audioId];
+    final putBack = queue.removeAt(0);
+    queue.shuffle = false;
+    putBack();
+    expect(names(), original);
   });
 
   test('removed files leave the queue, except the one playing', () {
