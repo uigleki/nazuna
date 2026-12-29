@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../model/loudness.dart';
@@ -197,26 +199,50 @@ class Database extends _$Database {
     : super(
         driftDatabase(
           name: 'nazuna',
-          native: const DriftNativeOptions(
-            databaseDirectory: getApplicationSupportDirectory,
+          native: DriftNativeOptions(
+            databasePath: () async => (await file).path,
           ),
         ),
       );
+
+  /// Where [Database.open] keeps the data.
+  static Future<File> get file async {
+    final directory = await getApplicationSupportDirectory();
+    return File(p.join(directory.path, 'nazuna.sqlite'));
+  }
+
+  /// Renames the closed database in [file], so that the next one starts empty.
+  static Future<void> setAside(File file) async {
+    final now = DateTime.now().toIso8601String().substring(0, 19);
+    // Windows allows no colons
+    final suffix = '-${now.replaceAll(':', '-')}.sqlite';
+    await file.rename(p.setExtension(file.path, suffix));
+  }
+
+  bool _isNewer = false;
+
+  /// Whether opening it failed because a later version of the app wrote it.
+  bool get isNewer => _isNewer;
 
   @override
   int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: stepByStep(
-      from1To2: (m, schema) => m.createTable(schema.covers),
-    ),
+    onUpgrade: (m, from, to) {
+      _isNewer = from > to;
+      return _upgrade(m, from, to);
+    },
     beforeOpen: (_) async {
       // SQLite leaves them off
       await customStatement('PRAGMA foreign_keys = ON');
       await _forgetSongs();
       await _forgetCovers();
     },
+  );
+
+  static final _upgrade = stepByStep(
+    from1To2: (m, schema) => m.createTable(schema.covers),
   );
 
   /// Deletes the songs that have no file and that nothing else points at.

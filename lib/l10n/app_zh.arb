@@ -263,5 +263,12 @@
   "restoredBackup": "已恢复备份",
   "notBackup": "这个文件不是 Nazuna 的备份",
   "saveBackupFailed": "无法保存备份：{reason}",
-  "restoreBackupFailed": "无法恢复备份：{reason}"
+  "restoreBackupFailed": "无法恢复备份：{reason}",
+  "unreadableTitle": "无法打开你的数据",
+  "unreadableDamaged": "文件可能已损坏：{reason}",
+  "unreadableNewer": "这些数据来自更新版本的 Nazuna，更新后就能继续使用。",
+  "unreadableForNow": "磁盘可能已满，或者没有权限读写文件：{reason}",
+  "tryAgain": "再试一次",
+  "startOverText": "如果重新开始，收藏、播放列表和播放记录会是空的。旧数据不会删除，会改名留在 {folder}。",
+  "startOver": "重新开始"
 }

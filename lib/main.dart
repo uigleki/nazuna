@@ -24,6 +24,7 @@ import 'playback/player.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/tray.dart';
+import 'ui/unreadable_data.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,12 +33,17 @@ Future<void> main(List<String> arguments) async {
   final settings = Settings();
   final collections = Collections(database);
   final stats = PlayStats(database);
+  Object? unreadable;
   await Future.wait([
     settings.load(),
-    collections.load(),
-    stats.load(),
+    Future.wait([collections.load(), stats.load()])
+        .then<void>((_) {}, onError: (Object e) => unreadable = e),
     findFallbackFont(),
   ]);
+  if (unreadable case final error?) {
+    debugPrint('Could not open the data: $error');
+    return _askToStartOver(arguments, settings, database, error);
+  }
 
   final platform = await AppPlatform.current(settings);
   switch (platform) {
@@ -120,5 +126,38 @@ Future<void> main(List<String> arguments) async {
 
   runApp(
     MultiProvider(providers: dependencies.providers, child: const NazunaApp()),
+  );
+}
+
+Future<void> _askToStartOver(
+  List<String> arguments,
+  Settings settings,
+  Database database,
+  Object error,
+) async {
+  // Lets the window close, for good whatever the settings say, as there is no tray icon to bring it back
+  await AppPlatform.current(Settings());
+  final file = await Database.file;
+  runApp(
+    ChangeNotifierProvider.value(
+      value: settings,
+      child: AppFrame(
+        home: UnreadableData(
+          // Starting again may fail as well, and the buttons work once
+          key: UniqueKey(),
+          error: error,
+          isNewer: database.isNewer,
+          folder: file.parent.path,
+          setAside: () async {
+            await database.close();
+            await Database.setAside(file);
+          },
+          restart: () async {
+            await database.close();
+            await main(arguments);
+          },
+        ),
+      ),
+    ),
   );
 }
