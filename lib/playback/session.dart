@@ -1,4 +1,6 @@
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show OrderingTerm, Variable;
 import 'package:flutter/foundation.dart';
 
 import '../data/database.dart';
@@ -57,15 +59,18 @@ class PlaybackSession {
     return _database.write(() async {
       if (moved) {
         await _database.delete(_database.queueSongs).go();
-        await _database.batch(
-          (batch) => batch.insertAll(_database.queueSongs, [
-            for (final (i, id) in songs.indexed)
-              QueueSongRow(
-                playPosition: i,
-                originalPosition: originals[i],
-                songId: id,
-              ),
-          ]),
+        // One row at a time, a queue of the whole library would hold up the interface
+        await _database.customInsert(
+          '''
+INSERT INTO queue_songs (play_position, original_position, song_id)
+SELECT key, value ->> 0, value ->> 1 FROM json_each(?)''',
+          variables: [
+            Variable(
+              jsonEncode([
+                for (final (i, id) in songs.indexed) [originals[i], id],
+              ]),
+            ),
+          ],
         );
       }
       await _database
