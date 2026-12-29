@@ -47,11 +47,10 @@ class Tags {
     if (data == null) return null;
     final start = math.min(sampleSize, data.length);
     final end = math.max(start, data.length - sampleSize);
-    final sample = BytesBuilder(copy: false)
-      ..add(utf8.encode('${data.length}:'))
-      ..add(Uint8List.sublistView(data, 0, start))
-      ..add(Uint8List.sublistView(data, end));
-    return md5.convert(sample.takeBytes()).toString();
+    return identify(data.length, [
+      Uint8List.sublistView(data, 0, start),
+      Uint8List.sublistView(data, end),
+    ]);
   }
 
   String? first(String key) => fields[key]?.first;
@@ -92,3 +91,10 @@ class Tags {
 
 /// How much of the audio, or of a picture, identifies it.
 const sampleSize = 32 * 1024;
+
+/// Names audio or a picture by its [length] and some [samples] of it.
+String identify(int length, List<Uint8List> samples) {
+  final bytes = BytesBuilder(copy: false)..add(utf8.encode('$length:'));
+  samples.forEach(bytes.add);
+  return md5.convert(bytes.takeBytes()).toString();
+}

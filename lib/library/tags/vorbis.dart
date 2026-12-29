@@ -49,7 +49,10 @@ void _readPictureBlock(Uint8List b, Tags tags) {
   final size = bigEndian(b, at, 4);
   at += 4;
   // Pictures above 16 MiB overflow the block size, so trust what is there.
-  tags.addPicture(type, b.sublist(at, math.min(b.length, at + size)));
+  tags.addPicture(
+    type,
+    Uint8List.sublistView(b, at, math.min(b.length, at + size)),
+  );
 }
 
 void readComments(Uint8List b, int from, Tags tags, bool withPicture) {

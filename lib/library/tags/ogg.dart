@@ -1,8 +1,5 @@
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
-
-import 'package:crypto/crypto.dart';
 
 import 'reader.dart';
 import 'tags.dart';
@@ -92,8 +89,7 @@ String _oggAudioId(Reader r, int from, int serial, int end) {
     at += size;
   }
   final data = audio.takeBytes();
-  return md5.convert([
-    ...utf8.encode('$end:'),
-    ...data.take(sampleSize),
-  ]).toString();
+  return identify(end, [
+    Uint8List.sublistView(data, 0, math.min(sampleSize, data.length)),
+  ]);
 }
