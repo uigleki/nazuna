@@ -267,6 +267,8 @@
   "unreadableTitle": "無法開啟你的資料",
   "unreadableDamaged": "檔案可能已損毀：{reason}",
   "unreadableNewer": "這些資料來自較新版本的 Nazuna，更新後就能繼續使用。",
+  "unreadableForNow": "磁碟可能已滿，或是沒有權限讀寫檔案：{reason}",
+  "tryAgain": "再試一次",
   "startOverText": "如果重新開始，最愛、播放清單和播放記錄會是空的。舊資料不會刪除，會改名留在 {folder}。",
   "startOver": "重新開始"
 }

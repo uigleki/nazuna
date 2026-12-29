@@ -17,7 +17,8 @@ void main() {
     WidgetTester tester, {
     Object error = '',
     bool isNewer = false,
-    Future<void> Function()? startOver,
+    Future<void> Function()? setAside,
+    Future<void> Function()? restart,
   }) => tester.pumpWidget(
     ChangeNotifierProvider(
       create: (_) => Settings()..language = 'en',
@@ -26,7 +27,8 @@ void main() {
           error: error,
           isNewer: isNewer,
           folder: '/data',
-          startOver: startOver ?? () async {},
+          setAside: setAside ?? () async {},
+          restart: restart ?? () async {},
         ),
       ),
     ),
@@ -62,14 +64,34 @@ void main() {
     );
   });
 
-  testWidgets('starts over once, or again if that failed', (tester) async {
-    final started = <Completer<void>>[];
+  testWidgets('a full disk is no reason to start over', (tester) async {
+    var restarts = 0;
     await show(
       tester,
-      startOver: () {
+      error: SqliteException(
+        extendedResultCode: 13,
+        message: 'database or disk is full',
+      ),
+      restart: () async => restarts++,
+    );
+    expect(find.textContaining('disk is full'), findsOneWidget);
+    expect(find.text('Start over'), findsNothing);
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.tap(find.text('Try again'));
+    expect(restarts, 1);
+  });
+
+  testWidgets('starts over once, or again if that failed', (tester) async {
+    final started = <Completer<void>>[];
+    var restarts = 0;
+    await show(
+      tester,
+      setAside: () {
         started.add(Completer());
         return started.last.future;
       },
+      restart: () async => restarts++,
     );
     final button = find.text('Start over');
     await tester.tap(button);
@@ -81,8 +103,12 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('in use'), findsOneWidget);
+    expect(restarts, 0);
     await tester.tap(button);
     expect(started, hasLength(2));
+    started.last.complete();
+    await tester.pump();
+    expect(restarts, 1);
   });
 
   testApp('the app takes its place', (tester) async {

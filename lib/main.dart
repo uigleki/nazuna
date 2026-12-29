@@ -143,12 +143,17 @@ Future<void> _askToStartOver(
       value: settings,
       child: AppFrame(
         home: UnreadableData(
+          // Starting again may fail as well, and the buttons work once
+          key: UniqueKey(),
           error: error,
           isNewer: database.isNewer,
           folder: file.parent.path,
-          startOver: () async {
+          setAside: () async {
             await database.close();
             await Database.setAside(file);
+          },
+          restart: () async {
+            await database.close();
             await main(arguments);
           },
         ),

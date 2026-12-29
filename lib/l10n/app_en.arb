@@ -504,6 +504,15 @@
     }
   },
   "unreadableNewer": "A newer version of Nazuna wrote it. Update Nazuna to go on using it.",
+  "unreadableForNow": "The disk may be full, or access to the file denied: {reason}",
+  "@unreadableForNow": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "tryAgain": "Try again",
   "startOverText": "If you start over, your favorites, playlists, and play history will be empty. The old data stays in {folder} under another name.",
   "@startOverText": {
     "placeholders": {
