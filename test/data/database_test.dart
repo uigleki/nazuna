@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
+import 'package:path/path.dart' as p;
 
 import '../support.dart';
 
@@ -55,7 +56,7 @@ void main() {
     await Database.setAside(file);
     expect(await playlists(await open()), isEmpty);
     final kept = file.parent.listSync().cast<File>().singleWhere(
-      (f) => f.path != file.path,
+      (f) => !p.equals(f.path, file.path),
     );
     expect(kept.path, endsWith('.sqlite'));
     expect(kept.readAsBytesSync(), before);
