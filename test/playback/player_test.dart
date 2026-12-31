@@ -429,6 +429,25 @@ void main() {
     second.dispose();
   });
 
+  test('a seek, the next song, and a pause are saved at once', () async {
+    final (player, engine) = open();
+    Future<(int, int)> saved() async {
+      await database.settled;
+      final state = await database.select(database.playbackStates).getSingle();
+      return (state.playPosition, state.elapsedMs);
+    }
+
+    await player.playSongs(library.songs);
+    await player.seek(const Duration(milliseconds: 300));
+    expect(await saved(), (0, 300));
+    engine.finish();
+    expect(await saved(), (1, 0));
+    now = now.add(const Duration(milliseconds: 200));
+    await player.pause();
+    expect(await saved(), (1, 200));
+    player.dispose();
+  });
+
   test('keeps the next song loaded through queue changes', () async {
     final (player, engine) = open();
     final songs = library.songs;

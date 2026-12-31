@@ -42,10 +42,21 @@ class ListenTracker {
   }
 
   void save() {
+    if (_measured() case final listen?) _stats.save(listen);
+  }
+
+  /// What saves the song so far, as [PlayStats.saving] does, or null when there is nothing to save.
+  Future<void> Function()? saving() {
+    final listen = _measured();
+    return listen == null ? null : _stats.saving(listen);
+  }
+
+  /// The song as heard so far, or null when it is not worth saving.
+  Listen? _measured() {
     final listen = _listen?..time = _time;
-    if (listen == null) return;
+    if (listen == null) return null;
     // Passing through songs on the way to another is not listening.
-    if (listen.time < const Duration(seconds: 1) && !listen.played) return;
-    _stats.save(listen);
+    if (listen.time < const Duration(seconds: 1) && !listen.played) return null;
+    return listen;
   }
 }

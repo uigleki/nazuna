@@ -95,7 +95,10 @@ GROUP BY song_id''',
   }
 
   /// Saves [listen] as it is so far.
-  void save(Listen listen) {
+  void save(Listen listen) => _database.write(saving(listen));
+
+  /// Counts [listen] as it is so far, and returns what saves it, to run last inside a [Database.write].
+  Future<void> Function() saving(Listen listen) {
     _latest = listen;
     final startedAt = listen._startedAt ??= DateTime.now().subtract(
       listen.time,
@@ -120,14 +123,14 @@ GROUP BY song_id''',
       listenedMs: listen.time.inMilliseconds,
       ending: listen.ending,
     );
-    _database.write(() async {
+    return () async {
       final plays = _database.into(_database.plays);
       if (listen._id case final id?) {
         await plays.insertOnConflictUpdate(row.copyWith(id: Value(id)));
       } else {
         listen._id = await plays.insert(row);
       }
-    });
+    };
   }
 
   /// Clears every song's history, and returns a function that brings it back.
