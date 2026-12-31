@@ -97,8 +97,6 @@ class FakeEngine implements AudioEngine {
   @override
   ValueListenable<bool> get playing => _playing;
   @override
-  Duration get position => Duration.zero;
-  @override
   Stream<Duration> get positions => _positions.stream;
 
   @override

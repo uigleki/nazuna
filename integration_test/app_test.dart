@@ -96,7 +96,7 @@ bool hasInputMethod() {
   });
 }
 
-/// Where mpv is, which it reports to [MpvEngine.position] with a delay.
+/// Where mpv is, which it reports to the player with a delay.
 Future<Duration> mpvPosition(MpvEngine engine) async {
   final seconds = double.parse(
     (await engine.player.getRawProperty('time-pos'))!,
@@ -209,10 +209,13 @@ void main() {
       () => !player.playing && !engine.player.state.playback.playing,
     );
     final paused = await mpvPosition(engine);
-    await until('the pause is reported', () => engine.position == paused);
+    await until(
+      'the pause is reported',
+      () => engine.player.state.playback.position == paused,
+    );
     await tester.pump(const Duration(milliseconds: 500));
     expect(await mpvPosition(engine), paused);
-    expect(engine.position, paused);
+    expect(engine.player.state.playback.position, paused);
 
     settings.fades = true;
     await Future.wait([player.toggle(), player.toggle()]);
@@ -230,7 +233,8 @@ void main() {
     await player.seek(const Duration(seconds: 58));
     await until(
       'it seeks',
-      () => engine.position >= const Duration(seconds: 57),
+      () =>
+          engine.player.state.playback.position >= const Duration(seconds: 57),
     );
     await tester.tap(find.byTooltip('Play').hitTestable().first);
     await until(

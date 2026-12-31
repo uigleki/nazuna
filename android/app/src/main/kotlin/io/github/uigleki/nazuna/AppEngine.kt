@@ -6,11 +6,11 @@ import io.flutter.embedding.engine.dart.DartExecutor
 
 /** The engine that plays, which outlives the activity and can start without one. */
 object AppEngine {
-    var engine: FlutterEngine? = null
-        private set
+    private var engine: FlutterEngine? = null
     var platform: PlatformChannel? = null
         private set
-
+    var floatingLyrics: FloatingLyrics? = null
+        private set
     var widget: HomeWidget? = null
         private set
 
@@ -19,7 +19,7 @@ object AppEngine {
             val messenger = it.dartExecutor.binaryMessenger
             // Dart calls these as soon as it starts
             platform = PlatformChannel(context, messenger)
-            FloatingLyrics(context, messenger)
+            floatingLyrics = FloatingLyrics(context, messenger)
             widget = HomeWidget(context, messenger)
             it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             engine = it

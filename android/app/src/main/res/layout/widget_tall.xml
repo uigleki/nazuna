@@ -8,13 +8,11 @@
     android:theme="@android:style/Theme.DeviceDefault.DayNight"
     android:orientation="vertical">
     <ImageView
+        style="@style/WidgetCover"
         android:id="@+id/cover"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:src="@drawable/widget_no_cover"/>
+        android:layout_weight="1"/>
 
     <LinearLayout
         android:id="@+id/text"
@@ -27,17 +25,11 @@
 
         <TextView
             style="@style/WidgetTitle"
-            android:id="@+id/title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_shuffle"/>
+            android:id="@+id/title"/>
 
         <TextView
             style="@style/WidgetArtist"
-            android:id="@+id/artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Nazuna"/>
+            android:id="@+id/artist"/>
     </LinearLayout>
 
     <LinearLayout

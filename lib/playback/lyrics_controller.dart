@@ -51,8 +51,9 @@ class LyricsController extends ChangeNotifier {
     _song = song;
     _lyrics = null;
     _read = false;
+    final load = ++_loads;
     notifyListeners();
-    if (song != null) unawaited(_load(song));
+    if (song != null) unawaited(_load(song, load));
   }
 
   void _onSettings() {
@@ -62,8 +63,7 @@ class LyricsController extends ChangeNotifier {
     _update();
   }
 
-  Future<void> _load(Song song) async {
-    final load = ++_loads;
+  Future<void> _load(Song song, int load) async {
     Lyrics? lyrics;
     _loading++;
     try {
@@ -74,7 +74,7 @@ class LyricsController extends ChangeNotifier {
     } finally {
       _loading--;
     }
-    if (load != _loads || !identical(_song, song)) return;
+    if (load != _loads) return;
     _lyrics = lyrics;
     _read = true;
     notifyListeners();
