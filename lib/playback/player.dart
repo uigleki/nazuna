@@ -702,6 +702,8 @@ class PlayerController extends ChangeNotifier {
 
   void _savePosition() {
     if (song == null || _restoring) return;
+    // This saves the queue as well
+    _saveQueue.cancel();
     _session.write(queue, position, also: _listening.saving());
   }
 
