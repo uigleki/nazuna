@@ -81,7 +81,7 @@ class AppFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Settings change with every step of the volume, which must not rebuild the themes
+    // Most settings must not rebuild the themes
     final (language, theme, pureBlack) = context.select(
       (Settings s) => (s.language, s.theme, s.pureBlack),
     );
