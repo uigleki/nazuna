@@ -12,8 +12,8 @@ class PlaybackSession {
 
   final Database _database;
 
-  /// The songs and original positions last saved.
-  (List<int>, List<int>) _saved = (const [], const []);
+  /// The songs and original positions last saved, or null when that is not known.
+  (List<int>, List<int>)? _saved;
 
   /// Whether the queue may differ from [_saved].
   bool _moved = true;
@@ -37,15 +37,20 @@ class PlaybackSession {
   }
 
   /// Saves where [queue] is, at [position] in its song, and the queue itself if it changed.
-  Future<void> write(PlayQueue queue, Duration position) {
-    var (songs, originals) = _saved;
+  /// Runs [also] in the same transaction, so that the disk is written once for both.
+  Future<void> write(
+    PlayQueue queue,
+    Duration position, {
+    Future<void> Function()? also,
+  }) {
+    var songs = const <int>[], originals = const <int>[];
     var moved = false;
     if (_moved) {
       _moved = false;
       songs = [for (final e in queue.items) e.song.id];
       originals = queue.originalPositions;
       moved =
-          !listEquals(songs, _saved.$1) || !listEquals(originals, _saved.$2);
+          !listEquals(songs, _saved?.$1) || !listEquals(originals, _saved?.$2);
       _saved = (songs, originals);
     }
     final state = PlaybackStateRow(
@@ -56,7 +61,7 @@ class PlaybackSession {
       repeat: queue.repeat,
       isLibrary: queue.isLibrary,
     );
-    return _database.write(() async {
+    final written = _database.write(() async {
       if (moved) {
         await _database.delete(_database.queueSongs).go();
         // One row at a time, a queue of the whole library would hold up the interface
@@ -76,6 +81,15 @@ SELECT key, value ->> 0, value ->> 1 FROM json_each(?)''',
       await _database
           .into(_database.playbackStates)
           .insertOnConflictUpdate(state);
+      await also?.call();
     });
+    written.then<void>(
+      (_) {},
+      onError: (_) {
+        _saved = null;
+        _moved = true;
+      },
+    );
+    return written;
   }
 }

@@ -705,8 +705,7 @@ class PlayerController extends ChangeNotifier {
 
   void _savePosition() {
     if (song == null || _restoring) return;
-    _listening.save();
-    _save();
+    _session.write(queue, position, also: _listening.saving());
   }
 
   Future<void> _save() => _session.write(queue, position);
