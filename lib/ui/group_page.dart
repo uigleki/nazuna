@@ -16,6 +16,7 @@ import 'l10n.dart';
 import 'list_row.dart';
 import 'menu.dart';
 import 'messages.dart';
+import 'panels.dart';
 import 'playlist_menu.dart';
 import 'selection.dart';
 import 'song_list.dart';
@@ -451,6 +452,8 @@ class _PlaylistSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     final collections = context.read<Collections>();
     final player = context.read<PlayerController>();
+    // The list may be gone by the time its songs' menu is chosen from
+    final outside = outsidePlayer(context);
     return SliverReorderableList(
       itemCount: songs.length,
       itemExtent: ListRow.heightOf(context),
@@ -474,8 +477,8 @@ class _PlaylistSliver extends StatelessWidget {
               Icons.remove_circle_outline_rounded,
               context.l10n.removeFromPlaylist,
               () => showUndo(
-                context,
-                context.l10n.removedFromPlaylist,
+                outside,
+                outside.l10n.removedFromPlaylist,
                 collections.removeFromPlaylist(id, {refs[i]}),
               ),
             ),

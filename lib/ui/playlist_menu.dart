@@ -25,6 +25,8 @@ class PlaylistMenu extends StatelessWidget {
       icon: Icons.more_vert_rounded,
       items: [
         MenuAction(Icons.edit_rounded, l10n.rename, () async {
+          // The row may be gone by the time there is a name
+          final outside = outsidePlayer(context);
           final name = collections.playlist(id)!.name;
           final next = await askName(
             context,
@@ -33,8 +35,8 @@ class PlaylistMenu extends StatelessWidget {
           );
           if (next == null || next == name) return;
           final undo = collections.renamePlaylist(id, next);
-          if (context.mounted) {
-            showUndo(context, l10n.renamedTo(next), undo);
+          if (outside.mounted) {
+            showUndo(outside, l10n.renamedTo(next), undo);
           }
         }),
         MenuAction(Icons.save_alt_rounded, l10n.exportPlaylist, () async {

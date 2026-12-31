@@ -261,6 +261,8 @@ class SongMenuButton extends StatelessWidget {
 
 Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
   final collections = context.read<Collections>();
+  // What asked for it may be gone by the time a playlist is chosen
+  final outside = outsidePlayer(context);
   final chosen = await showPanel<Object>(
     context,
     (context) => Column(
@@ -281,16 +283,16 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
       ],
     ),
   );
-  if (chosen == null || !context.mounted) return;
+  if (chosen == null || !outside.mounted) return;
   if (chosen is Playlist) {
     final undo = collections.addToPlaylist(chosen.id, songs);
-    showUndo(context, context.l10n.addedTo(chosen.name), undo);
+    showUndo(outside, outside.l10n.addedTo(chosen.name), undo);
     return;
   }
-  final name = await askName(context, title: context.l10n.newPlaylist);
+  final name = await askName(outside, title: outside.l10n.newPlaylist);
   if (name == null) return;
   collections.createPlaylist(name, songs);
-  if (context.mounted) showMessage(context, context.l10n.addedTo(name));
+  if (outside.mounted) showMessage(outside, outside.l10n.addedTo(name));
 }
 
 Future<void> _showSongInfo(
