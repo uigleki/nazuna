@@ -354,19 +354,17 @@ class AndroidPlatform extends AppPlatform {
   Future<ScanRequest> request(Map<String, Song> known) async {
     final found = await _channel.invokeListMethod<String>('music');
     if (found == null) throw const NoPermission();
-    final files = [
-      for (final f in found)
-        if (audioExtensions.contains(p.extension(f).toLowerCase())) f,
-    ];
-    final folders = <String, int>{};
-    for (final f in files) {
-      folders.update(p.dirname(f), (n) => n + 1, ifAbsent: () => 1);
+    final folders = <String, List<String>>{};
+    for (final f in found) {
+      if (isAudio(f)) (folders[p.dirname(f)] ??= []).add(f);
     }
-    foundFolders = folders;
+    foundFolders = folders.map(
+      (folder, files) => MapEntry(folder, files.length),
+    );
     return ScanRequest(
       files: [
-        for (final f in files)
-          if (_settings.includesFolder(p.dirname(f))) f,
+        for (final MapEntry(key: folder, value: files) in folders.entries)
+          if (_settings.includesFolder(folder)) ...files,
       ]..sort(),
       known: known,
     );
