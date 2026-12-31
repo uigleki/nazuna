@@ -2,11 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/equalizer.dart';
 import '../model/loudness.dart';
-import 'settings_file.dart';
+import 'settings_store.dart';
 
 enum Section { songs, artists, albums, genres, playlists, folders }
 
@@ -40,55 +39,53 @@ const lyricsScales = (min: 0.8, max: 1.5);
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
 class Settings extends ChangeNotifier {
-  Settings([this._file]) {
+  Settings([SettingsStore? store]) : _store = store ?? SystemSettings() {
+    _apply(const {});
     _saved = _values;
   }
 
-  /// Null where the system keeps them, as Android does.
-  final SettingsFile? _file;
-  final _preferences = SharedPreferencesAsync();
+  final SettingsStore _store;
 
   /// What was last saved.
   late Map<String, Object?> _saved;
-  Future<void> _last = Future.value();
 
   /// Completes once every change so far is saved.
-  Future<void> get settled => _file?.settled ?? _last;
+  Future<void> get settled => _store.settled;
 
-  List<Section> _order = List.of(Section.values);
-  Set<Section> _hidden = {};
+  late List<Section> _order;
+  late Set<Section> _hidden;
   List<String>? _folders;
-  Map<String, bool> _folderRules = {};
-  bool _trayIcon = true;
-  bool _closeToTray = false;
-  SongSort _sort = SongSort.title;
-  AlbumSort _albumSort = AlbumSort.title;
-  Map<Section, GroupSort> _groupSorts = {};
-  Set<Section> _grids = {};
-  double _volume = 1;
-  double _unmuted = _defaultUnmuted;
-  int _tagsRead = 0;
+  late Map<String, bool> _folderRules;
+  late bool _trayIcon;
+  late bool _closeToTray;
+  late SongSort _sort;
+  late AlbumSort _albumSort;
+  late Map<Section, GroupSort> _groupSorts;
+  late Set<Section> _grids;
+  late double _volume;
+  late double _unmuted;
+  late int _tagsRead;
   String? _lyricsTree;
   String? _language;
-  ThemeChoice _theme = ThemeChoice.system;
-  bool _floatingLyrics = false;
-  bool _floatingLocked = false;
-  (double, double) _floatingPosition = (0.5, 0.2);
-  double _floatingSize = 20;
+  late ThemeChoice _theme;
+  late bool _floatingLyrics;
+  late bool _floatingLocked;
+  late (double, double) _floatingPosition;
+  late double _floatingSize;
   int? _floatingColor;
-  ReplayGain _replayGain = const ReplayGain();
-  Equalizer _equalizer = const Equalizer();
+  late ReplayGain _replayGain;
+  late Equalizer _equalizer;
   String? _output;
-  int _shortest = _defaultShortest;
+  late int _shortest;
   int? _coverSeed;
-  bool _pureBlack = false;
-  double _lyricsScale = 1;
-  bool _keepScreenOn = false;
-  bool _fades = false;
-  bool _skipSilence = false;
-  SeekBarStyle _seekBarStyle = SeekBarStyle.plain;
-  PlayerPage _playerPage = PlayerPage.cover;
-  bool _checkForUpdates = true;
+  late bool _pureBlack;
+  late double _lyricsScale;
+  late bool _keepScreenOn;
+  late bool _fades;
+  late bool _skipSilence;
+  late SeekBarStyle _seekBarStyle;
+  late PlayerPage _playerPage;
+  late bool _checkForUpdates;
   String? _announcedUpdate;
 
   List<Section> get order => _order;
@@ -174,7 +171,7 @@ class Settings extends ChangeNotifier {
   String? get output => _output;
 
   Future<void> load() async {
-    _apply(await (_file?.read() ?? _preferences.getAll()));
+    _apply(await _store.read());
     _saved = _values;
     notifyListeners();
   }
@@ -227,14 +224,21 @@ class Settings extends ChangeNotifier {
         if (key.startsWith('$name.')) key.substring(name.length + 1): value,
     };
     List<String>? strings(String key) => (json[key] as List?)?.cast<String>();
+    T choice<T extends Enum>(String key, List<T> values, T fallback) =>
+        values.asNameMap()[json[key]] ?? fallback;
+    double number(
+      String key,
+      double fallback, {
+      double min = 0,
+      double max = 1,
+    }) => ((json[key] as num?)?.toDouble() ?? fallback).clamp(min, max);
     final byName = Section.values.asNameMap();
-    final order = [
-      for (final name in strings('order') ?? const <String>[]) ?byName[name],
+    List<Section> sections(String key) => [
+      for (final name in strings(key) ?? const <String>[]) ?byName[name],
     ];
+    final order = sections('order');
     _order = [...order, ...Section.values.where((s) => !order.contains(s))];
-    _hidden = {
-      for (final name in strings('hidden') ?? const <String>[]) ?byName[name],
-    };
+    _hidden = sections('hidden').toSet();
     if (visibleSections.isEmpty) _hidden = {};
     _folders = strings('folders');
     _folderRules = {
@@ -243,51 +247,52 @@ class Settings extends ChangeNotifier {
     };
     _trayIcon = json['trayIcon'] != false;
     _closeToTray = json['closeToTray'] == true;
-    _sort = SongSort.values.asNameMap()[json['sort']] ?? SongSort.title;
-    _albumSort =
-        AlbumSort.values.asNameMap()[json['albumSort']] ?? AlbumSort.title;
+    _sort = choice('sort', SongSort.values, SongSort.title);
+    _albumSort = choice('albumSort', AlbumSort.values, AlbumSort.title);
     _groupSorts = {
       for (final section in Section.values)
         section: ?GroupSort.values.asNameMap()[json['${section.name}Sort']],
     };
-    _grids = {
-      for (final name in strings('grids') ?? const <String>[]) ?byName[name],
-    };
-    _volume = ((json['volume'] as num?)?.toDouble() ?? 1).clamp(0, 1);
+    _grids = sections('grids').toSet();
+    _volume = number('volume', 1);
     final unmuted = (json['unmuted'] as num?)?.toDouble() ?? 0;
     _unmuted = unmuted > 0 && unmuted <= 1 ? unmuted : _defaultUnmuted;
     _tagsRead = json['tagsRead'] as int? ?? 0;
     _lyricsTree = json['lyricsTree'] as String?;
     _language = json['language'] as String?;
-    _theme =
-        ThemeChoice.values.asNameMap()[json['theme']] ?? ThemeChoice.system;
-    final floating = group('floatingLyrics');
-    double fraction(String key, double fallback) =>
-        ((floating[key] as num?)?.toDouble() ?? fallback).clamp(0, 1);
-    _floatingLyrics = floating['on'] == true;
-    _floatingLocked = floating['locked'] == true;
-    _floatingPosition = (fraction('x', 0.5), fraction('y', 0.2));
-    _floatingSize = ((floating['size'] as num?)?.toDouble() ?? 20).clamp(
-      floatingLyricsSizes.min,
-      floatingLyricsSizes.max,
+    _theme = choice('theme', ThemeChoice.values, ThemeChoice.system);
+    _floatingLyrics = json['floatingLyrics.on'] == true;
+    _floatingLocked = json['floatingLyrics.locked'] == true;
+    _floatingPosition = (
+      number('floatingLyrics.x', 0.5),
+      number('floatingLyrics.y', 0.2),
     );
-    _floatingColor = floating['color'] as int?;
+    _floatingSize = number(
+      'floatingLyrics.size',
+      20,
+      min: floatingLyricsSizes.min,
+      max: floatingLyricsSizes.max,
+    );
+    _floatingColor = json['floatingLyrics.color'] as int?;
     _output = json['output'] as String?;
     _coverSeed = json['coverSeed'] as int?;
     _pureBlack = json['pureBlack'] == true;
     _keepScreenOn = json['keepScreenOn'] == true;
     _fades = json['fades'] == true;
     _skipSilence = json['skipSilence'] == true;
-    _seekBarStyle =
-        SeekBarStyle.values.asNameMap()[json['seekBarStyle']] ??
-        SeekBarStyle.plain;
-    _playerPage =
-        PlayerPage.values.asNameMap()[json['playerPage']] ?? PlayerPage.cover;
+    _seekBarStyle = choice(
+      'seekBarStyle',
+      SeekBarStyle.values,
+      SeekBarStyle.plain,
+    );
+    _playerPage = choice('playerPage', PlayerPage.values, PlayerPage.cover);
     _checkForUpdates = json['checkForUpdates'] != false;
     _announcedUpdate = json['announcedUpdate'] as String?;
-    _lyricsScale = ((json['lyricsScale'] as num?)?.toDouble() ?? 1).clamp(
-      lyricsScales.min,
-      lyricsScales.max,
+    _lyricsScale = number(
+      'lyricsScale',
+      1,
+      min: lyricsScales.min,
+      max: lyricsScales.max,
     );
     _shortest = (json['shortest'] as int? ?? _defaultShortest).clamp(
       0,
@@ -298,12 +303,12 @@ class Settings extends ChangeNotifier {
   }
 
   void _changed() {
-    if (_store()) notifyListeners();
+    if (_save()) notifyListeners();
   }
 
   /// Saves what differs, and returns whether anything did.
   /// Enough alone for what the player, its sheet, or the artwork tells its own listeners of, so that not the whole app follows a volume drag.
-  bool _store() {
+  bool _save() {
     final before = _saved;
     _saved = _values;
     var changed = false;
@@ -313,25 +318,10 @@ class Settings extends ChangeNotifier {
         continue;
       }
       changed = true;
-      if (_file case final file?) {
-        file.set(key, value);
-        continue;
-      }
-      final saved = _last.then((_) => _save(key, value));
-      _last = saved.catchError((_) {});
+      _store.set(key, value);
     }
     return changed;
   }
-
-  Future<void> _save(String key, Object? value) => switch (value) {
-    null => _preferences.remove(key),
-    bool() => _preferences.setBool(key, value),
-    int() => _preferences.setInt(key, value),
-    double() => _preferences.setDouble(key, value),
-    String() => _preferences.setString(key, value),
-    List<String>() => _preferences.setStringList(key, value),
-    _ => throw ArgumentError.value(value, key),
-  };
 
   Map<String, Object?> get _values {
     Map<String, Object?> group(String name, Map<String, Object?> values) => {
@@ -469,17 +459,17 @@ class Settings extends ChangeNotifier {
 
   set volume(double value) {
     _volume = value;
-    _store();
+    _save();
   }
 
   set unmuted(double value) {
     _unmuted = value;
-    _store();
+    _save();
   }
 
   set tagsRead(int value) {
     _tagsRead = value;
-    _store();
+    _save();
   }
 
   set lyricsTree(String? value) {
@@ -499,7 +489,7 @@ class Settings extends ChangeNotifier {
 
   set playerPage(PlayerPage value) {
     _playerPage = value;
-    _store();
+    _save();
   }
 
   set checkForUpdates(bool value) {
@@ -569,7 +559,7 @@ class Settings extends ChangeNotifier {
 
   set coverSeed(int? value) {
     _coverSeed = value;
-    _store();
+    _save();
   }
 
   set shortest(int value) {

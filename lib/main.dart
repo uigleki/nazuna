@@ -10,7 +10,7 @@ import 'artwork/covers.dart';
 import 'data/collections.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
-import 'data/settings_file.dart';
+import 'data/settings_store.dart';
 import 'data/stats.dart';
 import 'data/updates.dart';
 import 'dependencies.dart';
