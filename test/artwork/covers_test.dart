@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,61 @@ import 'package:nazuna/playback/player.dart';
 import '../support.dart';
 
 void main() {
+  testWidgets('artwork is let go of once the queue is past it', (tester) async {
+    final open = <ui.Image>{};
+    ui.Image.onCreate = open.add;
+    ui.Image.onDispose = open.remove;
+    addTearDown(() => ui.Image.onCreate = ui.Image.onDispose = null);
+    late final PlayerController player;
+    late final ArtworkController artwork;
+    await tester.runAsync(() async {
+      final temp = temporaryFolder();
+      final music = Directory('${temp.path}/music')..createSync();
+      for (final name in ['song.mp3', 'song.flac']) {
+        File('test/fixtures/$name').copySync('${music.path}/$name');
+      }
+      final database = memoryDatabase();
+      final uncovered = [for (var i = 0; i < 20; i++) song('$i')];
+      await database.addSongs(uncovered);
+      final library = Library(database, FolderSource(music.path));
+      addTearDown(library.dispose);
+      await library.start();
+      final settings = Settings();
+      player = PlayerController(
+        engine: FakeEngine(),
+        library: library,
+        settings: settings,
+        stats: PlayStats(database),
+        database: database,
+      );
+      await player.playSongs([...library.songs, ...uncovered]);
+      final covers = Covers(database, temp.path);
+      artwork = ArtworkController(covers, player, settings);
+      for (var i = 0; i < 20; i++) {
+        // Some are passed before they are read
+        if (i.isEven) await until(() => artwork.idle);
+        await player.next();
+      }
+      await until(() => artwork.idle && covers.idle);
+      await player.pause();
+      await database.settled;
+    });
+    addTearDown(player.dispose);
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    // The images leave the cache only with the next frame
+    await tester.pumpWidget(const SizedBox());
+    final near = [
+      for (final entry in player.queue.near(5)) artwork.of(entry.song)!,
+    ];
+    expect(open, {
+      for (final artwork in near) ...[artwork.small, artwork.blurred],
+    });
+    artwork.dispose();
+    expect(open, isEmpty);
+  });
+
   test('a cover seeds the theme with its own color', () async {
     const teal = Color(0xFF009688);
     final pixels = ByteData.sublistView(
