@@ -8,6 +8,8 @@ import 'package:nazuna/model/equalizer.dart';
 import 'package:nazuna/model/loudness.dart';
 import 'package:path/path.dart' as p;
 
+import '../support.dart';
+
 void main() {
   test('a folder follows the nearest one that was set', () async {
     final settings = Settings();
@@ -112,11 +114,10 @@ void main() {
   group('on the desktop', () {
     late Directory directory;
     late File file;
-    setUp(() async {
-      directory = await Directory.systemTemp.createTemp('settings');
+    setUp(() {
+      directory = temporaryFolder();
       file = File(p.join(directory.path, 'shared_preferences.json'));
     });
-    tearDown(() => directory.delete(recursive: true));
 
     Future<Settings> open() async {
       final settings = Settings(SettingsFile(file.path));

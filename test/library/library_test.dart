@@ -121,9 +121,7 @@ void main() {
     expect(first.songs, isEmpty);
     first.dispose();
     File(at('away.flac')).renameSync(at('music/two.flac'));
-    final second = library();
-    addTearDown(second.dispose);
-    await second.start();
+    final second = await scanned(database, at('music'));
     expect(second.songs.single.added, added);
   });
 
@@ -215,9 +213,7 @@ void main() {
     copy('song.mp3', 'disk/deep/two.mp3');
     copy('song.ogg', 'music/here.ogg');
     Link(at('music/disk')).createSync(at('disk'));
-    final lib = library();
-    addTearDown(lib.dispose);
-    await lib.start();
+    final lib = await scanned(database, at('music'));
     expect(lib.songs, hasLength(3));
 
     Directory(at('disk')).renameSync(at('away'));
@@ -236,9 +232,7 @@ void main() {
   test('hides short songs without forgetting them', () async {
     copy('song.flac', 'music/one.flac');
     copy('song.mp3', 'music/two.mp3');
-    final first = library();
-    addTearDown(first.dispose);
-    await first.start();
+    final first = await scanned(database, at('music'));
     expect(first.songs, hasLength(2));
     final song = first.songs.first;
     first.shortest = const Duration(seconds: 1);
@@ -262,9 +256,7 @@ void main() {
     await first.start();
     first.dispose();
     Directory(at('music')).renameSync(at('away'));
-    final again = library();
-    addTearDown(again.dispose);
-    await again.start();
+    final again = await scanned(database, at('music'));
     expect('${again.songs.single.toRow()}', '${first.songs.single.toRow()}');
     expect(again.songs.single.added, first.songs.single.added);
   });
@@ -272,9 +264,7 @@ void main() {
   test('favorites and playlists survive a rename and a retag', () async {
     copy('song.flac', 'music/one.flac');
     copy('song.mp3', 'music/two.mp3');
-    final lib = library();
-    addTearDown(lib.dispose);
-    await lib.start();
+    final lib = await scanned(database, at('music'));
     final collections = Collections(database);
     for (final song in lib.songs) {
       collections.toggleFavorite(song);
@@ -300,9 +290,7 @@ void main() {
 
   test('new audio under the same name is still the same song', () async {
     copy('song.flac', 'music/one.flac');
-    final lib = library();
-    addTearDown(lib.dispose);
-    await lib.start();
+    final lib = await scanned(database, at('music'));
     final before = lib.songs.single;
     final collections = Collections(database)..toggleFavorite(before);
     File(at('music/one.flac')).renameSync(at('music/two.flac'));
@@ -326,9 +314,7 @@ void main() {
     first.setAnalyzed(first.songs.single, sound, first.songs.single.duration);
     await database.settled;
     first.dispose();
-    final second = library();
-    addTearDown(second.dispose);
-    await second.start();
+    final second = await scanned(database, at('music'));
     final song = second.songs.single;
     expect(second.soundOf(song), sound);
 
@@ -352,17 +338,13 @@ void main() {
     expect(first.songs.map((s) => s.duration), [length, length]);
     await database.settled;
     first.dispose();
-    final second = library();
-    addTearDown(second.dispose);
-    await second.start();
+    final second = await scanned(database, at('music'));
     expect(second.songs.map((s) => s.duration), [length, length]);
   });
 
   test('a new file does not take over a song that only moved', () async {
     copy('song.flac', 'music/one.flac');
-    final lib = library();
-    addTearDown(lib.dispose);
-    await lib.start();
+    final lib = await scanned(database, at('music'));
     final id = lib.songs.single.id;
     File(at('music/one.flac')).renameSync(at('music/two.flac'));
     copy('song.mp3', 'music/one.flac');
@@ -440,9 +422,7 @@ void main() {
       frames.length >> 7, frames.length & 0x7F, ...frames,
       ...bytes.skip(old + 10),
     ]);
-    final lib = library();
-    addTearDown(lib.dispose);
-    await lib.start();
+    final lib = await scanned(database, at('music'));
     final song = lib.songs.single;
     expect((song.title, song.artist, song.album), ('夢笑顔', 'The Beatles', '青'));
     expect(letterOf(song.sortKey), 'Y');

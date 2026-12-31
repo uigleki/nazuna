@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
@@ -112,9 +113,9 @@ void main() {
   testWidgets('scans a folder and plays it with the real audio engine', (
     tester,
   ) async {
-    Future<void> until(String what, bool Function() done) async {
+    Future<void> until(String what, FutureOr<bool> Function() done) async {
       final clock = Stopwatch()..start();
-      while (!done()) {
+      while (!await done()) {
         if (clock.elapsed > const Duration(seconds: 30)) {
           fail('Timed out: $what');
         }
@@ -123,21 +124,13 @@ void main() {
     }
 
     /// mpv answers that it takes a file before it has opened it, and cannot seek until then.
-    Future<void> untilOpen(MpvEngine engine, String name) async {
-      final clock = Stopwatch()..start();
-      while (true) {
-        final path = await engine.player.getRawProperty('path');
-        if (path != null &&
-            path.endsWith('$name.wav') &&
-            await engine.player.getRawProperty('time-pos') != null) {
-          return;
-        }
-        if (clock.elapsed > const Duration(seconds: 30)) {
-          fail('Timed out: $name opens');
-        }
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
+    Future<void> untilOpen(MpvEngine engine, String name) =>
+        until('$name opens', () async {
+          final path = await engine.player.getRawProperty('path');
+          return path != null &&
+              path.endsWith('$name.wav') &&
+              await engine.player.getRawProperty('time-pos') != null;
+        });
 
     final temp = Directory.systemTemp.createTempSync('nazuna');
     final music = Directory('${temp.path}/music')..createSync();

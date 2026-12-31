@@ -83,10 +83,7 @@ void main() {
 
   testApp('searching a page lets go of the songs picked in it', (tester) async {
     await start(tester, const Size(412, 892));
-    await tester.ensureVisible(find.text('Albums'));
-    await settle(tester);
-    await tester.tap(find.text('Albums').hitTestable());
-    await settle(tester);
+    await openTab(tester, 'Albums');
     await tester.tap(find.text('Album').hitTestable());
     await settle(tester);
     await tester.longPress(find.byType(SongRow).first);

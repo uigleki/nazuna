@@ -26,6 +26,18 @@ Song song(String name) {
 /// By the number a frame header gives.
 const _kbps = {1: 32, 9: 128, 10: 160, 11: 192};
 
+List<int> _le(int v) => [for (var i = 0; i < 4; i++) v >> 8 * i & 255];
+
+List<int> apeItem(String key, List<int> value, {int flags = 0}) => [
+  ..._le(value.length), ..._le(flags), ...key.codeUnits, 0, ...value, //
+];
+
+/// The header or the footer of an APE tag with [items], as [flag] says.
+List<int> apeEdge(int flag, List<int> items) => [
+  ...'APETAGEX'.codeUnits, ..._le(2000), ..._le(items.length + 32), //
+  ..._le(1), 0, 0, 0, flag, ...List.filled(8, 0),
+];
+
 void main() {
   final cover = File('test/fixtures/cover.png').readAsBytesSync();
 
@@ -449,21 +461,13 @@ void main() {
   });
 
   test('reads what is missing from the APE tag of an MP3 file', () {
-    List<int> le(int v) => [for (var i = 0; i < 4; i++) v >> 8 * i & 255];
-    List<int> item(String key, List<int> value, {int flags = 0}) => [
-      ...le(value.length), ...le(flags), ...key.codeUnits, 0, ...value, //
-    ];
     final items = [
-      ...item('REPLAYGAIN_TRACK_GAIN', '-6.500000 dB'.codeUnits),
-      ...item('REPLAYGAIN_TRACK_PEAK', '0.900000'.codeUnits),
-      ...item('Cover Art (Front)', [1, 2, 3], flags: 2),
-      ...item('Artist', utf8.encode('Alice\u0000Bob')),
-      ...item('Title', 'Ape'.codeUnits),
-      ...item('Year', '1999'.codeUnits),
-    ];
-    List<int> edge(int flag) => [
-      ...'APETAGEX'.codeUnits, ...le(2000), ...le(items.length + 32), //
-      ...le(6), 0, 0, 0, flag, ...List.filled(8, 0),
+      ...apeItem('REPLAYGAIN_TRACK_GAIN', '-6.500000 dB'.codeUnits),
+      ...apeItem('REPLAYGAIN_TRACK_PEAK', '0.900000'.codeUnits),
+      ...apeItem('Cover Art (Front)', [1, 2, 3], flags: 2),
+      ...apeItem('Artist', utf8.encode('Alice\u0000Bob')),
+      ...apeItem('Title', 'Ape'.codeUnits),
+      ...apeItem('Year', '1999'.codeUnits),
     ];
     Tags read(List<int> behind, {bool tagged = false}) => readTags(
       altered(
@@ -483,9 +487,9 @@ void main() {
     ];
     final plain = read(const []);
     for (final behind in [
-      [...edge(0xA0), ...items, ...edge(0x80)],
-      [...items, ...edge(0)],
-      [...items, ...edge(0), ...id3v1],
+      [...apeEdge(0xA0, items), ...items, ...apeEdge(0x80, items)],
+      [...items, ...apeEdge(0, items)],
+      [...items, ...apeEdge(0, items), ...id3v1],
     ]) {
       final tags = read(behind);
       expect(tags.loudness.trackGain, -6.5);
@@ -496,17 +500,18 @@ void main() {
       expect(tags.audioId, plain.audioId);
     }
     // What ID3v2 says stays
-    final tagged = read([...items, ...edge(0)], tagged: true);
+    final tagged = read([...items, ...apeEdge(0, items)], tagged: true);
     expect(tagged.first('TITLE'), '夜明けの歌');
     expect(tagged.loudness.trackGain, isNot(-6.5));
-    final gain = item('REPLAYGAIN_TRACK_GAIN', '-6.5 dB'.codeUnits);
-    final old = item('Artists', 'Old'.codeUnits);
-    final stale = [...gain, ...old, ...edge(0)]
-      ..[gain.length + old.length + 12] = gain.length + old.length + 32;
+    final gain = apeItem('REPLAYGAIN_TRACK_GAIN', '-6.5 dB'.codeUnits);
+    final old = apeItem('Artists', 'Old'.codeUnits);
+    final stale = [
+      ...gain, ...old, ...apeEdge(0, [...gain, ...old]), //
+    ];
     expect(read(stale).first('ARTISTS'), 'Old');
     expect(read(stale, tagged: true).all('ARTISTS'), isNot(contains('Old')));
     // One that claims to be larger than the file holds nothing
-    final broken = read(edge(0));
+    final broken = read(apeEdge(0, items));
     expect(broken.loudness.trackGain, isNull);
   });
 
@@ -532,17 +537,11 @@ void main() {
 
   test('tags behind MP3 audio do not change its identity', () {
     final plain = readTags('test/fixtures/song.mp3').audioId;
-    const value = 'REPLAYGAIN_TRACK_GAIN';
-    List<int> le(int v) => [v & 255, v >> 8, 0, 0];
-    final item = [...le(1), ...le(0), ...value.codeUnits, 0, 0x31];
-    List<int> edge(int flag) => [
-      ...'APETAGEX'.codeUnits, ...le(2000), ...le(item.length + 32), //
-      ...le(1), 0, 0, 0, flag, 0, 0, 0, 0, 0, 0, 0, 0,
-    ];
+    final item = apeItem('REPLAYGAIN_TRACK_GAIN', '1'.codeUnits);
     final path = altered(
       'song.mp3',
       (bytes) => [
-        ...bytes, ...edge(0xA0), ...item, ...edge(0x80), //
+        ...bytes, ...apeEdge(0xA0, item), ...item, ...apeEdge(0x80, item), //
         ...'TAG'.codeUnits, ...List.filled(125, 0),
       ],
     );

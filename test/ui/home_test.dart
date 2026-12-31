@@ -22,10 +22,7 @@ import '../ui_support.dart';
 void main() {
   testApp('search narrows the open section', (tester) async {
     await start(tester, const Size(412, 892));
-    await tester.ensureVisible(find.text('Albums'));
-    await settle(tester);
-    await tester.tap(find.text('Albums').hitTestable());
-    await settle(tester);
+    await openTab(tester, 'Albums');
     final album = find.text('Album').hitTestable();
     expect(album, findsOneWidget);
     await tester.enterText(find.byType(TextField), 'nothing like it');
@@ -122,7 +119,6 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     final home = tester.widget<HomePage>(find.byType(HomePage)).home;
     for (final section in Section.values) {
       home.section.value = section;
@@ -154,8 +150,6 @@ void main() {
 
   testApp('the sort menu switches a section to a grid', (tester) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
-    await tester.pump();
     expect(find.byType(CoverGrid), findsNothing);
     await tester.tap(find.byTooltip('Sort and layout'));
     await settle(tester);
@@ -192,9 +186,7 @@ void main() {
 
   testApp('scrolling the settings leaves their sliders alone', (tester) async {
     await start(tester, const Size(412, 892));
-    app.settings
-      ..language = 'en'
-      ..shortest = 0;
+    app.settings.shortest = 0;
     await tester.pump();
     await tester.tap(find.byIcon(Icons.settings_rounded));
     await settle(tester);
@@ -308,10 +300,7 @@ void main() {
       ..createPlaylist('One')
       ..createPlaylist('Two');
     await tester.pump();
-    await tester.ensureVisible(find.text('Playlists'));
-    await settle(tester);
-    await tester.tap(find.text('Playlists'));
-    await settle(tester);
+    await openTab(tester, 'Playlists');
     await dragHandle(tester, const [Offset(0, 110)]);
     expect([for (final p in app.collections.playlists) p.name], ['Two', 'One']);
   });

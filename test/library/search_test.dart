@@ -4,42 +4,18 @@ import 'package:nazuna/library/ordering.dart';
 import 'package:nazuna/library/search.dart';
 import 'package:nazuna/library/song_group.dart';
 import 'package:nazuna/library/sort.dart';
-import 'package:nazuna/model/loudness.dart';
-import 'package:nazuna/model/song.dart';
+
+import '../support.dart';
 
 void main() {
   group('search', () {
-    Song tagged(String title, {String artist = ''}) => Song(
-      id: 1,
-      audioId: title,
-      path: '/$title',
-      size: 0,
-      modified: DateTime.utc(2026),
-      title: title,
-      artist: artist,
-      artists: [artist],
-      album: '',
-      albumArtist: '',
-      genres: const [],
-      languages: const [],
-      track: 0,
-      disc: 0,
-      date: '',
-      duration: Duration.zero,
-      loudness: const Loudness(),
-      cover: null,
-      search: searchKey([title, artist]),
-      sortKey: sortKeyOf(title),
-      added: 0,
-    );
-
     final songs = [
-      tagged('夜、萤火虫和你', artist: 'AniFace'),
-      tagged('Café Del Mar'),
-      tagged('ＬＩＦＥ'),
-      tagged('ﾀﾞｰｸ'),
-      tagged('所念皆星河', artist: 'CMJ'),
-      tagged('夜に駆ける'),
+      song('夜、萤火虫和你', artist: 'AniFace'),
+      song('Café Del Mar'),
+      song('ＬＩＦＥ'),
+      song('ﾀﾞｰｸ'),
+      song('所念皆星河', artist: 'CMJ'),
+      song('夜に駆ける'),
     ];
     List<String> find(String q) =>
         searchSongs(songs, q).map((s) => s.title).toList();
@@ -88,8 +64,8 @@ void main() {
     test('finds letters typed in order with some left out, after the rest', () {
       final more = [
         ...songs,
-        tagged('Alone', artist: 'Alan Walker'),
-        tagged('Walking'),
+        song('Alone', artist: 'Alan Walker'),
+        song('Walking'),
       ];
       List<String> loose(String q) =>
           searchSongs(more, q).map((s) => s.title).toList();
@@ -119,7 +95,7 @@ void main() {
       ]) {
         for (final query in queries) {
           expect(
-            searchSongs([tagged(title)], query),
+            searchSongs([song(title)], query),
             hasLength(1),
             reason: '$title by $query',
           );
@@ -131,14 +107,14 @@ void main() {
     });
 
     test('finds curly quotes and long dashes by those of a keyboard', () {
-      final odd = [tagged('Don’t Stop'), tagged('“Heroes”'), tagged('A–B')];
+      final odd = [song('Don’t Stop'), song('“Heroes”'), song('A–B')];
       List<String> found(String q) =>
           searchSongs(odd, q).map((s) => s.title).toList();
       expect(found("don't"), ['Don’t Stop']);
       expect(found('don’t'), ['Don’t Stop']);
       expect(found('"heroes"'), ['“Heroes”']);
       expect(found('a-b'), ['A–B']);
-      expect(searchSongs([tagged("Don't")], 'don’t'), hasLength(1));
+      expect(searchSongs([song("Don't")], 'don’t'), hasLength(1));
     });
 
     test('spells other scripts with plain letters', () {

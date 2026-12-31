@@ -11,6 +11,8 @@ import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/analysis.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/library/scanner.dart';
+import 'package:nazuna/library/search.dart';
+import 'package:nazuna/library/sort.dart';
 import 'package:nazuna/model/loudness.dart';
 import 'package:nazuna/model/song.dart';
 import 'package:nazuna/platform/platform.dart';
@@ -62,13 +64,11 @@ class FakeEngine implements AudioEngine {
   final _ended = StreamController<void>.broadcast(sync: true);
   final _failed = StreamController<EngineFailure>.broadcast(sync: true);
   final _playing = ValueNotifier(false);
-  final _positions = StreamController<Duration>.broadcast(sync: true);
   EngineItem? current;
   EngineItem? next;
   Duration loadedAt = Duration.zero;
   double volume = 1;
   final gains = <String, double>{};
-  String? output;
   @override
   bool fades = true;
   List<double>? equalizer;
@@ -93,8 +93,6 @@ class FakeEngine implements AudioEngine {
   void fail({int? token, bool started = false}) =>
       _failed.add((token: token ?? current!.token, started: started));
 
-  void report(Duration at) => _positions.add(at);
-
   @override
   Stream<int> get advanced => _advanced.stream;
   @override
@@ -104,7 +102,7 @@ class FakeEngine implements AudioEngine {
   @override
   ValueListenable<bool> get playing => _playing;
   @override
-  Stream<Duration> get positions => _positions.stream;
+  Stream<Duration> get positions => const Stream.empty();
 
   @override
   Future<void> load(EngineItem item, {required bool play}) async {
@@ -150,7 +148,7 @@ class FakeEngine implements AudioEngine {
   @override
   final outputs = ValueNotifier<List<AudioOutput>>(const []);
   @override
-  Future<void> setOutput(String? name) async => output = name;
+  Future<void> setOutput(String? name) async {}
   @override
   Future<void> stop() async => _playing.value = false;
   @override
@@ -162,6 +160,14 @@ Database memoryDatabase() {
   final database = Database(NativeDatabase.memory());
   addTearDown(database.close);
   return database;
+}
+
+/// The library of the music in [folder], once it is scanned.
+Future<Library> scanned(Database database, String folder) async {
+  final library = Library(database, FolderSource(folder));
+  addTearDown(library.dispose);
+  await library.start();
+  return library;
 }
 
 extension AddSongs on Database {
@@ -191,6 +197,7 @@ final _ids = <String>[];
 
 Song song(
   String name, {
+  String artist = '',
   String? path,
   Duration duration = const Duration(minutes: 3),
 }) => Song(
@@ -200,8 +207,8 @@ Song song(
   size: 0,
   modified: DateTime.utc(2026),
   title: name,
-  artist: '',
-  artists: const [],
+  artist: artist,
+  artists: [if (artist.isNotEmpty) artist],
   album: '',
   albumArtist: '',
   genres: const [],
@@ -212,8 +219,8 @@ Song song(
   duration: duration,
   loudness: const Loudness(),
   cover: null,
-  search: name,
-  sortKey: name,
+  search: searchKey([name, artist]),
+  sortKey: sortKeyOf(name),
   added: 0,
 );
 

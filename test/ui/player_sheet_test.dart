@@ -47,9 +47,7 @@ void main() {
       expect(beats, 0);
       await tester.pump(const Duration(milliseconds: 8));
     }
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 8));
-    }
+    await frames(tester, 12);
     expect(beats, greaterThan(0));
     expect(sheet.open.isMoving, isTrue);
     painter.removeListener(beat);
@@ -143,7 +141,6 @@ void main() {
     tester,
   ) async {
     final open = await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
@@ -251,7 +248,6 @@ void main() {
 
   testApp('a page swipe cut short leaves no half-turned page', (tester) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
@@ -286,7 +282,6 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     final shell = shellOf(tester);
     shell.sheet.expand();
     await settle(tester);
@@ -308,7 +303,6 @@ void main() {
 
   testApp('a wide window always has the queue or the lyrics', (tester) async {
     await start(tester, const Size(1180, 760));
-    app.settings.language = 'en';
     final shell = shellOf(tester);
     shell.sheet.expand();
     await lyricsRead(tester);
@@ -327,7 +321,6 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
-    app.settings.language = 'en';
     shellOf(tester).sheet.expand();
     await tester.runAsync(() => File(app.library.songs.last.path).delete());
     await app.player.next();
@@ -377,7 +370,6 @@ void main() {
 
   testApp('a speed other than normal shows on the player', (tester) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     shellOf(tester).sheet.expand();
     await settle(tester);
     await tester.tap(find.byIcon(Icons.more_vert_rounded).hitTestable());
