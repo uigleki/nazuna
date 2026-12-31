@@ -39,7 +39,7 @@ class PlayerBackground extends ChangeNotifier {
         value: 1,
         duration: Tint.duration,
       ) {
-    _to = _artwork.current?.blurred;
+    _to = _artwork.current?.blurred.clone();
     _artwork.addListener(_onArtwork);
     _mix.addListener(notifyListeners);
     unawaited(_load());
@@ -58,6 +58,8 @@ class PlayerBackground extends ChangeNotifier {
   double _time = 20;
   _Backdrop? _backdrop;
   bool _disposed = false;
+
+  // Clones, as the artwork of a song long gone may still fade out
   ui.Image? _from;
   ui.Image? _to;
   final _fading = _Blend();
@@ -79,10 +81,19 @@ class PlayerBackground extends ChangeNotifier {
 
   void _onArtwork() {
     final next = _artwork.current?.blurred;
-    if (identical(next, _to)) return;
-    _from = _shown(_fading);
-    _to = next;
+    final to = _to;
+    if (next == null ? to == null : to != null && next.isCloneOf(to)) return;
+    final from = _shown(_fading)?.clone();
+    _from?.dispose();
+    _from = from;
+    to?.dispose();
+    _to = next?.clone();
     _mix.forward(from: 0);
+  }
+
+  void _leave(({ui.Image image, double side})? left) {
+    _left?.image.dispose();
+    _left = left;
   }
 
   /// The background without a swipe, even halfway through a fade.
@@ -96,9 +107,10 @@ class PlayerBackground extends ChangeNotifier {
 
   /// Goes over to [next] at once, as a swipe to one [side] itself brought it.
   void swipedTo(ui.Image next, {required double side}) {
-    final image = _shown(_leaving);
-    _left = image == null ? null : (image: image, side: side);
-    _to = next;
+    final image = _shown(_leaving)?.clone();
+    _leave(image == null ? null : (image: image, side: side));
+    _to?.dispose();
+    _to = next.clone();
     _mix.value = 1;
   }
 
@@ -113,7 +125,7 @@ class PlayerBackground extends ChangeNotifier {
     final backdrop = _backdrop;
     final to = _to;
     if (to == null || backdrop == null) return null;
-    if (swipe.sign != _left?.side) _left = null;
+    if (swipe.sign != _left?.side) _leave(null);
     final next = swipe == 0 ? null : _left?.image ?? neighbor();
     final (from, over, mix) = next == null
         ? (_from ?? to, to, Tint.curve.transform(_mix.value))
@@ -138,6 +150,9 @@ class PlayerBackground extends ChangeNotifier {
     _fading.dispose();
     _swiping.dispose();
     _leaving.dispose();
+    _leave(null);
+    _from?.dispose();
+    _to?.dispose();
     super.dispose();
   }
 }

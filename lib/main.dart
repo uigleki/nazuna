@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
@@ -9,6 +10,7 @@ import 'artwork/covers.dart';
 import 'data/collections.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
+import 'data/settings_file.dart';
 import 'data/stats.dart';
 import 'data/updates.dart';
 import 'dependencies.dart';
@@ -30,7 +32,12 @@ Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   final cacheDir = (await getApplicationCacheDirectory()).path;
   final database = Database.open();
-  final settings = Settings();
+  final dataDir = (await getApplicationSupportDirectory()).path;
+  final settings = Settings(
+    Platform.isAndroid
+        ? null
+        : SettingsFile(p.join(dataDir, 'shared_preferences.json')),
+  );
   final collections = Collections(database);
   final stats = PlayStats(database);
   Object? unreadable;

@@ -108,8 +108,21 @@ class LibrarySettings extends StatelessWidget {
           title: Text(l10n.forgetHistory),
           subtitle: Text(l10n.forgetHistoryHint),
           onTap: () async {
-            final undo = await stats.forget();
-            if (context.mounted) showUndo(context, l10n.clearedHistory, undo);
+            void failed(Object _) {
+              if (context.mounted) showMessage(context, l10n.notSaved);
+            }
+
+            try {
+              final undo = await stats.forget();
+              if (!context.mounted) return;
+              showUndo(
+                context,
+                l10n.clearedHistory,
+                () => undo().catchError(failed),
+              );
+            } on Object catch (e) {
+              failed(e);
+            }
           },
         ),
       ],

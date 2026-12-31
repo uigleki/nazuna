@@ -11,6 +11,7 @@ import 'colors.dart';
 import 'covers.dart';
 
 /// Everything the player draws from one cover.
+/// Its images last only as long as the [ArtworkController] has it, so whatever keeps one takes a clone.
 class Artwork {
   const Artwork(
     this.small,
@@ -34,6 +35,8 @@ class Artwork {
   final ui.Image blurred;
 
   final CoverColors colors;
+
+  Iterable<ui.Image> get _images => [small, ?large, blurred];
 
   Artwork withLarge(ui.Image? large) => identical(large, this.large)
       ? this
@@ -65,6 +68,10 @@ class ArtworkController extends ChangeNotifier {
   final _ready = <SongVersion, Artwork>{};
   final _loading = <SongVersion>{};
   final _enlarging = <SongVersion>{};
+
+  /// The images to dispose of once no artwork has them any more.
+  /// The garbage collector sees nothing of their size, and would let them pile up.
+  final _images = <ui.Image>{};
 
   /// Whether all artwork that is wanted is there, so that no more covers are asked for.
   @visibleForTesting
@@ -105,6 +112,24 @@ class ArtworkController extends ChangeNotifier {
     _ready.removeWhere((key, _) => !_wanted.containsKey(key));
     unawaited(_enlarge());
     _settle();
+    _release();
+  }
+
+  /// Takes over the images of [artwork], which others may share.
+  void _keep(SongVersion key, Artwork artwork) {
+    _ready[key] = artwork;
+    _images.addAll(artwork._images);
+  }
+
+  void _release() {
+    final used = {
+      for (final artwork in [..._ready.values, ?_current]) ...artwork._images,
+    };
+    _images.removeWhere((image) {
+      if (used.contains(image)) return false;
+      image.dispose();
+      return true;
+    });
   }
 
   /// What another song of the album has, with its large cover if it could be read.
@@ -143,11 +168,13 @@ class ArtworkController extends ChangeNotifier {
               _settings.coverSeed != null &&
               key == _wanted.keys.firstOrNull) {
             // With the colors of last time, as there is nothing else to show yet
-            _ready[key] = Artwork(small, await _blur(small), _colors);
+            final blurred = await _blur(small);
+            _keep(key, Artwork(small.clone(), blurred, _colors));
             _settle();
           }
           if (!_wanted.containsKey(key)) {
             // Gives way to the covers the queue is near now
+            small.dispose();
             _loading.remove(key);
             return _update();
           }
@@ -160,13 +187,10 @@ class ArtworkController extends ChangeNotifier {
     }
     final cover = small == null ? null : song.cover;
     small ??= await _placeholder(a, b);
-    final before = _ready[key];
-    _ready[key] = Artwork(
-      small,
-      before?.blurred ?? await _blur(small),
-      colors,
-      cover: cover,
-      large: _ready[key]?.large,
+    final blurred = _ready[key]?.blurred ?? await _blur(small);
+    _keep(
+      key,
+      Artwork(small, blurred, colors, cover: cover, large: _ready[key]?.large),
     );
     _loading.remove(key);
     _update();
@@ -189,9 +213,12 @@ class ArtworkController extends ChangeNotifier {
       }
       _enlarging.remove(song.version);
       if (_ready[song.version] case final artwork?) {
-        _ready[song.version] = artwork.withLarge(
-          large ?? artwork.large ?? artwork.small,
+        _keep(
+          song.version,
+          artwork.withLarge(large ?? artwork.large ?? artwork.small),
         );
+      } else {
+        large?.dispose();
       }
       _update();
       return notifyListeners();
@@ -269,6 +296,9 @@ class ArtworkController extends ChangeNotifier {
   @override
   void dispose() {
     _player.removeListener(_update);
+    for (final image in _images) {
+      image.dispose();
+    }
     super.dispose();
   }
 }

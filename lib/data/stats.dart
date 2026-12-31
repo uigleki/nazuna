@@ -134,6 +134,7 @@ GROUP BY song_id''',
   }
 
   /// Clears every song's history, and returns a function that brings it back.
+  /// Throws and keeps the history if that can't be saved.
   Future<Future<void> Function()> forget() async {
     final plays = _database.plays;
     var old = const <PlayRow>[];
@@ -142,10 +143,15 @@ GROUP BY song_id''',
       ?.._played = false
       .._skipped = false;
     notifyListeners();
-    await _database.write(() async {
-      old = await _database.select(plays).get();
-      await _database.delete(plays).go();
-    });
+    try {
+      await _database.write(() async {
+        old = await _database.select(plays).get();
+        await _database.delete(plays).go();
+      });
+    } on Object {
+      await load();
+      rethrow;
+    }
     return () async {
       await _database.write(
         () => _database.batch(
@@ -175,6 +181,7 @@ GROUP BY song_id''',
 
   /// Loads what is saved, also while a song plays.
   Future<void> load() async {
+    await _database.settled;
     final listen = _latest;
     final (stats, row) = await _database.transaction(
       () async => (await _read(), listen == null ? null : await _rowOf(listen)),

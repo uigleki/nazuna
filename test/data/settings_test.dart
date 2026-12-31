@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
+import 'package:nazuna/data/settings_file.dart';
 import 'package:nazuna/model/equalizer.dart';
 import 'package:nazuna/model/loudness.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   test('a folder follows the nearest one that was set', () async {
@@ -102,5 +107,81 @@ void main() {
     final following = Settings();
     await following.load();
     expect(following.floatingColor, isNull);
+  });
+
+  group('on the desktop', () {
+    late Directory directory;
+    late File file;
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('settings');
+      file = File(p.join(directory.path, 'shared_preferences.json'));
+    });
+    tearDown(() => directory.delete(recursive: true));
+
+    Future<Settings> open() async {
+      final settings = Settings(SettingsFile(file.path));
+      await settings.load();
+      return settings;
+    }
+
+    test(
+      'settings survive a restart, with only what was changed in the file',
+      () async {
+        // As shared_preferences left it
+        await file.writeAsString('{"theme":"dark","folders":["/s"],"later":1}');
+        final settings = await open();
+        expect(settings.theme, ThemeChoice.dark);
+        expect(settings.folders, ['/s']);
+        settings
+          ..language = 'ja'
+          ..setFolders(null)
+          ..volume = 0.3
+          ..volume = 0.5;
+        await settings.settled;
+        expect(jsonDecode(await file.readAsString()), {
+          'theme': 'dark',
+          'later': 1,
+          'language': 'ja',
+          'volume': 0.5,
+        });
+        final again = await open();
+        expect(
+          (again.language, again.folders, again.volume),
+          ('ja', null, 0.5),
+        );
+        expect(directory.listSync(), hasLength(1));
+      },
+    );
+
+    test(
+      'a failed write leaves the file as it was, and is tried again',
+      () async {
+        final settings = await open();
+        settings.language = 'ja';
+        await settings.settled;
+        final blocked = await Directory('${file.path}.part').create();
+        settings.fades = true;
+        await settings.settled;
+        expect((await open()).fades, isFalse);
+        expect((await open()).language, 'ja');
+        await blocked.delete();
+        await settings.settled;
+        expect((await open()).fades, isTrue);
+      },
+    );
+
+    test('a damaged file is kept aside', () async {
+      for (final content in <List<int>>[
+        [],
+        [0xff, 0xfe],
+        utf8.encode('[]'),
+      ]) {
+        await file.writeAsBytes(content);
+        expect((await open()).theme, ThemeChoice.system);
+        expect(file.existsSync(), isFalse);
+        final aside = File('${file.path}.damaged');
+        expect(await aside.readAsBytes(), content);
+      }
+    });
   });
 }

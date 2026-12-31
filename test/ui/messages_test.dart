@@ -51,6 +51,22 @@ void main() {
     });
   }
 
+  testApp('a favorite that can not be saved is taken back with a word', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    app.settings.language = 'en';
+    final song = app.player.song!;
+    await tester.runAsync(
+      () => database.customStatement('PRAGMA query_only = ON'),
+    );
+    app.collections.toggleFavorite(song);
+    expect(app.collections.isFavorite(song), isTrue);
+    final message = find.textContaining("Couldn't save the change");
+    await pumpUntil(tester, () => message.evaluate().isNotEmpty);
+    expect(app.collections.isFavorite(song), isFalse);
+  });
+
   testApp('a message moves with the player', (tester) async {
     await start(tester, const Size(412, 892));
     final shell = shellOf(tester);

@@ -270,5 +270,6 @@
   "unreadableForNow": "磁盘可能已满，或者没有权限读写文件：{reason}",
   "tryAgain": "再试一次",
   "startOverText": "如果重新开始，收藏、播放列表和播放记录会是空的。旧数据不会删除，会改名留在 {folder}。",
+  "notSaved": "没能保存，已改回原样。存储空间可能已满。",
   "startOver": "重新开始"
 }
