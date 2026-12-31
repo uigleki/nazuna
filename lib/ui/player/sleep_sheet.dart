@@ -75,59 +75,54 @@ class _SleepTimerState extends State<_SleepTimer> {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final on = _player.sleepAt != null || _player.stopsAfterCurrent;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PanelTitle(l10n.sleepTimer, inset: false),
-          Text(
-            _status(l10n),
-            style: context.text.bodyMedium!.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+    return InsetPanel(
+      title: l10n.sleepTimer,
+      children: [
+        Text(
+          _status(l10n),
+          style: context.text.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: Space.l),
-          Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              for (final minutes in const [10, 20, 30, 45, 60, 90])
-                ActionChip(
-                  label: Text(l10n.minutes(minutes)),
-                  onPressed: () => _set(minutes),
-                ),
-              ActionChip(label: Text(l10n.custom), onPressed: _setCustom),
+        ),
+        const SizedBox(height: Space.l),
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            for (final minutes in const [10, 20, 30, 45, 60, 90])
               ActionChip(
-                label: Text(l10n.endOfThisSong),
-                onPressed: () {
-                  _player.sleepAfterCurrent();
-                  Navigator.pop(context);
-                },
+                label: Text(l10n.minutes(minutes)),
+                onPressed: () => _set(minutes),
               ),
-            ],
-          ),
-          const SizedBox(height: Space.s),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.finishLastSong),
-            value: _player.sleepFinishesSong,
-            onChanged: _player.stopsAfterCurrent
-                ? null
-                : (v) => setState(() => _player.sleepFinishesSong = v),
-          ),
-          if (on)
-            TextButton.icon(
+            ActionChip(label: Text(l10n.custom), onPressed: _setCustom),
+            ActionChip(
+              label: Text(l10n.endOfThisSong),
               onPressed: () {
-                _player.cancelSleep();
+                _player.sleepAfterCurrent();
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.timer_off_outlined),
-              label: Text(l10n.turnOff),
             ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: Space.s),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.finishLastSong),
+          value: _player.sleepFinishesSong,
+          onChanged: _player.stopsAfterCurrent
+              ? null
+              : (v) => setState(() => _player.sleepFinishesSong = v),
+        ),
+        if (on)
+          TextButton.icon(
+            onPressed: () {
+              _player.cancelSleep();
+              Navigator.pop(context);
+            },
+            icon: const Icon(Icons.timer_off_outlined),
+            label: Text(l10n.turnOff),
+          ),
+      ],
     );
   }
 }

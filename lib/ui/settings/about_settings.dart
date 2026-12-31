@@ -26,19 +26,13 @@ class AboutSettings extends StatelessWidget {
           subtitle: Text(version),
         ),
         if (updates.state == UpdateState.available)
-          Builder(
-            builder: (context) => ListTile(
-              leading: const Icon(Icons.system_update_alt_rounded),
-              title: Text(l10n.updateAvailable(updates.latest)),
-              subtitle: Text(l10n.openDownloadPage),
-              trailing: const Icon(Icons.open_in_new_rounded),
-              selected: true,
-              selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
-              selectedTileColor: Theme.of(context)
-                  .colorScheme
-                  .secondaryContainer,
-              onTap: openLatestRelease,
-            ),
+          ListTile(
+            leading: const Icon(Icons.system_update_alt_rounded),
+            title: Text(l10n.updateAvailable(updates.latest)),
+            subtitle: Text(l10n.openDownloadPage),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            selected: true,
+            onTap: openLatestRelease,
           )
         else
           ListTile(

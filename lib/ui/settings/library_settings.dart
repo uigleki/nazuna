@@ -30,7 +30,6 @@ class LibrarySettings extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.folder_rounded),
               title: Text(folder),
-              // Without any folder, the default one is used again
               trailing:
                   platform.folders.length == 1 &&
                       folder == platform.defaultFolder
@@ -38,19 +37,11 @@ class LibrarySettings extends StatelessWidget {
                   : IconButton(
                       tooltip: l10n.remove,
                       icon: const Icon(Icons.close_rounded),
-                      onPressed: () {
-                        final before = settings.folders;
-                        final rest = [
-                          for (final f in platform.folders)
-                            if (f != folder) f,
-                        ];
-                        settings.setFolders(rest.isEmpty ? null : rest);
-                        showUndo(
-                          context,
-                          l10n.removedFolder(folder),
-                          () => settings.setFolders(before),
-                        );
-                      },
+                      onPressed: () => showUndo(
+                        context,
+                        l10n.removedFolder(folder),
+                        platform.removeFolder(folder),
+                      ),
                     ),
             ),
           ListTile(
