@@ -155,7 +155,18 @@ class _SleepStatus extends StatefulWidget {
 
 class _SleepStatusState extends State<_SleepStatus> {
   late final _player = context.read<PlayerController>();
-  late final _clock = SlowTicker(() => setState(() {}));
+  late final _clock = SlowTicker(() {
+    if (_minutes != _shown) setState(() {});
+  });
+
+  /// The [_minutes] on show, as each frame drawn for the same would be wasted.
+  int? _shown;
+
+  /// How many are left, or null without a time.
+  int? get _minutes => switch (_player.sleepAt) {
+    final at? => (at.difference(clock.now()).inSeconds / 60).ceil(),
+    null => null,
+  };
 
   @override
   void initState() {
@@ -178,17 +189,15 @@ class _SleepStatusState extends State<_SleepStatus> {
 
   @override
   Widget build(BuildContext context) {
-    final at = _player.sleepAt;
-    if (at == null && !_player.stopsAfterCurrent) {
+    final minutes = _shown = _minutes;
+    if (minutes == null && !_player.stopsAfterCurrent) {
       return const SizedBox.shrink();
     }
     return _Status(
       Icons.bedtime_rounded,
-      at == null
+      minutes == null
           ? context.l10n.endOfThisSong
-          : context.l10n.minutes(
-              (at.difference(clock.now()).inSeconds / 60).ceil(),
-            ),
+          : context.l10n.minutes(minutes),
       label: context.l10n.sleepTimer,
       onTap: () => showSleepTimer(context),
     );
@@ -262,7 +271,6 @@ class FullTransport extends StatelessWidget {
           child: TransportButtons(
             alignment: MainAxisAlignment.spaceBetween,
             play: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
-            skip: large ? ButtonSizeVariant.large : ButtonSizeVariant.medium,
             toggle: ButtonSizeVariant.medium,
             toggleWidth: box.maxWidth >= PlayerButtons.row
                 ? IconButtonWidthVariant.standard

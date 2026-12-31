@@ -143,3 +143,20 @@ class Still extends InheritedWidget {
   @override
   bool updateShouldNotify(Still oldWidget) => still != oldWidget.still;
 }
+
+/// Keeps touches, the focus, and screen readers out of [child] while [inert].
+class Inert extends StatelessWidget {
+  const Inert({super.key, required this.inert, required this.child});
+
+  final bool inert;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: inert,
+    child: ExcludeSemantics(
+      excluding: inert,
+      child: IgnorePointer(ignoring: inert, child: child),
+    ),
+  );
+}

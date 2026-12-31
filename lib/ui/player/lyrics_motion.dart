@@ -156,7 +156,7 @@ class LyricsMotion extends ChangeNotifier {
 
   /// Lays out the lines in view while they follow the song.
   void _layOutInView() {
-    final at = math.max(0, _active);
+    final at = _current;
     final above = _viewport.height * _anchor;
     while (_end < lines.length &&
         _topOf(_end) - _topOf(at) < _viewport.height - above) {
@@ -204,7 +204,7 @@ class LyricsMotion extends ChangeNotifier {
         );
         lines[i].layOut(text, sweep);
       };
-      _first = math.max(0, _active);
+      _first = _current;
       _layOutLine(_first);
       _end = _first + 1;
     } else if (viewport == _viewport) {
@@ -215,9 +215,7 @@ class LyricsMotion extends ChangeNotifier {
     if (!_laidOutAll) start();
     _scroll = _within(_scroll);
     _leaving = 0;
-    var y = following.value
-        ? viewport.height * _anchor - _topOf(math.max(0, _active))
-        : _scroll;
+    var y = _top;
     for (final (i, line) in lines.indexed) {
       final look = _lookFor(i);
       line
@@ -232,6 +230,13 @@ class LyricsMotion extends ChangeNotifier {
       y += line.height;
     }
   }
+
+  /// The line followed, which is the first until one is sung.
+  int get _current => math.max(0, _active);
+
+  /// Where the first line belongs.
+  double get _top =>
+      following.value ? _viewport.height * _anchor - _topOf(_current) : _scroll;
 
   LineLook _lookFor(int i) {
     if (i == _active) return LineLook.active;
@@ -266,7 +271,7 @@ class LyricsMotion extends ChangeNotifier {
     var drawings = 2;
     if (!_laidOutAll) {
       moving = true;
-      if (!_isLaidOut(math.max(0, _active))) {
+      if (!_isLaidOut(_current)) {
         _layOutRest();
       } else {
         _layOutInView();
@@ -296,19 +301,18 @@ class LyricsMotion extends ChangeNotifier {
       moving = true;
     }
 
-    var target = following.value
-        ? _viewport.height * _anchor - _topOf(math.max(0, _active))
-        : _scroll;
-    final shown = following.value ? 0.0 : 1.0;
-    times += (shown - times) * (1 - math.exp(-dt * 11));
-    if ((shown - times).abs() > 0.004) {
+    double ease(double at, double to, double rate, [double near = 0.004]) {
+      final next = at + (to - at) * (1 - math.exp(-dt * rate));
+      if ((to - next).abs() <= near) return to;
       moving = true;
-    } else {
-      times = shown;
+      return next;
     }
+
+    var target = _top;
+    times = ease(times, following.value ? 0 : 1, 11);
     moving |= _leap(target, dt);
     for (final (i, line) in lines.indexed) {
-      final distance = (i - math.max(0, _active)).abs();
+      final distance = (i - _current).abs();
       final far = (target - line.y).abs() > _viewport.height * 2;
       if (calm || far && _leaving == 0) {
         line
@@ -330,22 +334,10 @@ class LyricsMotion extends ChangeNotifier {
           : _step(line.scale, line.vscale, size, 200, 0.85, dt);
       line
         ..scale = scale
-        ..vscale = vscale;
-      final light = _lightFor(i);
-      line.light += (light - line.light) * (1 - math.exp(-dt * 11));
-      if ((light - line.light).abs() > 0.004) {
-        moving = true;
-      } else {
-        line.light = light;
-      }
-      final hover = line.hovered ? 1.0 : 0.0;
-      line.hover += (hover - line.hover) * (1 - math.exp(-dt * 20));
-      if ((hover - line.hover).abs() > 0.01) {
-        moving = true;
-      } else {
-        line.hover = hover;
-      }
-      if (line.y > _viewport.height || line.y + line.height < 0) {
+        ..vscale = vscale
+        ..light = ease(line.light, _lightFor(i), 11)
+        ..hover = ease(line.hover, line.hovered ? 1 : 0, 20, 0.01);
+      if (!line.isIn(_viewport.height)) {
         line
           ..forget()
           ..from = _lookFor(i)
@@ -466,7 +458,7 @@ class LyricsMotion extends ChangeNotifier {
     _fling = 0;
     _leaving = 0;
     if (following.value) {
-      final at = math.max(0, _active);
+      final at = _current;
       _scroll = lines[at].y - _topOf(at);
       following.value = false;
     }
@@ -515,7 +507,7 @@ class LyricsMotion extends ChangeNotifier {
   }
 
   void _followIfNear() {
-    final at = math.max(0, _active);
+    final at = _current;
     final y = _scroll + _topOf(at);
     if ((y - _viewport.height * _anchor).abs() < 48) follow();
   }
