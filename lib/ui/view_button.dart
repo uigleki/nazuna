@@ -5,7 +5,6 @@ import '../data/settings.dart';
 import 'l10n.dart';
 import 'menu.dart';
 import 'panels.dart';
-import 'player/sheet_layout.dart';
 import 'tokens.dart';
 
 /// How a section is sorted and laid out.
@@ -29,26 +28,23 @@ class ViewButton extends StatelessWidget {
     }
     final settings = context.read<Settings>();
     final l10n = context.l10n;
-    return MenuButton(
+    return AnchoredMenu(
       tooltip: l10n.sortAndLayout,
       icon: Icons.sort_rounded,
-      items: [
+      children: [
+        MenuHeading(l10n.sort),
         for (final sort in _sorts(section, settings, l10n))
-          MenuAction.choice(
-            sort.label,
-            sort.choose,
-            group: l10n.sort,
-            checked: sort.current,
-          ),
+          MenuChoice(sort.label, current: sort.current, onChosen: sort.choose),
+        const Divider(),
+        MenuHeading(l10n.layout),
         for (final (grid, label) in [
           (false, l10n.layoutList),
           (true, l10n.layoutGrid),
         ])
-          MenuAction.choice(
+          MenuChoice(
             label,
-            () => settings.setGrid(section, grid),
-            group: l10n.layout,
-            checked: grid == settings.isGrid(section),
+            current: grid == settings.isGrid(section),
+            onChosen: () => settings.setGrid(section, grid),
           ),
       ],
     );

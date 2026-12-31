@@ -13,6 +13,7 @@ import 'cover_box.dart';
 import 'drag_handle.dart';
 import 'empty_state.dart';
 import 'l10n.dart';
+import 'list_row.dart';
 import 'menu.dart';
 import 'messages.dart';
 import 'playlist_menu.dart';
@@ -30,7 +31,6 @@ class _Content {
     required this.songs,
     this.subtitle,
     this.playlist,
-    this.refs,
     this.round = false,
     this.icon,
     this.emptyText,
@@ -42,11 +42,8 @@ class _Content {
   /// Shown before how many songs there are.
   final String? subtitle;
 
-  /// The playlist the page is of, which can be edited.
-  final int? playlist;
-
-  /// The stored entries behind [songs], on pages that can be edited.
-  final List<PlaylistEntry>? refs;
+  /// The playlist the page is of, which can be edited, with the stored entries behind [songs].
+  final ({int id, List<PlaylistEntry> refs})? playlist;
   final bool round;
   final IconData? icon;
 
@@ -73,9 +70,6 @@ class GroupPage extends StatefulWidget {
   const GroupPage.playlist(int id) : this._(_Kind.playlist, id);
   const GroupPage.favorites() : this._(_Kind.favorites, null);
   const GroupPage.stats(StatsList list) : this._(_Kind.stats, list);
-
-  /// How many songs the recent and the most played ones go down to.
-  static const statsLength = 100;
 
   final _Kind _kind;
   final Object? _key;
@@ -127,8 +121,10 @@ class _GroupPageState extends State<GroupPage> {
         return _Content(
           title: playlist.name,
           songs: [for (final (_, song) in found) song],
-          playlist: playlist.id,
-          refs: [for (final (ref, _) in found) ref],
+          playlist: (
+            id: playlist.id,
+            refs: [for (final (ref, _) in found) ref],
+          ),
         );
       case _Kind.favorites:
         return _Content(
@@ -142,13 +138,13 @@ class _GroupPageState extends State<GroupPage> {
         return switch (_key! as StatsList) {
           StatsList.recent => _Content(
             title: l10n.recentlyPlayed,
-            songs: _stats.recent(songs).take(GroupPage.statsLength).toList(),
+            songs: _stats.recent(songs),
             icon: Icons.history_rounded,
             emptyText: l10n.recentlyPlayedEmpty,
           ),
           StatsList.most => _Content(
             title: l10n.mostPlayed,
-            songs: _stats.most(songs).take(GroupPage.statsLength).toList(),
+            songs: _stats.most(songs),
             icon: Icons.trending_up_rounded,
             emptyText: l10n.recentlyPlayedEmpty,
           ),
@@ -230,9 +226,6 @@ class _SongsPageState extends State<_SongsPage> {
         ? null
         : filter(all, query, (s) => s.search);
     final songs = found == null ? all : [for (final i in found) all[i]];
-    final refs = found == null || content.refs == null
-        ? content.refs
-        : [for (final i in found) content.refs![i]];
     final l10n = context.l10n;
     final searching = _query != null;
     return PopScope(
@@ -243,8 +236,13 @@ class _SongsPageState extends State<_SongsPage> {
       },
       child: SelectableSongs(
         songs: songs,
-        playlist: playlist,
-        refs: refs,
+        remove: playlist == null
+            ? null
+            : (places) =>
+                  context.read<Collections>().removeFromPlaylist(playlist.id, {
+                    for (final i in places)
+                      playlist.refs[found == null ? i : found[i]],
+                  }),
         child: Scrollbar(
           child: CustomScrollView(
             primary: true,
@@ -279,7 +277,7 @@ class _SongsPageState extends State<_SongsPage> {
                     ),
                   if (playlist != null && !searching)
                     PlaylistMenu(
-                      id: playlist,
+                      id: playlist.id,
                       onDeleted: () {
                         Navigator.of(context).pop();
                       },
@@ -296,8 +294,12 @@ class _SongsPageState extends State<_SongsPage> {
                   title: l10n.nothingHereYet,
                   text: content.emptyText ?? l10n.playlistEmpty,
                 )
-              else if (playlist != null && refs != null && found == null)
-                _PlaylistSliver(id: playlist, songs: songs, refs: refs)
+              else if (playlist != null && found == null)
+                _PlaylistSliver(
+                  id: playlist.id,
+                  songs: songs,
+                  refs: playlist.refs,
+                )
               else
                 SongSliver(songs: songs),
               const SongsEnd(),
@@ -319,7 +321,7 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = content.songs;
     final total = all.fold(Duration.zero, (sum, s) => sum + s.duration);
-    final window = WindowClass.of(MediaQuery.sizeOf(context).width);
+    final window = WindowClass.at(context);
     final compact = window == WindowClass.compact;
     final margin = window.margin;
     final size = compact ? 128.0 : 192.0;
@@ -385,7 +387,7 @@ class _GroupActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.read<PlayerController>();
     final l10n = context.l10n;
-    final margin = WindowClass.of(MediaQuery.sizeOf(context).width).margin;
+    final margin = WindowClass.at(context).margin;
     return Padding(
       padding: EdgeInsets.fromLTRB(margin, 0, margin, Space.s),
       child: Wrap(
@@ -451,7 +453,7 @@ class _PlaylistSliver extends StatelessWidget {
     final player = context.read<PlayerController>();
     return SliverReorderableList(
       itemCount: songs.length,
-      itemExtent: SongRow.heightOf(context),
+      itemExtent: ListRow.heightOf(context),
       onReorderItem: (from, to) {
         final rest = List.of(refs)..removeAt(from);
         collections.moveInPlaylist(

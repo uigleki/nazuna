@@ -253,6 +253,18 @@ class DesktopPlatform extends AppPlatform {
     _settings.setFolders([...folders, path]);
   }
 
+  /// Takes no more music from [folder], and returns a function that undoes it.
+  /// Without any folder, the default one is used again.
+  void Function() removeFolder(String folder) {
+    final before = _settings.folders;
+    final rest = [
+      for (final f in folders)
+        if (f != folder) f,
+    ];
+    _settings.setFolders(rest.isEmpty ? null : rest);
+    return () => _settings.setFolders(before);
+  }
+
   List<String> get folders => _settings.folders ?? [defaultFolder];
 
   @override

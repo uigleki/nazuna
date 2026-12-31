@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -35,7 +33,6 @@ class PlaylistShortcuts extends StatelessWidget {
       for (final id in collections.favorites) ?library.byId(id),
     ];
     final (:played, :skipped) = context.watch<PlayStats>().count(library.songs);
-    final listed = math.min(played, GroupPage.statsLength);
     return SliverList.list(
       children: [
         GroupRow(
@@ -47,13 +44,13 @@ class PlaylistShortcuts extends StatelessWidget {
         GroupRow(
           leading: const CoverIcon(Icons.history_rounded),
           title: l10n.recentlyPlayed,
-          subtitle: l10n.songCount(listed),
+          subtitle: l10n.songCount(played),
           onTap: () => open(const GroupPage.stats(StatsList.recent)),
         ),
         GroupRow(
           leading: const CoverIcon(Icons.trending_up_rounded),
           title: l10n.mostPlayed,
-          subtitle: l10n.songCount(listed),
+          subtitle: l10n.songCount(played),
           onTap: () => open(const GroupPage.stats(StatsList.most)),
         ),
         if (skipped > 0)

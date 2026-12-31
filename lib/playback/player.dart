@@ -127,6 +127,10 @@ class PlayerController extends ChangeNotifier {
   Duration get duration => song?.duration ?? Duration.zero;
   double get volume => settings.volume;
 
+  /// Told of apart from all else, as a drag changes it on every frame.
+  ValueListenable<double> get volumeChanges => _volume;
+  late final _volume = ValueNotifier(volume);
+
   /// Read every frame, so it runs on between the engine's reports.
   Duration get position {
     final at = _anchor + _sinceAnchor.elapsed * _speed;
@@ -376,7 +380,7 @@ class PlayerController extends ChangeNotifier {
     // Repeated steps would otherwise end just short of silence.
     settings.volume = (volume.clamp(0, 1) * 1000).round() / 1000;
     _engine.setVolume(settings.volume);
-    notifyListeners();
+    _volume.value = settings.volume;
   }
 
   static const slowest = 0.5;
@@ -727,6 +731,7 @@ class PlayerController extends ChangeNotifier {
     _analyzer?.removeListener(_onAnalysis);
     _sleep?.cancel();
     _positionSaver?.cancel();
+    _volume.dispose();
     super.dispose();
   }
 }

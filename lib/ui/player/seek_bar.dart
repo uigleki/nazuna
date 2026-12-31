@@ -176,13 +176,11 @@ class _SeekBarState extends State<SeekBar> with TickerProviderStateMixin {
       // As wide as the longest time, so the bar keeps still as they change.
       final longest = formatDuration(_player.duration)
           .replaceAll(RegExp('[0-9]'), '0');
-      final painter = TextPainter(
+      final width = TextPainter.computeWidth(
         text: TextSpan(text: longest, style: _TimeText.style(context)),
         textScaler: MediaQuery.textScalerOf(context),
         textDirection: TextDirection.ltr,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
+      );
       return Row(
         spacing: Space.s,
         children: [

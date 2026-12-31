@@ -96,31 +96,23 @@ class _SettingsPageState extends State<SettingsPage> {
                   padding: EdgeInsets.symmetric(
                     horizontal: split ? Space.m : 0,
                   ),
-                  child: Builder(
-                    builder: (context) => ListTile(
-                      shape: split
-                          ? const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(Corner.large),
-                              ),
-                            )
-                          : null,
-                      leading: Icon(category.icon),
-                      title: Text(category.title(l10n)),
-                      subtitle: Text(category.summary(l10n, platform)),
-                      selected: split && category == selected,
-                      selectedColor: Theme.of(context)
-                          .colorScheme
-                          .onSecondaryContainer,
-                      selectedTileColor: Theme.of(context)
-                          .colorScheme
-                          .secondaryContainer,
-                      onTap: split
-                          ? () => setState(() => _selected = category)
-                          : () => PageOpener.of(context)(
-                              _CategoryPage(category: category),
+                  child: ListTile(
+                    shape: split
+                        ? const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(Corner.large),
                             ),
-                    ),
+                          )
+                        : null,
+                    leading: Icon(category.icon),
+                    title: Text(category.title(l10n)),
+                    subtitle: Text(category.summary(l10n, platform)),
+                    selected: split && category == selected,
+                    onTap: split
+                        ? () => setState(() => _selected = category)
+                        : () => PageOpener.of(context)(
+                            _CategoryPage(category: category),
+                          ),
                   ),
                 ),
               if (platform is DesktopPlatform) ...[

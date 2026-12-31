@@ -7,9 +7,9 @@ import '../../playback/queue.dart';
 import '../cover_box.dart';
 import '../drag_handle.dart';
 import '../l10n.dart';
+import '../list_row.dart';
 import '../messages.dart';
 import '../song_menu.dart';
-import '../song_row.dart';
 import '../song_text.dart';
 import '../theme.dart';
 import '../tokens.dart';
@@ -29,7 +29,7 @@ class _QueueViewState extends State<QueueView> {
   late final _scroll = ScrollController(
     // One played song stays in sight above the current one
     initialScrollOffset:
-        (_player.queue.index - 1).clamp(0, 1 << 30) * SongRow.heightOf(context),
+        (_player.queue.index - 1).clamp(0, 1 << 30) * ListRow.heightOf(context),
   );
 
   @override
@@ -91,7 +91,7 @@ class _QueueViewState extends State<QueueView> {
                   slivers: [
                     SliverReorderableList(
                       itemCount: queue.items.length,
-                      itemExtent: SongRow.heightOf(context),
+                      itemExtent: ListRow.heightOf(context),
                       onReorderItem: _player.moveInQueue,
                       proxyDecorator: (child, _, animation) => ScaleTransition(
                         scale: Tween(begin: 1.0, end: 1.03).animate(animation),

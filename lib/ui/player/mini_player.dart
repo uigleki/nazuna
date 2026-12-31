@@ -110,7 +110,6 @@ class DesktopMini extends StatelessWidget {
                     Expanded(
                       child: TransportButtons(
                         play: ButtonSizeVariant.small,
-                        skip: ButtonSizeVariant.small,
                         toggle: ButtonSizeVariant.small,
                       ),
                     ),

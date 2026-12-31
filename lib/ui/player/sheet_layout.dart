@@ -9,11 +9,9 @@ enum SheetMode { phone, landscape, desktop }
 
 /// The player's layout for a window, by Material 3's window size classes: side by side from an expanded width, and side by side within the screen where a phone held sideways is compact in height.
 SheetMode sheetModeFor(Size size) {
-  if (size.height < compactHeight) {
-    return size.width > size.height ? SheetMode.landscape : SheetMode.phone;
-  }
-  return WindowClass.of(size.width).index >= WindowClass.expanded.index
-      ? SheetMode.desktop
+  if (isDesktopSize(size)) return SheetMode.desktop;
+  return size.height < compactHeight && size.width > size.height
+      ? SheetMode.landscape
       : SheetMode.phone;
 }
 
@@ -36,13 +34,32 @@ abstract final class PlayerButtons {
 
 /// Where everything on the player sits, as a pure function of its size, how far it is open, and which page it shows.
 class SheetLayout {
-  SheetLayout({
+  /// Takes the window of [context], without what the keyboard covers of it, which would change on every frame as that slides in.
+  factory SheetLayout.of(
+    BuildContext context, {
+    required double open,
+    required double page,
+  }) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.viewPaddingOf(context);
+    return SheetLayout._(
+      size: size,
+      top: padding.top,
+      bottom: padding.bottom,
+      open: open,
+      page: page,
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: largestText(size)),
+    );
+  }
+
+  SheetLayout._({
     required this.size,
     required this.top,
     required this.bottom,
     required this.open,
     required this.page,
-    this.textScaler = TextScaler.noScaling,
+    required this.textScaler,
   }) : mode = sheetModeFor(size);
 
   final Size size;
@@ -211,23 +228,19 @@ class SheetLayout {
 
   double get _columnLeft => _edge + (_left - _column) / 2;
 
-  double get _columnTop {
-    final height = switch (mode) {
-      SheetMode.landscape =>
-        math.max(_sideCover, _titleHeight) + Space.s + _controlsHeight,
-      _ => _sideCover + Space.l + _titleHeight + _controlsHeight,
-    };
-    return top + math.max(_bar, (_height - height) / 2);
-  }
+  /// The cover and the title, down to the controls.
+  double get _headHeight => switch (mode) {
+    SheetMode.landscape => math.max(_sideCover, _titleHeight) + Space.s,
+    _ => _sideCover + Space.l + _titleHeight,
+  };
+
+  double get _columnTop =>
+      top + math.max(_bar, (_height - _headHeight - _controlsHeight) / 2);
 
   double get _titleMiddle =>
       _columnTop + math.max(_sideCover, _titleHeight) / 2;
 
-  double get _sideControlsTop => switch (mode) {
-    SheetMode.landscape =>
-      _columnTop + math.max(_sideCover, _titleHeight) + Space.s,
-    _ => _columnTop + _sideCover + Space.l + _titleHeight,
-  };
+  double get _sideControlsTop => _columnTop + _headHeight;
 
   /// The choice between the queue and the lyrics, over them.
   Rect get header => Rect.fromLTWH(
@@ -266,12 +279,7 @@ class SheetLayout {
     }
   }
 
-  Rect _opening(Rect full) => Rect.fromLTWH(
-    _mix(_miniCover.left, full.left),
-    _mix(_miniCover.top, full.top),
-    _mix(_miniCover.width, full.width),
-    _mix(_miniCover.height, full.height),
-  );
+  Rect _opening(Rect full) => Rect.lerp(_miniCover, full, open)!;
 
   /// The cover, which leaves with its page and is the small one on the others.
   Rect get cover => _opening(away < 1 ? _bigCover : _smallCover);
@@ -377,6 +385,3 @@ class SheetLayout {
     ),
   };
 }
-
-bool isDesktop(BuildContext context) =>
-    sheetModeFor(MediaQuery.sizeOf(context)) == SheetMode.desktop;

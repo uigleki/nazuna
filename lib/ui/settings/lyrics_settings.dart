@@ -72,11 +72,10 @@ class LyricsSettings extends StatelessWidget {
             value: settings.floatingLocked,
             onChanged: (v) => settings.floatingLocked = v,
           ),
-          ListenableBuilder(
-            listenable: context.read<ArtworkController>(),
-            builder: (context, _) => _FloatingLook(
+          Consumer<ArtworkController>(
+            builder: (_, artwork, _) => _FloatingLook(
               settings: settings,
-              cover: context.read<ArtworkController>().colors.floating,
+              cover: artwork.colors.floating,
             ),
           ),
         ],
@@ -155,7 +154,7 @@ class _FloatingLook extends StatelessWidget {
                         value: false,
                         label: Text(l10n.colorFromCover),
                       ),
-                      ButtonSegment(value: true, label: Text(l10n.colorCustom)),
+                      ButtonSegment(value: true, label: Text(l10n.custom)),
                     ],
                     selected: {settings.floatingColor != null},
                     onSelectionChanged: (picked) => settings.floatingColor =

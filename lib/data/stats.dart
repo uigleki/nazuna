@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
@@ -207,6 +209,9 @@ GROUP BY song_id''',
             ..limit(1))
           .getSingleOrNull();
 
+  /// How many songs [recent] and [most] go down to.
+  static const _listed = 100;
+
   /// How many songs [recent] or [most], and [skippedOften], would give.
   ({int played, int skipped}) count(List<Song> songs) {
     var played = 0, skipped = 0;
@@ -215,7 +220,7 @@ GROUP BY song_id''',
       if (s.plays > 0) played++;
       if (s.skips > s.plays) skipped++;
     }
-    return (played: played, skipped: skipped);
+    return (played: math.min(played, _listed), skipped: skipped);
   }
 
   /// Played songs, the latest first.
@@ -223,7 +228,7 @@ GROUP BY song_id''',
     songs,
     (s) => s.last != null,
     (a, b) => b.last!.compareTo(a.last!),
-  );
+  ).take(_listed).toList();
 
   /// Played songs, the most played first.
   List<Song> most(List<Song> songs) => _sorted(
@@ -232,7 +237,7 @@ GROUP BY song_id''',
     (a, b) => b.plays != a.plays
         ? b.plays.compareTo(a.plays)
         : b.last!.compareTo(a.last!),
-  );
+  ).take(_listed).toList();
 
   /// Songs skipped more often than played through, the most skipped first.
   List<Song> skippedOften(List<Song> songs) => _sorted(

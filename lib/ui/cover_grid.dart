@@ -22,14 +22,19 @@ class CoverGrid extends StatelessWidget {
         context.lineHeight(context.text.titleSmall!) +
         context.lineHeight(context.text.bodyMedium!) +
         Space.s;
+    double? extent;
+    late Widget grid;
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final window = WindowClass.of(constraints.crossAxisExtent);
+        // The rest of the constraints change with every step of a scroll, which must not build every tile again
+        if (constraints.crossAxisExtent == extent) return grid;
+        extent = constraints.crossAxisExtent;
+        final window = WindowClass.of(extent!);
         final gap = window.margin;
         final columns = window.index + 2;
-        final width = constraints.crossAxisExtent - gap * 2;
+        final width = extent! - gap * 2;
         final side = (width - gap * (columns - 1)) / columns;
-        return SliverPadding(
+        return grid = SliverPadding(
           padding: EdgeInsets.fromLTRB(gap, Space.s, gap, 0),
           sliver: SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

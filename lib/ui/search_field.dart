@@ -20,7 +20,6 @@ class SearchField extends StatelessWidget {
       controller: home.text,
       focusNode: home.focus,
       textInputAction: TextInputAction.search,
-      onChanged: (text) => home.query.value = text,
       hintText: home.section.value.searchHint(context.l10n),
       elevation: const WidgetStatePropertyAll(0),
       padding: const WidgetStatePropertyAll(
@@ -31,7 +30,7 @@ class SearchField extends StatelessWidget {
         if (home.query.value.isNotEmpty)
           IconButton(
             tooltip: context.l10n.clear,
-            onPressed: home.clear,
+            onPressed: home.text.clear,
             icon: const Icon(Icons.close_rounded),
           ),
         ...actions,

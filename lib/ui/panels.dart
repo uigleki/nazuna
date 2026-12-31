@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'accent.dart';
 import 'l10n.dart';
-import 'player/sheet_layout.dart';
 import 'tokens.dart';
 
 /// Opens what [context] asks for in the theme of the app, even from the player, whose own knows no pure black.
@@ -66,16 +65,13 @@ class _PanelBody extends StatelessWidget {
 
 /// A panel's headline: a dialog's, or a sheet's title.
 class PanelTitle extends StatelessWidget {
-  const PanelTitle(this.text, {super.key, this.inset = true});
+  const PanelTitle(this.text, {super.key});
 
   final String text;
 
-  /// Whether it keeps the panel's inset, or its parent already does.
-  final bool inset;
-
   @override
   Widget build(BuildContext context) {
-    final side = inset ? panelInset(context) : 0.0;
+    final side = panelInset(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(side, 0, side, Space.l),
@@ -87,6 +83,31 @@ class PanelTitle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a panel holds under its [title], inset as that is.
+class InsetPanel extends StatelessWidget {
+  const InsetPanel({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      PanelTitle(title),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    ],
+  );
 }
 
 Future<String?> askName(
