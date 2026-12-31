@@ -9,11 +9,9 @@ enum SheetMode { phone, landscape, desktop }
 
 /// The player's layout for a window, by Material 3's window size classes: side by side from an expanded width, and side by side within the screen where a phone held sideways is compact in height.
 SheetMode sheetModeFor(Size size) {
-  if (size.height < compactHeight) {
-    return size.width > size.height ? SheetMode.landscape : SheetMode.phone;
-  }
-  return WindowClass.of(size.width).index >= WindowClass.expanded.index
-      ? SheetMode.desktop
+  if (isDesktopSize(size)) return SheetMode.desktop;
+  return size.height < compactHeight && size.width > size.height
+      ? SheetMode.landscape
       : SheetMode.phone;
 }
 
@@ -377,6 +375,3 @@ class SheetLayout {
     ),
   };
 }
-
-bool isDesktop(BuildContext context) =>
-    sheetModeFor(MediaQuery.sizeOf(context)) == SheetMode.desktop;

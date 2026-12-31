@@ -23,9 +23,9 @@ import 'player/player_sheet.dart';
 import 'player/sheet_controller.dart';
 import 'player/sheet_layout.dart';
 import 'selection.dart';
-import 'settings/settings_page.dart';
 import 'system_gestures.dart';
 import 'theme.dart';
+import 'tokens.dart';
 
 class NazunaApp extends StatefulWidget {
   const NazunaApp({super.key});
@@ -81,7 +81,7 @@ class AppFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Settings change with every step of the volume, which must not rebuild the themes
+    // Most settings must not rebuild the themes
     final (language, theme, pureBlack) = context.select(
       (Settings s) => (s.language, s.theme, s.pureBlack),
     );
@@ -270,7 +270,7 @@ class ShellState extends State<Shell>
     if (focusedField?.controller != _home.text) return _back();
     _home.text.text.isEmpty
         ? FocusManager.instance.primaryFocus?.unfocus()
-        : _home.clear();
+        : _home.text.clear();
   }
 
   bool get _ownsBack =>
@@ -312,16 +312,18 @@ class ShellState extends State<Shell>
 
   // --- Pages ---------------------------------------------------------------
 
+  /// Has back close an open player before anything in [child].
+  Widget _playerFirst(Widget child) => ListenableBuilder(
+    listenable: sheet,
+    builder: (_, child) => PopScope(canPop: !sheet.isOpen, child: child!),
+    child: child,
+  );
+
   Route<void> _open(Widget page) {
     sheet.collapse();
     final route = MaterialPageRoute<void>(
       // A back swipe over the player closes the player, not the page too.
-      builder: (_) => ListenableBuilder(
-        listenable: sheet,
-        builder: (context, child) =>
-            PopScope(canPop: !sheet.isOpen, child: child!),
-        child: page,
-      ),
+      builder: (_) => _playerFirst(page),
     );
     _navigator.currentState!.push(route);
     return route;
@@ -384,11 +386,8 @@ class ShellState extends State<Shell>
     );
     return PageOpener(
       open: _open,
-      child: ListenableBuilder(
-        listenable: sheet,
-        builder: (context, child) =>
-            PopScope(canPop: !sheet.isOpen, child: child!),
-        child: KeyboardShortcuts(
+      child: _playerFirst(
+        KeyboardShortcuts(
           onSection: _goTo,
           onSearch: _search,
           onEscape: _escape,
@@ -429,10 +428,7 @@ class ShellState extends State<Shell>
                                 SectionRail(
                                   home: _home,
                                   onSection: _goTo,
-                                  onSettings: () => _openBeside(
-                                    'settings',
-                                    const SettingsPage(),
-                                  ),
+                                  onOpen: _openBeside,
                                 ),
                               Expanded(child: navigator),
                             ],

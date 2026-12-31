@@ -101,7 +101,7 @@ extension AlbumSortLabel on AlbumSort {
 
 extension GroupSortLabel on GroupSort {
   String label(AppLocalizations l10n) => switch (this) {
-    GroupSort.name => l10n.sortName,
+    GroupSort.name => l10n.name,
     GroupSort.songs => l10n.sortSongs,
   };
 }

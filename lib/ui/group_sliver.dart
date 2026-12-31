@@ -6,7 +6,7 @@ import '../library/song_group.dart';
 import 'cover_box.dart';
 import 'cover_grid.dart';
 import 'group_row.dart';
-import 'song_row.dart';
+import 'list_row.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -30,51 +30,44 @@ class GroupSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final covers = context.read<Covers>();
-    if (grid) {
-      return CoverGrid(
-        itemCount: groups.length,
-        itemBuilder: (context, i, side) {
-          covers.readAround(context, groups, i, (g) => g.face, side: side);
-          final group = groups[i];
-          return CoverTile(
-            cover: CoverBox(
-              group.face,
-              size: side,
-              radius: round ? side / 2 : Corner.medium,
-            ),
-            title: group.name,
-            subtitle: subtitle(group),
-            locale: songLocale(group.face),
-            centered: round,
-            onTap: () => onTap(group),
-          );
-        },
+    Widget item(BuildContext context, int i, [double? side]) {
+      final size = side ?? Sizes.listImage;
+      covers.readAround(context, groups, i, (g) => g.face, side: size);
+      final group = groups[i];
+      final cover = CoverBox(
+        group.face,
+        size: size,
+        radius: round
+            ? size / 2
+            : side == null
+            ? Corner.small
+            : Corner.medium,
       );
+      final locale = songLocale(group.face);
+      return side == null
+          ? GroupRow(
+              leading: cover,
+              title: group.name,
+              subtitle: subtitle(group),
+              locale: locale,
+              onTap: () => onTap(group),
+            )
+          : CoverTile(
+              cover: cover,
+              title: group.name,
+              subtitle: subtitle(group),
+              locale: locale,
+              centered: round,
+              onTap: () => onTap(group),
+            );
     }
-    return SliverFixedExtentList.builder(
-      itemExtent: SongRow.heightOf(context),
-      itemCount: groups.length,
-      itemBuilder: (context, i) {
-        covers.readAround(
-          context,
-          groups,
-          i,
-          (g) => g.face,
-          side: Sizes.listImage,
-        );
-        final group = groups[i];
-        return GroupRow(
-          leading: CoverBox(
-            group.face,
-            size: Sizes.listImage,
-            radius: round ? Sizes.listImage / 2 : Corner.small,
-          ),
-          title: group.name,
-          subtitle: subtitle(group),
-          locale: songLocale(group.face),
-          onTap: () => onTap(group),
-        );
-      },
-    );
+
+    return grid
+        ? CoverGrid(itemCount: groups.length, itemBuilder: item)
+        : SliverFixedExtentList.builder(
+            itemExtent: ListRow.heightOf(context),
+            itemCount: groups.length,
+            itemBuilder: item,
+          );
   }
 }

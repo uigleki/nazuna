@@ -1,6 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import 'song_row.dart';
 import 'tokens.dart';
 
 /// A Material 3 list item with two lines: a 56 dp image, the text, and what follows it, filling [color] in a rounded shape inset from the edges when it stands out.
@@ -16,6 +17,14 @@ class ListRow extends StatelessWidget {
     this.onFocusChange,
   });
 
+  /// A list item's height, or what its two lines need where the text is larger.
+  static double heightOf(BuildContext context) => math.max(
+    Sizes.listItem,
+    context.lineHeight(context.text.bodyLarge!) +
+        context.lineHeight(context.text.bodyMedium!) +
+        Space.s,
+  );
+
   final Widget leading;
   final Widget child;
   final VoidCallback onTap;
@@ -26,12 +35,11 @@ class ListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: SongRow.heightOf(context),
+    height: heightOf(context),
     // The leading image starts at the window margin
     child: Padding(
       padding: EdgeInsets.symmetric(
-        horizontal:
-            WindowClass.of(MediaQuery.sizeOf(context).width).margin - Space.s,
+        horizontal: WindowClass.at(context).margin - Space.s,
       ),
       child: Material(
         color: color ?? Colors.transparent,

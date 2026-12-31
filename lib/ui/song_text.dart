@@ -6,18 +6,11 @@ import 'tokens.dart';
 
 /// A title over an artist, in the glyphs of the song's language.
 class SongText extends StatelessWidget {
-  const SongText(
-    this.song, {
-    super.key,
-    this.titleStyle,
-    this.artistStyle,
-    this.showArtist = true,
-  });
+  const SongText(this.song, {super.key, this.titleStyle, this.artistStyle});
 
   final Song song;
   final TextStyle? titleStyle;
   final TextStyle? artistStyle;
-  final bool showArtist;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +26,7 @@ class SongText extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: context.text.bodyLarge!.merge(titleStyle),
         ),
-        if (showArtist && song.artist.isNotEmpty)
+        if (song.artist.isNotEmpty)
           Text(
             song.artist,
             locale: locale,
