@@ -483,6 +483,29 @@ void main() {
     player.dispose();
   });
 
+  test('tells of new tags of the song playing', () async {
+    final (player, _) = open();
+    await library.scanNow();
+    final song = library.songs.firstWhere((s) => s.path.endsWith('.mp3'));
+    await player.playSongs([song]);
+    var told = 0;
+    player.addListener(() => told++);
+    await library.scanNow();
+    expect(told, 0, reason: 'nothing changed');
+
+    final file = File(song.path);
+    final bytes = await file.readAsBytes();
+    // The first letter of the title, after the tag's header, the frame's, and what tells UTF-16
+    bytes.setRange(23, 25, 'A\x00'.codeUnits);
+    await file.writeAsBytes(bytes);
+    await file.setLastModified(DateTime(2030));
+    await library.scanNow();
+    await pumpEventQueue();
+    expect(player.song!.title, 'A${song.title.substring(1)}');
+    expect(told, isPositive);
+    player.dispose();
+  });
+
   test('hands the engine the new path of a renamed next song', () async {
     final (player, engine) = open();
     await library.scanNow();

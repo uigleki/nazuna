@@ -34,6 +34,9 @@ class FolderPlatform extends DesktopPlatform {
   List<TrayItem> tray = const [];
   bool? inputMethod;
 
+  /// Answers where to save a playlist, once a test completes it.
+  final savePlace = Completer<bool>();
+
   /// Names the files, as a folder would be watched for changes in real time.
   @override
   Future<ScanRequest> request(Map<String, Song> known) async => ScanRequest(
@@ -41,6 +44,10 @@ class FolderPlatform extends DesktopPlatform {
       ..sort(),
     known: known,
   );
+
+  @override
+  Future<bool> savePlaylist(String title, String name, String text) =>
+      savePlace.future;
 
   @override
   void showTray(List<TrayItem> items) => tray = items;

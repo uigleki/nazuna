@@ -25,6 +25,8 @@ class PlaylistMenu extends StatelessWidget {
       icon: Icons.more_vert_rounded,
       items: [
         MenuAction(Icons.edit_rounded, l10n.rename, () async {
+          // The row may be gone by the time there is a name
+          final outside = outsidePlayer(context);
           final name = collections.playlist(id)!.name;
           final next = await askName(
             context,
@@ -33,8 +35,8 @@ class PlaylistMenu extends StatelessWidget {
           );
           if (next == null || next == name) return;
           final undo = collections.renamePlaylist(id, next);
-          if (context.mounted) {
-            showUndo(context, l10n.renamedTo(next), undo);
+          if (outside.mounted) {
+            showUndo(outside, l10n.renamedTo(next), undo);
           }
         }),
         MenuAction(Icons.save_alt_rounded, l10n.exportPlaylist, () async {
@@ -44,22 +46,16 @@ class PlaylistMenu extends StatelessWidget {
           final songs = [
             for (final (_, song) in library.resolve(playlist.songs)) song,
           ];
-          final bool saved;
-          try {
-            saved = await platform.savePlaylist(
-              context.l10n.exportPlaylistTitle,
+          await reportSave(
+            context,
+            () => platform.savePlaylist(
+              l10n.exportPlaylistTitle,
               playlist.name,
               writeM3u(songs),
-            );
-          } on Exception catch (error) {
-            if (context.mounted) {
-              showMessage(context, l10n.exportFailed(reasonOf(error)));
-            }
-            return;
-          }
-          if (saved && context.mounted) {
-            showMessage(context, l10n.exportedPlaylist(playlist.name));
-          }
+            ),
+            saved: l10n.exportedPlaylist(playlist.name),
+            failed: l10n.exportFailed,
+          );
         }),
         MenuAction(Icons.delete_outline_rounded, l10n.delete, () {
           final name = collections.playlist(id)!.name;
