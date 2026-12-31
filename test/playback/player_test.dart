@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 import '../support.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
   late Database database;
   late Library library;
@@ -34,10 +35,8 @@ void main() {
     }
     File('${music.path}/plain.wav').writeAsBytesSync(_wav());
     database = memoryDatabase();
-    library = Library(database, FolderSource(music.path));
-    addTearDown(library.dispose);
     settings = Settings();
-    await library.start();
+    library = await scanned(database, music.path);
   });
 
   (PlayerController, FakeEngine) open({PlayStats? stats, Analyzer? analyzer}) {
@@ -69,7 +68,6 @@ void main() {
 
   test('plays files another app opens, even ones not scanned yet', () async {
     final music = p.join(temp.path, 'music');
-    TestWidgetsFlutterBinding.ensureInitialized();
     final platform = DesktopPlatform(settings, music);
     final (player, engine) = open();
     final problems = <String>[];
@@ -85,7 +83,6 @@ void main() {
   });
 
   test('plays an opened file outside the folders without listing it', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     final platform = DesktopPlatform(settings, p.join(temp.path, 'music'));
     final (player, engine) = open();
     final problems = <String>[];
@@ -175,7 +172,6 @@ void main() {
   });
 
   test('finds an opened file behind a link', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     final music = p.join(temp.path, 'music');
     final link = Link(p.join(temp.path, 'link'))..createSync(music);
     final platform = DesktopPlatform(settings, music)

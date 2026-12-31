@@ -55,7 +55,6 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892));
-    app.settings.language = 'en';
     final song = app.player.song!;
     await tester.runAsync(
       () => database.customStatement('PRAGMA query_only = ON'),

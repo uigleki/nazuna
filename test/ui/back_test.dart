@@ -112,10 +112,7 @@ void main() {
     expect(find.byType(SettingsPage), findsNothing);
     expect(handled, isFalse);
 
-    await tester.ensureVisible(find.text('Albums'));
-    await settle(tester);
-    await tester.tap(find.text('Albums').hitTestable());
-    await settle(tester);
+    await openTab(tester, 'Albums');
     await tester.tap(find.text('Album').hitTestable());
     await settle(tester);
     await pick();
@@ -135,10 +132,7 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(412, 892));
-    await tester.ensureVisible(find.text('Albums'));
-    await settle(tester);
-    await tester.tap(find.text('Albums').hitTestable());
-    await settle(tester);
+    await openTab(tester, 'Albums');
     await tester.tap(find.text('Album').hitTestable());
     await settle(tester);
     await tester.tap(find.byIcon(Icons.search_rounded).last);

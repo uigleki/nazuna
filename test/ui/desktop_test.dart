@@ -116,8 +116,6 @@ void main() {
     tester,
   ) async {
     await start(tester, const Size(1180, 760));
-    app.settings.language = 'en';
-    await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'song');
     await settle(tester);
     final home = tester.widget<TextField>(find.byType(TextField).first);

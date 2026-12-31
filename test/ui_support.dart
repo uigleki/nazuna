@@ -204,6 +204,14 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// Opens the tab [name] of a phone, which may be out of view.
+Future<void> openTab(WidgetTester tester, String name) async {
+  await tester.ensureVisible(find.text(name));
+  await settle(tester);
+  await tester.tap(find.text(name).hitTestable());
+  await settle(tester);
+}
+
 Future<void> Function(String method, [double? progress, bool button])
 backGesture(WidgetTester tester) =>
     (method, [progress, button = false]) =>

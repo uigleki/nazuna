@@ -11,10 +11,10 @@ import 'package:nazuna/artwork/covers.dart';
 import 'package:nazuna/data/database.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/data/stats.dart';
-import 'package:nazuna/library/library.dart';
 import 'package:nazuna/playback/player.dart';
 
 import '../support.dart';
+import '../ui_support.dart' show forgetCovers;
 
 void main() {
   testWidgets('artwork is let go of once the queue is past it', (tester) async {
@@ -33,9 +33,7 @@ void main() {
       final database = memoryDatabase();
       final uncovered = [for (var i = 0; i < 20; i++) song('$i')];
       await database.addSongs(uncovered);
-      final library = Library(database, FolderSource(music.path));
-      addTearDown(library.dispose);
-      await library.start();
+      final library = await scanned(database, music.path);
       final settings = Settings();
       player = PlayerController(
         engine: FakeEngine(),
@@ -57,9 +55,7 @@ void main() {
       await database.settled;
     });
     addTearDown(player.dispose);
-    imageCache
-      ..clear()
-      ..clearLiveImages();
+    forgetCovers();
     // The images leave the cache only with the next frame
     await tester.pumpWidget(const SizedBox());
     final near = [
@@ -127,16 +123,9 @@ void main() {
       File('test/fixtures/song.mp3').copySync('${music.path}/song.mp3');
     });
 
-    Future<Library> scan(Database database) async {
-      final library = Library(database, FolderSource('${temp.path}/music'));
-      addTearDown(library.dispose);
-      await library.start();
-      return library;
-    }
-
     test('are kept as long as a file has it', () async {
       final first = Database(NativeDatabase(file));
-      final songs = (await scan(first)).songs;
+      final songs = (await scanned(first, '${temp.path}/music')).songs;
       final covers = Covers(first, temp.path);
       await covers.findSeeds(songs);
       await until(() => covers.idle);
@@ -152,7 +141,7 @@ void main() {
 
     test('are not looked for again', () async {
       final database = memoryDatabase();
-      final library = await scan(database);
+      final library = await scanned(database, '${temp.path}/music');
       final song = library.songs.single;
       const kept = Color(0xFF123456);
       await database.keepSeed(song.cover!, kept.toARGB32());
@@ -169,9 +158,7 @@ void main() {
       final covers = Covers(database, temp.path);
       final artwork = ArtworkController(covers, player, settings);
       addTearDown(artwork.dispose);
-      while (artwork.current?.large == null) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      await until(() => artwork.current?.large != null);
       expect(artwork.colors.seed, kept);
       await until(() => covers.idle);
     });

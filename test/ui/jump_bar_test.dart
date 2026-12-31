@@ -5,34 +5,56 @@ import 'package:nazuna/artwork/colors.dart';
 import 'package:nazuna/ui/jump_bar.dart';
 
 void main() {
-  testWidgets('dragging the thumb shows the letter until the finger leaves', (
-    tester,
-  ) async {
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: JumpBar(
-            colors: () => CoverColors(Colors.purple),
+  late ScrollController scroll;
+  setUp(() => scroll = ScrollController());
+  tearDown(() => scroll.dispose());
+
+  Future<void> show(
+    WidgetTester tester, {
+    int count = 500,
+    double bottom = 0,
+    Stopwatch Function() stopwatch = Stopwatch.new,
+    required String Function(double) letter,
+    IndexedWidgetBuilder? row,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: JumpBar(
+          colors: () => CoverColors(Colors.purple),
+          controller: scroll,
+          bottom: bottom,
+          stopwatch: stopwatch,
+          letter: letter,
+          child: ListView.builder(
             controller: scroll,
-            bottom: 100,
-            letter: (f) => f < 0.5 ? 'first' : 'second',
-            child: ListView.builder(
-              controller: scroll,
-              itemExtent: 60,
-              itemCount: 500,
-              itemBuilder: (context, i) => Text('row $i'),
-            ),
+            padding: EdgeInsets.only(bottom: bottom),
+            itemExtent: 60,
+            itemCount: count,
+            itemBuilder: row ?? (_, i) => Text('row $i'),
           ),
         ),
       ),
+    ),
+  );
+
+  /// The thumb only shows once the list has moved.
+  Future<void> showThumb(WidgetTester tester) async {
+    scroll.jumpTo(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('dragging the thumb shows the letter until the finger leaves', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      bottom: 100,
+      letter: (f) => f < 0.5 ? 'first' : 'second',
     );
     for (final cancel in [false, true]) {
       scroll.jumpTo(0);
-      scroll.jumpTo(1);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await showThumb(tester);
       final finger = await tester.startGesture(const Offset(795, 20));
       await tester.pump();
       await finger.moveBy(const Offset(0, 20));
@@ -52,30 +74,13 @@ void main() {
   testWidgets('the letter is that of the row at the top of the view', (
     tester,
   ) async {
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: JumpBar(
-            colors: () => CoverColors(Colors.purple),
-            controller: scroll,
-            bottom: 100,
-            letter: (f) => 'letter ${(f * 100).floor()}',
-            child: ListView.builder(
-              controller: scroll,
-              padding: const EdgeInsets.only(bottom: 100),
-              itemExtent: 60,
-              itemCount: 100,
-              itemBuilder: (context, i) => Text('row $i'),
-            ),
-          ),
-        ),
-      ),
+    await show(
+      tester,
+      count: 100,
+      bottom: 100,
+      letter: (f) => 'letter ${(f * 100).floor()}',
     );
-    scroll.jumpTo(1);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await showThumb(tester);
     final finger = await tester.startGesture(const Offset(795, 5));
     await tester.pump();
     await finger.moveBy(const Offset(0, 600));
@@ -91,35 +96,18 @@ void main() {
   testWidgets('rows that race past the thumb do not load their images', (
     tester,
   ) async {
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
     late BuildContext row;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: JumpBar(
-            colors: () => CoverColors(Colors.purple),
-            controller: scroll,
-            bottom: 0,
-            stopwatch: clock.stopwatch,
-            letter: (_) => '',
-            child: ListView.builder(
-              controller: scroll,
-              itemExtent: 60,
-              itemCount: 500,
-              itemBuilder: (context, i) {
-                row = context;
-                return const SizedBox();
-              },
-            ),
-          ),
-        ),
-      ),
+    await show(
+      tester,
+      stopwatch: clock.stopwatch,
+      letter: (_) => '',
+      row: (context, _) {
+        row = context;
+        return const SizedBox();
+      },
     );
     bool deferred() => Scrollable.recommendDeferredLoadingForContext(row);
-    scroll.jumpTo(1);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await showThumb(tester);
     expect(deferred(), isFalse);
     final finger = await tester.startGesture(const Offset(795, 20));
     await finger.moveBy(const Offset(0, 100));
@@ -139,32 +127,14 @@ void main() {
   testWidgets('the list may shrink to one screen during a drag', (
     tester,
   ) async {
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
-    Widget list(int count) => MaterialApp(
-      home: Scaffold(
-        body: JumpBar(
-          colors: () => CoverColors(Colors.purple),
-          controller: scroll,
-          bottom: 0,
-          letter: (f) => '${(f * count).floor()}',
-          child: ListView.builder(
-            controller: scroll,
-            itemExtent: 60,
-            itemCount: count,
-            itemBuilder: (context, i) => const SizedBox(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpWidget(list(500));
-    scroll.jumpTo(1);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    Future<void> list(int count) =>
+        show(tester, count: count, letter: (f) => '${(f * count).floor()}');
+    await list(500);
+    await showThumb(tester);
     final finger = await tester.startGesture(const Offset(795, 20));
     await finger.moveBy(const Offset(0, 50));
     await tester.pump();
-    await tester.pumpWidget(list(2));
+    await list(2);
     await tester.pump();
     expect(tester.takeException(), isNull);
     await finger.up();

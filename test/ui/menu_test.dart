@@ -14,11 +14,7 @@ Future<void> widen(WidgetTester tester) async {
 /// Opens the menu of the only playlist, from the list of them.
 Future<void> openPlaylistMenu(WidgetTester tester) async {
   await tester.pump();
-  final tab = find.text('Playlists');
-  await tester.ensureVisible(tab);
-  await settle(tester);
-  await tester.tap(tab.hitTestable());
-  await settle(tester);
+  await openTab(tester, 'Playlists');
   await tester.tap(find.byTooltip('Playlist options').hitTestable());
   await settle(tester);
 }
