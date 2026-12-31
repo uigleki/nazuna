@@ -552,7 +552,7 @@ class PlayerController extends ChangeNotifier {
     _setAnchor(position, running: playing);
     _positionSaver?.cancel();
     _positionSaver = playing
-        ? Timer.periodic(const Duration(seconds: 5), (_) => _savePosition())
+        ? Timer.periodic(const Duration(seconds: 30), (_) => _savePosition())
         : null;
     _savePosition();
     notifyListeners();
