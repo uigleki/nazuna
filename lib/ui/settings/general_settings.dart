@@ -17,24 +17,19 @@ class GeneralSettings extends StatelessWidget {
     final platform = context.read<AppPlatform>();
     final backup = context.read<Backup>();
     final l10n = context.l10n;
-    // The window may switch its layout while the dialog is open, and unmount [context]
-    final root = outsidePlayer(context);
-    final bool saved;
-    try {
-      saved = await platform.saveBackup(l10n.saveBackup, await backup.write());
-    } on Exception catch (error) {
-      if (root.mounted) {
-        showMessage(root, l10n.saveBackupFailed(reasonOf(error)));
-      }
-      return;
-    }
-    if (saved && root.mounted) showMessage(root, l10n.savedBackup);
+    await reportSave(
+      context,
+      () async => platform.saveBackup(l10n.saveBackup, await backup.write()),
+      saved: l10n.savedBackup,
+      failed: l10n.saveBackupFailed,
+    );
   }
 
   Future<void> _restoreBackup(BuildContext context) async {
     final platform = context.read<AppPlatform>();
     final backup = context.read<Backup>();
     final l10n = context.l10n;
+    // The window may switch its layout meanwhile, and unmount [context]
     final root = outsidePlayer(context);
     final String before;
     try {

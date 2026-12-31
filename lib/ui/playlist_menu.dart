@@ -44,22 +44,16 @@ class PlaylistMenu extends StatelessWidget {
           final songs = [
             for (final (_, song) in library.resolve(playlist.songs)) song,
           ];
-          final bool saved;
-          try {
-            saved = await platform.savePlaylist(
-              context.l10n.exportPlaylistTitle,
+          await reportSave(
+            context,
+            () => platform.savePlaylist(
+              l10n.exportPlaylistTitle,
               playlist.name,
               writeM3u(songs),
-            );
-          } on Exception catch (error) {
-            if (context.mounted) {
-              showMessage(context, l10n.exportFailed(reasonOf(error)));
-            }
-            return;
-          }
-          if (saved && context.mounted) {
-            showMessage(context, l10n.exportedPlaylist(playlist.name));
-          }
+            ),
+            saved: l10n.exportedPlaylist(playlist.name),
+            failed: l10n.exportFailed,
+          );
         }),
         MenuAction(Icons.delete_outline_rounded, l10n.delete, () {
           final name = collections.playlist(id)!.name;

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/ui/song_row.dart';
 
+import '../support.dart';
 import '../ui_support.dart';
 
 /// Makes the window of a phone's size as wide as a desktop's, which lays the whole app out anew.
@@ -36,4 +37,27 @@ void main() {
       expect(find.textContaining(shown), findsWidgets);
     });
   }
+
+  testApp('tells of an exported playlist after a change of layout', (
+    tester,
+  ) async {
+    await start(tester, const Size(412, 892));
+    final platform = app.platform as FolderPlatform;
+    app.collections.createPlaylist('Mix', app.library.songs);
+    await tester.pump();
+    final tab = find.text('Playlists');
+    await tester.ensureVisible(tab);
+    await settle(tester);
+    await tester.tap(tab.hitTestable());
+    await settle(tester);
+    await tester.tap(find.byTooltip('Playlist options').hitTestable());
+    await settle(tester);
+    await tester.tap(find.textContaining('Export'));
+    await settle(tester);
+    await widen(tester);
+    // The platform was made in real time
+    await tester.runAsync(() async => platform.savePlace.complete(true));
+    await settle(tester);
+    expect(find.text('Saved Mix'), findsOneWidget);
+  });
 }

@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../artwork/artwork.dart';
 import '../data/updates.dart';
+import '../platform/platform.dart';
 import 'l10n.dart';
+import 'panels.dart';
 import 'player/sheet_controller.dart';
 import 'player/sheet_layout.dart';
 import 'selection.dart';
@@ -68,6 +70,25 @@ void showMessage(
               ),
       ),
     );
+}
+
+/// Shows whether [save] saved a file, or nothing if it was called off.
+Future<void> reportSave(
+  BuildContext context,
+  Future<bool> Function() save, {
+  required String saved,
+  required String Function(String reason) failed,
+}) async {
+  // A tiling desktop resizes the window for the dialog, which may switch the layout and unmount [context]
+  final root = outsidePlayer(context);
+  final bool done;
+  try {
+    done = await save();
+  } on Exception catch (error) {
+    if (root.mounted) showMessage(root, failed(reasonOf(error)));
+    return;
+  }
+  if (done && root.mounted) showMessage(root, saved);
 }
 
 Future<void> openLatestRelease() =>
