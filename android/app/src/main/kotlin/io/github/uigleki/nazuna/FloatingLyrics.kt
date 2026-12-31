@@ -46,8 +46,6 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         const val ASK_NOTIFICATIONS = 3
         private const val NOTIFICATION_CHANNEL = "floating_lyrics"
         const val NOTIFICATION = 1
-        var instance: FloatingLyrics? = null
-            private set
     }
 
     private val app = context.applicationContext
@@ -103,7 +101,6 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     private var view: FloatingLyricsView? = null
 
     init {
-        instance = this
         channel.setMethodCallHandler(::onCall)
         val screen = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -140,7 +137,6 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         if (value) {
             asking?.success(Settings.canDrawOverlays(app))
             asking = null
-            showNotification()
         }
         sync()
     }
@@ -227,6 +223,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
     fun lock(value: Boolean) {
         if (value == locked) return
         applyLock(value)
+        showNotification()
         channel.invokeMethod("locked", mapOf("value" to value))
     }
 
@@ -243,7 +240,6 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         locked = value
         view?.relock()
         if (value && !was) askNotifications()
-        showNotification()
     }
 
     // --- The notification that unlocks ------------------------------------
@@ -273,7 +269,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
         activity.requestPermissions(arrayOf(permission), ASK_NOTIFICATIONS)
     }
 
-    fun showNotification() {
+    private fun showNotification() {
         if (!on || !locked) {
             notifications.cancel(NOTIFICATION)
             return
@@ -309,7 +305,7 @@ class FloatingLyrics(context: Context, messenger: BinaryMessenger) {
 
 class FloatingLyricsUnlock : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val floating = FloatingLyrics.instance
+        val floating = AppEngine.floatingLyrics
         if (floating != null) {
             floating.lock(false)
         } else {

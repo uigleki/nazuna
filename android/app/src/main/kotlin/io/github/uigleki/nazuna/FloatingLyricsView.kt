@@ -54,8 +54,17 @@ class FloatingLyricsView(
         private const val SCROLL_FRAME = 16L
     }
 
-    private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
+    private val params = overlay(WindowManager.LayoutParams.MATCH_PARENT)
+    private val insetTypes get() = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+
+    /** Kept in place while hidden, and out of the way of touches. */
+    private val barParams = overlay(WindowManager.LayoutParams.WRAP_CONTENT).apply {
+        flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        alpha = 0f
+    }
+
+    private fun overlay(width: Int) = WindowManager.LayoutParams(
+        width,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -64,22 +73,6 @@ class FloatingLyricsView(
         gravity = Gravity.TOP or Gravity.START
         fitInsetsTypes = insetTypes
         isFitInsetsIgnoringVisibility = true
-    }
-    private val insetTypes get() = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-
-    /** Kept in place while hidden, and out of the way of touches. */
-    private val barParams = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        fitInsetsTypes = insetTypes
-        isFitInsetsIgnoringVisibility = true
-        alpha = 0f
     }
 
     private val first = LineView(context)
