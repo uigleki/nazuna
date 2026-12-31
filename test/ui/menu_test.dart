@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nazuna/ui/song_row.dart';
+
+import '../ui_support.dart';
+
+/// Makes the window of a phone's size as wide as a desktop's, which lays the whole app out anew.
+Future<void> widen(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1280, 800);
+  await settle(tester);
+}
+
+void main() {
+  for (final (choice, shown) in const [
+    ('Play next', 'Plays next'),
+    ('Add to playlist', 'New playlist'),
+    ('Song info', 'Plays'),
+  ]) {
+    testApp('"$choice" still answers when the layout changed under its menu', (
+      tester,
+    ) async {
+      await start(tester, const Size(412, 892));
+      final dots = find.descendant(
+        of: find.byType(SongRow),
+        matching: find.byIcon(Icons.more_vert_rounded),
+      );
+      await tester.tap(dots.hitTestable().first);
+      await settle(tester);
+      await widen(tester);
+      final item = find.textContaining(choice);
+      await tester.ensureVisible(item);
+      await settle(tester);
+      await tester.tap(item);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining(shown), findsWidgets);
+    });
+  }
+}

@@ -31,28 +31,30 @@ List<MenuAction> _songActions(
   final player = context.read<PlayerController>();
   final platform = context.read<AppPlatform>();
   final open = PageOpener.of(context);
+  // The song's row may be gone by the time one is chosen
+  final outside = outsidePlayer(context);
   final favorite = collections.isFavorite(song);
   final l10n = context.l10n;
   return [
     MenuAction(Icons.playlist_play_rounded, l10n.playNext, () {
       player.playNext([song]);
-      showMessage(context, l10n.playsNext);
+      showMessage(outside, l10n.playsNext);
     }),
     MenuAction(Icons.queue_music_rounded, l10n.addToQueue, () {
       player.addToQueue([song]);
-      showMessage(context, l10n.addedToQueue);
+      showMessage(outside, l10n.addedToQueue);
     }),
     MenuAction(
       Icons.playlist_add_rounded,
       l10n.addToPlaylistMenu,
-      () => showAddToPlaylist(context, [song]),
+      () => showAddToPlaylist(outside, [song]),
     ),
     MenuAction(
       favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
       favorite ? l10n.removeFromFavorites : l10n.addToFavorites,
       () {
         final undo = collections.toggleFavorite(song);
-        if (favorite) showUndo(context, l10n.removedFromFavorites, undo);
+        if (favorite) showUndo(outside, l10n.removedFromFavorites, undo);
       },
     ),
     ...extra,
@@ -73,14 +75,14 @@ List<MenuAction> _songActions(
     if (platform case final AndroidPlatform platform)
       MenuAction(Icons.share_rounded, l10n.share, () async {
         final shared = await platform.share(song);
-        if (!shared && context.mounted) {
-          showMessage(context, l10n.noLongerHere);
+        if (!shared && outside.mounted) {
+          showMessage(outside, l10n.noLongerHere);
         }
       }),
     MenuAction(
       Icons.info_outline_rounded,
       l10n.songInfo,
-      () => showSongInfo(context, song),
+      () => _showSongInfo(outside, song, open),
     ),
   ];
 }
@@ -291,8 +293,11 @@ Future<void> showAddToPlaylist(BuildContext context, List<Song> songs) async {
   if (context.mounted) showMessage(context, context.l10n.addedTo(name));
 }
 
-Future<void> showSongInfo(BuildContext context, Song song) {
-  final open = PageOpener.of(context);
+Future<void> _showSongInfo(
+  BuildContext context,
+  Song song,
+  void Function(Widget page) open,
+) {
   final stats = context.read<PlayStats>().of(song);
   final last = stats.last;
   final dates = MaterialLocalizations.of(context);
