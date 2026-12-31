@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'east_asian.dart';
 import 'utf16.dart';
@@ -74,7 +75,7 @@ class Lyrics {
   /// Returns null when there is nothing to show.
   static Lyrics? parse(String? text) {
     if (text == null) return null;
-    final rows = text.replaceAll('﻿', '').split(RegExp(r'\r\n|\r|\n'));
+    final rows = const LineSplitter().convert(text.replaceAll('\uFEFF', ''));
     // A positive offset makes the lyrics appear sooner
     final offset = int.tryParse(_offset.firstMatch(text)?[1] ?? '') ?? 0;
     // Null for a time no song has, which may not even fit a number
@@ -87,7 +88,7 @@ class Lyrics {
       return ms < offset ? 0 : ms - offset;
     }
 
-    final timed = <(int, int, String, List<(int, int)>)>[];
+    final timed = <(int, String, List<(int, int)>)>[];
     for (final row in rows) {
       final trimmed = row.trim();
       var at = 0;
@@ -113,17 +114,16 @@ class Lyrics {
       for (final time in times) {
         timed.add((
           time,
-          timed.length,
           line,
           [for (final (ms, at) in marks) (ms + time - sung, at)],
         ));
       }
     }
     if (timed.isNotEmpty) {
-      timed.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+      mergeSort(timed, compare: (a, b) => a.$1 - b.$1);
       // Lines sharing a timestamp are the original and its translation
       final merged = <(int, String, List<(int, int)>)>[];
-      for (final (ms, _, line, marks) in timed) {
+      for (final (ms, line, marks) in timed) {
         if (merged.isNotEmpty && merged.last.$1 == ms) {
           final (_, before, marksBefore) = merged.last;
           if (line.isEmpty) continue;

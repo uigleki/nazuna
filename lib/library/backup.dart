@@ -116,7 +116,6 @@ class Backup {
       _settings.restore(settings);
       rethrow;
     }
-    await _database.settled;
     await _collections.load();
     await _stats.load();
   }

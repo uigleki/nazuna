@@ -99,7 +99,6 @@ String writeM3u(List<Song> songs) {
   var missing = 0;
   for (final raw in text.split(RegExp(r'\r?\n'))) {
     var line = raw.trim();
-    if (line.startsWith('\uFEFF')) line = line.substring(1);
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('file://')) line = _pathOf(line, shares: windows);
     switch (find(line)) {
