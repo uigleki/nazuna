@@ -145,17 +145,17 @@ class Collections extends ChangeNotifier {
         key: ?value,
     });
     notifyListeners();
-    _save(
-      () => _database.batch((batch) {
-        for (final MapEntry(:key, :value) in changes.entries) {
-          batch.update(
-            _database.songs,
-            SongsCompanion(favoritedAt: Value(value)),
-            where: (s) => s.id.equals(key),
-          );
-        }
-      }),
-    );
+    _save(() => _database.batch((batch) => _putFavorites(batch, changes)));
+  }
+
+  void _putFavorites(Batch batch, Map<int, DateTime?> changes) {
+    for (final MapEntry(:key, :value) in changes.entries) {
+      batch.update(
+        _database.songs,
+        SongsCompanion(favoritedAt: Value(value)),
+        where: (s) => s.id.equals(key),
+      );
+    }
   }
 
   /// Replaces every saved favorite and playlist, for a backup.
@@ -169,13 +169,7 @@ class Collections extends ChangeNotifier {
       _database.songs,
       const SongsCompanion(favoritedAt: Value(null)),
     );
-    for (final MapEntry(:key, :value) in favorites.entries) {
-      batch.update(
-        _database.songs,
-        SongsCompanion(favoritedAt: Value(value)),
-        where: (s) => s.id.equals(key),
-      );
-    }
+    _putFavorites(batch, favorites);
     batch
       ..deleteAll(_database.playlists)
       ..insertAll(_database.playlists, playlists)
@@ -296,8 +290,9 @@ class Collections extends ChangeNotifier {
     _editSongs(id, (refs) => refs.where((r) => !removed.contains(r)).toList());
     return () => _editSongs(id, (refs) {
       final out = refs.toList();
+      final there = refs.toSet();
       for (final (at, ref) in before.indexed) {
-        if (removed.contains(ref) && !out.contains(ref)) {
+        if (removed.contains(ref) && !there.contains(ref)) {
           out.insert(at.clamp(0, out.length), ref);
         }
       }

@@ -12,16 +12,13 @@ void readOgg(Reader r, int from, Tags tags, bool withPicture) {
   int? serial;
   var headers = 2;
   while (packets.length < headers) {
-    final head = r.at(at, 27);
-    if (head.length < 27 || asciiAt(head, 0, 4) != 'OggS') break;
-    final lacing = r.at(at + 27, head[26]);
-    final size = lacing.fold(0, (a, b) => a + b);
-    final page = littleEndian(head, 14, 4);
-    serial ??= page;
-    if (page == serial) {
-      final data = r.at(at + 27 + head[26], size);
+    final page = _pageAt(r, at);
+    if (page == null) break;
+    serial ??= page.serial;
+    if (page.serial == serial) {
+      final data = r.at(page.start, page.size);
       var used = 0;
-      for (final part in lacing) {
+      for (final part in page.lacing) {
         if (used + part > data.length) break;
         packet.add(Uint8List.sublistView(data, used, used + part));
         used += part;
@@ -33,7 +30,7 @@ void readOgg(Reader r, int from, Tags tags, bool withPicture) {
         }
       }
     }
-    at += 27 + head[26] + size;
+    at = page.start + page.size;
   }
   if (packets.length < 2) return;
   final info = packets[0];
@@ -67,6 +64,22 @@ void readOgg(Reader r, int from, Tags tags, bool withPicture) {
   }
 }
 
+/// A page with its data at [start], cut into the parts that [lacing] gives the sizes of.
+typedef _Page = ({int serial, Uint8List lacing, int start, int size});
+
+/// The page whose header is at [at], or null if there is none.
+_Page? _pageAt(Reader r, int at) {
+  final head = r.at(at, 27);
+  if (head.length < 27 || asciiAt(head, 0, 4) != 'OggS') return null;
+  final lacing = r.at(at + 27, head[26]);
+  return (
+    serial: littleEndian(head, 14, 4),
+    lacing: lacing,
+    start: at + 27 + head[26],
+    size: lacing.fold(0, (a, b) => a + b),
+  );
+}
+
 /// How many packets come before the audio, which starts on a page of its own.
 int _oggHeaders(Uint8List info) {
   if (asciiAt(info, 1, 6) == 'vorbis') return 3;
@@ -81,12 +94,10 @@ String _oggAudioId(Reader r, int from, int serial, int end) {
   final audio = BytesBuilder(copy: false);
   var at = from;
   while (audio.length < sampleSize) {
-    final head = r.at(at, 27);
-    if (head.length < 27 || asciiAt(head, 0, 4) != 'OggS') break;
-    final size = r.at(at + 27, head[26]).fold(0, (a, b) => a + b);
-    at += 27 + head[26];
-    if (littleEndian(head, 14, 4) == serial) audio.add(r.at(at, size));
-    at += size;
+    final page = _pageAt(r, at);
+    if (page == null) break;
+    if (page.serial == serial) audio.add(r.at(page.start, page.size));
+    at = page.start + page.size;
   }
   final data = audio.takeBytes();
   return identify(end, [

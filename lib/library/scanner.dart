@@ -8,10 +8,14 @@ import '../model/song.dart';
 import 'tagged_song.dart';
 import 'tags/read_tags.dart';
 
-const audioExtensions = {
+const _audioExtensions = {
   '.flac', '.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.alac', //
   '.opus', '.ogg', '.oga', '.wav',
 };
+
+/// Whether the name of the file at [path] says that it holds audio.
+bool isAudio(String path) =>
+    _audioExtensions.contains(p.extension(path).toLowerCase());
 
 class ScanResult {
   const ScanResult(this.songs, this.directories, {required this.done});
@@ -189,8 +193,7 @@ void _walk(
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
       _walk(path, {...ancestors, real}, directories, files, unreadable);
-    } else if (type == FileSystemEntityType.file &&
-        audioExtensions.contains(p.extension(path).toLowerCase())) {
+    } else if (type == FileSystemEntityType.file && isAudio(path)) {
       files.add(path);
     } else if (type == FileSystemEntityType.notFound &&
         FileSystemEntity.isLinkSync(path)) {

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mergeSort;
+
 import '../model/song.dart';
 import 'latin.dart';
 import 'song_group.dart';
@@ -50,13 +52,13 @@ List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
   if (terms.isEmpty) return items;
   final whole = terms.join(' ');
   final first = <T>[], line = <T>[], inside = <T>[];
-  final loosely = <(int, int, T)>[];
-  for (final (i, item) in items.indexed) {
+  final loosely = <(int, T)>[];
+  for (final item in items) {
     final key = keyOf(item);
     final loose = _looseness(key, terms);
     if (loose == null) continue;
     if (loose > 0) {
-      loosely.add((loose, i, item));
+      loosely.add((loose, item));
     } else if (key.startsWith(whole)) {
       first.add(item);
     } else if (key.contains('\n$whole')) {
@@ -65,13 +67,8 @@ List<T> search<T>(List<T> items, String query, String Function(T) keyOf) {
       inside.add(item);
     }
   }
-  loosely.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-  return [
-    ...first,
-    ...line,
-    ...inside,
-    for (final (_, _, item) in loosely) item,
-  ];
+  mergeSort(loosely, compare: (a, b) => a.$1 - b.$1);
+  return [...first, ...line, ...inside, for (final (_, item) in loosely) item];
 }
 
 /// The places in [items] of those matching every term of [query], in order.

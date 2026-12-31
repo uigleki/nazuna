@@ -83,7 +83,7 @@ class Library extends ChangeNotifier {
   set shortest(Duration value) {
     if (value == _shortest) return;
     _shortest = value;
-    _set(_scanned.values.toList());
+    _show();
     notifyListeners();
   }
 
@@ -117,7 +117,7 @@ class Library extends ChangeNotifier {
   }
 
   Future<Song?> _open(String path) async {
-    if (!audioExtensions.contains(p.extension(path).toLowerCase())) return null;
+    if (!isAudio(path)) return null;
     final song = await _read(path);
     if (song == null) return null;
     final now = DateTime.now().toUtc();
@@ -143,12 +143,7 @@ class Library extends ChangeNotifier {
         ),
       );
     }
-    final id = identity.id;
-    return _opened[id] = song.identified(
-      id: id,
-      added: identity.added,
-      duration: identity.duration,
-    );
+    return _opened[identity.id] = identity.identify(song);
   }
 
   static Future<Song?> _read(String path) => Isolate.run(() => readSong(path));
@@ -237,11 +232,7 @@ class Library extends ChangeNotifier {
       rows.add(row);
       if (known != null) continue;
       fresh.add(row);
-      _identities[song.audioId] = _Identity(
-        row.id,
-        row.addedAt.millisecondsSinceEpoch,
-        Duration(milliseconds: row.durationMs),
-      );
+      _identities[song.audioId] = _Identity.of(row);
     }
     try {
       await _database.write(() async {
@@ -271,11 +262,7 @@ class Library extends ChangeNotifier {
     _set([
       for (final song in _scanned.values)
         if (_identities[song.audioId] case final identity?)
-          song.identified(
-            id: identity.id,
-            added: identity.added,
-            duration: identity.duration,
-          ),
+          identity.identify(song),
     ]);
     notifyListeners();
   }
@@ -296,13 +283,9 @@ class Library extends ChangeNotifier {
     final songs = {
       for (final s in await _database.select(_database.songs).get()) s.id: s,
     };
-    for (final MapEntry(key: id, value: song) in songs.entries) {
-      _identities[song.audioId] = _Identity(
-        id,
-        song.addedAt.millisecondsSinceEpoch,
-        Duration(milliseconds: song.durationMs),
-      );
-      _lastId = math.max(_lastId, id);
+    for (final song in songs.values) {
+      _identities[song.audioId] = _Identity.of(song);
+      _lastId = math.max(_lastId, song.id);
       _keepSound(song);
     }
     final files = await _database.select(_database.files).get();
@@ -363,7 +346,7 @@ class Library extends ChangeNotifier {
   /// Takes over what a scan [found], and returns whether anything changed.
   /// Unless it found [all], other files may still turn up.
   bool _take(List<Song> found, int now, {required bool all}) {
-    final heard = {for (final s in found) s.audioId};
+    late final heard = {for (final s in found) s.audioId};
     final added = <SongsCompanion>[];
     final replaced = <int, Song>{};
     final corrected = <int, Duration>{};
@@ -406,13 +389,7 @@ class Library extends ChangeNotifier {
       } else if (_correct(identity, song)) {
         corrected[identity.id] = song.duration;
       }
-      songs.add(
-        song.identified(
-          id: identity.id,
-          added: identity.added,
-          duration: identity.duration,
-        ),
-      );
+      songs.add(identity.identify(song));
     }
     final changed = [
       for (final song in songs)
@@ -466,8 +443,13 @@ class Library extends ChangeNotifier {
     final all = List.of(songs)..sort(_byTitle);
     _scanned = {for (final s in all) s.path: s};
     _byId = {for (final s in all.reversed) s.id: s};
+    _show();
+  }
+
+  /// Lists the songs that are long enough.
+  void _show() {
     _songs = [
-      for (final s in all)
+      for (final s in _scanned.values)
         if (s.duration == Duration.zero || s.duration >= _shortest) s,
     ];
     _artists = _albums = _folders = _genres = null;
@@ -595,9 +577,20 @@ class Library extends ChangeNotifier {
 class _Identity {
   _Identity(this.id, this.added, this.duration);
 
+  _Identity.of(SongRow row)
+    : this(
+        row.id,
+        row.addedAt.millisecondsSinceEpoch,
+        Duration(milliseconds: row.durationMs),
+      );
+
   final int id;
   int added;
 
   /// The true length, once the audio is decoded.
   Duration duration;
+
+  /// The one that the file of [song] holds.
+  Song identify(Song song) =>
+      song.identified(id: id, added: added, duration: duration);
 }

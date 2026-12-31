@@ -158,7 +158,7 @@ class ArtworkController extends ChangeNotifier {
     final key = song.version;
     final (a, b) = placeholderColors(song);
     ui.Image? small;
-    var colors = CoverColors(a);
+    CoverColors? colors;
     if (song.hasCover) {
       try {
         small = await _covers.small(song);
@@ -190,7 +190,13 @@ class ArtworkController extends ChangeNotifier {
     final blurred = _ready[key]?.blurred ?? await _blur(small);
     _keep(
       key,
-      Artwork(small, blurred, colors, cover: cover, large: _ready[key]?.large),
+      Artwork(
+        small,
+        blurred,
+        colors ?? CoverColors(a),
+        cover: cover,
+        large: _ready[key]?.large,
+      ),
     );
     _loading.remove(key);
     _update();

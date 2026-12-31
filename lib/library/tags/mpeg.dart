@@ -81,7 +81,7 @@ void readMpeg(Reader r, int start, Tags tags) {
     final frame = _frameAt(b, i);
     if (frame == null) continue;
     tags.audioStart = start + i;
-    int? frames;
+    var frames = 0;
     final side = frame.v1 ? (frame.mono ? 17 : 32) : (frame.mono ? 9 : 17);
     final xing = i + 4 + side;
     final mark = asciiAt(b, xing, 4);
@@ -91,11 +91,11 @@ void readMpeg(Reader r, int start, Tags tags) {
       frames = bigEndian(b, i + 50, 4);
     }
     // Without a count, the first bitrate tells the length only if it stays
-    if ((frames == null || frames == 0) && _varies(r, start + i, end, frame)) {
+    if (frames == 0 && _varies(r, start + i, end, frame)) {
       frames = _countFrames(r, start + i, end, frame);
     }
     tags.duration = Duration(
-      microseconds: frames != null && frames > 0
+      microseconds: frames > 0
           ? frames * frame.samples * 1000000 ~/ frame.rate
           : (end - start - i) * 8000 ~/ frame.kbps,
     );
@@ -158,13 +158,8 @@ int _readApe(Reader r, int start, int end, Tags tags) {
   ];
   for (final (key, text) in items) {
     if (known.any(key.startsWith)) continue;
-    // Several values are parted by zeros
-    var from = 0;
-    while (from < text.length) {
-      final zero = text.indexOf(0, from);
-      final to = zero < 0 ? text.length : zero;
-      ape.add(key, decodeLegacy(Uint8List.sublistView(text, from, to), legacy));
-      from = to + 1;
+    for (final value in decodeLegacyList(text, legacy)) {
+      ape.add(key, value);
     }
   }
   tags.fill(ape);

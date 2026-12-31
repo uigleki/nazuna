@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/data/settings_file.dart';
+import 'package:nazuna/data/settings_store.dart';
 import 'package:nazuna/model/equalizer.dart';
 import 'package:nazuna/model/loudness.dart';
 import 'package:path/path.dart' as p;
