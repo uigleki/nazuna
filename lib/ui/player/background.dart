@@ -7,30 +7,6 @@ import '../../artwork/artwork.dart';
 import '../motion.dart';
 import '../tint.dart';
 
-/// Two backgrounds in one, as the shader fades between no more than two.
-class _Blend {
-  ui.Image? _image;
-
-  /// Replaces what was drawn before, which may itself be [from].
-  ui.Image draw(ui.Image from, ui.Image to, double mix) {
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..drawImage(from, Offset.zero, Paint())
-      ..drawImage(
-        to,
-        Offset.zero,
-        Paint()..color = Colors.black.withValues(alpha: mix),
-      );
-    final picture = recorder.endRecording();
-    final blended = picture.toImageSync(to.width, to.height);
-    picture.dispose();
-    _image?.dispose();
-    return _image = blended;
-  }
-
-  void dispose() => _image?.dispose();
-}
-
 /// What is behind the player: the colors of the cover, which fade to those of the next and follow a swipe between the two.
 class PlayerBackground extends ChangeNotifier {
   PlayerBackground(TickerProvider vsync, this._artwork)
@@ -62,9 +38,6 @@ class PlayerBackground extends ChangeNotifier {
   // Clones, as the artwork of a song long gone may still fade out
   ui.Image? _from;
   ui.Image? _to;
-  final _fading = _Blend();
-  final _swiping = _Blend();
-  final _leaving = _Blend();
 
   /// The background a swipe has just left, until its cover is out of view.
   /// The queue can't tell, as it may have been shuffled anew since.
@@ -83,7 +56,7 @@ class PlayerBackground extends ChangeNotifier {
     final next = _artwork.current?.blurred;
     final to = _to;
     if (next == null ? to == null : to != null && next.isCloneOf(to)) return;
-    final from = _shown(_fading)?.clone();
+    final from = _shown();
     _from?.dispose();
     _from = from;
     to?.dispose();
@@ -96,18 +69,34 @@ class PlayerBackground extends ChangeNotifier {
     _left = left;
   }
 
-  /// The background without a swipe, even halfway through a fade.
-  ui.Image? _shown(_Blend blend) {
+  /// The background without a swipe, even halfway through a fade, for the caller to dispose of.
+  ui.Image? _shown() {
     final from = _from;
     final to = _to;
     return from == null || to == null || _mix.value == 1
-        ? to
-        : blend.draw(from, to, Tint.curve.transform(_mix.value));
+        ? to?.clone()
+        : _blend(from, to, Tint.curve.transform(_mix.value));
+  }
+
+  /// Two backgrounds in one, as the shader fades between no more than two.
+  static ui.Image _blend(ui.Image from, ui.Image to, double mix) {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawImage(from, Offset.zero, Paint())
+      ..drawImage(
+        to,
+        Offset.zero,
+        Paint()..color = Colors.black.withValues(alpha: mix),
+      );
+    final picture = recorder.endRecording();
+    final blended = picture.toImageSync(to.width, to.height);
+    picture.dispose();
+    return blended;
   }
 
   /// Goes over to [next] at once, as a swipe to one [side] itself brought it.
   void swipedTo(ui.Image next, {required double side}) {
-    final image = _shown(_leaving)?.clone();
+    final image = _shown();
     _leave(image == null ? null : (image: image, side: side));
     _to?.dispose();
     _to = next.clone();
@@ -127,10 +116,11 @@ class PlayerBackground extends ChangeNotifier {
     if (to == null || backdrop == null) return null;
     if (swipe.sign != _left?.side) _leave(null);
     final next = swipe == 0 ? null : _left?.image ?? neighbor();
+    final shown = next == null ? null : _shown();
     final (from, over, mix) = next == null
         ? (_from ?? to, to, Tint.curve.transform(_mix.value))
-        : (_shown(_swiping)!, next, swipe.abs().clamp(0.0, 1.0));
-    return backdrop.draw(
+        : (shown!, next, swipe.abs().clamp(0.0, 1.0));
+    final fill = backdrop.draw(
       size: size,
       time: _time,
       from: from,
@@ -138,6 +128,8 @@ class PlayerBackground extends ChangeNotifier {
       mix: mix,
       light: light,
     );
+    shown?.dispose();
+    return fill;
   }
 
   @override
@@ -147,9 +139,6 @@ class PlayerBackground extends ChangeNotifier {
     _mix.dispose();
     _drift.dispose();
     _backdrop?.dispose();
-    _fading.dispose();
-    _swiping.dispose();
-    _leaving.dispose();
     _leave(null);
     _from?.dispose();
     _to?.dispose();

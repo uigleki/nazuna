@@ -18,21 +18,15 @@ class MessagePlace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([sheet, SongSelection.picking]),
       child: child,
       builder: (context, child) {
-        final layout = SheetLayout(
-          size: media.size,
-          top: media.viewPadding.top,
-          bottom: media.viewPadding.bottom,
+        final layout = SheetLayout.of(
+          context,
           open: sheet.isOpen ? 1 : 0,
           page: sheet.page.place,
-          textScaler: media.textScaler.clamp(
-            maxScaleFactor: SheetLayout.largestText(media.size),
-          ),
         );
         final picking = SongSelection.picking.value && !sheet.isOpen;
         return Theme(

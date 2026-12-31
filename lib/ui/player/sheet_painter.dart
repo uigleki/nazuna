@@ -59,15 +59,17 @@ class SheetPainter extends CustomPainter {
     }
   }
 
+  /// The song that a swipe brings in.
+  Song? get _neighbor =>
+      (swipe.value > 0 ? queue.preceding : queue.following)?.song;
+
   void _paintBackdrop(Canvas canvas, RRect shape) {
     final swipe = calm ? 0.0 : this.swipe.value;
     final shader = background.shader(
       shape.outerRect.size,
       light: colors.brightness == Brightness.light,
       swipe: swipe / layout.sheet.width,
-      neighbor: () => artwork
-          .of((swipe > 0 ? queue.preceding : queue.following)?.song)
-          ?.blurred,
+      neighbor: () => artwork.of(_neighbor)?.blurred,
     );
     final paint = shader == null
         ? (Paint()..color = colors.surfaceContainerHighest)
@@ -120,12 +122,10 @@ class SheetPainter extends CustomPainter {
     final pitch = layout.sheet.width;
     final slot = layout.cover;
     final round = layout.coverRadius();
-    if (swipe > 0.5) {
-      final song = queue.preceding?.song;
-      draw(song, artwork.of(song), slot.translate(swipe - pitch, 0), 1, round);
-    } else if (swipe < -0.5) {
-      final song = queue.following?.song;
-      draw(song, artwork.of(song), slot.translate(swipe + pitch, 0), 1, round);
+    if (swipe.abs() > 0.5) {
+      final song = _neighbor;
+      final off = swipe - swipe.sign * pitch;
+      draw(song, artwork.of(song), slot.translate(off, 0), 1, round);
     }
     final song = queue.current?.song;
     final art = artwork.of(song) ?? artwork.current;
