@@ -21,58 +21,53 @@ class _Speed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerController>();
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
-      child: ListenableBuilder(
-        listenable: player,
-        builder: (context, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PanelTitle(context.l10n.playbackSpeed, inset: false),
-            Row(
-              spacing: Space.s,
-              children: [
-                Expanded(
-                  child: Slider(
-                    padding: EdgeInsets.zero,
-                    min: PlayerController.slowest,
-                    max: PlayerController.fastest,
-                    divisions: 30,
-                    semanticFormatterCallback: speedLabel,
-                    value: player.speed,
-                    onChanged: (v) => player.speed = v,
-                  ),
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) => InsetPanel(
+        title: context.l10n.playbackSpeed,
+        children: [
+          Row(
+            spacing: Space.s,
+            children: [
+              Expanded(
+                child: Slider(
+                  padding: EdgeInsets.zero,
+                  min: PlayerController.slowest,
+                  max: PlayerController.fastest,
+                  divisions: 30,
+                  semanticFormatterCallback: speedLabel,
+                  value: player.speed,
+                  onChanged: (v) => player.speed = v,
                 ),
-                SizedBox(
-                  width: MediaQuery.textScalerOf(context).scale(Sizes.target),
-                  child: Text(
-                    speedLabel(player.speed),
-                    softWrap: false,
-                    textAlign: TextAlign.end,
-                    style: context.text.titleMedium,
-                  ),
+              ),
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(Sizes.target),
+                child: Text(
+                  speedLabel(player.speed),
+                  softWrap: false,
+                  textAlign: TextAlign.end,
+                  style: context.text.titleMedium,
                 ),
-              ],
-            ),
-            const SizedBox(height: Space.l),
-            Wrap(
-              spacing: Space.xs,
-              runSpacing: Space.xs,
-              children: [
-                for (final speed in _choices)
-                  ChoiceChip(
-                    label: Text(speedLabel(speed)),
-                    // All in one line on a phone
-                    labelPadding: EdgeInsets.zero,
-                    showCheckmark: false,
-                    selected: player.speed == speed,
-                    onSelected: (_) => player.speed = speed,
-                  ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.l),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            children: [
+              for (final speed in _choices)
+                ChoiceChip(
+                  label: Text(speedLabel(speed)),
+                  // All in one line on a phone
+                  labelPadding: EdgeInsets.zero,
+                  showCheckmark: false,
+                  selected: player.speed == speed,
+                  onSelected: (_) => player.speed = speed,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

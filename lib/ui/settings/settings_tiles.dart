@@ -23,7 +23,16 @@ class SettingsScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title), automaticallyImplyLeading: !beside),
-    body: Accent(child: body),
+    body: Accent.builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return ListTileTheme.merge(
+          selectedColor: colors.onSecondaryContainer,
+          selectedTileColor: colors.secondaryContainer,
+          child: body,
+        );
+      },
+    ),
   );
 }
 
@@ -78,10 +87,10 @@ class SliderSetting extends StatefulWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  State<SliderSetting> createState() => _SliderTileState();
+  State<SliderSetting> createState() => _SliderSettingState();
 }
 
-class _SliderTileState extends State<SliderSetting> {
+class _SliderSettingState extends State<SliderSetting> {
   double? _dragging;
 
   @override

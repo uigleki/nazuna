@@ -16,12 +16,23 @@ enum WindowClass {
     _ => extraLarge,
   };
 
+  static WindowClass at(BuildContext context) =>
+      of(MediaQuery.sizeOf(context).width);
+
   /// The space between the window's edges and its content.
   double get margin => this == compact ? Space.l : Space.xl;
 }
 
 /// Material 3's height below which a window is compact in height, as a phone held sideways is.
 const compactHeight = 480.0;
+
+/// Whether a window has the room of a desktop's.
+bool isDesktop(BuildContext context) =>
+    isDesktopSize(MediaQuery.sizeOf(context));
+
+bool isDesktopSize(Size size) =>
+    size.height >= compactHeight &&
+    WindowClass.of(size.width).index >= WindowClass.expanded.index;
 
 /// Material 3's spacing, on its 4 dp grid.
 abstract final class Space {

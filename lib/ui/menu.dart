@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'accent.dart';
 import 'panels.dart';
-import 'player/sheet_layout.dart';
 import 'tokens.dart';
 
 /// A button that opens a menu beside it on the desktop, and a sheet of the same on phones, as the app's other menus do.
@@ -31,73 +30,45 @@ class MenuButton extends StatelessWidget {
         },
       );
     }
-    return _AnchoredMenu(tooltip: tooltip, icon: icon, items: items);
+    return AnchoredMenu(
+      tooltip: tooltip,
+      icon: icon,
+      children: [
+        for (final item in items)
+          MenuItemButton(
+            style: _itemStyle,
+            leadingIcon: Icon(item.icon),
+            onPressed: item.run,
+            child: _ItemLabel(item.label),
+          ),
+      ],
+    );
   }
 }
 
-/// Opens [items] in a menu below the button.
-class _AnchoredMenu extends StatelessWidget {
-  const _AnchoredMenu({
+// As tall as the song menu's items, which the desktop doesn't make denser
+final _itemStyle = MenuItemButton.styleFrom(
+  visualDensity: VisualDensity.standard,
+);
+
+/// Opens [children] in a menu below the button.
+class AnchoredMenu extends StatelessWidget {
+  const AnchoredMenu({
+    super.key,
     required this.tooltip,
     required this.icon,
-    required this.items,
+    required this.children,
   });
 
   final String tooltip;
   final IconData icon;
-  final List<MenuAction> items;
-
-  /// The title of the group that starts with item [i], if one does.
-  String? _groupAt(int i) {
-    final group = items[i].group;
-    return i > 0 && items[i - 1].group == group ? null : group;
-  }
-
-  // As tall as the song menu's items, which the desktop doesn't make denser
-  static final _itemStyle = MenuItemButton.styleFrom(
-    visualDensity: VisualDensity.standard,
-  );
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Accent(
     child: MenuAnchor(
       useRootOverlay: true,
-      menuChildren: [
-        for (final (i, item) in items.indexed) ...[
-          if (_groupAt(i) case final group?) ...[
-            if (i > 0) const Divider(),
-            Builder(
-              builder: (context) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.m,
-                  vertical: Space.s,
-                ),
-                child: Text(
-                  group,
-                  style: context.text.labelMedium!.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (item.group == null)
-            MenuItemButton(
-              style: _itemStyle,
-              leadingIcon: Icon(item.icon),
-              onPressed: item.run,
-              child: _ItemLabel(item.label),
-            )
-          else
-            RadioMenuButton<bool>(
-              style: _itemStyle,
-              value: true,
-              groupValue: item.checked,
-              onChanged: (_) => item.run(),
-              child: _ItemLabel(item.label),
-            ),
-        ],
-      ],
+      menuChildren: children,
       builder: (context, controller, _) => IconButton(
         tooltip: tooltip,
         icon: Icon(icon),
@@ -105,6 +76,47 @@ class _AnchoredMenu extends StatelessWidget {
             controller.isOpen ? controller.close() : controller.open(),
       ),
     ),
+  );
+}
+
+/// The title above some [MenuChoice]s.
+class MenuHeading extends StatelessWidget {
+  const MenuHeading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
+    child: Text(
+      text,
+      style: context.text.labelMedium!.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
+/// One of a few choices in an [AnchoredMenu], marked when it is the [current] one.
+class MenuChoice extends StatelessWidget {
+  const MenuChoice(
+    this.label, {
+    super.key,
+    required this.current,
+    required this.onChosen,
+  });
+
+  final String label;
+  final bool current;
+  final VoidCallback onChosen;
+
+  @override
+  Widget build(BuildContext context) => RadioMenuButton<bool>(
+    style: _itemStyle,
+    value: true,
+    groupValue: current,
+    onChanged: (_) => onChosen(),
+    child: _ItemLabel(label),
   );
 }
 
@@ -122,25 +134,11 @@ class _ItemLabel extends StatelessWidget {
 
 /// One entry of a menu.
 class MenuAction {
-  const MenuAction(IconData this.icon, this.label, this.run)
-    : group = null,
-      checked = false;
+  const MenuAction(this.icon, this.label, this.run);
 
-  /// One of the choices of a [group], marked when it is the one in use.
-  const MenuAction.choice(
-    this.label,
-    this.run, {
-    required String this.group,
-    required this.checked,
-  }) : icon = null;
-
-  final IconData? icon;
+  final IconData icon;
   final String label;
   final VoidCallback run;
-
-  /// The title above the choices it belongs to.
-  final String? group;
-  final bool checked;
 }
 
 /// Offers [actions] in a sheet or a dialog, under [header], and returns the one chosen.

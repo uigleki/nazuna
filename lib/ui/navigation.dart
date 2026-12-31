@@ -33,12 +33,12 @@ class SectionRail extends StatelessWidget {
     super.key,
     required this.home,
     required this.onSection,
-    required this.onSettings,
+    required this.onOpen,
   });
 
   final HomeController home;
   final ValueChanged<Section> onSection;
-  final VoidCallback onSettings;
+  final void Function(Object id, Widget page) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +66,7 @@ class SectionRail extends StatelessWidget {
               padding: EdgeInsets.only(bottom: bottomInset(context)),
               child: IconButton(
                 tooltip: context.l10n.settings,
-                onPressed: onSettings,
+                onPressed: () => onOpen('settings', const SettingsPage()),
                 icon: const Icon(Icons.settings_rounded),
               ),
             ),
@@ -109,44 +109,44 @@ class Sidebar extends StatelessWidget {
         builder: (context, _) {
           final sections = settings.visibleSections;
           final playlists = collections.playlists;
-          final page = home.page.value;
-          final destinations = <(Object, IconData, String, VoidCallback)>[
-            for (final section in sections)
-              (
-                section,
-                _sectionIcons[section]!,
-                section.label(context.l10n),
-                () => onSection(section),
-              ),
-            (
-              'favorites',
-              Icons.favorite_rounded,
-              context.l10n.favorites,
-              () => onOpen('favorites', const GroupPage.favorites()),
-            ),
-            for (final playlist in playlists)
-              (
-                playlist.id,
-                Icons.queue_music_rounded,
-                playlist.name,
-                () => onOpen(playlist.id, GroupPage.playlist(playlist.id)),
-              ),
-            (
-              'settings',
-              Icons.settings_rounded,
-              context.l10n.settings,
-              () => onOpen('settings', const SettingsPage()),
-            ),
-          ];
-          final selected = destinations.indexWhere(
-            (d) => page == null ? d.$1 == home.section.value : d.$1 == page,
-          );
+          final shown = home.page.value ?? home.section.value;
+          final destinations =
+              <({Object id, IconData icon, String label, VoidCallback open})>[
+                for (final section in sections)
+                  (
+                    id: section,
+                    icon: _sectionIcons[section]!,
+                    label: section.label(context.l10n),
+                    open: () => onSection(section),
+                  ),
+                (
+                  id: 'favorites',
+                  icon: Icons.favorite_rounded,
+                  label: context.l10n.favorites,
+                  open: () => onOpen('favorites', const GroupPage.favorites()),
+                ),
+                for (final playlist in playlists)
+                  (
+                    id: playlist.id,
+                    icon: Icons.queue_music_rounded,
+                    label: playlist.name,
+                    open: () =>
+                        onOpen(playlist.id, GroupPage.playlist(playlist.id)),
+                  ),
+                (
+                  id: 'settings',
+                  icon: Icons.settings_rounded,
+                  label: context.l10n.settings,
+                  open: () => onOpen('settings', const SettingsPage()),
+                ),
+              ];
+          final selected = destinations.indexWhere((d) => d.id == shown);
           NavigationDrawerDestination destination(int i) =>
               NavigationDrawerDestination(
-                icon: Icon(destinations[i].$2),
+                icon: Icon(destinations[i].icon),
                 label: Flexible(
                   child: Text(
-                    destinations[i].$3,
+                    destinations[i].label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -155,7 +155,7 @@ class Sidebar extends StatelessWidget {
           return Accent(
             child: NavigationDrawer(
               selectedIndex: selected < 0 ? null : selected,
-              onDestinationSelected: (i) => destinations[i].$4(),
+              onDestinationSelected: (i) => destinations[i].open(),
               header: const SizedBox(height: Space.l),
               children: [
                 for (var i = 0; i < sections.length; i++) destination(i),

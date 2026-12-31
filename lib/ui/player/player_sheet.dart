@@ -9,6 +9,7 @@ import '../../data/settings.dart';
 import '../../platform/platform.dart';
 import '../../playback/lyrics_controller.dart';
 import '../../playback/player.dart';
+import '../frozen.dart';
 import '../l10n.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -255,18 +256,12 @@ class _PlayerSheetState extends State<PlayerSheet>
   // --- Building ------------------------------------------------------------
 
   SheetLayout _layout() {
-    final media = MediaQuery.of(context);
     final open = _sheet.open.value;
-    return SheetLayout(
-      size: media.size,
-      top: media.viewPadding.top,
-      bottom: media.viewPadding.bottom,
+    return SheetLayout.of(
+      context,
       // With reduced motion the open player fades over the mini one instead.
       open: _sheet.calm ? (open > 0.5 ? 1 : 0) : open,
       page: _page.value,
-      textScaler: media.textScaler.clamp(
-        maxScaleFactor: SheetLayout.largestText(media.size),
-      ),
     );
   }
 
@@ -333,6 +328,7 @@ class _PlayerSheetState extends State<PlayerSheet>
     final header = ClampedBar(
       child: BesideHeader(page: _beside, onPage: (page) => _sheet.page = page),
     );
+    final dots = PageDots(page: _page);
     final top = IconButton(
       tooltip: context.l10n.closePlayer,
       onPressed: _sheet.collapse,
@@ -351,6 +347,8 @@ class _PlayerSheetState extends State<PlayerSheet>
             builder: (context, _) {
               final l = _layout();
               final sheet = l.sheet;
+              final swipes = l.open < 0.5;
+              final turns = phone && !swipes;
               final fade = l.fullOpacity;
               Widget place(
                 Rect rect,
@@ -452,10 +450,7 @@ class _PlayerSheetState extends State<PlayerSheet>
                       right: 0,
                       top: l.top + Space.s,
                       height: Sizes.target,
-                      child: _Faded(
-                        opacity: fade,
-                        child: PageDots(page: _page),
-                      ),
+                      child: _Faded(opacity: fade, child: dots),
                     ),
                   Positioned(
                     left: Space.s,
@@ -498,23 +493,17 @@ class _PlayerSheetState extends State<PlayerSheet>
                       onVerticalDragUpdate: _onUpdate,
                       onVerticalDragEnd: _onEnd,
                       onVerticalDragCancel: _onCancel,
-                      onHorizontalDragDown: l.open >= 0.5 && phone
-                          ? _onPageDown
-                          : null,
-                      onHorizontalDragStart: l.open >= 0.5 && phone
-                          ? _onPageDragStart
-                          : null,
-                      onHorizontalDragCancel: l.open >= 0.5 && phone
-                          ? _onPageCancel
-                          : null,
-                      onHorizontalDragUpdate: l.open < 0.5
+                      onHorizontalDragDown: turns ? _onPageDown : null,
+                      onHorizontalDragStart: turns ? _onPageDragStart : null,
+                      onHorizontalDragCancel: turns ? _onPageCancel : null,
+                      onHorizontalDragUpdate: swipes
                           ? _onSwipe
-                          : phone
+                          : turns
                           ? _onPageDrag
                           : null,
-                      onHorizontalDragEnd: l.open < 0.5
+                      onHorizontalDragEnd: swipes
                           ? _onSwipeEnd
-                          : phone
+                          : turns
                           ? _onPageDragEnd
                           : null,
                       child: _sheet.calm && _sheet.open.isMoving
@@ -553,8 +542,7 @@ class _LyricsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<LyricsController>();
     final scale = context.select((Settings s) => s.lyricsScale);
-    TextStyle scaled(TextStyle style) =>
-        style.copyWith(fontSize: style.fontSize! * scale);
+    TextStyle scaled(TextStyle style) => style.apply(fontSizeFactor: scale);
     final lyrics = controller.lyrics;
     final song = controller.song;
     final child = lyrics == null || song == null
@@ -603,16 +591,10 @@ class _Faded extends StatelessWidget {
     final seen = opacity > 0.5;
     return TickerMode(
       enabled: opacity > 0,
-      child: ExcludeFocus(
-        excluding: !seen,
-        child: ExcludeSemantics(
-          excluding: !seen,
-          child: IgnorePointer(
-            ignoring: !seen,
-            // Not a still picture, which would keep what changed out of view as it was until the fade ends
-            child: Opacity(opacity: opacity, child: child),
-          ),
-        ),
+      child: Inert(
+        inert: !seen,
+        // Not a still picture, which would keep what changed out of view as it was until the fade ends
+        child: Opacity(opacity: opacity, child: child),
       ),
     );
   }

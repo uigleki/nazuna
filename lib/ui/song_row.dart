@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +12,6 @@ import 'cover_grid.dart';
 import 'equalizer_bars.dart';
 import 'list_row.dart';
 import 'menu.dart';
-import 'player/sheet_layout.dart';
 import 'selection.dart';
 import 'song_menu.dart';
 import 'song_text.dart';
@@ -32,14 +29,6 @@ class SongRow extends StatefulWidget {
     this.trailing,
     this.side,
   });
-
-  /// A list item's height, or what its two lines need where the text is larger.
-  static double heightOf(BuildContext context) => math.max(
-    Sizes.listItem,
-    context.lineHeight(context.text.bodyLarge!) +
-        context.lineHeight(context.text.bodyMedium!) +
-        Space.s,
-  );
 
   final Song song;
 

@@ -17,16 +17,15 @@ import 'menu.dart';
 import 'messages.dart';
 import 'page_opener.dart';
 import 'panels.dart';
-import 'player/sheet_layout.dart';
 import 'song_text.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
-List<MenuAction> songActions(
+List<MenuAction> _songActions(
   BuildContext context,
-  Song song, {
-  List<MenuAction> extra = const [],
-}) {
+  Song song,
+  List<MenuAction> extra,
+) {
   final collections = context.read<Collections>();
   final library = context.read<Library>();
   final player = context.read<PlayerController>();
@@ -86,15 +85,15 @@ List<MenuAction> songActions(
   ];
 }
 
-/// Shows [actions] at the pointer on the desktop and as a sheet on phones.
-Future<void> showSongMenu(
+/// Shows what can be done with [song], and the [extra], [at] a place on the desktop and as a sheet on phones.
+Future<void> _showSongMenu(
   BuildContext context,
   Song song, {
-  Offset? at,
-  List<MenuAction> extra = const [],
+  required Offset at,
+  required List<MenuAction> extra,
 }) async {
-  final actions = songActions(context, song, extra: extra);
-  if (isDesktop(context) && at != null) {
+  final actions = _songActions(context, song, extra);
+  if (isDesktop(context)) {
     final overlay =
         Overlay.of(context, rootOverlay: true).context.findRenderObject()!
             as RenderBox;
@@ -154,6 +153,11 @@ Future<void> showSongMenu(
   chosen?.run();
 }
 
+Offset _centerOf(BuildContext context) {
+  final box = context.findRenderObject()! as RenderBox;
+  return box.localToGlobal(box.size.center(Offset.zero));
+}
+
 /// Opens the song menu on a right click or a long press.
 class SongMenuRegion extends StatelessWidget {
   const SongMenuRegion({
@@ -173,14 +177,11 @@ class SongMenuRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void open(Offset at) => showSongMenu(context, song, at: at, extra: extra);
+    void open(Offset at) => _showSongMenu(context, song, at: at, extra: extra);
     void press(Offset at) => onLongPress != null ? onLongPress!() : open(at);
     // The detector counts a right click as a tap, which would keep a screen reader from taking the row as one.
     return Semantics(
-      onLongPress: () {
-        final box = context.findRenderObject()! as RenderBox;
-        press(box.localToGlobal(box.size.center(Offset.zero)));
-      },
+      onLongPress: () => press(_centerOf(context)),
       child: GestureDetector(
         excludeFromSemantics: true,
         onSecondaryTapUp: (d) => open(d.globalPosition),
@@ -222,15 +223,8 @@ class SongMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
     const icon = Icon(Icons.more_vert_rounded);
     final tint = color ?? theme.colorScheme.onSurfaceVariant;
-    void open() {
-      final box = context.findRenderObject()! as RenderBox;
-      showSongMenu(
-        context,
-        song,
-        at: box.localToGlobal(box.size.center(Offset.zero)),
-        extra: extra,
-      );
-    }
+    void open() =>
+        _showSongMenu(context, song, at: _centerOf(context), extra: extra);
 
     if (resting) {
       return Semantics(
@@ -326,53 +320,45 @@ Future<void> showSongInfo(BuildContext context, Song song) {
     return Localizations.override(
       context: context,
       locale: songLocale(song),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: panelInset(context)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PanelTitle(song.title, inset: false),
-            Table(
-              columnWidths: const {0: IntrinsicColumnWidth()},
-              children: [
-                if (song.artist.isNotEmpty) row(l10n.artist, song.artist),
-                if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
-                if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
-                row(l10n.infoLength, formatDuration(song.duration)),
-                row(l10n.infoFile, song.path),
+      child: InsetPanel(
+        title: song.title,
+        children: [
+          Table(
+            columnWidths: const {0: IntrinsicColumnWidth()},
+            children: [
+              if (song.artist.isNotEmpty) row(l10n.artist, song.artist),
+              if (song.album.isNotEmpty) row(l10n.infoAlbum, song.album),
+              if (song.date.isNotEmpty) row(l10n.infoDate, song.date),
+              row(l10n.infoLength, formatDuration(song.duration)),
+              row(l10n.infoFile, song.path),
+              row(l10n.infoPlays, l10n.playsAndSkips(stats.plays, stats.skips)),
+              if (last != null)
                 row(
-                  l10n.infoPlays,
-                  l10n.playsAndSkips(stats.plays, stats.skips),
+                  l10n.infoLastPlayed,
+                  '${dates.formatMediumDate(last)} '
+                  '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
                 ),
-                if (last != null)
-                  row(
-                    l10n.infoLastPlayed,
-                    '${dates.formatMediumDate(last)} '
-                    '${dates.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
-                  ),
-              ],
-            ),
-            if (song.genres.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.s),
-                child: Wrap(
-                  spacing: Space.s,
-                  runSpacing: Space.s,
-                  children: [
-                    for (final genre in song.genres)
-                      ActionChip(
-                        label: Text(genre),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          open(GroupPage.genre(genre));
-                        },
-                      ),
-                  ],
-                ),
+            ],
+          ),
+          if (song.genres.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s),
+              child: Wrap(
+                spacing: Space.s,
+                runSpacing: Space.s,
+                children: [
+                  for (final genre in song.genres)
+                    ActionChip(
+                      label: Text(genre),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        open(GroupPage.genre(genre));
+                      },
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   });

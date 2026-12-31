@@ -20,7 +20,7 @@ class LyricsDelegate extends FlowDelegate {
   @override
   void paintChildren(FlowPaintingContext context) {
     for (final (i, line) in motion.lines.indexed) {
-      if (line.y > context.size.height || line.y + line.height < 0) continue;
+      if (!line.isIn(context.size.height)) continue;
       final y = (line.y + line.height / 2) / context.size.height;
       context.paintChild(
         i,
@@ -54,7 +54,7 @@ class LyricsPainter extends CustomPainter {
     final pixelRatio = motion.pixelRatio;
     for (final line in motion.lines) {
       if (line.empty) continue;
-      if (line.y > size.height || line.y + line.height < 0) continue;
+      if (!line.isIn(size.height)) continue;
       final light = line.light.clamp(0.0, 1.0) * motion.presence;
       final middle = line.y + line.height / 2;
       if (line.hover > 0) {

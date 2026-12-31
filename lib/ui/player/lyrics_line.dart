@@ -154,6 +154,10 @@ class LineMotion extends ChangeNotifier {
     final text => text.height + 2 * LinePadding.vertical,
   };
 
+  /// Whether any of it is in a view as high as [view].
+  /// Out of it, its pictures are let go of, and drawing it would make them again on every frame.
+  bool isIn(double view) => y <= view && y + height >= 0;
+
   void layOut(TextPainter text, Sweep? sweep) {
     _text = text;
     _sweep = sweep;
