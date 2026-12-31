@@ -60,14 +60,10 @@ abstract class AppPlatform implements MusicSource, LyricsSource {
   /// Its folder is known where relative paths in it can be followed.
   Future<PlaylistFile?> openPlaylist(String title) async {
     // Android has no type for every playlist, and would gray the others out.
-    final file = await (Platform.isAndroid
-        ? FilePicker.pickFile()
-        : FilePicker.pickFile(
-            dialogTitle: title,
-            type: FileType.custom,
-            allowedExtensions: _playlistExtensions,
-            windowsOptions: const WindowsOptions(lockParentWindow: true),
-          ));
+    final file = await _pick(
+      title,
+      Platform.isAndroid ? null : _playlistExtensions,
+    );
     if (file == null) return null;
     return (
       name: p.basenameWithoutExtension(file.name),
@@ -87,12 +83,7 @@ abstract class AppPlatform implements MusicSource, LyricsSource {
 
   /// Asks for a backup file, and returns its text.
   Future<String?> openBackup(String title) async {
-    final file = await FilePicker.pickFile(
-      dialogTitle: title,
-      type: FileType.custom,
-      allowedExtensions: _backupExtensions,
-      windowsOptions: const WindowsOptions(lockParentWindow: true),
-    );
+    final file = await _pick(title, _backupExtensions);
     return file == null ? null : utf8.decode(await file.readAsBytes());
   }
 
@@ -104,6 +95,15 @@ abstract class AppPlatform implements MusicSource, LyricsSource {
     mimeType: 'application/json',
     extensions: _backupExtensions,
   );
+
+  /// Asks for a file, of any type without [extensions].
+  Future<PlatformFile?> _pick(String title, List<String>? extensions) =>
+      FilePicker.pickFile(
+        dialogTitle: title,
+        type: extensions == null ? FileType.any : FileType.custom,
+        allowedExtensions: extensions,
+        windowsOptions: const WindowsOptions(lockParentWindow: true),
+      );
 
   Future<bool> _save(
     String title,

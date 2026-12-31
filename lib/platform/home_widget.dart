@@ -59,11 +59,7 @@ class HomeWidget {
   }
 
   Future<void> _show(Song? song) async {
-    final cover = song == null
-        ? null
-        : song.hasCover
-        ? song.cover
-        : song.audioId;
+    final cover = song?.cover ?? song?.audioId;
     final needsCover = await _channel.invokeMethod<bool>('show', {
       'title': song?.title,
       'artist': song?.artist,
