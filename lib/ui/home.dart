@@ -10,7 +10,6 @@ import 'accent.dart';
 import 'l10n.dart';
 import 'navigation.dart';
 import 'page_opener.dart';
-import 'player/sheet_layout.dart';
 import 'search_field.dart';
 import 'sections.dart';
 import 'selection.dart';
@@ -22,8 +21,10 @@ import 'view_button.dart';
 class HomeController {
   HomeController() {
     section.addListener(SongSelection.clearActive);
+    text.addListener(() => query.value = text.text);
   }
 
+  /// What [text] says, without telling of its cursor.
   final query = ValueNotifier('');
   final text = TextEditingController();
   final focus = FocusNode(debugLabel: 'search');
@@ -31,11 +32,6 @@ class HomeController {
 
   /// The page opened from the sidebar, while it shows.
   final page = ValueNotifier<Object?>(null);
-
-  void clear() {
-    text.clear();
-    query.value = '';
-  }
 }
 
 class HomePage extends StatelessWidget {
@@ -114,11 +110,10 @@ class _PhoneHomeState extends State<_PhoneHome>
   @override
   Widget build(BuildContext context) {
     final home = widget.home;
-    final media = MediaQuery.of(context);
-    final margin = WindowClass.of(media.size.width).margin;
+    final margin = WindowClass.at(context).margin;
     return Column(
       children: [
-        SizedBox(height: media.viewPadding.top + Space.s),
+        SizedBox(height: MediaQuery.viewPaddingOf(context).top + Space.s),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: margin),
           child: SearchField(
@@ -163,10 +158,10 @@ class _PhoneHomeState extends State<_PhoneHome>
             child: TabBarView(
               controller: _tabs,
               children: [
-                for (final section in widget.sections)
+                for (final (i, section) in widget.sections.indexed)
                   _QueryInView(
                     tabs: _tabs,
-                    index: widget.sections.indexOf(section),
+                    index: i,
                     query: home.query,
                     builder: (query) =>
                         SectionView(section: section, query: query),
@@ -189,7 +184,7 @@ class _WideHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = context.read<Library>();
-    final margin = WindowClass.of(MediaQuery.sizeOf(context).width).margin;
+    final margin = WindowClass.at(context).margin;
     return ListenableBuilder(
       listenable: home.section,
       builder: (context, _) {

@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -52,11 +53,7 @@ class SongSelection extends ChangeNotifier {
   /// Picks everything from the last picked song to [index].
   void extend(int index) {
     final from = _anchor ?? index;
-    for (
-      var i = from < index ? from : index;
-      i <= (from < index ? index : from);
-      i++
-    ) {
+    for (var i = math.min(from, index); i <= math.max(from, index); i++) {
       _picked.add(i);
     }
     _anchor = index;
@@ -135,16 +132,14 @@ class SelectableSongs extends StatefulWidget {
   const SelectableSongs({
     super.key,
     required this.songs,
-    this.playlist,
-    this.refs,
+    this.remove,
     required this.child,
   });
 
   final List<Song> songs;
 
-  /// The playlist the songs are in, which can then remove them.
-  final int? playlist;
-  final List<PlaylistEntry>? refs;
+  /// Takes the songs at some places out of the list, where they can be, and returns what undoes it.
+  final VoidCallback Function(Iterable<int> places)? remove;
   final Widget child;
 
   static SongSelection? of(BuildContext context) =>
@@ -171,45 +166,49 @@ class _SelectableSongsState extends State<SelectableSongs> {
   }
 
   @override
-  Widget build(BuildContext context) => _Scope(
-    selection: _selection,
-    child: ListenableBuilder(
-      listenable: _selection,
-      builder: (context, child) => PopScope(
-        canPop: !_selection.active,
-        onPopInvokedWithResult: (popped, _) {
-          if (!popped) _selection.clear();
-        },
-        child: child!,
+  Widget build(BuildContext context) {
+    // Its place changes with every frame of a transition, unlike the bar
+    final bar = _SelectionBar(selection: _selection, list: widget);
+    return _Scope(
+      selection: _selection,
+      child: ListenableBuilder(
+        listenable: _selection,
+        builder: (context, child) => PopScope(
+          canPop: !_selection.active,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _selection.clear();
+          },
+          child: child!,
+        ),
+        // Above the page, which may float bars of its own over the list.
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: _portal,
+          overlayChildBuilder: (context, info) {
+            final area = MatrixUtils.transformRect(
+              info.childPaintTransform,
+              Offset.zero & info.childSize,
+            );
+            // A page scaled away in a transition has no area
+            final margin = WindowClass.of(area.width).margin;
+            if (!area.isFinite || area.width < 2 * margin) {
+              return const SizedBox.shrink();
+            }
+            return Positioned(
+              left: area.left + margin,
+              width: area.width - 2 * margin,
+              bottom:
+                  info.overlaySize.height -
+                  area.bottom +
+                  bottomInset(context) +
+                  Space.l,
+              child: bar,
+            );
+          },
+          child: widget.child,
+        ),
       ),
-      // Above the page, which may float bars of its own over the list.
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
-        overlayChildBuilder: (context, info) {
-          final area = MatrixUtils.transformRect(
-            info.childPaintTransform,
-            Offset.zero & info.childSize,
-          );
-          // A page scaled away in a transition has no area
-          final margin = WindowClass.of(area.width).margin;
-          if (!area.isFinite || area.width < 2 * margin) {
-            return const SizedBox.shrink();
-          }
-          return Positioned(
-            left: area.left + margin,
-            width: area.width - 2 * margin,
-            bottom:
-                info.overlaySize.height -
-                area.bottom +
-                bottomInset(context) +
-                Space.l,
-            child: _SelectionBar(selection: _selection, list: widget),
-          );
-        },
-        child: widget.child,
-      ),
-    ),
-  );
+    );
+  }
 }
 
 /// What can be done with the songs picked, while there are any.
@@ -276,7 +275,7 @@ class _SelectionTools extends StatelessWidget {
     final collections = context.read<Collections>();
     final player = context.read<PlayerController>();
     final l10n = context.l10n;
-    final SelectableSongs(:songs, :playlist, :refs) = list;
+    final SelectableSongs(:songs, :remove) = list;
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.primaryContainer,
@@ -368,17 +367,14 @@ class _SelectionTools extends StatelessWidget {
                           );
                         },
                       ),
-                      if (playlist != null && refs != null)
+                      if (remove != null)
                         MenuAction(
                           Icons.remove_circle_outline_rounded,
                           l10n.removeFromPlaylist,
                           () => _done(
                             context,
                             l10n.removedFromPlaylist,
-                            collections.removeFromPlaylist(playlist, {
-                              for (final i in selection.indices)
-                                if (i < refs.length) refs[i],
-                            }),
+                            remove(selection.indices),
                           ),
                         ),
                     ],

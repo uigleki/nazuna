@@ -5,6 +5,7 @@ import '../artwork/covers.dart';
 import '../model/song.dart';
 import '../playback/player.dart';
 import 'cover_grid.dart';
+import 'list_row.dart';
 import 'song_row.dart';
 import 'tokens.dart';
 
@@ -44,7 +45,7 @@ class SongSliver extends StatelessWidget {
     return grid
         ? CoverGrid(itemCount: songs.length, itemBuilder: item)
         : SliverFixedExtentList.builder(
-            itemExtent: SongRow.heightOf(context),
+            itemExtent: ListRow.heightOf(context),
             itemCount: songs.length,
             itemBuilder: item,
           );
