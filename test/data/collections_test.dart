@@ -1,3 +1,4 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
@@ -42,6 +43,65 @@ void main() {
     await loaded.load();
     expect(loaded.favorites, [for (final s in songs.reversed) s.id]);
     expect(collections.favorites, loaded.favorites);
+  });
+
+  test('a change that can not be saved is taken back', () async {
+    final a = song('a');
+    final b = song('b');
+    await database.addSongs([a, b]);
+    final collections = Collections(database)..toggleFavorite(a);
+    final id = collections.createPlaylist('Mix', [a]).id;
+    await database.settled;
+    var unsaved = 0;
+    collections.unsaved.listen((_) => unsaved++);
+
+    await database.customStatement('PRAGMA query_only = ON');
+    collections
+      ..toggleFavorite(b)
+      ..addToPlaylist(id, [b])
+      ..renamePlaylist(id, 'Other');
+    expect(collections.isFavorite(b), isTrue);
+    await until(() => unsaved == 1);
+    expect(collections.favorites, [a.id]);
+    expect(collections.playlists.single.name, 'Mix');
+    expect(collections.playlists.single.songs.single.songId, a.id);
+
+    await database.customStatement('PRAGMA query_only = OFF');
+    collections.addToPlaylist(id, [b]);
+    await database.settled;
+    final loaded = Collections(database);
+    await loaded.load();
+    expect(loaded.playlist(id)!.songs.map((e) => e.songId), [a.id, b.id]);
+    expect(unsaved, 1);
+  });
+
+  test('a change made on one that can not be saved goes with it', () async {
+    final a = song('a');
+    await database.addSongs([a]);
+    final collections = Collections(database);
+    await database.customStatement(
+      "CREATE TRIGGER t BEFORE INSERT ON playlist_songs BEGIN SELECT RAISE(ABORT, ''); END",
+    );
+    final id = collections.createPlaylist('Mix', [a]).id;
+    collections.renamePlaylist(id, 'Other');
+    await collections.unsaved.first;
+    expect(collections.playlists, isEmpty);
+    collections.createPlaylist('Empty');
+    await database.settled;
+    final loaded = Collections(database);
+    await loaded.load();
+    expect(loaded.playlists.single.name, 'Empty');
+  });
+
+  test('the history stays when clearing it can not be saved', () async {
+    final a = song('a');
+    await database.addSongs([a]);
+    final stats = PlayStats(database)..save(listen(a));
+    await database.customStatement(
+      "CREATE TRIGGER t BEFORE DELETE ON plays BEGIN SELECT RAISE(ABORT, ''); END",
+    );
+    await expectLater(stats.forget(), throwsA(isA<SqliteException>()));
+    expect(stats.of(a).plays, 1);
   });
 
   test('undo brings the history back beside plays since', () async {

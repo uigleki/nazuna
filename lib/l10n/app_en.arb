@@ -521,5 +521,6 @@
       }
     }
   },
+  "notSaved": "Couldn't save the change, so it was taken back. The storage may be full.",
   "startOver": "Start over"
 }

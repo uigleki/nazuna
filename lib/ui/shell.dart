@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../artwork/colors.dart';
+import '../data/collections.dart';
 import '../data/settings.dart';
 import '../data/updates.dart';
 import '../library/library.dart';
@@ -126,6 +127,7 @@ class ShellState extends State<Shell>
   /// The page the sidebar opened last.
   Route<void>? _beside;
   StreamSubscription<String>? _problems;
+  StreamSubscription<void>? _unsaved;
   StreamSubscription<void>? _opened;
   bool _peeking = false;
 
@@ -139,6 +141,9 @@ class ShellState extends State<Shell>
     _leaveHidden();
     _problems = _player.problems.listen((title) {
       if (mounted) showMessage(context, context.l10n.couldNotPlay(title));
+    });
+    _unsaved = context.read<Collections>().unsaved.listen((_) {
+      if (mounted) showMessage(context, context.l10n.notSaved);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Until now, the focus is with the widgets this one took the place of
@@ -184,6 +189,7 @@ class ShellState extends State<Shell>
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_onFocus);
     _problems?.cancel();
+    _unsaved?.cancel();
     _opened?.cancel();
     _player.removeListener(_onPlayer);
     _settings.removeListener(_leaveHidden);

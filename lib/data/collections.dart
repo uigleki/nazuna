@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
@@ -42,12 +44,54 @@ class Collections extends ChangeNotifier {
   Playlist? playlist(int id) => _playlists.where((p) => p.id == id).firstOrNull;
   bool isFavorite(Song song) => _favorites.containsKey(song.id);
 
+  /// Emits when a change could not be saved, and so was taken back.
+  Stream<void> get unsaved => _unsaved.stream;
+  final _unsaved = StreamController<void>.broadcast();
+
+  /// How many changes were made, to tell whether one came while [load] read.
+  int _changes = 0;
+
+  /// How many changes are being taken back.
+  int _reverting = 0;
+
+  /// Saves a [change] that already shows, or goes back to what is saved.
+  Future<void> _save(Future<void> Function() change) async {
+    _changes++;
+    try {
+      await _database.write(() {
+        if (_reverting > 0) throw StateError('It builds on one not saved');
+        return change();
+      });
+    } on Object catch (e) {
+      debugPrint('Could not save the collections: $e');
+      _reverting++;
+      try {
+        await load();
+      } on Object {
+        // What is saved can't be read either, as when the disk is gone
+      }
+      if (--_reverting == 0) _unsaved.add(null);
+    }
+  }
+
   Future<void> load() async {
+    int changes;
+    (Map<int, DateTime>, List<Playlist>) saved;
+    do {
+      changes = _changes;
+      await _database.settled;
+      saved = await _read();
+    } while (changes != _changes);
+    _favorites = saved.$1;
+    _playlists = saved.$2;
+    notifyListeners();
+  }
+
+  Future<(Map<int, DateTime>, List<Playlist>)> _read() async {
     final songs = _database.songs;
     final favorites = await (_database.select(
       songs,
     )..where((s) => s.favoritedAt.isNotNull())).get();
-    _favorites = _byTime({for (final s in favorites) s.id: s.favoritedAt!});
     final playlists = await (_database.select(
       _database.playlists,
     )..orderBy([(p) => OrderingTerm(expression: p.position)])).get();
@@ -58,11 +102,13 @@ class Collections extends ChangeNotifier {
     for (final row in rows) {
       (entries[row.playlistId] ??= []).add(PlaylistEntry(row.songId));
     }
-    _playlists = [
-      for (final p in playlists)
-        Playlist(id: p.id, name: p.name, songs: entries[p.id] ?? const []),
-    ];
-    notifyListeners();
+    return (
+      _byTime({for (final s in favorites) s.id: s.favoritedAt!}),
+      [
+        for (final p in playlists)
+          Playlist(id: p.id, name: p.name, songs: entries[p.id] ?? const []),
+      ],
+    );
   }
 
   static Map<int, DateTime> _byTime(Map<int, DateTime> favorites) =>
@@ -99,7 +145,7 @@ class Collections extends ChangeNotifier {
         key: ?value,
     });
     notifyListeners();
-    _database.write(
+    _save(
       () => _database.batch((batch) {
         for (final MapEntry(:key, :value) in changes.entries) {
           batch.update(
@@ -157,7 +203,7 @@ class Collections extends ChangeNotifier {
     final before = {for (final (i, p) in _playlists.indexed) p.id: (i, p)};
     _playlists = playlists;
     notifyListeners();
-    _database.write(
+    _save(
       () => _database.batch((batch) {
         final kept = {for (final p in playlists) p.id};
         batch.deleteWhere(
