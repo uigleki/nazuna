@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/equalizer.dart';
 import '../model/loudness.dart';
+import 'settings_file.dart';
 
 enum Section { songs, artists, albums, genres, playlists, folders }
 
@@ -40,10 +40,12 @@ const lyricsScales = (min: 0.8, max: 1.5);
 const floatingLyricsSizes = (min: 12.0, max: 32.0);
 
 class Settings extends ChangeNotifier {
-  Settings() {
+  Settings([this._file]) {
     _saved = _values;
   }
 
+  /// Null where the system keeps them, as Android does.
+  final SettingsFile? _file;
   final _preferences = SharedPreferencesAsync();
 
   /// What was last saved.
@@ -51,7 +53,7 @@ class Settings extends ChangeNotifier {
   Future<void> _last = Future.value();
 
   /// Completes once every change so far is saved.
-  Future<void> get settled => _last;
+  Future<void> get settled => _file?.settled ?? _last;
 
   List<Section> _order = List.of(Section.values);
   Set<Section> _hidden = {};
@@ -171,21 +173,8 @@ class Settings extends ChangeNotifier {
   /// The audio output's mpv name, or null for the system's default.
   String? get output => _output;
 
-  /// On Linux and Windows the preferences are one file, not replaced whole, so a crash may damage it.
-  Future<Map<String, Object?>> _read() async {
-    try {
-      return await _preferences.getAll();
-    } on FormatException catch (e) {
-      debugPrint('Could not read the settings: $e');
-      final directory = await getApplicationSupportDirectory();
-      final file = p.join(directory.path, 'shared_preferences.json');
-      await File(file).rename('$file.damaged');
-      return _preferences.getAll();
-    }
-  }
-
   Future<void> load() async {
-    _apply(await _read());
+    _apply(await (_file?.read() ?? _preferences.getAll()));
     _saved = _values;
     notifyListeners();
   }
@@ -324,6 +313,10 @@ class Settings extends ChangeNotifier {
         continue;
       }
       changed = true;
+      if (_file case final file?) {
+        file.set(key, value);
+        continue;
+      }
       final saved = _last.then((_) => _save(key, value));
       _last = saved.catchError((_) {});
     }
