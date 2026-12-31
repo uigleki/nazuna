@@ -220,6 +220,10 @@ String decodeLegacy(Uint8List b, Encoding? legacy) {
   return text.replaceAll('\u0000', '');
 }
 
+/// Does the same for several texts parted by zeros.
+List<String> decodeLegacyList(Uint8List b, Encoding? legacy) =>
+    _id3Text(b, 0, 0, legacy);
+
 /// [b] if it is UTF-8 with characters of three bytes, which no other encoding gives by chance.
 /// One text of a file may be, where another program changed it.
 String? _surelyUtf8(Uint8List b) => switch (_tryUtf8(b)) {
