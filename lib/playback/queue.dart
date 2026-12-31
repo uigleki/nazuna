@@ -220,24 +220,28 @@ class PlayQueue {
   /// Follows a library change that brought [fresh] songs.
   /// [resolve] returns the current version of a song, or null when its file is gone.
   /// The current song stays either way.
-  void sync(Song? Function(Song) resolve, List<Song> fresh) {
+  /// Returns whether anything in the queue changed.
+  bool sync(Song? Function(Song) resolve, List<Song> fresh) {
     final entry = current;
+    var changed = false;
     final gone = <QueueEntry>{};
     for (final e in items) {
       final song = resolve(e.song);
       if (song != null) {
+        changed |= !identical(e.song, song);
         e.song = song;
       } else if (!identical(e, entry)) {
         gone.add(e);
       }
     }
     if (gone.isNotEmpty) {
+      changed = true;
       items = items.where((e) => !gone.contains(e)).toList();
       _natural = _natural.where((e) => !gone.contains(e)).toList();
       _nextRound = null;
     }
     if (entry != null) index = items.indexOf(entry);
-    if (!isLibrary || items.isEmpty) return;
+    if (!isLibrary || items.isEmpty) return changed;
     final have = {for (final e in items) e.song.path};
     for (final song in fresh) {
       if (have.contains(song.path)) continue;
@@ -250,6 +254,8 @@ class PlayQueue {
         added,
       );
       _nextRound = null;
+      changed = true;
     }
+    return changed;
   }
 }

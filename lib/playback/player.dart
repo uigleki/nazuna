@@ -578,14 +578,12 @@ class PlayerController extends ChangeNotifier {
 
   void _onLibrary() {
     if (_restoring || !library.ready || library.scanning) return;
-    final before = queue.items.length;
-    queue.sync(library.latest, [
+    final changed = queue.sync(library.latest, [
       for (final s in library.songs)
         if (!_known.contains(s.id)) s,
     ]);
     _known = {for (final s in library.songs) s.id};
-    _session.changed();
-    if (queue.items.length != before) _queueChanged();
+    if (changed) _queueChanged();
     if (_loaded.isNotEmpty) _syncNext();
   }
 
