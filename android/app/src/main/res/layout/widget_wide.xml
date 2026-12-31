@@ -10,15 +10,13 @@
     android:orientation="horizontal"
     android:padding="12dp">
     <ImageView
+        style="@style/WidgetCover"
         android:id="@+id/cover"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginEnd="12dp"
         android:layout_weight="43"
         android:adjustViewBounds="true"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:src="@drawable/widget_no_cover"
         android:background="@drawable/widget_cover_shape"
         android:clipToOutline="true"/>
 
@@ -38,17 +36,11 @@
 
             <TextView
                 style="@style/WidgetTitle"
-                android:id="@+id/title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_shuffle"/>
+                android:id="@+id/title"/>
 
             <TextView
                 style="@style/WidgetArtist"
-                android:id="@+id/artist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Nazuna"/>
+                android:id="@+id/artist"/>
         </LinearLayout>
 
         <LinearLayout
