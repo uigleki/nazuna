@@ -16,9 +16,6 @@ class ListenTracker {
   Duration _heard = Duration.zero;
   double _speed = 1;
 
-  /// The item of the engine that is listened to.
-  int? _token;
-
   set running(bool value) => value ? _clock.start() : _clock.stop();
 
   set speed(double value) {
@@ -30,19 +27,13 @@ class ListenTracker {
   /// How much of the song was heard, however fast, as half of it counts as a play.
   Duration get _time => _heard + _clock.elapsed * _speed;
 
-  /// Starts measuring how long the item [token] is listened to, after the one before it was [left].
-  void hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
-    if (token == _token) return;
+  /// Starts measuring how long [song] is listened to, after the one before it was [left].
+  void hear(Song? song, {PlayEnding left = PlayEnding.stopped}) {
     _listen?.ending = left;
-    save();
-    _token = token;
+    if (_measured() case final listen?) _stats.save(listen);
     _listen = song == null ? null : Listen(song);
     _heard = Duration.zero;
     _clock.reset();
-  }
-
-  void save() {
-    if (_measured() case final listen?) _stats.save(listen);
   }
 
   /// What saves the song so far, as [PlayStats.saving] does, or null when there is nothing to save.

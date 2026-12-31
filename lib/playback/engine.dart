@@ -56,9 +56,7 @@ abstract interface class AudioEngine {
   /// Whether the engine intends to play, including changes it made itself, such as pausing for a phone call.
   ValueListenable<bool> get playing;
 
-  Duration get position;
-
-  /// Emits after a seek or any other jump in [position].
+  /// Emits where the current item is, as it plays and after a seek.
   Stream<Duration> get positions;
 
   Future<void> load(EngineItem item, {required bool play});
@@ -291,8 +289,6 @@ class MpvEngine implements AudioEngine {
   Stream<EngineFailure> get failed => _failed.stream;
   @override
   ValueListenable<bool> get playing => _playing;
-  @override
-  Duration get position => player.state.playback.position;
   @override
   Stream<Duration> get positions => _positions.stream;
 

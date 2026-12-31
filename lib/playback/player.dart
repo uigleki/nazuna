@@ -28,15 +28,13 @@ class PlayerController extends ChangeNotifier {
     required this.settings,
     required PlayStats stats,
     required Database database,
-    PlayQueue? queue,
     Analyzer? analyzer,
     Stopwatch Function() stopwatch = Stopwatch.new,
   }) : _engine = engine,
        _sinceAnchor = stopwatch(),
        _listening = ListenTracker(stats, stopwatch()),
        _analyzer = analyzer,
-       _session = PlaybackSession(database),
-       queue = queue ?? PlayQueue() {
+       _session = PlaybackSession(database) {
     _subscriptions = [
       engine.advanced.listen(_onAdvanced),
       engine.ended.listen((_) => _onEnded()),
@@ -61,7 +59,7 @@ class PlayerController extends ChangeNotifier {
   final Analyzer? _analyzer;
   final Library library;
   final Settings settings;
-  final PlayQueue queue;
+  final queue = PlayQueue();
   final PlaybackSession _session;
   late final List<StreamSubscription<Object?>> _subscriptions;
   late ReplayGain _replayGain = settings.replayGain;
@@ -197,7 +195,7 @@ class PlayerController extends ChangeNotifier {
 
   void _hear(int? token, Song? song, {PlayEnding left = PlayEnding.stopped}) {
     _current = token;
-    _listening.hear(token, song, left: left);
+    _listening.hear(song, left: left);
   }
 
   EngineItem _item(QueueEntry entry, {Duration? start}) {
@@ -309,13 +307,12 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Starts the song over, or goes back when it has only just started.
-  Future<void> previous() async {
+  Future<void> previous() {
     final start = sound?.start ?? Duration.zero;
-    if (position - start > const Duration(seconds: 3) ||
-        !queue.skipToPrevious()) {
-      return seek(Duration.zero);
-    }
-    await _load(play: _keepsPlaying, left: PlayEnding.skipped, backward: true);
+    final justStarted = position - start <= const Duration(seconds: 3);
+    return justStarted && queue.preceding != null
+        ? back()
+        : seek(Duration.zero);
   }
 
   /// Goes back whatever the position, for a gesture that shows the previous cover.
