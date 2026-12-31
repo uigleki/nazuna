@@ -215,14 +215,13 @@ class TransportButtons extends StatelessWidget {
   const TransportButtons({
     super.key,
     required this.play,
-    required this.skip,
     required this.toggle,
     this.toggleWidth = IconButtonWidthVariant.standard,
     this.alignment = MainAxisAlignment.center,
   });
 
+  /// The size of previous, play, and next.
   final ButtonSizeVariant play;
-  final ButtonSizeVariant skip;
 
   /// The size of shuffle and repeat.
   final ButtonSizeVariant toggle;
@@ -242,7 +241,7 @@ class TransportButtons extends StatelessWidget {
           PlayerIcon(
             Icons.skip_previous_rounded,
             label: l10n.previous,
-            size: skip,
+            size: play,
             width: IconButtonWidthVariant.narrow,
             onPressed: player.song == null ? null : player.previous,
           ),
@@ -250,7 +249,7 @@ class TransportButtons extends StatelessWidget {
           PlayerIcon(
             Icons.skip_next_rounded,
             label: l10n.next,
-            size: skip,
+            size: play,
             width: IconButtonWidthVariant.narrow,
             onPressed: player.queue.following == null ? null : player.next,
           ),
@@ -264,7 +263,7 @@ class TransportButtons extends StatelessWidget {
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({super.key, required this.song});
 
-  final Song? song;
+  final Song song;
 
   @override
   Widget build(BuildContext context) {
@@ -272,16 +271,13 @@ class FavoriteButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: collections,
       builder: (context, _) {
-        final song = this.song;
-        final on = song != null && collections.isFavorite(song);
+        final on = collections.isFavorite(song);
         return Accent.builder(
           builder: (context) => IconButton(
             tooltip: on
                 ? context.l10n.removeFromFavorites
                 : context.l10n.addToFavorites,
-            onPressed: song == null
-                ? null
-                : () => collections.toggleFavorite(song),
+            onPressed: () => collections.toggleFavorite(song),
             icon: IconTheme.merge(
               // From outside of the button, which fades the theme within it
               data: IconThemeData(color: Theme.of(context).colorScheme.primary),
@@ -293,9 +289,7 @@ class FavoriteButton extends StatelessWidget {
                 child: Icon(
                   on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                   key: ValueKey(on),
-                  color: on
-                      ? null
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: on ? null : context.onPlayerDim,
                 ),
               ),
             ),
@@ -332,7 +326,7 @@ class _VolumeControlState extends State<VolumeControl> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _player,
+    listenable: _player.volumeChanges,
     builder: (context, _) {
       final volume = _player.volume;
       final button = PlayerIcon(
@@ -345,6 +339,7 @@ class _VolumeControlState extends State<VolumeControl> {
         onPressed: _player.toggleMute,
       );
       final slider = _VolumeSlider(
+        volume: volume,
         onHeld: (held) => setState(() => _held = held),
       );
       return Listener(
@@ -391,8 +386,9 @@ class _VolumeControlState extends State<VolumeControl> {
 }
 
 class _VolumeSlider extends StatelessWidget {
-  const _VolumeSlider({required this.onHeld});
+  const _VolumeSlider({required this.volume, required this.onHeld});
 
+  final double volume;
   final ValueChanged<bool> onHeld;
 
   @override
@@ -408,7 +404,7 @@ class _VolumeSlider extends StatelessWidget {
           ),
         ),
         child: Slider(
-          value: context.select((PlayerController p) => p.volume),
+          value: volume,
           onChanged: context.read<PlayerController>().setVolume,
           onChangeStart: (_) => onHeld(true),
           onChangeEnd: (_) => onHeld(false),
