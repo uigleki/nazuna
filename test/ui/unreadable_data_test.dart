@@ -9,8 +9,8 @@ import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/unreadable_data.dart';
 import 'package:provider/provider.dart';
 
-import '../support.dart';
-import '../ui_support.dart';
+import '../support/app_tester.dart';
+import '../support/songs.dart';
 
 void main() {
   Future<void> show(
@@ -82,41 +82,54 @@ void main() {
     expect(restarts, 1);
   });
 
-  testWidgets('starts over once, or again if that failed', (tester) async {
-    final started = <Completer<void>>[];
-    var restarts = 0;
-    await show(
-      tester,
-      setAside: () {
-        started.add(Completer());
-        return started.last.future;
-      },
-      restart: () async => restarts++,
-    );
+  group('starting over', () {
     final button = find.text('Start over');
-    await tester.tap(button);
-    await tester.pump();
-    await tester.tap(button);
-    expect(started, hasLength(1));
 
-    started.first.completeError(const FileSystemException('in use'));
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('in use'), findsOneWidget);
-    expect(restarts, 0);
-    await tester.tap(button);
-    expect(started, hasLength(2));
-    started.last.complete();
-    await tester.pump();
-    expect(restarts, 1);
+    testWidgets('sets the data aside once, however often it is asked for', (
+      tester,
+    ) async {
+      final setAside = Completer<void>();
+      var times = 0, restarts = 0;
+      await show(
+        tester,
+        setAside: () {
+          times++;
+          return setAside.future;
+        },
+        restart: () async => restarts++,
+      );
+      await tester.tap(button);
+      await tester.pump();
+      await tester.tap(button);
+      setAside.complete();
+      await tester.pump();
+      expect((times, restarts), (1, 1));
+    });
+
+    testWidgets('can be tried again after it failed', (tester) async {
+      var free = false, restarts = 0;
+      await show(
+        tester,
+        setAside: () async {
+          if (!free) throw const FileSystemException('in use');
+        },
+        restart: () async => restarts++,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('in use'), findsOneWidget);
+      expect(restarts, 0);
+      free = true;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(restarts, 1);
+    });
   });
 
-  testApp('the app takes its place', (tester) async {
+  testApp('the app takes its place, and the keys from it', (tester, app) async {
     await show(tester);
-    await tester.tap(find.text('Start over'));
-    await tester.pump();
-    await start(tester, const Size(1180, 760));
+    await app.start(desktop, songs: [song('One')]);
     expect(find.byType(UnreadableData), findsNothing);
-    expect((app.platform as FolderPlatform).inputMethod, isFalse);
+    expect(app.platform.inputMethod, isFalse);
   });
 }

@@ -44,31 +44,37 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('dragging the thumb shows the letter until the finger leaves', (
-    tester,
-  ) async {
-    await show(
+  for (final (how, leave) in <(String, Future<void> Function(TestGesture))>[
+    ('is lifted', (finger) => finger.up()),
+    ('is taken away', (finger) => finger.cancel()),
+  ]) {
+    testWidgets('the thumb shows the letter until the finger $how', (
       tester,
-      bottom: 100,
-      letter: (f) => f < 0.5 ? 'first' : 'second',
-    );
-    for (final cancel in [false, true]) {
-      scroll.jumpTo(0);
+    ) async {
+      await show(tester, letter: (f) => f < 0.5 ? 'first' : 'second');
       await showThumb(tester);
       final finger = await tester.startGesture(const Offset(795, 20));
-      await tester.pump();
       await finger.moveBy(const Offset(0, 20));
       await tester.pump();
       expect(find.text('first'), findsOneWidget);
       await finger.moveBy(const Offset(0, 600));
       await tester.pump();
       expect(find.text('second'), findsOneWidget);
-      expect(scroll.offset, scroll.position.maxScrollExtent);
-      cancel ? await finger.cancel() : await finger.up();
-      await tester.pump();
-      expect(find.text('second'), findsNothing);
+      await leave(finger);
       await tester.pumpAndSettle();
-    }
+      expect(find.text('second'), findsNothing);
+    });
+  }
+
+  testWidgets('the thumb at its end shows the end of the list', (tester) async {
+    await show(tester, bottom: 100, letter: (_) => '');
+    await showThumb(tester);
+    final finger = await tester.startGesture(const Offset(795, 20));
+    await finger.moveBy(const Offset(0, 620));
+    await tester.pump();
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+    await finger.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the letter is that of the row at the top of the view', (

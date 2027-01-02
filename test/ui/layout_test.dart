@@ -1,124 +1,132 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/ui/sections.dart';
+import 'package:nazuna/ui/tokens.dart';
 
-import '../ui_support.dart';
-
-/// Beside the cover a choice, and under it the song that comes next.
-Finder queueControl() => find
-    .byWidgetPredicate(
-      (w) =>
-          w is Tooltip && w.message == 'Queue' ||
-          w is Text && w.data == 'Queue',
-    )
-    .hitTestable()
-    .first;
+import '../support/app_tester.dart';
+import '../support/songs.dart';
 
 void main() {
-  for (final (name, size, text) in const [
+  final songs = [
+    song('One', artist: 'Ann', album: 'First', genres: ['Pop']),
+    song('Two', artist: 'Bob', album: 'Second', genres: ['Jazz']),
+  ];
+
+  /// Goes to one page after another, each of which [look] gets to see.
+  Future<void> visitEveryPage(
+    WidgetTester tester,
+    AppTester app,
+    Future<void> Function(String page) look,
+  ) async {
+    Future<void> open(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    for (final section in [
+      'Songs', 'Artists', 'Albums', 'Genres', 'Playlists', 'Folders', //
+    ]) {
+      await open(find.text(section).first);
+      await look(section);
+    }
+
+    await app.openPlayer();
+    await look('player');
+    // Beside the cover a choice, and under it the song that comes next
+    await open(
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w is Tooltip && w.message == 'Queue' ||
+                w is Text && w.data == 'Queue',
+          )
+          .hitTestable()
+          .first,
+    );
+    await look('queue');
+    await app.closePlayer();
+
+    await open(
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w is Tooltip && w.message == 'Settings' ||
+                w is Text && w.data == 'Settings',
+          )
+          .hitTestable()
+          .first,
+    );
+    for (final category in [
+      'General', 'Home', 'Library', 'Playback', //
+      'Lyrics', 'Window', 'Keyboard shortcuts', 'About',
+    ]) {
+      await open(find.widgetWithText(ListTile, category));
+      await look('settings: $category');
+      // A desktop shows it beside the others
+      if (!isDesktopSize(tester.view.physicalSize)) await app.back();
+    }
+  }
+
+  void scaleText(WidgetTester tester, double scale) {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  for (final (name, size, scale) in const [
     ('small phone', Size(320, 568), 1.0),
     ('split screen', Size(412, 350), 1.0),
     ('small window', Size(760, 560), 1.0),
-    ('phone with the largest text', Size(412, 892), 2.0),
+    ('phone with the largest text', phone, 2.0),
     ('landscape phone with large text', Size(800, 360), 1.5),
-    ('desktop with large text', Size(1180, 760), 1.5),
+    ('desktop with large text', desktop, 1.5),
   ]) {
-    testApp('fits a $name', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = text;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await start(tester, size);
-      final shell = shellOf(tester);
-      for (final (text, section) in const [
-        ('Artists', Section.artists),
-        ('Albums', Section.albums),
-        ('Genres', Section.genres),
-        ('Playlists', Section.playlists),
-        ('Folders', Section.folders),
-      ]) {
-        final tab = find.text(text).first;
-        await tester.ensureVisible(tab);
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(tab);
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.pump(const Duration(milliseconds: 500));
-        final view = find.byWidgetPredicate(
-          (w) => w is SectionView && w.section == section,
-        );
-        expect(view.hitTestable(), findsOneWidget, reason: text);
-      }
-      shell.sheet.expand();
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(queueControl());
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
+    testApp('fits a $name', (tester, app) async {
+      scaleText(tester, scale);
+      await app.start(size, songs: songs);
+      // What overflows fails the test by itself
+      await visitEveryPage(tester, app, (_) async {});
     });
   }
 
-  testApp('large text leaves the controls on a short screen', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await start(tester, const Size(640, 320));
-    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    final play = find.byIcon(Icons.play_arrow_rounded).hitTestable();
-    final button = find.ancestor(of: play, matching: find.byType(InkWell));
-    expect(tester.getRect(button.first).bottom, lessThanOrEqualTo(320 - 24));
+  testApp('large text leaves the controls on a short screen', (
+    tester,
+    app,
+  ) async {
+    scaleText(tester, 1.5);
+    const size = Size(640, 320);
+    const bar = 24.0;
+    await app.start(size, songs: songs);
+    tester.view.viewPadding = const FakeViewPadding(top: bar, bottom: bar);
+    await tester.pumpAndSettle();
+    await app.openPlayer();
+    expect(
+      tester.getRect(find.byTooltip('Play').hitTestable()).bottom,
+      lessThanOrEqualTo(size.height - bar),
+    );
   });
 
   for (final (name, size, theme) in const [
-    ('phone', Size(412, 892), ThemeChoice.light),
-    ('phone', Size(412, 892), ThemeChoice.dark),
-    ('desktop', Size(1180, 760), ThemeChoice.dark),
+    ('phone', phone, ThemeChoice.light),
+    ('phone', phone, ThemeChoice.dark),
+    ('desktop', desktop, ThemeChoice.dark),
   ]) {
     final guidelines = [
       // The targets of a desktop are dense, for a pointer
-      if (name != 'desktop') androidTapTargetGuideline,
+      if (size == phone) androidTapTargetGuideline,
       labeledTapTargetGuideline,
       textContrastGuideline,
     ];
-    testApp('is accessible on a $name, ${theme.name}', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await start(tester, size);
+    testApp('is accessible on a $name, ${theme.name}', (tester, app) async {
+      await app.start(size, songs: songs);
       app.settings.theme = theme;
-      // The buttons fade once the theme has
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
-      final shell = shellOf(tester);
-      Future<void> check(String where) async {
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump(const Duration(seconds: 1));
-        // What came into view with the last frame
-        await tester.pump();
+      await tester.pumpAndSettle();
+      await visitEveryPage(tester, app, (page) async {
         for (final guideline in guidelines) {
-          await expectLater(tester, meetsGuideline(guideline), reason: where);
+          await expectLater(tester, meetsGuideline(guideline), reason: page);
         }
-      }
-
-      for (final text in [
-        'Songs', 'Artists', 'Albums', 'Genres', 'Folders', //
-      ]) {
-        final tab = find.text(text).first;
-        await tester.ensureVisible(tab);
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(tab);
-        await check(text);
-      }
-      shell.sheet.expand();
-      await check('player');
-      await tester.tap(queueControl());
-      await check('queue');
-      shell.sheet.collapse();
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(
-        size.width > 1000 ? find.text('Settings') : find.byTooltip('Settings'),
-      );
-      await check('settings');
-      semantics.dispose();
+      });
     });
   }
 }

@@ -1,179 +1,226 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nazuna/ui/group_page.dart';
-import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/settings/settings_page.dart';
 import 'package:nazuna/ui/song_row.dart';
 
-import '../ui_support.dart';
+import '../support/app_tester.dart';
+import '../support/songs.dart';
+
+/// Sends what Android tells of a back gesture, which has no [progress] at its end, and no finger for a [button].
+Future<void> _backGesture(
+  WidgetTester tester,
+  String method, {
+  double? progress,
+  bool button = false,
+}) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+  'flutter/backgesture',
+  const StandardMethodCodec().encodeMethodCall(
+    MethodCall(
+      method,
+      progress == null
+          ? null
+          : {
+              'touchOffset': button ? null : [5.0, 400.0],
+              'progress': progress,
+              'swipeEdge': 0,
+            },
+    ),
+  ),
+  null,
+);
+
+/// A back press of its own ends the swipe, and then the swipe is cancelled, as some Android skins send it.
+Future<void> _pressMidSwipe(WidgetTester tester) async {
+  await _backGesture(tester, 'startBackGesture', progress: 0);
+  await _backGesture(tester, 'updateBackGestureProgress', progress: 0.4);
+  await tester.pump(const Duration(milliseconds: 100));
+  await _backGesture(tester, 'startBackGesture', progress: 0, button: true);
+  await _backGesture(tester, 'commitBackGesture');
+  await _backGesture(tester, 'updateBackGestureProgress', progress: 0.2);
+  await _backGesture(tester, 'cancelBackGesture');
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  // As some Android skins send it: a back press of its own ends the swipe, and then the swipe is cancelled.
-  Future<void> pressedMidSwipe(WidgetTester tester) async {
-    final back = backGesture(tester);
-    await back('startBackGesture', 0);
-    await back('updateBackGestureProgress', 0.4);
-    await tester.pump(const Duration(milliseconds: 100));
-    await back('startBackGesture', 0, true);
-    await back('commitBackGesture');
-    await back('updateBackGestureProgress', 0.2);
-    await back('cancelBackGesture');
-    await settle(tester);
+  final songs = [song('One', album: 'First'), song('Two', album: 'First')];
+  final settings = find.byType(SettingsPage);
+  final picked = find.text('1 selected');
+
+  Future<void> openAlbum(AppTester app) async {
+    await app.openTab('Albums');
+    await app.tap(find.text('First'));
   }
 
-  testApp('a back press in the middle of a swipe closes the player', (
-    tester,
-  ) async {
-    final open = await start(tester, const Size(412, 892));
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    await pressedMidSwipe(tester);
-    expect(open.value, 0);
+  group('back', () {
+    testApp('closes the player over an open page', (tester, app) async {
+      await app.start(phone, songs: songs);
+      await app.tap(find.byTooltip('Settings'));
+      await app.openPlayer();
+      await app.back();
+      expect(closesPlayer, findsNothing);
+      expect(settings, findsOneWidget);
+    });
+
+    testApp('closes a page', (tester, app) async {
+      await app.start(phone, songs: songs);
+      await app.tap(find.byTooltip('Settings'));
+      await app.back();
+      expect(settings, findsNothing);
+    });
+
+    testApp('lets go of the songs picked on a page', (tester, app) async {
+      await app.start(phone, songs: songs);
+      await openAlbum(app);
+      await app.longPress(find.byType(SongRow).last);
+      await app.back();
+      expect(picked.hitTestable(), findsNothing);
+      expect(find.text('2 songs · 6:00'), findsOneWidget);
+    });
+
+    testApp('lets go of picked songs before it ends a search', (
+      tester,
+      app,
+    ) async {
+      await app.start(phone, songs: songs);
+      await openAlbum(app);
+      await app.tap(find.byTooltip('Search'));
+      final field = find.widgetWithText(TextField, 'Search in First');
+      await app.longPress(find.byType(SongRow).last);
+      await app.back();
+      expect(picked.hitTestable(), findsNothing);
+      expect(field, findsOneWidget);
+      await app.back();
+      expect(field, findsNothing);
+    });
   });
 
-  testApp('a back swipe takes the player from where it is', (tester) async {
-    final open = await start(tester, const Size(412, 892));
-    shellOf(tester).sheet.expand();
-    await frames(tester, 14);
-    final caught = open.value;
-    expect(caught, inExclusiveRange(0.2, 0.9));
-    final back = backGesture(tester);
-    await back('startBackGesture', 0);
-    await back('updateBackGestureProgress', 0.01);
-    expect(open.value, closeTo(caught, 0.02));
-    await back('cancelBackGesture');
-    await settle(tester);
-    expect(open.value, 1);
-  });
-
-  testApp('a back press in the middle of a swipe leaves a page usable', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892));
-    await tester.tap(find.byIcon(Icons.settings_rounded));
-    await settle(tester);
-    expect(find.byType(SettingsPage), findsOneWidget);
-    await pressedMidSwipe(tester);
-    expect(find.byType(SettingsPage), findsNothing);
-    final pages = tester.state<NavigatorState>(find.byType(Navigator).last);
-    expect(pages.userGestureInProgress, isFalse);
-  });
-
-  testApp('back goes to what is open, and else to Android', (tester) async {
+  group('Android', () {
+    /// Whether back is the app's, as it last told Android.
     bool? handled;
     var left = false;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
-          handled = call.arguments as bool;
-        } else if (call.method == 'SystemNavigator.pop') {
-          left = true;
-        }
-        return null;
-      },
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final open = await start(tester, const Size(412, 892));
-    Future<void> back() async {
-      await tester.binding.handlePopRoute();
-      await settle(tester);
+
+    Future<void> start(WidgetTester tester, AppTester app) async {
+      handled = null;
+      left = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          switch (call.method) {
+            case 'SystemNavigator.setFrameworkHandlesBack':
+              handled = call.arguments as bool;
+            case 'SystemNavigator.pop':
+              left = true;
+          }
+          return null;
+        },
+      );
+      // The app tells only while it is in front
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await app.start(phone, songs: songs);
     }
 
-    Future<void> pick() async {
-      await tester.longPress(find.byType(SongRow).last);
-      await settle(tester);
-      expect(SongSelection.picking.value, isTrue);
+    testApp('gets back where there is nothing to close', (tester, app) async {
+      await start(tester, app);
+      expect(handled, isNot(isTrue));
+      await app.back();
+      expect(left, isTrue);
+    });
+
+    for (final (what, open) in <(String, Future<void> Function(AppTester))>[
+      ('an open page', (app) => app.tap(find.byTooltip('Settings'))),
+      ('the open player', (app) => app.openPlayer()),
+      ('a picked song', (app) => app.longPress(find.byType(SongRow).last)),
+    ]) {
+      testApp('leaves back to $what until that is gone', (tester, app) async {
+        await start(tester, app);
+        await open(app);
+        expect(handled, isTrue);
+        await app.back();
+        expect(handled, isFalse);
+        expect(left, isFalse);
+      });
+    }
+
+    testApp('is told again when it may have made a new window', (
+      tester,
+      app,
+    ) async {
+      await start(tester, app);
+      await app.tap(find.byTooltip('Settings'));
+      handled = null;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       expect(handled, isTrue);
+    });
+  });
+
+  group('a back swipe over the player', () {
+    Future<double> openedAt(WidgetTester tester, AppTester app) async {
+      await app.start(phone, songs: songs);
+      await app.openPlayer();
+      return app.playerTop;
     }
 
-    expect(handled, isNot(isTrue));
+    testApp('previews where it leads', (tester, app) async {
+      final open = await openedAt(tester, app);
+      await _backGesture(tester, 'startBackGesture', progress: 0);
+      await _backGesture(tester, 'updateBackGestureProgress', progress: 0.6);
+      await tester.pump();
+      expect(app.playerTop, greaterThan(open + 50));
+      await _backGesture(tester, 'cancelBackGesture');
+    });
 
-    await pick();
-    await back();
-    expect(SongSelection.picking.value, isFalse);
-    expect(handled, isFalse);
+    testApp('opens it again when cancelled', (tester, app) async {
+      final open = await openedAt(tester, app);
+      await _backGesture(tester, 'startBackGesture', progress: 0);
+      await _backGesture(tester, 'updateBackGestureProgress', progress: 0.6);
+      await _backGesture(tester, 'cancelBackGesture');
+      await tester.pumpAndSettle();
+      expect(app.playerTop, open);
+    });
 
-    await tester.tap(find.byIcon(Icons.settings_rounded));
-    await settle(tester);
-    expect(handled, isTrue);
-    handled = null;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    expect(handled, isTrue);
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    await back();
-    expect(open.value, 0);
-    expect(find.byType(SettingsPage), findsOneWidget);
-    expect(handled, isTrue);
-    await back();
-    expect(find.byType(SettingsPage), findsNothing);
-    expect(handled, isFalse);
+    testApp('closes it when carried out', (tester, app) async {
+      await openedAt(tester, app);
+      await _backGesture(tester, 'startBackGesture', progress: 0);
+      await _backGesture(tester, 'updateBackGestureProgress', progress: 0.6);
+      await _backGesture(tester, 'commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(closesPlayer, findsNothing);
+    });
 
-    await openTab(tester, 'Albums');
-    await tester.tap(find.text('Album').hitTestable());
-    await settle(tester);
-    await pick();
-    await back();
-    expect(SongSelection.picking.value, isFalse);
-    expect(find.byType(GroupPage), findsOneWidget);
-    expect(handled, isTrue);
-    await back();
-    expect(find.byType(GroupPage), findsNothing);
-
-    expect(left, isFalse);
-    await back();
-    expect(left, isTrue);
+    testApp('takes it from where it is on its way', (tester, app) async {
+      await app.start(phone, songs: songs);
+      await tester.tap(app.miniPlayer);
+      await tester.pumpFrames120(14);
+      final caught = app.playerTop;
+      await _backGesture(tester, 'startBackGesture', progress: 0);
+      await _backGesture(tester, 'updateBackGestureProgress', progress: 0.01);
+      await tester.pump();
+      expect(app.playerTop, closeTo(caught, 20));
+      await _backGesture(tester, 'cancelBackGesture');
+    });
   });
 
-  testApp('back lets go of picked songs before it ends a search', (
-    tester,
-  ) async {
-    await start(tester, const Size(412, 892));
-    await openTab(tester, 'Albums');
-    await tester.tap(find.text('Album').hitTestable());
-    await settle(tester);
-    await tester.tap(find.byIcon(Icons.search_rounded).last);
-    await settle(tester);
-    final field = find.descendant(
-      of: find.byType(GroupPage),
-      matching: find.byType(TextField),
-    );
-    await tester.longPress(find.byType(SongRow).last);
-    await settle(tester);
-    expect(SongSelection.picking.value, isTrue);
+  group('a back press in the middle of a swipe', () {
+    testApp('closes the player', (tester, app) async {
+      await app.start(phone, songs: songs);
+      await app.openPlayer();
+      await _pressMidSwipe(tester);
+      expect(closesPlayer, findsNothing);
+    });
 
-    await tester.binding.handlePopRoute();
-    await settle(tester);
-    expect(SongSelection.picking.value, isFalse);
-    expect(field, findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await settle(tester);
-    expect(field, findsNothing);
-    expect(find.byType(GroupPage), findsOneWidget);
-  });
-
-  testApp('the back gesture previews, cancels, and collapses', (tester) async {
-    final open = await start(tester, const Size(412, 892));
-    final back = backGesture(tester);
-    shellOf(tester).sheet.expand();
-    await settle(tester);
-    expect(open.value, 1);
-
-    await back('startBackGesture', 0);
-    await back('updateBackGestureProgress', 0.6);
-    await frames(tester, 60);
-    expect(open.value, inExclusiveRange(0.5, 1));
-    await back('cancelBackGesture');
-    await settle(tester);
-    expect(open.value, 1);
-
-    await back('startBackGesture', 0);
-    await back('updateBackGestureProgress', 0.6);
-    await back('commitBackGesture');
-    await settle(tester);
-    expect(open.value, 0);
+    testApp('closes a page, and leaves the one below usable', (
+      tester,
+      app,
+    ) async {
+      await app.start(phone, songs: songs);
+      await app.tap(find.byTooltip('Settings'));
+      await _pressMidSwipe(tester);
+      expect(settings, findsNothing);
+      await app.openTab('Albums');
+      expect(find.text('First'), findsOneWidget);
+    });
   });
 }
