@@ -30,9 +30,12 @@ void main() {
 
   testApp('tells of the same version no second time', (tester, app) async {
     await app.start(phone, songs: songs, latest: '0.1.1');
+    await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
-    await app.closeWindow();
-    await app.show();
+    expect(news, findsNothing);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(news, findsNothing);
   });

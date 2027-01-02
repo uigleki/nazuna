@@ -17,6 +17,9 @@ import 'package:nazuna/dependencies.dart';
 import 'package:nazuna/l10n/app_localizations.dart';
 import 'package:nazuna/library/library.dart';
 import 'package:nazuna/model/song.dart';
+import 'package:nazuna/platform/floating_lyrics.dart';
+import 'package:nazuna/platform/home_widget.dart';
+import 'package:nazuna/platform/platform.dart';
 import 'package:nazuna/playback/lyrics_controller.dart';
 import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/drag_handle.dart';
@@ -55,7 +58,13 @@ class AppTester {
   final engine = FakeEngine();
   Dependencies? _parts;
   late final Database database;
+
+  /// The platform of an app on a desktop.
   late final FakePlatform platform;
+
+  /// What the system answers to an app on Android, by method.
+  final answers = <String, Object?>{};
+  late final FakeChannel android;
   late final _temp = temporaryFolder();
 
   /// Whether the part shown may move, as it may not behind something else.
@@ -82,7 +91,7 @@ class AppTester {
       await database.addFiles(songs);
       await library.start();
     });
-    await show();
+    await _show();
     await player.playSongs(library.songs);
     await player.pause();
     await _comeToRest();
@@ -92,6 +101,7 @@ class AppTester {
   Future<void> startWithFiles(
     List<String> fixtures, {
     Size size = phone,
+    bool onAndroid = false,
   }) async {
     // The tests share their covers, but not the time those load in
     forgetCovers();
@@ -99,27 +109,30 @@ class AppTester {
     for (final (i, name) in fixtures.indexed) {
       File('test/fixtures/$name').copySync('${music.path}/$i $name');
     }
-    _make(size, folder: music.path);
+    answers.putIfAbsent(
+      'music',
+      () => [for (final file in music.listSync()) file.path],
+    );
+    _make(size, folder: music.path, onAndroid: onAndroid);
     await _tester.runAsync(library.start);
-    await show();
+    await _show();
     await player.playSongs(library.songs);
     await player.pause();
     await _comeToRest();
   }
 
-  /// Shows the whole app, as when Android makes a new window for it.
-  Future<void> show() => _tester.pumpWidget(
+  Future<void> _show() => _tester.pumpWidget(
     MultiProvider(providers: _running.providers, child: const NazunaApp()),
   );
 
-  /// Closes the window, as when Android takes it away, while the rest of the app lives on.
-  Future<void> closeWindow() => _tester.pumpWidget(const SizedBox());
-
   /// Shows only [part] of the app on a phone.
   /// Unless the app was started before, it has two songs without files, the first of them paused.
-  Future<void> showPart(Widget Function() part) async {
+  Future<void> showPart(
+    Widget Function() part, {
+    bool onAndroid = false,
+  }) async {
     if (_parts == null) {
-      _make(phone, folder: '/music');
+      _make(phone, folder: '/music', onAndroid: onAndroid);
       await play([song('a'), song('b')]);
       await player.pause();
     }
@@ -152,14 +165,25 @@ class AppTester {
   }
 
   /// Makes a window of [size] and everything the app runs on, over the music in [folder], which is not scanned yet.
-  void _make(Size size, {required String folder, String latest = '0.1.0'}) {
+  void _make(
+    Size size, {
+    required String folder,
+    String latest = '0.1.0',
+    bool onAndroid = false,
+  }) {
     _tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(_tester.view.reset);
     database = memoryDatabase();
     final settings = Settings();
-    platform = FakePlatform(settings, folder);
+    final AppPlatform platform;
+    if (onAndroid) {
+      android = FakeChannel('nazuna/platform', (call) => answers[call.method]);
+      platform = AndroidPlatform(settings);
+    } else {
+      platform = this.platform = FakePlatform(settings, folder);
+    }
     final library = Library(database, platform);
     final stats = PlayStats(database);
     _parts = Dependencies(
@@ -181,12 +205,18 @@ class AppTester {
       updates: Updates(running: '0.1.0', fetch: () async => latest),
       database: database,
     );
+    if (platform is AndroidPlatform) {
+      FakeChannel('nazuna/floating_lyrics', (_) => answers['askOverlay']);
+      platform
+        ..homeWidget = HomeWidget(player)
+        ..floatingLyrics = FloatingLyrics(settings, player, lyrics, artwork);
+    }
   }
 
   Future<void> _stop() async {
     if (_parts == null) return;
     await player.pause();
-    await closeWindow();
+    await _tester.pumpWidget(const SizedBox());
     // A rescan runs in an isolate, in real time
     await pumpUntil(() => !library.scanning);
     player.dispose();

@@ -32,6 +32,19 @@ void main() {
     expect(await second.seeds, {songs.single.cover: found});
   });
 
+  test('the color of a cover is found only once', () async {
+    final folder = temporaryFolder().path;
+    copyFixture('song.mp3', p.join(folder, 'music/song.mp3'));
+    final database = memoryDatabase();
+    final songs = (await scanned(database, p.join(folder, 'music'))).songs;
+    await database.keepSeed(songs.single.cover!, 1);
+    final covers = Covers(database, folder);
+    await covers.findSeeds(songs);
+    await until(() => covers.idle);
+    await database.settled;
+    expect(await database.seeds, {songs.single.cover: 1});
+  });
+
   testApp('covers around those on screen are read ahead', (tester, app) async {
     await app.startWithFiles(['song.flac', 'song.mp3', 'aac.m4a']);
     await app.artworkReady();

@@ -138,4 +138,27 @@ void main() {
       expect(find.text('Added to Mix'), findsOneWidget);
     });
   });
+
+  group('on Android', () {
+    Future<void> share(WidgetTester tester, AppTester app) async {
+      await app.startWithFiles(['song.wav'], onAndroid: true);
+      await openMenu(tester, app, 'Wave');
+      await app.tap(find.text('Share'));
+    }
+
+    testApp('shares the file of a song', (tester, app) async {
+      app.answers['share'] = true;
+      await share(tester, app);
+      expect(app.android.last('share'), {
+        'path': app.library.songs.single.path,
+      });
+      expect(find.text('No longer here'), findsNothing);
+    });
+
+    testApp('says so when the file to share is gone', (tester, app) async {
+      app.answers['share'] = false;
+      await share(tester, app);
+      expect(find.text('No longer here'), findsOneWidget);
+    });
+  });
 }

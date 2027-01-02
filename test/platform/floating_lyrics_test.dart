@@ -93,12 +93,14 @@ void main() {
       expect(channel.last('playback'), containsPair('playing', false));
     });
 
-    test('follows a seek', () async {
-      await player.seek(const Duration(seconds: 40));
+    test('follows a seek, however short', () async {
+      const to = Duration(milliseconds: 100);
+      await player.pause();
+      await player.seek(to);
       await pumpEventQueue();
       expect(
-        (channel.last('playback')! as Map)['position'],
-        closeTo(40000, 200),
+        channel.last('playback'),
+        containsPair('position', to.inMilliseconds),
       );
     });
 

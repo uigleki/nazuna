@@ -109,10 +109,10 @@ class Shell extends StatefulWidget {
   const Shell({super.key});
 
   @override
-  State<Shell> createState() => ShellState();
+  State<Shell> createState() => _ShellState();
 }
 
-class ShellState extends State<Shell>
+class _ShellState extends State<Shell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final _settings = context.read<Settings>();
   late final _library = context.read<Library>();
