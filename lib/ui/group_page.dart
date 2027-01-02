@@ -233,7 +233,7 @@ class _SongsPageState extends State<_SongsPage> {
       canPop: !searching,
       onPopInvokedWithResult: (popped, _) {
         // A blocked pop calls every pop scope of the route, the selection's too.
-        if (!popped && !SongSelection.picking.value) _closeSearch();
+        if (!popped && !context.read<Picking>().on.value) _closeSearch();
       },
       child: SelectableSongs(
         songs: songs,

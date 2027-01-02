@@ -25,6 +25,7 @@ import 'package:nazuna/playback/player.dart';
 import 'package:nazuna/ui/drag_handle.dart';
 import 'package:nazuna/ui/player/mini_player.dart';
 import 'package:nazuna/ui/player/sheet_painter.dart';
+import 'package:nazuna/ui/selection.dart';
 import 'package:nazuna/ui/shell.dart';
 import 'package:nazuna/ui/song_text.dart';
 import 'package:nazuna/ui/theme.dart';
@@ -138,7 +139,10 @@ class AppTester {
     }
     await _tester.pumpWidget(
       MultiProvider(
-        providers: _running.providers,
+        providers: [
+          ..._running.providers,
+          Provider(create: (_) => Picking()),
+        ],
         child: MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
