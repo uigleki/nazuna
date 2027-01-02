@@ -21,8 +21,9 @@ class MessagePlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final picking = context.read<Picking>().on;
     return ListenableBuilder(
-      listenable: Listenable.merge([sheet, SongSelection.picking]),
+      listenable: Listenable.merge([sheet, picking]),
       child: child,
       builder: (context, child) {
         final layout = SheetLayout.of(
@@ -30,13 +31,13 @@ class MessagePlace extends StatelessWidget {
           open: sheet.isOpen ? 1 : 0,
           page: sheet.page.place,
         );
-        final picking = SongSelection.picking.value && !sheet.isOpen;
+        final raised = picking.value && !sheet.isOpen;
         return Theme(
           data: theme.copyWith(
             snackBarTheme: theme.snackBarTheme.copyWith(
               insetPadding:
                   layout.message +
-                  EdgeInsets.only(bottom: picking ? selectionInset : 0),
+                  EdgeInsets.only(bottom: raised ? selectionInset : 0),
             ),
           ),
           child: child!,

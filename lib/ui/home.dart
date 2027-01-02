@@ -12,7 +12,6 @@ import 'navigation.dart';
 import 'page_opener.dart';
 import 'search_field.dart';
 import 'sections.dart';
-import 'selection.dart';
 import 'settings/settings_page.dart';
 import 'tokens.dart';
 import 'view_button.dart';
@@ -20,7 +19,6 @@ import 'view_button.dart';
 /// What the search field and the section tabs share with the shortcuts.
 class HomeController {
   HomeController() {
-    section.addListener(SongSelection.clearActive);
     text.addListener(() => query.value = text.text);
   }
 

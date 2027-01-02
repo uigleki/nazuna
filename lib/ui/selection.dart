@@ -18,18 +18,49 @@ import 'messages.dart';
 import 'song_menu.dart';
 import 'tokens.dart';
 
+/// The one list of the app that songs are picked from, so that going back can clear it.
+class Picking {
+  SongSelection? _selection;
+
+  /// Whether there is one, for bars the selection's own bar takes the place of.
+  ValueListenable<bool> get on => _on;
+  final _on = ValueNotifier(false);
+
+  void clear() => _selection?.clear();
+
+  void _changed(SongSelection selection) {
+    if (selection.active) {
+      if (!identical(_selection, selection)) _selection?.clear();
+      _selection = selection;
+    } else if (identical(_selection, selection)) {
+      _selection = null;
+    }
+    _show();
+  }
+
+  void _disposed(SongSelection selection) {
+    if (!identical(_selection, selection)) return;
+    _selection = null;
+    _show();
+  }
+
+  /// [on] is watched outside the lists, which may be in the middle of building or unmounting when they change.
+  void _show() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.idle ||
+        scheduler.schedulerPhase == SchedulerPhase.postFrameCallbacks) {
+      _on.value = _selection != null;
+    } else {
+      scheduler.addPostFrameCallback((_) => _on.value = _selection != null);
+    }
+  }
+}
+
 /// The songs of one list picked to act on together, by their place in it, since a playlist may hold a song twice.
 class SongSelection extends ChangeNotifier {
-  SongSelection._();
+  SongSelection._(this._picking);
 
-  /// Only one list is picked from at a time, so that going back can clear it.
-  static SongSelection? _active;
-
-  /// Whether some list is being picked from, for bars the selection's own bar takes the place of.
-  static final picking = ValueNotifier(false);
-
-  /// Clears the selection in use, if any.
-  static void clearActive() => _active?.clear();
+  final Picking _picking;
 
   final _picked = SplayTreeSet<int>();
   int? _anchor;
@@ -73,33 +104,13 @@ class SongSelection extends ChangeNotifier {
   }
 
   void _changed() {
-    if (active) {
-      if (!identical(_active, this)) _active?.clear();
-      _active = this;
-    } else if (identical(_active, this)) {
-      _active = null;
-    }
-    _showPicking();
+    _picking._changed(this);
     notifyListeners();
-  }
-
-  /// [picking] is watched outside the lists, which may be in the middle of building or unmounting when they change.
-  static void _showPicking() {
-    final scheduler = SchedulerBinding.instance;
-    if (scheduler.schedulerPhase == SchedulerPhase.idle ||
-        scheduler.schedulerPhase == SchedulerPhase.postFrameCallbacks) {
-      picking.value = _active != null;
-    } else {
-      scheduler.addPostFrameCallback((_) => picking.value = _active != null);
-    }
   }
 
   @override
   void dispose() {
-    if (identical(_active, this)) {
-      _active = null;
-      _showPicking();
-    }
+    _picking._disposed(this);
     super.dispose();
   }
 }
@@ -150,7 +161,7 @@ class SelectableSongs extends StatefulWidget {
 }
 
 class _SelectableSongsState extends State<SelectableSongs> {
-  final _selection = SongSelection._();
+  late final _selection = SongSelection._(context.read<Picking>());
   final _portal = OverlayPortalController()..show();
 
   @override

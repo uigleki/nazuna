@@ -70,7 +70,10 @@ class _NazunaAppState extends State<NazunaApp> {
   }
 
   @override
-  Widget build(BuildContext context) => const AppFrame(home: Shell());
+  Widget build(BuildContext context) => Provider(
+    create: (_) => Picking(),
+    child: const AppFrame(home: Shell()),
+  );
 }
 
 /// The language and the themes from the settings, around [home].
@@ -119,9 +122,10 @@ class _ShellState extends State<Shell>
   late final _player = context.read<PlayerController>();
   late final _platform = context.read<AppPlatform>();
   late final _updates = context.read<Updates>();
+  late final _picking = context.read<Picking>();
 
   late final sheet = SheetController(this, _settings);
-  final _home = HomeController();
+  late final _home = HomeController()..section.addListener(_picking.clear);
   final _navigator = GlobalKey<NavigatorState>();
 
   /// The page the sidebar opened last.
@@ -253,7 +257,7 @@ class _ShellState extends State<Shell>
   /// The engine outlives Android's activity, and a new activity starts out taking back for itself.
   void _resendBack() => SystemNavigator.setFrameworkHandlesBack(
     sheet.isOpen ||
-        SongSelection.picking.value ||
+        _picking.on.value ||
         _navigator.currentState!.canPop() ||
         Navigator.canPop(context),
   );
