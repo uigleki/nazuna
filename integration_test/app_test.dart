@@ -158,7 +158,11 @@ void main() {
     await app.start();
     await app.playFirst();
     await app.tapButton('Pause');
-    await app.until('mpv pauses', () => !app.mpvPlays);
+    // mpv takes a pause before it makes it
+    await app.until(
+      'mpv pauses',
+      () => !app.engine.player.state.playback.playing,
+    );
     final paused = await app.mpvPosition();
     await app.until(
       'the pause is reported',
