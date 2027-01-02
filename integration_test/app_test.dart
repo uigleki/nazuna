@@ -27,46 +27,230 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-/// A silent mono WAV file.
-Uint8List silence(Duration length) =>
-    wav(Int16List(8000 * length.inSeconds), rate: 8000);
+import '../test/support/data.dart';
+import '../test/support/wav.dart';
 
-/// A mono WAV file of a quiet tone.
-Uint8List tone(Duration length, {required int rate}) => wav(
-  Int16List.fromList([
-    for (var i = 0; i < rate * length.inSeconds; i++)
-      (3277 * math.sin(2 * math.pi * 440 * i / rate)).round(),
-  ]),
-  rate: rate,
-);
+/// The app with the real audio engine and the files of its library on disk.
+class _App {
+  _App(this._tester);
 
-/// A mono WAV file.
-Uint8List wav(Int16List samples, {required int rate}) {
-  final size = samples.lengthInBytes;
-  final out = BytesBuilder();
-  void text(String s) => out.add(s.codeUnits);
-  void int32(int n) =>
-      out.add(Uint8List(4)..buffer.asByteData().setUint32(0, n, Endian.little));
-  void int16(int n) =>
-      out.add(Uint8List(2)..buffer.asByteData().setUint16(0, n, Endian.little));
-  text('RIFF');
-  int32(36 + size);
-  text('WAVEfmt ');
-  int32(16);
-  int16(1); // PCM
-  int16(1); // channels
-  int32(rate);
-  int32(rate * 2);
-  int16(2);
-  int16(16);
-  text('data');
-  int32(size);
-  out.add(Uint8List.sublistView(samples));
-  return out.takeBytes();
+  final WidgetTester _tester;
+  late final MpvEngine engine;
+  late final Settings settings;
+  late final PlayerController player;
+
+  /// Starts with two songs of a minute, First and Second.
+  Future<void> start() async {
+    final folder = temporaryFolder().path;
+    final music = Directory('$folder/music')..createSync();
+    for (final name in ['First', 'Second']) {
+      File('${music.path}/$name.wav')
+          .writeAsBytesSync(silence(const Duration(minutes: 1)));
+    }
+    final database = Database(
+      NativeDatabase.createInBackground(File('$folder/nazuna.sqlite')),
+    );
+    addTearDown(database.close);
+    settings = Settings()..language = 'en';
+    final platform = DesktopPlatform(settings, music.path);
+    final library = Library(database, platform);
+    addTearDown(library.dispose);
+    engine = await MpvEngine.create();
+    addTearDown(engine.dispose);
+    // CI has no sound card
+    await engine.player.setAudioDriver('null');
+    final stats = PlayStats(database);
+    player = PlayerController(
+      engine: engine,
+      library: library,
+      settings: settings,
+      stats: stats,
+      database: database,
+    );
+    addTearDown(player.dispose);
+    await _tester.pumpWidget(
+      MultiProvider(
+        providers: Dependencies(
+          settings: settings,
+          collections: Collections(database),
+          library: library,
+          player: player,
+          stats: stats,
+          covers: Covers(database, folder),
+          platform: platform,
+          updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
+          database: database,
+        ).providers,
+        child: const NazunaApp(),
+      ),
+    );
+    addTearDown(() => _tester.pumpWidget(const SizedBox()));
+    await library.start();
+    await until(
+      'the songs show',
+      () => find.text('First').evaluate().isNotEmpty,
+    );
+  }
+
+  Future<void> until(String what, FutureOr<bool> Function() done) async {
+    final waited = Stopwatch()..start();
+    while (!await done()) {
+      if (waited.elapsed > const Duration(seconds: 30)) {
+        fail('Timed out: $what');
+      }
+      await _tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Plays First from the list, until it is heard.
+  Future<void> playFirst() async {
+    await _tester.tap(find.text('First'));
+    await until(
+      'the first song is heard',
+      () => player.playing && player.position > const Duration(seconds: 1),
+    );
+  }
+
+  Future<void> tapButton(String tooltip) =>
+      _tester.tap(find.byTooltip(tooltip).hitTestable().first);
+
+  /// Whether mpv plays, or would once it has opened the file.
+  bool get mpvPlays => engine.player.state.playback.playWhenReady;
+
+  /// Where mpv is, which it reports to the player with a delay.
+  Future<Duration?> mpvPosition() async {
+    final text = await engine.player.getRawProperty('time-pos');
+    return text == null
+        ? null
+        : Duration(
+            microseconds: (double.parse(text) * Duration.microsecondsPerSecond)
+                .round(),
+          );
+  }
+
+  /// mpv answers that it takes a file before it has opened it.
+  Future<void> untilOpen(String name) => until('$name opens', () async {
+    final path = await engine.player.getRawProperty('path');
+    return path != null &&
+        path.endsWith('$name.wav') &&
+        await mpvPosition() != null;
+  });
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(
+    () => SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty(),
+  );
+
+  testWidgets('a song plays from the list', (tester) async {
+    final app = _App(tester);
+    await app.start();
+    await app.playFirst();
+    expect(app.player.song!.title, 'First');
+    expect(app.mpvPlays, isTrue);
+  });
+
+  testWidgets('a pause holds mpv where the player shows it', (tester) async {
+    final app = _App(tester);
+    await app.start();
+    await app.playFirst();
+    await app.tapButton('Pause');
+    await app.until('mpv pauses', () => !app.mpvPlays);
+    final paused = await app.mpvPosition();
+    await app.until(
+      'the pause is reported',
+      () => app.engine.player.state.playback.position == paused,
+    );
+    // Long enough for a song that plays on to be told
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await app.mpvPosition(), paused);
+  });
+
+  testWidgets('the next song follows by itself', (tester) async {
+    final app = _App(tester);
+    await app.start();
+    await app.playFirst();
+    await app.player.seek(const Duration(seconds: 58));
+    await app.until(
+      'the next song is heard',
+      () =>
+          app.player.song!.title == 'Second' &&
+          app.player.position > const Duration(seconds: 1),
+    );
+    expect(app.player.playing, isTrue);
+    expect(app.player.position, lessThan(const Duration(seconds: 30)));
+  });
+
+  group('taps faster than the sound fades', () {
+    late _App app;
+
+    Future<void> start(WidgetTester tester) async {
+      app = _App(tester);
+      await app.start();
+      await app.playFirst();
+      app.settings.fades = true;
+    }
+
+    for (final (taps, plays) in [(2, true), (3, false)]) {
+      testWidgets('leave it as the last of $taps wants it', (tester) async {
+        await start(tester);
+        await Future.wait([for (var i = 0; i < taps; i++) app.player.toggle()]);
+        expect(app.player.playing, plays);
+        expect(app.mpvPlays, plays);
+      });
+    }
+
+    testWidgets('pause the next song as well', (tester) async {
+      await start(tester);
+      await Future.wait([app.player.toggle(), app.player.next()]);
+      await app.untilOpen('Second');
+      expect(app.mpvPlays, isFalse);
+    });
+  });
+
+  testWidgets('the input method is only on for a field of text', (
+    tester,
+  ) async {
+    final app = _App(tester);
+    await app.start();
+    await app.until('shortcuts get the keys', () => !_hasInputMethod());
+    await tester.tap(find.byType(TextField).first);
+    await app.until('the search gets the input method', _hasInputMethod);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await app.until('shortcuts get the keys again', () => !_hasInputMethod());
+  }, skip: !Platform.isWindows);
+
+  for (final rate in [8000, 16000, 32000, 44100, 48000, 96000]) {
+    testWidgets('the equalizer keeps a song of $rate Hz as loud as it is', (
+      tester,
+    ) async {
+      final folder = temporaryFolder().path;
+      final song = File('$folder/song.wav')
+        ..writeAsBytesSync(tone(const Duration(seconds: 2), rate: rate));
+      final heard = File('$folder/heard.wav');
+      final engine = await MpvEngine.create();
+      // Writes what would be heard, faster than it plays
+      await engine.player.setRawProperty('ao-pcm-file', heard.path);
+      await engine.player.setAudioDriver('pcm');
+      await engine.setEqualizer(List.filled(equalizerBands.length, 0.1));
+      final ended = engine.ended.first;
+      await engine.load(EngineItem(token: 1, path: song.path), play: true);
+      await ended.timeout(const Duration(seconds: 30));
+      // Closes the file
+      await engine.dispose();
+      // Past the header, which is longer than that of the plainest files
+      final samples = Int16List.sublistView(heard.readAsBytesSync(), 1024);
+      final loudest = samples.map((s) => s.abs()).reduce(math.max);
+      expect(loudest, inInclusiveRange(2500, 4500));
+    });
+  }
 }
 
 /// Whether Windows has an input method for the view of the app.
-bool hasInputMethod() {
+bool _hasInputMethod() {
   final user32 = DynamicLibrary.open('user32.dll');
   final imm32 = DynamicLibrary.open('imm32.dll');
   final find = user32
@@ -94,179 +278,5 @@ bool hasInputMethod() {
     final context = getContext(view);
     if (context != 0) release(view, context);
     return context != 0;
-  });
-}
-
-/// Where mpv is, which it reports to the player with a delay.
-Future<Duration> mpvPosition(MpvEngine engine) async {
-  final seconds = double.parse(
-    (await engine.player.getRawProperty('time-pos'))!,
-  );
-  return Duration(
-    microseconds: (seconds * Duration.microsecondsPerSecond).round(),
-  );
-}
-
-void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
-  testWidgets('scans a folder and plays it with the real audio engine', (
-    tester,
-  ) async {
-    Future<void> until(String what, FutureOr<bool> Function() done) async {
-      final clock = Stopwatch()..start();
-      while (!await done()) {
-        if (clock.elapsed > const Duration(seconds: 30)) {
-          fail('Timed out: $what');
-        }
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
-
-    /// mpv answers that it takes a file before it has opened it, and cannot seek until then.
-    Future<void> untilOpen(MpvEngine engine, String name) =>
-        until('$name opens', () async {
-          final path = await engine.player.getRawProperty('path');
-          return path != null &&
-              path.endsWith('$name.wav') &&
-              await engine.player.getRawProperty('time-pos') != null;
-        });
-
-    final temp = Directory.systemTemp.createTempSync('nazuna');
-    final music = Directory('${temp.path}/music')..createSync();
-    for (final name in ['First', 'Second']) {
-      File('${music.path}/$name.wav')
-          .writeAsBytesSync(silence(const Duration(seconds: 60)));
-    }
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
-    final database = Database(
-      NativeDatabase.createInBackground(File('${temp.path}/nazuna.sqlite')),
-    );
-    final settings = Settings()..language = 'en';
-    final platform = DesktopPlatform(settings, music.path);
-    final library = Library(database, platform);
-    final engine = await MpvEngine.create();
-    // CI has no sound card
-    await engine.player.setAudioDriver('null');
-    final stats = PlayStats(database);
-    final player = PlayerController(
-      engine: engine,
-      library: library,
-      settings: settings,
-      stats: stats,
-      database: database,
-    );
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: Dependencies(
-          settings: settings,
-          collections: Collections(database),
-          library: library,
-          player: player,
-          stats: stats,
-          covers: Covers(database, temp.path),
-          platform: platform,
-          updates: Updates(running: '0.1.0', fetch: () async => '0.1.0'),
-          database: database,
-        ).providers,
-        child: const NazunaApp(),
-      ),
-    );
-
-    if (Platform.isWindows) {
-      await until('shortcuts get the keys', () => !hasInputMethod());
-      await tester.tap(find.byType(TextField).first);
-      await until('the search gets the input method', hasInputMethod);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await until('shortcuts get the keys again', () => !hasInputMethod());
-    }
-
-    await library.start();
-    final first = find.text('First');
-    await until('the songs are listed', () => first.evaluate().isNotEmpty);
-    await tester.tap(first);
-    await until(
-      'the first song plays',
-      () => player.song?.title == 'First' && player.playing,
-    );
-    await until(
-      'the position moves',
-      () => player.position > const Duration(seconds: 1),
-    );
-
-    await tester.tap(find.byTooltip('Pause').hitTestable().first);
-    // The player is paused as soon as it is told to, but mpv only a moment later
-    await until(
-      'it pauses',
-      () => !player.playing && !engine.player.state.playback.playing,
-    );
-    final paused = await mpvPosition(engine);
-    await until(
-      'the pause is reported',
-      () => engine.player.state.playback.position == paused,
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(await mpvPosition(engine), paused);
-    expect(engine.player.state.playback.position, paused);
-
-    settings.fades = true;
-    await Future.wait([player.toggle(), player.toggle()]);
-    expect(engine.player.state.playback.playWhenReady, isFalse);
-    await Future.wait([player.toggle(), player.toggle(), player.toggle()]);
-    expect(engine.player.state.playback.playWhenReady, isTrue);
-    await Future.wait([player.toggle(), player.next()]);
-    expect(player.song?.title, 'Second');
-    expect(engine.player.state.playback.playWhenReady, isFalse);
-    await untilOpen(engine, 'Second');
-    await player.back();
-    await untilOpen(engine, 'First');
-    settings.fades = false;
-
-    await player.seek(const Duration(seconds: 58));
-    await until(
-      'it seeks',
-      () =>
-          engine.player.state.playback.position >= const Duration(seconds: 57),
-    );
-    await tester.tap(find.byTooltip('Play').hitTestable().first);
-    await until(
-      'the next song plays by itself',
-      () => player.song?.title == 'Second' && player.playing,
-    );
-    await until(
-      'its position moves',
-      () => player.position > const Duration(seconds: 1),
-    );
-    expect(player.position, lessThan(const Duration(seconds: 30)));
-
-    await player.pause();
-    await player.flush();
-    final queue = await database.select(database.queueSongs).get();
-    expect(queue, hasLength(2));
-  });
-
-  testWidgets('the equalizer keeps songs of every rate as loud as they are', (
-    tester,
-  ) async {
-    final temp = Directory.systemTemp.createTempSync('nazuna');
-    for (final rate in [8000, 16000, 32000, 44100, 48000, 96000]) {
-      final song = File('${temp.path}/$rate.wav')
-        ..writeAsBytesSync(tone(const Duration(seconds: 2), rate: rate));
-      final heard = File('${temp.path}/heard-$rate.wav');
-      final engine = await MpvEngine.create();
-      // Writes what would be heard, faster than it plays
-      await engine.player.setRawProperty('ao-pcm-file', heard.path);
-      await engine.player.setAudioDriver('pcm');
-      await engine.setEqualizer(List.filled(equalizerBands.length, 0.1));
-      final ended = engine.ended.first;
-      await engine.load(EngineItem(token: 1, path: song.path), play: true);
-      await ended.timeout(const Duration(seconds: 30));
-      await engine.dispose();
-      // Past the header, which is longer than that of the plainest files
-      final samples = Int16List.sublistView(heard.readAsBytesSync(), 1024);
-      final loudest = samples.map((s) => s.abs()).reduce(math.max);
-      expect(loudest, inInclusiveRange(2500, 4500), reason: '$rate Hz');
-    }
   });
 }

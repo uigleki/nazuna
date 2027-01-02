@@ -4,9 +4,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
+import 'package:nazuna/data/stats.dart';
+import 'package:nazuna/playback/queue.dart';
+import 'package:nazuna/playback/session.dart';
 import 'package:path/path.dart' as p;
 
-import '../support.dart';
+import '../support/data.dart';
+import '../support/songs.dart';
 
 void main() {
   late File file;
@@ -38,8 +42,9 @@ void main() {
     final newer = await open();
     await expectLater(playlists(newer), throwsStateError);
     expect(newer.isNewer, isTrue);
-    await newer.close();
+  });
 
+  test('damaged data is told from that of a later version', () async {
     file.writeAsStringSync('damaged' * 1000);
     final damaged = await open();
     await expectLater(playlists(damaged), throwsA(isA<SqliteException>()));
@@ -60,5 +65,31 @@ void main() {
     );
     expect(kept.path, endsWith('.sqlite'));
     expect(kept.readAsBytesSync(), before);
+  });
+
+  test('only songs that something points at outlast their files', () async {
+    final [plain, favorite, listed, played, queued, filed] = [
+      for (final name in ['plain', 'favorite', 'listed', 'played', 'q', 'f'])
+        song(name),
+    ];
+    final first = await open();
+    await first.addSongs([plain, favorite, listed, played, queued]);
+    await first.addFiles([filed]);
+    Collections(first)
+      ..toggleFavorite(favorite)
+      ..createPlaylist('Mix', [listed]);
+    PlayStats(first).save(listen(played));
+    await PlaybackSession(first)
+        .write(PlayQueue()..setAll([queued]), Duration.zero);
+    await first.close();
+
+    final second = await open();
+    final left = await second.select(second.songs).get();
+    expect(
+      {for (final song in left) song.id},
+      {
+        for (final song in [favorite, listed, played, queued, filed]) song.id,
+      },
+    );
   });
 }

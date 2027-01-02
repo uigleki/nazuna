@@ -34,22 +34,23 @@ void main() {
     expect(updates.state, UpdateState.available);
   });
 
-  test('checks again after a day', () async {
-    var checks = 0;
-    final updates = Updates(
-      running: '0.1.0',
-      fetch: () async {
-        checks++;
-        return '0.1.0';
-      },
-    );
-    final start = DateTime(2026);
-    for (final (hours, expected) in [(0, 1), (23, 1), (24, 2)]) {
+  for (final (hours, checks) in [(23, 1), (24, 2)]) {
+    test('$hours hours after a check, it has checked $checks times', () async {
+      var checked = 0;
+      final updates = Updates(
+        running: '0.1.0',
+        fetch: () async {
+          checked++;
+          return '0.1.0';
+        },
+      );
+      final start = DateTime(2026);
+      await withClock(Clock.fixed(start), updates.checkDaily);
       await withClock(
         Clock.fixed(start.add(Duration(hours: hours))),
         updates.checkDaily,
       );
-      expect(checks, expected);
-    }
-  });
+      expect(checked, checks);
+    });
+  }
 }

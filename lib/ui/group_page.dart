@@ -358,7 +358,9 @@ class _GroupHeader extends StatelessWidget {
                 const SizedBox(height: Space.xs),
                 Text(
                   [
-                    ?content.subtitle,
+                    if (content.subtitle case final subtitle?
+                        when subtitle.isNotEmpty)
+                      subtitle,
                     context.l10n.songCount(all.length),
                     if (all.isNotEmpty) formatDuration(total),
                   ].join(' · '),

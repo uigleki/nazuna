@@ -3,82 +3,78 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nazuna/data/settings.dart';
 import 'package:nazuna/ui/messages.dart';
 import 'package:nazuna/ui/player/seek_bar.dart';
+import 'package:nazuna/ui/shell.dart';
 
-import '../ui_support.dart';
+import '../support/app_tester.dart';
+import '../support/songs.dart';
 
 void main() {
+  void show(WidgetTester tester) =>
+      showMessage(tester.element(find.byType(Shell)), 'Could not play');
+
+  final text = find.text('Could not play');
+
   for (final (name, size) in const [
-    ('desktop', Size(1180, 760)),
-    ('phone', Size(412, 892)),
+    ('desktop', desktop),
+    ('phone', phone),
     ('phone held sideways', Size(892, 412)),
   ]) {
-    testApp('a message leaves the seek bar free on a $name', (tester) async {
-      await start(tester, size);
-      final shell = shellOf(tester);
-
-      Future<void> check(String where) async {
-        showMessage(shell.context, 'Could not play');
-        await settle(tester);
-        final message = tester.getRect(
-          find
-              .descendant(
-                of: find.byType(SnackBar),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
-        expect(message.bottom, lessThanOrEqualTo(size.height));
-        for (final control in [
-          find.byType(SeekBar),
-          find.byTooltip('Pause'),
-          find.byTooltip('Play'),
-        ]) {
-          for (final found in control.hitTestable().evaluate()) {
-            final box = found.renderObject! as RenderBox;
-            final rect = box.localToGlobal(Offset.zero) & box.size;
-            expect(message.overlaps(rect), isFalse, reason: '$where: $rect');
-          }
+    Future<void> expectFree(WidgetTester tester) async {
+      show(tester);
+      await tester.pumpAndSettle();
+      final message = tester.getRect(
+        find.ancestor(of: text, matching: find.byType(Material)).first,
+      );
+      expect(message.bottom, lessThanOrEqualTo(size.height));
+      for (final control in [find.byType(SeekBar), find.byTooltip('Play')]) {
+        for (final shown in control.hitTestable().evaluate()) {
+          final box = shown.renderObject! as RenderBox;
+          final rect = box.localToGlobal(Offset.zero) & box.size;
+          expect(message.overlaps(rect), isFalse, reason: '$rect');
         }
       }
+    }
 
-      await check('closed');
-      shell.sheet.expand();
-      for (final page in PlayerPage.values) {
-        shell.sheet.page = page;
-        await settle(tester);
-        await check(page.name);
-      }
+    testApp('a message on a $name leaves the closed player free', (
+      tester,
+      app,
+    ) async {
+      await app.start(size, songs: [song('One')]);
+      await expectFree(tester);
     });
+
+    for (final page in PlayerPage.values) {
+      testApp('a message on a $name leaves the ${page.name} free', (
+        tester,
+        app,
+      ) async {
+        await app.start(size, songs: [song('One')]);
+        app.settings.playerPage = page;
+        await app.openPlayer();
+        await expectFree(tester);
+      });
+    }
   }
+
+  testApp('a message moves with the player', (tester, app) async {
+    await app.start(phone, songs: [song('One')]);
+    await app.openPlayer();
+    show(tester);
+    await tester.pumpAndSettle();
+    final open = tester.getRect(text);
+    await app.closePlayer();
+    expect(tester.getRect(text).bottom, lessThan(open.bottom - 64));
+  });
 
   testApp('a favorite that can not be saved is taken back with a word', (
     tester,
+    app,
   ) async {
-    await start(tester, const Size(412, 892));
-    final song = app.player.song!;
-    await tester.runAsync(
-      () => database.customStatement('PRAGMA query_only = ON'),
-    );
-    app.collections.toggleFavorite(song);
-    expect(app.collections.isFavorite(song), isTrue);
+    await app.start(phone, songs: [song('One')]);
+    await app.refuseWrites();
+    app.collections.toggleFavorite(app.player.song!);
     final message = find.textContaining("Couldn't save the change");
-    await pumpUntil(tester, () => message.evaluate().isNotEmpty);
-    expect(app.collections.isFavorite(song), isFalse);
-  });
-
-  testApp('a message moves with the player', (tester) async {
-    await start(tester, const Size(412, 892));
-    final shell = shellOf(tester);
-    shell.sheet
-      ..page = PlayerPage.cover
-      ..expand();
-    await settle(tester);
-    showMessage(shell.context, 'Could not play');
-    await tester.pump(const Duration(milliseconds: 500));
-    final open = tester.getRect(find.text('Could not play'));
-    shell.sheet.collapse();
-    await tester.pump(const Duration(seconds: 1));
-    final closed = tester.getRect(find.text('Could not play'));
-    expect(closed.bottom, lessThan(open.bottom - 64));
+    await app.pumpUntil(() => message.evaluate().isNotEmpty);
+    expect(app.collections.favorites, isEmpty);
   });
 }

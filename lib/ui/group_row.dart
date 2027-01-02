@@ -38,9 +38,9 @@ class GroupRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: context.text.bodyLarge,
         ),
-        if (subtitle != null)
+        if (subtitle case final subtitle? when subtitle.isNotEmpty)
           Text(
-            subtitle!,
+            subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.text.bodyMedium!.copyWith(

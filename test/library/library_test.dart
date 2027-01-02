@@ -1,435 +1,451 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazuna/data/collections.dart';
 import 'package:nazuna/data/database.dart';
-import 'package:nazuna/data/settings.dart';
-import 'package:nazuna/data/stats.dart';
 import 'package:nazuna/library/library.dart';
-import 'package:nazuna/library/ordering.dart';
 import 'package:nazuna/library/scanner.dart';
-import 'package:nazuna/library/sort.dart';
 import 'package:nazuna/model/song.dart';
 import 'package:path/path.dart' as p;
 
-import '../support.dart';
+import '../support/data.dart';
+import '../support/fakes.dart';
+import '../support/songs.dart';
 
 void main() {
-  late Directory temp;
+  late String folder;
   late Database database;
+
   setUp(() {
-    temp = temporaryFolder();
+    folder = temporaryFolder().path;
     database = memoryDatabase();
+    Directory(p.join(folder, 'music')).createSync();
   });
 
-  String at(String path) => p.joinAll([temp.path, ...path.split('/')]);
+  String at(String path) => p.joinAll([folder, ...path.split('/')]);
 
-  void copy(String fixture, String to) {
-    final target = File('${temp.path}/$to')..parent.createSync(recursive: true);
-    File('test/fixtures/$fixture').copySync(target.path);
+  void copy(String fixture, String to) => copyFixture(fixture, at(to));
+
+  /// The library of the folder `music` in the next run of the app.
+  Future<Library> open() async {
+    await database.settled;
+    return scanned(database, at('music'));
   }
 
-  Library library() => Library(database, FolderSource(at('music')));
+  Set<String> names(Library library) => {
+    for (final song in library.songs) p.basename(song.path),
+  };
 
-  test('follows symlinks without looping or listing a file twice', () {
-    copy('song.flac', 'store/library/one.flac');
-    copy('song.mp3', 'store/library/deep/two.mp3');
-    copy('cover.png', 'store/library/cover.png');
-    Directory(at('music')).createSync();
-    Link(at('music/a')).createSync(at('store/library'));
-    Link(at('music/b')).createSync(at('store/library/deep'));
-    Link(at('store/library/loop')).createSync(at('music'));
-    Link(at('music/broken')).createSync('/nowhere');
-    final result = scanSync(ScanRequest(roots: [at('music')]));
-    expect(result.songs.map((s) => s.path), [
-      at('music/a/deep/two.mp3'),
-      at('music/a/one.flac'),
-    ]);
-  });
+  group('a change of the files shows by itself', () {
+    late Library library;
 
-  test('lists names that start with a dot, but no trash', () {
-    for (final (fixture, to) in [
-      ('song.flac', '...And Justice for All/One.flac'),
-      ('song.mp3', '.38 Special/Hold On Loosely.mp3'),
-      ('song.ogg', '...Ready for It.ogg'),
-      ('song.wav', '.Trash-1000/files/gone.wav'),
-      ('aac.m4a', '.trashed-1735000000-gone.m4a'),
-      ('song.opus', '.stversions/old.opus'),
-      ('song.aac', '._song.aac'),
-    ]) {
-      copy(fixture, 'music/$to');
+    /// A library that only waits for the files to settle as long as a test can.
+    Future<void> watch() async {
+      library = Library(
+        database,
+        FolderSource(at('music')),
+        quiet: const Duration(milliseconds: 20),
+      );
+      addTearDown(library.dispose);
+      await library.start();
     }
-    final result = scanSync(ScanRequest(roots: [at('music')]));
-    expect(result.songs.map((s) => s.path), {
-      at('music/...And Justice for All/One.flac'),
-      at('music/...Ready for It.ogg'),
-      at('music/.38 Special/Hold On Loosely.mp3'),
+
+    test('when one is added', () async {
+      await watch();
+      copy('song.ogg', 'music/new.ogg');
+      await until(() => names(library).contains('new.ogg'));
+    });
+
+    test('when one is renamed', () async {
+      copy('song.ogg', 'music/old.ogg');
+      await watch();
+      File(at('music/old.ogg')).renameSync(at('music/new.ogg'));
+      await until(() => names(library).single == 'new.ogg');
+    });
+
+    test('when one is removed', () async {
+      copy('song.ogg', 'music/old.ogg');
+      await watch();
+      File(at('music/old.ogg')).deleteSync();
+      await until(() => library.songs.isEmpty);
+    });
+
+    test('when a link leads elsewhere, also later on', () async {
+      copy('song.flac', 'v1/one.flac');
+      copy('song.mp3', 'v2/two.mp3');
+      final link = Link(at('music/a'))..createSync(at('v1'));
+      await watch();
+      expect(names(library), {'one.flac'});
+      link
+        ..deleteSync()
+        ..createSync(at('v2'));
+      await until(() => names(library).single == 'two.mp3');
+      copy('song.opus', 'v2/later.opus');
+      await until(() => names(library).contains('later.opus'));
     });
   });
 
-  test('reads files again when their tags may read better', () async {
-    copy('song.flac', 'music/one.flac');
-    copy('song.mp3', 'music/two.mp3');
-    final first = library();
-    await first.start();
-    final [one, two] = first.songs;
-    // As a worse version left them, one of them analyzed since
-    const wrong = Duration(seconds: 9);
-    const heard = Duration(seconds: 7);
-    await database.settled;
-    await database
-        .update(database.files)
-        .write(const FilesCompanion(title: Value('garbled')));
-    await database
-        .update(database.songs)
-        .write(SongsCompanion(durationMs: Value(wrong.inMilliseconds)));
-    first.dispose();
-
-    final before = library();
-    await before.start();
-    expect({for (final s in before.songs) s.title}, {'garbled'});
-    before.setAnalyzed(before.byId(two.id)!, (
-      start: Duration.zero,
-      end: null,
-    ), heard);
-    await database.settled;
-    before.dispose();
-
-    await database.forgetTags();
-    for (var run = 0; run < 2; run++) {
-      final after = library();
-      await after.start();
-      expect({for (final s in after.songs) s.title}, {'夜明けの歌'});
-      expect(after.byId(one.id)!.duration, one.duration);
-      expect(after.byId(one.id)!.added, one.added);
-      expect(after.byId(two.id)!.duration, heard);
-      await database.settled;
-      after.dispose();
-    }
-  });
-
-  test('a song that comes back keeps the time it was added', () async {
-    copy('song.flac', 'music/one.flac');
-    final first = library();
-    await first.start();
-    final added = first.songs.single.added;
-    File(at('music/one.flac')).renameSync(at('away.flac'));
-    await first.scanNow();
-    expect(first.songs, isEmpty);
-    first.dispose();
-    File(at('away.flac')).renameSync(at('music/two.flac'));
-    final second = await scanned(database, at('music'));
-    expect(second.songs.single.added, added);
-  });
-
-  test('leaves files unchanged', () {
-    copy('song.flac', 'music/one.flac');
-    final file = File(at('music/one.flac'));
-    final before = (file.readAsBytesSync(), file.lastModifiedSync());
-    scanSync(ScanRequest(roots: [at('music')]));
-    expect(file.readAsBytesSync(), before.$1);
-    expect(file.lastModifiedSync(), before.$2);
-  });
-
-  test('notices added, renamed, relinked, and removed files', () async {
-    copy('song.flac', 'v1/one.flac');
-    copy('song.mp3', 'v2/one.flac');
-    Directory(at('music')).createSync();
-    final link = Link(at('music/a'))..createSync(at('v1'));
-    final lib = Library(
-      database,
-      FolderSource(at('music')),
-      quiet: const Duration(milliseconds: 20),
-    );
-    addTearDown(lib.dispose);
-    await lib.start();
-    expect(lib.songs, hasLength(1));
-    final audio = lib.songs.single.audioId;
-
-    copy('song.ogg', 'music/new.ogg');
-    await until(() => lib.songs.length == 2);
-
-    File(at('music/new.ogg')).renameSync(at('music/x.ogg'));
-    await until(() => lib.byPath(at('music/x.ogg')) != null);
-
-    link
-      ..deleteSync()
-      ..createSync(at('v2'));
-    await until(() => lib.byPath(at('music/a/one.flac'))?.audioId != audio);
-
-    copy('song.opus', 'v2/later.opus');
-    await until(() => lib.songs.length == 3);
-
-    File(at('music/x.ogg')).deleteSync();
-    await until(() => lib.songs.length == 2);
-  });
-
-  test('shows songs while they are found once access is given', () async {
-    const count = 20;
-    for (var i = 0; i < count; i++) {
-      copy('song.mp3', 'music/$i.mp3');
-    }
-    final source = _LockedSource(at('music'));
-    final lib = Library(database, source);
-    addTearDown(lib.dispose);
-    await lib.start();
-    expect(lib.error, isA<NoPermission>());
-    expect(lib.ready, isTrue);
-    source.locked = false;
-    final seen = <(bool ready, int songs)>{};
-    lib.addListener(() {
-      if (lib.error == null) seen.add((lib.ready, lib.songs.length));
+  group('a folder that is away for now', () {
+    test('keeps its songs', () async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      Directory(at('music')).renameSync(at('away'));
+      await library.scanNow();
+      expect(names(library), {'one.flac'});
     });
-    await lib.scanNow();
-    expect(seen.first, (false, 0));
-    expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
-    expect(seen.last, (true, count));
-    await database.settled;
-    expect(await database.select(database.files).get(), hasLength(count));
+
+    test('keeps its songs behind a link, until that is removed', () async {
+      copy('song.flac', 'disk/deep/one.flac');
+      final link = Link(at('music/disk'))..createSync(at('disk'));
+      final library = await open();
+      Directory(at('disk')).renameSync(at('away'));
+      await library.scanNow();
+      expect(names(library), {'one.flac'});
+      link.deleteSync();
+      await library.scanNow();
+      expect(library.songs, isEmpty);
+    });
+
+    test('keeps its songs over a restart, as they were', () async {
+      copy('song.flac', 'music/one.flac');
+      final song = (await open()).songs.single;
+      Directory(at('music')).renameSync(at('away'));
+      final again = (await open()).songs.single;
+      expect('${again.toRow()}', '${song.toRow()}');
+      expect(again.added, song.added);
+    });
   });
 
-  test('finds a file once access is given', () async {
-    copy('song.mp3', 'music/song.mp3');
-    final source = _LockedSource(at('music'));
-    final lib = Library(database, source);
-    addTearDown(lib.dispose);
-    await lib.start();
-    final found = lib.find((
-      name: 'song.mp3',
-      path: null,
-      matches: (song) => song.path == at('music/song.mp3'),
-    ));
-    await pumpEventQueue();
-    source.locked = false;
-    await lib.scanNow();
-    expect((await found)?.path, at('music/song.mp3'));
-  });
+  group('without the permission to see files', () {
+    late _LockedSource source;
+    late Library library;
 
-  test('keeps the songs of a folder that is away for now', () async {
-    copy('song.flac', 'disk/one.flac');
-    copy('song.mp3', 'disk/deep/two.mp3');
-    copy('song.ogg', 'music/here.ogg');
-    Link(at('music/disk')).createSync(at('disk'));
-    final lib = await scanned(database, at('music'));
-    expect(lib.songs, hasLength(3));
+    setUp(() {
+      source = _LockedSource(at('music'));
+      library = Library(database, source);
+      addTearDown(library.dispose);
+    });
 
-    Directory(at('disk')).renameSync(at('away'));
-    await lib.scanNow();
-    expect(lib.songs, hasLength(3));
-    Directory(at('music')).renameSync(at('gone'));
-    await lib.scanNow();
-    expect(lib.songs, hasLength(3));
+    test('there is an error in place of songs', () async {
+      await library.start();
+      expect(library.error, isA<NoPermission>());
+      expect(library.ready, isTrue);
+    });
 
-    Directory(at('gone')).renameSync(at('music'));
-    Link(at('music/disk')).deleteSync();
-    await lib.scanNow();
-    expect(lib.songs, hasLength(1));
-  });
-
-  test('hides short songs without forgetting them', () async {
-    copy('song.flac', 'music/one.flac');
-    copy('song.mp3', 'music/two.mp3');
-    final first = await scanned(database, at('music'));
-    expect(first.songs, hasLength(2));
-    final song = first.songs.first;
-    first.shortest = const Duration(seconds: 1);
-    expect(first.songs, isEmpty);
-    expect(first.byPath(song.path), isNull);
-    expect(first.byId(song.id)?.path, song.path);
-    await first.scanNow();
-    first.shortest = Duration.zero;
-    expect(first.songs, hasLength(2));
-
-    final again = library()..shortest = const Duration(seconds: 1);
-    addTearDown(again.dispose);
-    await again.start();
-    again.shortest = Duration.zero;
-    expect(again.songs, hasLength(2));
-  });
-
-  test('starts from the cache', () async {
-    copy('song.flac', 'music/one.flac');
-    final first = library();
-    await first.start();
-    first.dispose();
-    Directory(at('music')).renameSync(at('away'));
-    final again = await scanned(database, at('music'));
-    expect('${again.songs.single.toRow()}', '${first.songs.single.toRow()}');
-    expect(again.songs.single.added, first.songs.single.added);
-  });
-
-  test('favorites and playlists survive a rename and a retag', () async {
-    copy('song.flac', 'music/one.flac');
-    copy('song.mp3', 'music/two.mp3');
-    final lib = await scanned(database, at('music'));
-    final collections = Collections(database);
-    for (final song in lib.songs) {
-      collections.toggleFavorite(song);
-    }
-    collections.createPlaylist('Mix', lib.songs);
-
-    Directory(at('music/moved')).createSync();
-    File(at('music/one.flac')).renameSync(at('music/moved/renamed.flac'));
-    // The same audio with other tags
-    File(at('music/two.mp3')).deleteSync();
-    copy('song-v23.mp3', 'music/three.mp3');
-    await lib.scanNow();
-
-    final loaded = Collections(database);
-    await loaded.load();
-    expect(lib.songs, hasLength(2));
-    expect(lib.songs.every(loaded.isFavorite), isTrue);
-    expect(
-      loaded.playlists.single.songs.map((e) => lib.byId(e.songId)).toSet(),
-      lib.songs.toSet(),
-    );
-  });
-
-  test('new audio under the same name is still the same song', () async {
-    copy('song.flac', 'music/one.flac');
-    final lib = await scanned(database, at('music'));
-    final before = lib.songs.single;
-    final collections = Collections(database)..toggleFavorite(before);
-    File(at('music/one.flac')).renameSync(at('music/two.flac'));
-    await lib.scanNow();
-    copy('song.mp3', 'music/two.flac');
-    await lib.scanNow();
-    final after = lib.songs.single;
-    expect(after.audioId, isNot(before.audioId));
-    expect((after.id, after.added), (before.id, before.added));
-    expect(collections.isFavorite(after), isTrue);
-    await database.settled;
-    final row = await database.select(database.songs).getSingle();
-    expect((row.id, row.audioId), (after.id, after.audioId));
-  });
-
-  test('keeps where the sound is until the audio changes', () async {
-    copy('song.flac', 'music/one.flac');
-    final first = library();
-    await first.start();
-    const sound = (start: Duration(milliseconds: 10), end: null);
-    first.setAnalyzed(first.songs.single, sound, first.songs.single.duration);
-    await database.settled;
-    first.dispose();
-    final second = await scanned(database, at('music'));
-    final song = second.songs.single;
-    expect(second.soundOf(song), sound);
-
-    copy('song.mp3', 'music/one.flac');
-    await second.scanNow();
-    second.setAnalyzed(song, sound, song.duration);
-    expect(second.soundOf(second.songs.single), isNull);
-    await database.settled;
-    final row = await database.select(database.songs).getSingle();
-    expect(row.soundStartMs, isNull);
-  });
-
-  test('takes the true length from the analysis, for every file', () async {
-    copy('song.mp3', 'music/one.mp3');
-    copy('song.mp3', 'music/two.mp3');
-    final first = library();
-    await first.start();
-    final song = first.songs.first;
-    const length = Duration(seconds: 42);
-    first.setAnalyzed(song, (start: Duration.zero, end: null), length);
-    expect(first.songs.map((s) => s.duration), [length, length]);
-    await database.settled;
-    first.dispose();
-    final second = await scanned(database, at('music'));
-    expect(second.songs.map((s) => s.duration), [length, length]);
-  });
-
-  test('a new file does not take over a song that only moved', () async {
-    copy('song.flac', 'music/one.flac');
-    final lib = await scanned(database, at('music'));
-    final id = lib.songs.single.id;
-    File(at('music/one.flac')).renameSync(at('music/two.flac'));
-    copy('song.mp3', 'music/one.flac');
-    await lib.scanNow();
-    expect(lib.byPath(at('music/two.flac'))!.id, id);
-    expect(lib.byPath(at('music/one.flac'))!.id, isNot(id));
-  });
-
-  test(
-    'forgets gone songs that nothing points at, at the next start',
-    () async {
-      final file = File(at('nazuna.sqlite'));
-      final first = Database(NativeDatabase(file));
-      final [plain, favorite, listed, played, queued, filed] = [
-        for (final name in [
-          'plain',
-          'favorite',
-          'listed',
-          'played',
-          'queued',
-          'filed',
-        ])
-          song(name),
-      ];
-      await first.addSongs([plain, favorite, listed, played, queued, filed]);
-      final collections = Collections(first)
-        ..toggleFavorite(favorite)
-        ..createPlaylist('Mix', [listed]);
-      PlayStats(first).save(listen(played));
-      await first.settled;
-      await first.into(first.files).insert(filed.toRow());
-      await first
-          .into(first.queueSongs)
-          .insert(
-            QueueSongRow(
-              playPosition: 0,
-              originalPosition: 0,
-              songId: queued.id,
-            ),
-          );
-      expect(await first.select(first.songs).get(), hasLength(6));
-      await first.close();
-
-      final second = Database(NativeDatabase(file));
-      final left = await second.select(second.songs).get();
-      expect(left.map((s) => s.audioId).toSet(), {
-        'favorite',
-        'listed',
-        'played',
-        'queued',
-        'filed',
+    test('songs show while they are found once it is given', () async {
+      const count = 20;
+      for (var i = 0; i < count; i++) {
+        copy('song.mp3', 'music/$i.mp3');
+      }
+      await library.start();
+      source.locked = false;
+      final seen = <(bool ready, int songs)>{};
+      library.addListener(() {
+        if (library.error == null) {
+          seen.add((library.ready, library.songs.length));
+        }
       });
-      await second.close();
-      collections.dispose();
-    },
-  );
+      await library.scanNow();
+      expect(seen.first, (false, 0));
+      expect(seen.any((s) => s.$2 > 0 && s.$2 < count), isTrue);
+      expect(seen.last, (true, count));
+    });
 
-  test('follows the sort tags of titles, artists, and albums', () async {
-    List<int> frame(String id, String text) {
-      final data = utf8.encode(text);
-      return [...id.codeUnits, 0, 0, 0, data.length + 1, 0, 0, 3, ...data];
+    test('a file to open is found once it is given', () async {
+      copy('song.mp3', 'music/song.mp3');
+      await library.start();
+      final found = library.find((
+        name: 'song.mp3',
+        path: null,
+        matches: (song) => song.path == at('music/song.mp3'),
+      ));
+      await pumpEventQueue();
+      source.locked = false;
+      await library.scanNow();
+      expect((await found)?.path, at('music/song.mp3'));
+    });
+  });
+
+  group('a file to open', () {
+    Future<Song?> find(Library library, String path) => library.find((
+      name: p.basename(path),
+      path: path,
+      matches: (song) => song.path == path,
+    ));
+
+    test('outside the folders is found without being listed', () async {
+      copy('song.ogg', 'elsewhere.ogg');
+      final library = await open();
+      final song = await find(library, at('elsewhere.ogg'));
+      expect(song!.title, '夜明けの歌');
+      expect(library.byId(song.id), song);
+      expect(library.songs, isEmpty);
+    });
+
+    test('outside the folders stays known after a scan', () async {
+      copy('song.ogg', 'elsewhere.ogg');
+      final library = await open();
+      final song = await find(library, at('elsewhere.ogg'));
+      await library.scanNow();
+      expect(library.latest(song!), song);
+    });
+
+    test('with the audio of a listed song is that song', () async {
+      copy('song.flac', 'music/one.flac');
+      copy('song.flac', 'copy.flac');
+      final library = await open();
+      final copied = await find(library, at('copy.flac'));
+      expect(copied!.path, at('copy.flac'));
+      expect(copied.id, library.songs.single.id);
+    });
+
+    test('is the same song once it is moved into the folders', () async {
+      copy('song.ogg', 'elsewhere.ogg');
+      final library = await open();
+      final song = (await find(library, at('elsewhere.ogg')))!;
+      File(at('elsewhere.ogg')).renameSync(at('music/moved.ogg'));
+      await library.scanNow();
+      expect(library.latest(song)!.path, at('music/moved.ogg'));
+    });
+
+    test('too new for its path to be known is scanned for', () async {
+      final library = await open();
+      copy('song.ogg', 'music/new.ogg');
+      final song = await library.find((
+        name: 'new.ogg',
+        path: null,
+        matches: (song) => p.basename(song.path) == 'new.ogg',
+      ));
+      expect(song!.path, at('music/new.ogg'));
+    });
+
+    test('that holds no audio is not found', () async {
+      copy('cover.png', 'cover.png');
+      expect(await find(await open(), at('cover.png')), isNull);
+    });
+  });
+
+  group('songs too short to show', () {
+    test('are hidden, but still known', () async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      final song = library.songs.single;
+      library.shortest = const Duration(seconds: 1);
+      expect(library.songs, isEmpty);
+      expect(library.byId(song.id), song);
+    });
+
+    test('come back once they may, also after a restart', () async {
+      copy('song.flac', 'music/one.flac');
+      await open();
+      final library = Library(database, FolderSource(at('music')))
+        ..shortest = const Duration(seconds: 1);
+      addTearDown(library.dispose);
+      await library.start();
+      expect(library.songs, isEmpty);
+      library.shortest = Duration.zero;
+      expect(library.songs, hasLength(1));
+    });
+  });
+
+  group('a song stays the same', () {
+    /// Puts one.flac in the library, and calls [change] on its files.
+    Future<(Song, Library)> after(void Function() change) async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      final before = library.songs.single;
+      change();
+      await library.scanNow();
+      return (before, library);
     }
 
-    final frames = [
-      ...frame('TIT2', '夢笑顔'), ...frame('TSOT', 'ゆめえがお'), //
-      ...frame('TPE1', 'The Beatles'), ...frame('TSOP', 'Beatles, The'),
-      ...frame('TALB', '青'), ...frame('TSOA', 'あお'),
-    ];
-    copy('song.mp3', 'music/tagged.mp3');
-    final file = File(at('music/tagged.mp3'));
-    final bytes = file.readAsBytesSync();
-    final old = bytes[6] << 21 | bytes[7] << 14 | bytes[8] << 7 | bytes[9];
-    file.writeAsBytesSync([
-      ...'ID3'.codeUnits, 4, 0, 0, 0, 0, //
-      frames.length >> 7, frames.length & 0x7F, ...frames,
-      ...bytes.skip(old + 10),
-    ]);
-    final lib = await scanned(database, at('music'));
-    final song = lib.songs.single;
-    expect((song.title, song.artist, song.album), ('夢笑顔', 'The Beatles', '青'));
-    expect(letterOf(song.sortKey), 'Y');
-    expect(letterOf(lib.artists.single.sortKey), 'B');
-    expect(letterOf(lib.albums.single.sortKey), 'A');
-    expect(letterOf(sortSongs(lib.songs, SongSort.artist).keys!.single), 'B');
-    expect(song.artistSort, 'Beatles, The');
+    test('when its file is renamed', () async {
+      final (before, library) = await after(
+        () => File(at('music/one.flac')).renameSync(at('music/two.flac')),
+      );
+      expect(library.songs.single.id, before.id);
+    });
+
+    test('when its tags change', () async {
+      copy('song.mp3', 'music/one.mp3');
+      final library = await open();
+      final before = library.songs.single;
+      File(at('music/one.mp3')).deleteSync();
+      // The same audio with other tags
+      copy('song-v23.mp3', 'music/other.mp3');
+      await library.scanNow();
+      expect(library.songs.single.id, before.id);
+    });
+
+    test('when other audio takes the place of its file', () async {
+      final (before, library) = await after(
+        () => copy('song.mp3', 'music/one.flac'),
+      );
+      final song = library.songs.single;
+      expect(song.audioId, isNot(before.audioId));
+      expect((song.id, song.added), (before.id, before.added));
+      expect((await open()).songs.single.id, before.id);
+    });
+
+    test('when it moves and a new file takes its name', () async {
+      final (before, library) = await after(() {
+        File(at('music/one.flac')).renameSync(at('music/two.flac'));
+        copy('song.mp3', 'music/one.flac');
+      });
+      expect(library.byPath(at('music/two.flac'))!.id, before.id);
+      expect(library.byPath(at('music/one.flac'))!.id, isNot(before.id));
+    });
+
+    test('when its file comes back after a while', () async {
+      final (before, library) = await after(
+        () => File(at('music/one.flac')).renameSync(at('away.flac')),
+      );
+      expect(library.songs, isEmpty);
+      Collections(database).toggleFavorite(before);
+      File(at('away.flac')).renameSync(at('music/two.flac'));
+      final back = (await open()).songs.single;
+      expect((back.id, back.added), (before.id, before.added));
+    });
+  });
+
+  group('what the analysis found', () {
+    const sound = (start: Duration(milliseconds: 10), end: null);
+
+    test('is kept over a restart', () async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      final song = library.songs.single;
+      library.setAnalyzed(song, sound, song.duration);
+      expect((await open()).soundOf(song), sound);
+    });
+
+    test('is given up once the audio changes', () async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      final song = library.songs.single;
+      library.setAnalyzed(song, sound, song.duration);
+      copy('song.mp3', 'music/one.flac');
+      await library.scanNow();
+      expect(library.soundOf(song), isNull);
+      expect((await open()).soundOf(song), isNull);
+    });
+
+    test('is not taken for audio that has changed since', () async {
+      copy('song.flac', 'music/one.flac');
+      final library = await open();
+      final old = library.songs.single;
+      copy('song.mp3', 'music/one.flac');
+      await library.scanNow();
+      library.setAnalyzed(old, sound, old.duration);
+      expect(library.soundOf(library.songs.single), isNull);
+    });
+
+    test('is the length of every file with that audio', () async {
+      const length = Duration(seconds: 42);
+      copy('song.mp3', 'music/one.mp3');
+      copy('song.mp3', 'music/two.mp3');
+      final library = await open();
+      library.setAnalyzed(library.songs.first, sound, length);
+      for (final library in [library, await open()]) {
+        expect(library.songs.map((s) => s.duration), [length, length]);
+      }
+    });
+  });
+
+  group('files read again by a version that knows better', () {
+    const wrong = Duration(seconds: 9);
+    late Song before;
+
+    setUp(() async {
+      copy('song.flac', 'music/one.flac');
+      before = (await open()).songs.single;
+      await database.settled;
+      await database
+          .update(database.files)
+          .write(const FilesCompanion(title: Value('garbled')));
+      await database
+          .update(database.songs)
+          .write(SongsCompanion(durationMs: Value(wrong.inMilliseconds)));
+    });
+
+    test('are not read again without need', () async {
+      expect((await open()).songs.single.title, 'garbled');
+    });
+
+    test('get their tags and length anew, for good', () async {
+      await database.forgetTags();
+      for (var run = 0; run < 2; run++) {
+        final song = (await open()).songs.single;
+        expect(song.title, '夜明けの歌');
+        expect((song.duration, song.added), (before.duration, before.added));
+      }
+    });
+
+    test('keep the length that the analysis found', () async {
+      const heard = Duration(seconds: 7);
+      final library = await open();
+      library.setAnalyzed(library.songs.single, (
+        start: Duration.zero,
+        end: null,
+      ), heard);
+      await database.settled;
+      await database.forgetTags();
+      expect((await open()).songs.single.duration, heard);
+    });
+  });
+
+  group('groups', () {
+    /// A library of songs that only their tags tell apart.
+    Future<Library> of(List<Song> songs) => libraryOf(database, songs);
+
+    test('of albums tell two of the same name by their artists', () async {
+      final library = await of([
+        song('a', artist: 'A', album: 'Best'),
+        song('b', artist: 'B', album: 'Best'),
+      ]);
+      expect(library.albums, hasLength(2));
+    });
+
+    test('leave out songs without an album or an artist', () async {
+      final library = await of([song('a')]);
+      expect(library.albums, isEmpty);
+      expect(library.artists, isEmpty);
+    });
+
+    test('of an album are in the order of its tracks', () async {
+      final library = await of([
+        song('a', album: 'Best', track: 2),
+        song('b', album: 'Best', track: 1),
+      ]);
+      expect(library.albums.single.songs.map((s) => s.title), ['b', 'a']);
+    });
+
+    test('of an artist go from the oldest album to the newest', () async {
+      final library = await of([
+        song('a', artist: 'A', album: 'Third'),
+        song('b', artist: 'A', album: 'Second', date: '2020-05-01'),
+        song('c', artist: 'A', album: 'First', date: '1999'),
+      ]);
+      expect(library.artists.single.songs.map((s) => s.title), ['c', 'b', 'a']);
+    });
+
+    test('of genres hold a song under each of its own', () async {
+      final library = await of([
+        song('a', genres: ['Pop', 'Rock']),
+        song('b', genres: ['Rock']),
+      ]);
+      expect(
+        {for (final g in library.genres) g.name: g.songs.length},
+        {'Pop': 1, 'Rock': 2},
+      );
+    });
+
+    test('of folders are named after the last part of their path', () async {
+      final library = await of([song('a', path: '/music/Rock/a.flac')]);
+      expect(library.folders.single.name, 'Rock');
+      expect(library.folder('/music/Rock')!.songs, library.songs);
+    });
   });
 }
 
@@ -439,10 +455,7 @@ class _LockedSource extends FolderSource {
   bool locked = true;
 
   @override
-  Future<ScanRequest> request(Map<String, Song> known) {
-    if (locked) throw const NoPermission();
-    return Future.value(
-      ScanRequest(roots: [root], known: known, pause: Duration.zero),
-    );
-  }
+  Future<ScanRequest> request(Map<String, Song> known) async => locked
+      ? throw const NoPermission()
+      : ScanRequest(roots: [root], known: known, pause: Duration.zero);
 }

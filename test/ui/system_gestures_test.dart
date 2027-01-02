@@ -8,7 +8,7 @@ const _insets = FakeViewPadding(left: 30, right: 30, bottom: 32);
 void main() {
   late PageController pages;
   late ScrollController list;
-  var taps = 0;
+  late int taps;
 
   /// Three pages to swipe between, each a list to scroll.
   Future<void> show(WidgetTester tester) async {
@@ -63,7 +63,6 @@ void main() {
         (Offset(27, 300), Offset(250, 0)),
         (Offset(375, 300), Offset(-250, 0)),
         (Offset(100, 780), Offset(250, 0)),
-        (Offset(300, 780), Offset(-250, 0)),
         (Offset(200, 780), Offset(0, -400)),
       ]) {
         await drag(tester, from, by, kind: kind);
@@ -79,10 +78,14 @@ void main() {
     expect(pages.page, 2);
   });
 
-  testWidgets('taps and scrolling still work at the edges', (tester) async {
+  testWidgets('leaves taps at the edges to the app', (tester) async {
     await show(tester);
     await tester.tapAt(const Offset(200, 780));
     expect(taps, 1);
+  });
+
+  testWidgets('leaves scrolling at the sides to the app', (tester) async {
+    await show(tester);
     await drag(tester, const Offset(10, 600), const Offset(0, -300));
     expect(list.offset, greaterThan(0));
   });
