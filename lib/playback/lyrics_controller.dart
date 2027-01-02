@@ -93,6 +93,8 @@ class LyricsController extends ChangeNotifier {
   void dispose() {
     _player.removeListener(_update);
     _settings.removeListener(_onSettings);
+    // Lyrics still being read have no one to tell anymore
+    _loads++;
     super.dispose();
   }
 }
