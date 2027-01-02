@@ -28,6 +28,7 @@ class HomeSettings extends StatelessWidget {
                 key: ValueKey(section),
                 title: Text(section.label(l10n)),
                 leading: Checkbox(
+                  semanticLabel: section.label(l10n),
                   value: !settings.hidden.contains(section),
                   onChanged: (v) => settings.setHidden(section, !v!),
                 ),
