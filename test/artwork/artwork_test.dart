@@ -89,6 +89,14 @@ void main() {
     expect(images, isEmpty);
   });
 
+  test('the app opens in the colors it last had', () async {
+    await open(const []);
+    settings.coverSeed = 0xFF123456;
+    artwork = ArtworkController(covers, player, settings);
+    addTearDown(artwork.dispose);
+    expect(artwork.colors.seed, const Color(0xFF123456));
+  });
+
   test('a color found before is not looked for again', () async {
     await open(['song.mp3']);
     final song = library.songs.single;

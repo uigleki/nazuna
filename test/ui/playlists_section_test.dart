@@ -37,6 +37,15 @@ void main() {
     expect(find.text('Add songs from their menu.'), findsOneWidget);
   });
 
+  testApp('the enter key saves a name', (tester, app) async {
+    await start(tester, app);
+    await app.tap(find.text('New playlist'));
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mix');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(playlists(app), ['Mix']);
+  });
+
   testApp('a playlist needs a name', (tester, app) async {
     await start(tester, app);
     await app.tap(find.text('New playlist'));

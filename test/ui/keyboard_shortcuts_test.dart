@@ -8,6 +8,7 @@ import 'package:nazuna/ui/player/lyrics_view.dart';
 import 'package:nazuna/ui/player/queue_view.dart';
 
 import '../support/app_tester.dart';
+import '../support/fakes.dart';
 import '../support/songs.dart';
 
 void main() {
@@ -28,6 +29,13 @@ void main() {
     if (control) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
   }
+
+  testApp('Ctrl and Q quit', (tester, app) async {
+    final system = FakeChannel('nazuna/platform');
+    await app.start(desktop, songs: songs);
+    await press(tester, LogicalKeyboardKey.keyQ, control: true);
+    expect(system.calls.single.method, 'quit');
+  });
 
   group('a key', () {
     for (final (what, key, control, read, before, after)
